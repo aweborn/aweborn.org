@@ -30,8 +30,8 @@ bank account".
 | `aweborn-backups` | ✅ | `aweborn-backups-285037497167`, role `aweborn-github-backup`. `backup.yml` writes here since 2026-11-22 (first run passed, 6 worlds) |
 | Route53 zone + nameservers | ✅ **live** 2026-11-21 ~11:35 ET | New zone `Z08362011L7H2GNY83C20` is authoritative (registrar switched, op `c5a56d8f…`). Old zone `Z077908710IGH7R1XO587` must stay identical and untouched until the move ends |
 | `aweborn-ci` | ✅ | GitHub uses these since 2026-11-22 (`AWS_DEPLOY_ROLE_ARN`, `AWS_INFRA_PREVIEW_ROLE_ARN`) |
-| `aweborn-mail` | ✅ (`ManageSharedRecords=false`) | Domain verified (DKIM + MAIL FROM). Receipt rule set **inactive**: hello@/privacy@ still arrive via the old account |
-| SES production access | ⏳ answered 2026-11-22 | Case **179528021800097** ("SES: Production Access"). The API shows DENIED, but the case was an automated request for six details (URL, mail type, volume, opt-in, bounce/complaint handling, a sample email). Answered in the Support Center on Nov 22 (status: Customer action completed); no AWS answer by Nov 24, so Alex posted a follow-up on the case that day; `put-account-details` can't resubmit after a decision (ConflictException). Safeguards deployed first: configuration set `aweborn-transactional` (suppression, SNS bounce/complaint emails, alarms at 2% / 0.05%). Not blocking: mail keeps going through the old account's SES |
+| `aweborn-mail` | ✅ **live** 2026-12-01 ~17:35 ET | `infra/move/cutover-mail.sh`, no outage. Sign-in codes send from this account (new `aweborn-mail-sender` key in `~/keys` + VPS; the old account's key files kept as `~/keys/AWEBORN_AWS_*.old-account.txt`). Receipt rule set `aweborn-inbound` is active here and the old account's is off, so hello@/privacy@ arrive here. Safeguards: configuration set `aweborn-transactional` (suppression, SNS bounce/complaint emails, alarms at 2% / 0.05%). The zone still holds the old account's three DKIM records: remove them in step 7 |
+| SES production access | ✅ by 2026-12-01 | Case 179528021800097: AWS first asked six questions (the API showed DENIED meanwhile), answered Nov 22, followed up Nov 24. Quota 50,000 a day |
 | Account verification | ✅ by 2026-11-22 | Support case 179528017900730. CloudFront works now |
 | `aweborn-website` | ✅ **live** 2026-11-22 ~16:25 ET; payments ✅ ~16:35 | `E29ZTT5F8DU5CT` (`d2790huj99b2gc.cloudfront.net`), bucket `aweborn-website-285037497167`, API `https://r3hw3vo49l.execute-api.us-east-1.amazonaws.com`. GitHub deploys go here (repo variables set). `associate-alias` refused ("source distribution is enabled"), so `infra/move/cutover-site-names.sh` detached the names from the old site (`E3Q49I3A6Q6RH`, config saved in `.migration/` on Alex's Mac) and attached them here: ~2 min outage. Payments: the one Stripe endpoint (`we_1URYrLPkgUqNqJwuXM3aIL2R`) delivers to the new API and checkout calls it; a test gift reached the mana ledger |
 | `aweborn-assets` | ✅ **live** 2026-11-22 ~17:05 ET | `E1PJRFELCXQ12A` (`d2uvsovz1wnzu5.cloudfront.net`), bucket `aweborn-assets-285037497167`: 655 objects (1.97 GB) copied S3-to-S3 with `infra/move/cutover-assets.sh`, ~2 min outage. Gen-AI writes here (new `aweborn-genai-writer` key in `~/keys` + VPS; manifest `405a4a7`). Old bucket kept as a backup until step 7 |
@@ -88,7 +88,7 @@ Copy `s3://aweborn-assets-111551045759` → `s3://aweborn-assets-285037497167`
 (TXT `_assets.aweborn.org`, associate-alias, `UPSERT` A + AAAA). New key for
 `aweborn-genai-writer` into `~/keys`. Final copy after step 5.
 
-### 4. Mail (after SES production access)
+### 4. Mail ✅ (2026-12-01)
 `infra/move/cutover-mail.sh`: checks production access, updates the mail stack
 (the sender and forwarder policies now name the configuration set), makes the
 new sender key (`~/keys` + VPS; the old account's key files are kept as
