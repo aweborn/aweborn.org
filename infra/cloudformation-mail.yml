@@ -274,6 +274,8 @@ Resources:
                 Resource:
                   - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
                   - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${ForwardTo}"
+                  # The domain's default configuration set is authorised as its own resource.
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${TransactionalConfigSet}"
 
   # --- Outbound: sync-service sends sign-in codes ----------------------------
   MailSender:
@@ -287,7 +289,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: [ses:SendEmail, ses:SendRawEmail]
-                Resource: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
+                Resource:
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${TransactionalConfigSet}"
                 Condition:
                   StringEquals:
                     ses:FromAddress: !Sub "hello@${DomainName}"

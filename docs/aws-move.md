@@ -89,10 +89,12 @@ Copy `s3://aweborn-assets-111551045759` → `s3://aweborn-assets-285037497167`
 `aweborn-genai-writer` into `~/keys`. Final copy after step 5.
 
 ### 4. Mail (after SES production access)
-`AWS_PROFILE=aweborn infra/set-secret.sh ses` (new sender key → `~/keys` + VPS).
-Old account: `aws ses set-active-receipt-rule-set --profile default` (no name =
-deactivate). New: `aws ses set-active-receipt-rule-set --profile aweborn
---rule-set-name aweborn-inbound`. Test hello@, privacy@ and a sign-in code.
+`infra/move/cutover-mail.sh`: checks production access, updates the mail stack
+(the sender and forwarder policies now name the configuration set), makes the
+new sender key (`~/keys` + VPS; the old account's key files are kept as
+`*.old-account.txt`), sends a real test as hello@, then on a typed confirmation
+turns receiving on in the new account and off in the old one. Afterwards test
+hello@, privacy@ and a sign-in code. Undo steps are in the script header.
 
 ### 5. VPS ✅ (2026-11-22, ~33 min down)
 `infra/move/move-vps.sh freeze`, then `build`, then `restore` (run in a real
