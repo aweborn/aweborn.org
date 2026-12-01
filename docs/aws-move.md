@@ -131,7 +131,9 @@ The old account (`111551045759`) now holds only Alex's personal projects. Repo d
 **Left:**
 - aweborn.com → aweborn.org: `infra/setup-aweborn-com.sh` (also removes the old account's empty aweborn.com zone).
 - TechSoup: their Nov 24 email asks for the mission, activities, programs and one IRS document
-  before the AWS credit can be redeemed. Reply pending.
+  before the AWS credit can be redeemed. Answered 2026-12-01 from Alex's Gmail, with the
+  EIN notice (CP575E) and the determination letter attached. Waiting on TechSoup; then pay
+  their fee and redeem the credit in the new account's Billing console.
 - The old certificate's validation record (`_e4f5d98a…aweborn.org`) in the live zone, if the new certificate doesn't use it.
 - Alex's Mac: the `default` CLI profile still signs in to the old account as root; nothing of Aweborn's needs it now.
 - The scripts in `infra/move/` are a record of the move and won't run again as they are.
