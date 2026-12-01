@@ -18,7 +18,7 @@ Description: >
 Parameters:
   HostedZoneId:
     Type: AWS::Route53::HostedZone::Id
-    Default: Z077908710IGH7R1XO587
+    Default: Z08362011L7H2GNY83C20
   DomainName:
     Type: String
     Default: aweborn.org

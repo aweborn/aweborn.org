@@ -43,7 +43,7 @@ User → CloudFront (CDN) → S3 (static Vite/React app)
 - **Infra (static)**: `infra/cloudformation.yml` — S3, CloudFront, ACM cert, Route53, API Gateway, Lambda
 - **Infra (VPS)**: `infra/cloudformation-vps.yml` — Lightsail instance, static IP, Route53 DNS, k3s bootstrap
 - **CI/CD**: `.github/workflows/deploy.yml`. On push to `main` it deploys any changed VPS services (sync-service, genai-service, agent-runner, caddy) over Tailscale, then the frontend via OIDC. See [CI server deploys](#ci-server-deploys). `.github/workflows/backup.yml` copies the world DB off-box, scheduled hourly but GitHub actually runs it every ~3–5 h (found 2026-10-21; see [Backups](#backups) and the README open questions).
-- **Domain**: `aweborn.org` + `www.aweborn.org`, Hosted Zone ID `Z077908710IGH7R1XO587`
+- **Domain**: `aweborn.org` + `www.aweborn.org`, Hosted Zone ID `Z08362011L7H2GNY83C20`
 - **VPS**: `sync.aweborn.org` + `api.aweborn.org` → Lightsail (Ubuntu 22.04 + k3s + Caddy auto-TLS)
 - **Tailscale**: VPS is `aweborn-vps` on the Tailnet (Lightsail instance `aweborn-vps-2` since the 2026-10-11 rebuild; Tailnet IP 100.86.61.100, changes on every rebuild, so never hard-code it), tagged `tag:server` (no key expiry). New servers join by themselves on first boot (see [Rebuilding the VPS](#rebuilding-the-vps--tailnet-auto-join)). agent-runner is reachable via the Tailnet only
 
@@ -134,13 +134,13 @@ Check: `aws logs tail /aws/lambda/aweborn-stripe-webhook --since 1h`, `https://s
      --stack-name aweborn-website \
      --capabilities CAPABILITY_NAMED_IAM \
      --parameter-overrides \
-         HostedZoneId=Z077908710IGH7R1XO587 \
+         HostedZoneId=Z08362011L7H2GNY83C20 \
          StripeSecretKey="<YOUR_KEY>"
    ```
 3. **Build and deploy frontend** (Pushing to `main` triggers CI/CD, or you can do it manually):
    ```bash
    npm run build
-    aws s3 sync dist/ s3://aweborn-website-content --delete
+    aws s3 sync dist/ s3://aweborn-website-285037497167 --delete
     aws cloudfront create-invalidation --distribution-id <DIST_ID> --paths "/*"
     ```
 4. **Deploy the VPS stack** (one-time, or to recreate):
@@ -149,7 +149,7 @@ Check: `aws logs tail /aws/lambda/aweborn-stripe-webhook --since 1h`, `https://s
       --stack-name aweborn-vps \
       --template-body file://infra/cloudformation-vps.yml \
       --parameters \
-        ParameterKey=HostedZoneId,ParameterValue=Z077908710IGH7R1XO587
+        ParameterKey=HostedZoneId,ParameterValue=Z08362011L7H2GNY83C20
     ```
     The UserData script installs k3s and Docker, creates a *placeholder* `aweborn-secrets` (only if none exists), then runs `deploy-services.sh all`. Afterwards, set the real secret values from your Mac with `infra/set-secret.sh` (see [CONFIG.md](CONFIG.md)).
 
@@ -181,7 +181,7 @@ aws cloudformation deploy \
   --stack-name aweborn-website \
   --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides \
-      HostedZoneId=Z077908710IGH7R1XO587 \
+      HostedZoneId=Z08362011L7H2GNY83C20 \
       StripeSecretKey="<YOUR_KEY>"
 ```
 
@@ -320,13 +320,15 @@ Then download the client JSON and run `infra/set-secret.sh google ~/Downloads/cl
 
 ## Infrastructure stacks
 
-The repo is the source of truth for AWS. Every stack maps to one template:
+The repo is the source of truth for AWS. Everything runs in Aweborn's own account `285037497167` (moved from Alex's personal account Nov 21 to Dec 1, 2026; record: [docs/aws-move.md](docs/aws-move.md)). Stacks made during the move were created with `ManageDnsRecords=false` (website, assets, VPS) or `ManageSharedRecords=false` (mail): their DNS records are kept by hand in the zone, and a plain `aws cloudformation deploy` keeps those settings. Every stack maps to one template:
 
 | Stack | Template | Notes |
 |-------|----------|-------|
 | `aweborn-website` | `infra/cloudformation.yml` | S3, CloudFront, ACM, Route53, Stripe Lambda + API. `StripeSecretKey` is NoEcho |
 | `aweborn-vps` | `infra/cloudformation-vps.yml` | Lightsail VPS. **Check for replacement before any apply**: a replaced instance loses the hostPath world DB. `TailscaleOAuthSecret` is NoEcho (set it only with `infra/set-stack-key.sh tailscale`). `ImdsHardening` custom resource (+ Lambda/role) keeps IMDS v2-only |
 | `aweborn-backups` | `infra/cloudformation-backups.yml` | Backup bucket + put-only role |
+| `aweborn-assets` | `infra/cloudformation-assets.yml` | Asset library bucket + CDN (assets.aweborn.org) |
+| `aweborn-redirect` | `infra/cloudformation-redirect.yml` | aweborn.com → aweborn.org (301 from a CloudFront Function; its own zone and certificate). Set up with `infra/setup-aweborn-com.sh`. Not in the automatic check |
 | `aweborn-ci` | `infra/cloudformation-ci.yml` | Read-only role for the infra check below |
 | `aweborn-mail` | `infra/cloudformation-mail.yml` | SES domain identity for aweborn.org (DKIM + SPF + DMARC `p=none` records in Route53, plus a custom MAIL FROM `mail.aweborn.org` so SPF aligns too). Inbound forwarding of `hello@` and `privacy@aweborn.org` → private inbox, plus-tagged per address (`you+aweborn-hello@…`, `you+aweborn-privacy@…`, so Gmail can filter): S3 raw copy kept 30 days → Lambda rewrites From to `forwarder@aweborn.org`, original sender as Reply-To. `ForwardTo` is a deploy parameter kept out of the repo (`ForwardTo="$(cat ~/keys/AWEBORN_MAIL_FORWARD_TO.txt)"`). Add addresses via `Recipients`. IAM user `aweborn-mail-sender` sends sign-in codes (key created out-of-band, see Saving a player). Deploy needs `CAPABILITY_NAMED_IAM`. **After first deploy:** `aws ses set-active-receipt-rule-set --rule-set-name aweborn-inbound`. SES production access granted 2026-10-12 (50k/day, 14/s) |
 

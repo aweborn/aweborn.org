@@ -33,7 +33,7 @@ Parameters:
     Description: "'false' skips this stack's Route53 records, for a zone that already holds them (AWS move, 2026-11-21)"
   HostedZoneId:
     Type: AWS::Route53::HostedZone::Id
-    Default: Z077908710IGH7R1XO587
+    Default: Z08362011L7H2GNY83C20
   AssetsDomain:
     Type: String
     Default: assets.aweborn.org

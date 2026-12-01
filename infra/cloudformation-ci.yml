@@ -18,10 +18,10 @@ Parameters:
     Default: "repo:aweborn@261697435/aweborn.org@1329275111:ref:refs/heads/main"
   HostedZoneId:
     Type: String
-    Default: Z077908710IGH7R1XO587
+    Default: Z08362011L7H2GNY83C20
   SiteBucketName:
     Type: String
-    Default: aweborn-website-content
+    Default: aweborn-website-285037497167
     Description: Same value as the aweborn-website stack's SiteBucketName
 
 Resources:

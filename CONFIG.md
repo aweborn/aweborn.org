@@ -53,15 +53,15 @@ CI reaches AWS through OIDC roles, so there are **no AWS keys in GitHub**. Tails
 
 | Parameter | Value / where it lives | Used by |
 |-----------|------------------------|---------|
-| AWS account / region | `111551045759` / `us-east-1` (template defaults, manifests) | everything |
-| Route53 hosted zone | `Z077908710IGH7R1XO587`: `Default:` in `cloudformation-*.yml` | website, mail, CI stacks |
+| AWS account / region | `285037497167` / `us-east-1` (template defaults, manifests) | everything |
+| Route53 hosted zone | `Z08362011L7H2GNY83C20`: `Default:` in `cloudformation-*.yml` | website, mail, CI stacks |
 | GitHub OIDC subject | `repo:aweborn@261697435/aweborn.org@1329275111:ref:refs/heads/main`: `Default:` in `cloudformation-backups.yml`, `-ci.yml` | AWS role trust |
 | Mail domain / recipients | `aweborn.org`; `hello@`, `privacy@`; sender `Aweborn <hello@aweborn.org>` (`email.ts`, `MAIL_FROM` override) | `aweborn-mail`, sync-service |
-| VPS | bundle `medium_3_0` (4 GB; resized 2026-11-10, instance `aweborn-vps-3`), AZ `us-east-1a`, Tailnet name `aweborn-vps`: `cloudformation-vps.yml` | VPS stack, CI, SSH |
+| VPS | bundle `medium_3_0` (4 GB; resized 2026-11-10; instance `aweborn-vps-4` since the 2026-11-22 move to this account), AZ `us-east-1a`, Tailnet name `aweborn-vps`: `cloudformation-vps.yml` | VPS stack, CI, SSH |
 | Service env | `PORT`, `HOST`, `DB_PATH`, `NODE_ENV`, `BETTER_AUTH_URL`, `AWS_REGION`, `LLM_MODEL`, `LLM_API_URL`, backup `KEEP_*`: `value:` in `infra/k3s/*-deployment.yaml` | pods |
 | Frontend | `VITE_SYNC_URL`, `VITE_API_ENDPOINT`, `VITE_STRIPE_PUBLISHABLE_KEY` (publishable, safe): `.env`, `.env.production` | Vite build |
 | CI role ARNs | `AWS_BACKUP_ROLE_ARN`, `AWS_INFRA_PREVIEW_ROLE_ARN`: GitHub repo **variables**; `VPS_KNOWN_HOST` pin: variable | workflows |
-| Deploy role / region / CDN | `arn:aws:iam::111551045759:role/aweborn-github-deploy`, `us-east-1`, CloudFront `E3Q49I3A6Q6RH`: plaintext in `deploy.yml`, `backup.yml` | workflows |
+| Deploy role / region / CDN | `arn:aws:iam::285037497167:role/aweborn-github-deploy`, `us-east-1`, CloudFront `E29ZTT5F8DU5CT`: plaintext in `deploy.yml`, `backup.yml` | workflows |
 | Tailscale CI identity | client ID `THpqTuVanZ11CNTRL-kGb9s6ts1211CNTRL`, audience `api.tailscale.com/<client ID>`, tag `tag:ci`: plaintext in `deploy.yml`, `backup.yml` | workflows |
 
 ## Outside the repo (accounts; can't be scripted)
@@ -70,8 +70,8 @@ These are the accounts everything runs in. Their sign-ins live in your password 
 
 | Account / setting | Why it matters | If lost |
 |---|---|---|
-| AWS account `111551045759` + root MFA | everything in AWS | AWS account recovery |
-| Route53 domain `aweborn.org` (registration + hosted zone `Z077908710IGH7R1XO587`) | DNS; zone ID is a parameter in the templates | new zone → update the `HostedZoneId` defaults |
+| AWS account `285037497167` + root MFA | everything in AWS | AWS account recovery |
+| Route53 domain `aweborn.org` (registration + hosted zone `Z08362011L7H2GNY83C20`) | DNS; zone ID is a parameter in the templates | new zone → update the `HostedZoneId` defaults |
 | SES production access (us-east-1) | sign-in codes to any inbox | re-request in the SES console (took ~1 day) |
 | Google Cloud OAuth consent screen + client | Google sign-in (`AWEBORN_GOOGLE_CLIENT_*`) | recreate client → save to `~/keys` → `set-secret.sh push all` |
 | Tailscale tailnet: ACL (`tag:ci` → `tag:server:22`), CI workload-identity credential, server OAuth client | CI + SSH reach the VPS | recreate → update the client ID in workflows / `AWEBORN_TAILSCALE_OAUTH_SECRET.txt` |

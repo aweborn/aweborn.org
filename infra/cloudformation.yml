@@ -25,7 +25,7 @@ Parameters:
 
   SiteBucketName:
     Type: String
-    Default: aweborn-website-content
+    Default: aweborn-website-285037497167
     Description: >
       S3 bucket for the built site. Bucket names are unique across all of AWS, so a
       second account can't reuse the old name while it exists: the Aweborn account
