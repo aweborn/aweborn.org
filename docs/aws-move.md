@@ -117,9 +117,21 @@ If `restore` stops there, fix the key and run `move-vps.sh finish`.
 `gh variable set AWS_INFRA_PREVIEW_ROLE_ARN` to the new `aweborn-ci` preview role.
 
 ### 7. Finish
-Watch a full backup cycle. Delete Aweborn's resources in the old account (keep
-the old zone ~1 week first). Move the aweborn.org and aweborn.com registrations
-into the new account (`route53domains transfer-domain-to-another-aws-account`).
-The old account stays open for Alex's personal domains. Redeem the TechSoup AWS
-credit in the new account. Update CONFIG.md, HANDOFF.md and `recover.sh` defaults
-to the new account.
+Inventory of the old account taken 2026-12-01 (`infra/move/old-account-inventory.sh`,
+read-only). It also holds Alex's personal projects (vulineage, streak, ajmede.io,
+an EC2 database instance, a shared GitHub OIDC provider): never touch those.
+
+`infra/move/cleanup-old-account.sh`, each part behind a typed confirmation:
+- `backups`: copies the old backup history (378 objects) into the new bucket. No deletes.
+- `game`: deletes the old `aweborn-vps` (box `aweborn-vps-3`, still running and billed),
+  `aweborn-website`, `aweborn-assets`, `aweborn-ci` and `aweborn-backups` stacks and their buckets.
+- `domains`: moves the aweborn.org and aweborn.com registrations to the new account.
+- `mail`: a week or so after Dec 1: the old mail stack and sender key, the old
+  account's DKIM records in the live zone, the old aweborn.org zone, and the
+  `*.old-account.*` key files in `~/keys`.
+
+Still to do by hand afterwards: the old account's empty `aweborn.com` zone (decide
+what aweborn.com should do, then make its zone in the new account); the old
+`aweborn.org` certificate validation record in the live zone if unused; redeem the
+TechSoup AWS credit in the new account; update CONFIG.md, HANDOFF.md and the
+`recover.sh` defaults to the new account; replace the old account's root CLI login.
