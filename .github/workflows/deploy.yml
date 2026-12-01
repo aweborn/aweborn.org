@@ -186,8 +186,8 @@ jobs:
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
-          # Repo variables switch the deploy to Aweborn's account (AWS move, 2026-11-21);
-          # unset, they fall back to the old personal account.
+          # Repo variables can point the deploy elsewhere; unset, the defaults are
+          # Aweborn's own AWS account (docs/aws-move.md).
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN || 'arn:aws:iam::285037497167:role/aweborn-github-deploy' }}
           aws-region: us-east-1
 
