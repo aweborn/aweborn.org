@@ -129,7 +129,7 @@ The old account (`111551045759`) now holds only Alex's personal projects. Repo d
 (templates, `deploy.yml` fallbacks, `recover.sh`, CONFIG.md, HANDOFF.md) point at the new account.
 
 **Left:**
-- aweborn.com → aweborn.org: `infra/setup-aweborn-com.sh` (also removes the old account's empty aweborn.com zone).
+- ~~aweborn.com → aweborn.org~~ ✅ 2026-12-01: `infra/setup-aweborn-com.sh` made zone `Z0348444AOAO79BSVN35` and stack `aweborn-redirect`; aweborn.com and www answer 301 to the same path on aweborn.org. The old account's empty aweborn.com zone is deleted.
 - TechSoup: their Nov 24 email asks for the mission, activities, programs and one IRS document
   before the AWS credit can be redeemed. Answered 2026-12-01 from Alex's Gmail, with the
   EIN notice (CP575E) and the determination letter attached. Waiting on TechSoup; then pay
