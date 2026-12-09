@@ -52,6 +52,8 @@ Every new agent session should follow this sequence:
 
 ## Active Phase
 
+> **📝 Operations have their own roadmap (Alex, 2026-12-08):** grants, money, mail, the board, outreach and a planned set of agents to carry the day-to-day → [docs/operations/](../docs/operations/README.md). A draft; nothing decided or built. This file stays the product's plan.
+>
 > **📝 To grill (Alex, 2026-11-24): the planner becomes a terraforming chat and objects get their own Create flow** → [Phase 07 → the note](./07-genai-creation.md#the-planner-becomes-the-terraformer-objects-get-their-own-flow-alex-2026-11-24-a-note-not-yet-grilled-or-built). Nothing decided or built.
 >
 > **➡️ NEXT UP (2026-11-24): Alex plays the game layer; the lawyer reads the public pages → [Phase 10 → Start here](./10-game-layer.md#start-here-handoff-for-the-next-chat-2026-11-23).** The first pass of all seven slices is **deployed** (2026-11-24, at Alex's instruction), together with the 18+ switch and 18+ worlds, a match's own arena copy, server position checks and "Delete my player". Real matches ran end to end in scripted browsers; no person has played it and nothing is load-tested. **Privacy, Terms and RESEARCH.md went live without the lawyer pass**: the [review note](../docs/legal/2026-11-game-layer-pages.md) lists every changed sentence. Session record: [docs/sessions](../docs/sessions/2026-11-23-game-layer-first-pass.md).

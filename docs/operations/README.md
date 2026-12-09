@@ -1,0 +1,59 @@
+# Operations roadmap
+
+> **What this is.** The plan for running Aweborn as an organization: the work that is not the game or the website. Grants, money, mail, the board, outreach, and the agents that should carry most of it.
+>
+> The product has its own plan tree ([MASTER_PLAN.md](../../MASTER_PLAN.md) → [PLAN.md](../../PLAN.md) → [phases/](../../phases/README.md)), and [ROADMAP.md](../../ROADMAP.md) is the product's design bible. This file is the same idea for operations: start here, find the track, follow the link to its home.
+
+**Status (2026-12-08): first draft, written by an agent from a chat with Alex. Nothing in it is decided unless a Decisions table says so.**
+
+## Why it exists (Alex, 2026-12-08)
+
+> *"We need something like a meta roadmap for things that aren't the website, but for the business operations."*
+
+> *"I don't want to ensure this thing keeps running forward, I want to visit it when I have time and energy because I like the tinkering, but I still want it to make progress and grow."*
+
+Alex works full-time and studies part-time. Grant work, replies to people and drafts are falling behind. The goal of this roadmap is an organization that moves while he is away and waits for him without breaking.
+
+## Start here
+
+**Next up (weekend of 2026-12-12): decide how the agent organization starts.** Read [agent-organization.md](./agent-organization.md) → "This weekend". It has the open questions to grill and a short checklist. Nothing is built.
+
+## Tracks
+
+One row per area of the business. Each fact has one home: this table gives the state in a line and links to where the detail lives. A track with no home yet gets its own file in this folder when work on it starts.
+
+| Track | State (2026-12-08) | Next step | Home |
+| --- | --- | --- | --- |
+| **Agent organization** | 📝 Draft plan, nothing decided or built | Grill the open questions, run a small pilot | [agent-organization.md](./agent-organization.md) |
+| **Grants and funding** | 🔴 Behind. Grants are the main path to paying people (business plan §7), and no pipeline exists | A tracker of opportunities and deadlines; first drafts | No home yet. [BUSINESS_PLAN.md §7](../BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions) has the strategy |
+| **Correspondence and support** | 🔴 Behind. Mail to `hello@` and `privacy@` forwards to Alex's inbox and replies are slow | Sorted mail with drafted replies waiting for approval | No home yet. Mail setup: [CONFIG.md](../../CONFIG.md) |
+| **Finance and accounting** | 🟡 Bank and accountant in place. AWS now billed to Aweborn | Monthly pack for the accountant; finish the AWS move leftovers | [aws-move.md](../aws-move.md); CPA questions in [BUSINESS_PLAN.md §9](../BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) |
+| **Governance and board** | ✅ In force since 2026-11-19 | Annual meeting (December or January); post the filed documents after redaction | [governance/](../governance/README.md) |
+| **Legal and compliance** | 🟡 Public pages went live without the lawyer pass | Lawyer reads the changed pages; attorney questions in the business plan | [legal/](../legal/2026-11-game-layer-pages.md); [BUSINESS_PLAN.md §9](../BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) |
+| **Cards and outreach** | 🟡 Cards exist; events and card machines are being planned | Plan the first placements and events | Product side: [Phase 08](../../phases/08-nfc-trading-cards.md). Operations side: no home yet |
+| **Marketing and publishing** | 🔴 Not started | Decide what Aweborn says in public and where | No home yet. Publishing replays is a later product design ([Phase 10](../../phases/10-game-layer.md)) |
+| **Infrastructure chores** | 🟡 Several open items | See the rows marked "Ops" | [phases/README.md → Open Design Questions](../../phases/README.md#open-design-questions) |
+
+Status marks follow [phases/README.md](../../phases/README.md#status-legend), plus 📝 for a draft that is waiting on decisions.
+
+## Standing rules for operations
+
+These already hold everywhere in this repository. They are listed here because agents doing operations work will read this file first.
+
+1. **Notes live in the repo, not in chats** ([AGENTS.md](../../AGENTS.md)). Decisions go in a Decisions table with the date and Alex's words.
+2. **Private records stay private.** Signed originals, bank and payment details, directors' disclosures and credentials are not posted here ([governance/README.md](../governance/README.md#what-gets-published-and-what-doesnt)). Non-profit admin records live in Aweborn's Google Drive.
+3. **Every secret, key and parameter is cataloged** in [CONFIG.md](../../CONFIG.md) in the same change that introduces it.
+4. **The public pages move with the decisions** ([phases/README.md](../../phases/README.md#session-protocol)): Terms, Privacy and giving change in the same push as what they describe.
+5. **Cards are mission, not merchandise** ([BUSINESS_PLAN.md §7b](../BUSINESS_PLAN.md#7b-cards-the-second-engine)). Anything written for funders or the public uses that framing.
+
+## Decisions
+
+| Date | Decision | Alex's words |
+| --- | --- | --- |
+| 2026-12-08 | Operations get their own roadmap, separate from the product's | *"a meta roadmap for things that aren't the website, but for the business operations"* |
+
+## History
+
+| Date | Change |
+| --- | --- |
+| 2026-12-08 | Folder and first draft created, with the agent organization plan |

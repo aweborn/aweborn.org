@@ -54,6 +54,7 @@ The VPS runs **Ubuntu 22.04 LTS + k3s** on an AWS Lightsail 2 GB instance (`infr
 | ROADMAP.md | Full vision — multiplayer, mesh networking, CRDT architecture, mana economy, navigation, visuals | [ROADMAP.md](./ROADMAP.md) |
 | HANDOFF.md | Current architecture snapshot — frontend, backend, infra, deployment | [HANDOFF.md](./HANDOFF.md) |
 | CONFIG.md | Catalog of every secret, key and parameter: where it lives, how to set/rotate it | [CONFIG.md](./CONFIG.md) |
+| Operations roadmap | The plan for running Aweborn as an organization (grants, money, mail, board, outreach, the agent organization): everything that is not the product | [docs/operations/](./docs/operations/README.md) |
 
 > ⚠️ **ROADMAP.md is the design bible.** Do NOT modify it during execution. If a design decision changes, note the deviation in the relevant phase file and discuss with Alex.
 
