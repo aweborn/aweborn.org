@@ -20,6 +20,8 @@ Nothing blocks on Alex. The queue grows until he visits, and the agents carry on
 
 ## Roles
 
+**Role files (drafts, 2026-12-08): [roles/](./roles/README.md).** One file per role, with a template and the rules every role follows. Written so far: chief of staff, grants, engineering, treasurer agent, counsel agent. The table below is the first sketch from the chat; the role files are the source from now on.
+
 | Role | Does on its own | Queues for Alex |
 | --- | --- | --- |
 | **Ideas** | Writes proposals into the repo, checked against recorded decisions. A hard limit, for example three a week | Which ones to pursue |
@@ -111,6 +113,7 @@ A checklist for the first working session. None of it is done.
 - [ ] Read Paperclip's deployment docs: memory, database, how each agent signs in, what it costs to run.
 - [ ] Answer questions 1, 2 and 6 above. Record the answers in the Decisions table below.
 - [ ] Write the facts-and-terms file (one page).
+- [ ] Read the five draft [role files](./roles/README.md) and correct them. Fill in each budget, schedule and access row.
 - [ ] Set up the pilot for the first two roles with a small budget.
 - [ ] Decide what the first digest contains, and send one by hand to see if it reads well.
 - [ ] Update the [operations roadmap](./README.md) with what was decided.
@@ -123,6 +126,7 @@ A checklist for the first working session. None of it is done.
 | 2026-12-08 | The agents' server and dashboard are reachable over the Tailnet only | *"we'll expose it over tailnet"* |
 | 2026-12-08 | The agents work in one particular folder of Alex's Google Drive | *"we'll give it access to a particular directory in my drive... It would be accessible in my mobile"* |
 | 2026-12-08 | The roles include a treasurer and a counsel, as agents. Build for agents that do this work better than most people, because Alex is rarely hands-on | *"I actually want a treasurer and counsel... we must build for that future because I don't touch this very often."* |
+| 2026-12-08 | Role definitions live in this repo; what the roles produce lives in the Drive folder. Keep the human layer small and explicit | *"I agree with your analysis. We can make that human layer as small and explicit as possible"* |
 
 ## Sources
 

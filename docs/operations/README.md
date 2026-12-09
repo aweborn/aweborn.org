@@ -24,7 +24,7 @@ One row per area of the business. Each fact has one home: this table gives the s
 
 | Track | State (2026-12-08) | Next step | Home |
 | --- | --- | --- | --- |
-| **Agent organization** | 📝 Draft plan, nothing decided or built | Grill the open questions, run a small pilot | [agent-organization.md](./agent-organization.md) |
+| **Agent organization** | 📝 Draft plan, nothing decided or built | Grill the open questions, correct the draft roles, run a small pilot | [agent-organization.md](./agent-organization.md), [roles/](./roles/README.md) |
 | **Grants and funding** | 🔴 Behind. Grants are the main path to paying people (business plan §7), and no pipeline exists | A tracker of opportunities and deadlines; first drafts | No home yet. [BUSINESS_PLAN.md §7](../BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions) has the strategy |
 | **Correspondence and support** | 🔴 Behind. Mail to `hello@` and `privacy@` forwards to Alex's inbox and replies are slow | Sorted mail with drafted replies waiting for approval | No home yet. Mail setup: [CONFIG.md](../../CONFIG.md) |
 | **Finance and accounting** | 🟡 Bank and accountant in place. AWS now billed to Aweborn | Monthly pack for the accountant; finish the AWS move leftovers | [aws-move.md](../aws-move.md); CPA questions in [BUSINESS_PLAN.md §9](../BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) |
@@ -57,3 +57,4 @@ These already hold everywhere in this repository. They are listed here because a
 | Date | Change |
 | --- | --- |
 | 2026-12-08 | Folder and first draft created, with the agent organization plan |
+| 2026-12-08 | Draft role files added in [roles/](./roles/README.md): chief of staff, grants, engineering, treasurer agent, counsel agent |
