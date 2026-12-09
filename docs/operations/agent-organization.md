@@ -46,12 +46,16 @@ At Aweborn's size, two things already do that job:
 
 A formal ontology (OWL, a knowledge graph) is worth a second look only if several agents start disagreeing about what words mean.
 
-## Where it runs: three options
+**Generated ontologies (Alex asked, 2026-12-08).** Tools and research pipelines exist that have a language model draft an ontology or knowledge graph from a pile of documents. A cheap experiment for later: point one at this repo and the Drive folder, and have Alex correct the result. The generated draft can't be the guardrail by itself: a guardrail is only worth having if a person has confirmed it, and the definitions that matter most here are Alex's decisions, not patterns in text.
+
+## Where it runs: the options
+
+**Update 2026-12-08 (Alex):** `agent-runner` is out. It stays in the table as a record of why. See Decisions.
 
 | Option | For | Against |
 | --- | --- | --- |
 | **Paperclip** ([github.com/paperclipai/paperclip](https://github.com/paperclipai/paperclip)), self-hosted | Built for this: org chart, tickets, a monthly budget per agent that stops the agent when it is spent, scheduled "heartbeats", an audit log, a dashboard | A new server to run and patch. First released March 2026, so expect breaking changes. Built mainly around coding agents. Its deployment docs have not been read yet |
-| **`agent-runner`**, the service already live on the VPS ([HANDOFF.md](../../HANDOFF.md)) | Already deployed, Tailnet-only, runs LLM agents on a schedule with an HTTP API and a run history | Today an agent is a prompt and a reply: no tools, no tickets, no budgets, no approval queue. Each of those would have to be built |
+| ~~**`agent-runner`**~~ (ruled out 2026-12-08), the service already live on the VPS ([HANDOFF.md](../../HANDOFF.md)) | Already deployed, Tailnet-only, runs LLM agents on a schedule with an HTTP API and a run history | Today an agent is a prompt and a reply: no tools, no tickets, no budgets, no approval queue. Each of those would have to be built |
 | **Scheduled tasks plus GitHub issues** as the work queue | Nothing new to run; uses tools already in hand | No dashboard and no built-in budgets; depends on one vendor's scheduler |
 
 No recommendation is recorded here yet. In the chat, the agent's suggestion was to try the simplest option that covers a two-role pilot before adding a server.
@@ -61,7 +65,7 @@ No recommendation is recorded here yet. In the chat, the agent's suggestion was 
 Alex asked whether Paperclip should run on a server in Aweborn's AWS account. The agent's answer was yes, with conditions:
 
 - **Its own box, not the game's.** Agents run shell commands. They should not share a machine with `sync-service` and the players' data.
-- **Never on the public internet.** The dashboard controls agents that hold credentials. Reach it over the Tailnet, the same way `agent-runner` and SSH are reached today.
+- **Never on the public internet. Decided 2026-12-08: it is exposed over the Tailnet only,** the same way `agent-runner` and SSH are reached today. The dashboard controls agents that hold credentials.
 - **Almost no AWS permissions.** All Aweborn workloads share one account ([aws-move.md](../aws-move.md)), so a broad role would let an agent touch live infrastructure and mail. A Lightsail instance has no IAM role by default ([ops-tailscale-autojoin.md](../../phases/ops-tailscale-autojoin.md)), which is the right starting point: add narrowly scoped credentials one at a time.
 - **Spend caps in two places:** a budget per agent, and an AWS budget alarm.
 - **Keys follow the catalog rule.** Every key the agents use gets a row in [CONFIG.md](../../CONFIG.md) and comes from `~/keys`.
@@ -76,7 +80,7 @@ The always-on Windows machine stays useful for work that needs a screen: browser
 - **Idea noise.** An idea generator with no limit buries the good ones.
 - **Model spend.** Six always-on roles cost real money. Start with small budgets.
 - **Whose money?** Agent spend is an operating cost. By the business plan it would come from the people-and-operations share, never the creative share. To confirm.
-- **Public by default.** This repository is public. Drafts of grant applications, replies to people and bookkeeping must not land here. Agents need a private place for them (Aweborn's Drive).
+- **Public by default.** This repository is public. Drafts of grant applications, replies to people and bookkeeping must not land here. **Decided 2026-12-08: the agents get one particular folder in Alex's Google Drive,** which he can also open from his phone. Still open: which Google identity the agents use. The agent's suggestion is an identity of their own that is shared on that one folder only, so that nothing else in the Drive (signed originals, bank records) is reachable.
 - **Player data.** An operations agent has no reason to read world content or research data. If one ever does, the 18+ containment rules apply to it.
 
 ## Open questions to grill
@@ -88,7 +92,7 @@ The always-on Windows machine stays useful for work that needs a screen: browser
 5. **How does the digest reach Alex?** Email, a page, a message on his phone.
 6. **What is the monthly budget,** in total and per role?
 7. **Which parts are Alex's own,** off limits to agents?
-8. **Where do private drafts live,** and which agent can read which folder?
+8. **Private drafts live in one Drive folder (decided 2026-12-08).** Still open: which Google identity the agents use, how the folder is laid out per role, and which agent can read which part.
 9. **Does the board need to approve this?** Agents acting for the organization may belong on the annual meeting agenda.
 10. **Which accounts does each role get?** For example: read-only bank access for accounting; a mailbox for customer service that can draft but not send.
 
@@ -107,7 +111,9 @@ A checklist for the first working session. None of it is done.
 
 | Date | Decision | Alex's words |
 | --- | --- | --- |
-| | None yet | |
+| 2026-12-08 | `agent-runner` is not the base for this | *"it's sort of an idea/draft instead of something I want to work on"* |
+| 2026-12-08 | The agents' server and dashboard are reachable over the Tailnet only | *"we'll expose it over tailnet"* |
+| 2026-12-08 | The agents work in one particular folder of Alex's Google Drive | *"we'll give it access to a particular directory in my drive... It would be accessible in my mobile"* |
 
 ## Sources
 
