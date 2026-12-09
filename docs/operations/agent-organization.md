@@ -29,6 +29,13 @@ Nothing blocks on Alex. The queue grows until he visits, and the agents carry on
 | **Customer service** | Sorts incoming mail, drafts replies | Sending, at least at first |
 | **Grants** | Finds opportunities, tracks deadlines, drafts applications | Submission and attestations |
 
+**Added 2026-12-08 (Alex): a treasurer and a counsel are agent roles too.** See Decisions. They do the whole job of finance and legal work: analysis, drafting, review, preparing every document. What stays with a person is the thin layer the law ties to a person, not the work itself:
+
+- The **Treasurer named in the [Bylaws](../governance/bylaws.md)** (5.4) is an officer elected by the board, and the bank and the IRS deal with people: signing a return, holding authority on the account, attesting to a funder.
+- An agent is **not a licensed attorney**: its advice carries no attorney-client privilege, and it can't represent Aweborn before a court or an agency.
+
+So each of these roles is built to prepare everything and put one item in the queue: the signature. The design should make that human layer small and explicit, so it can shrink as the law and the tools change. Open: what the two agent roles are called, so nobody reading a public document mistakes one for the bylaws officer or for a member of the bar (question 11).
+
 Each role earns a looser queue over time. For example, customer service might later send plain acknowledgements by itself.
 
 ## What a visit looks like
@@ -95,6 +102,7 @@ The always-on Windows machine stays useful for work that needs a screen: browser
 8. **Private drafts live in one Drive folder (decided 2026-12-08).** Still open: which Google identity the agents use, how the folder is laid out per role, and which agent can read which part.
 9. **Does the board need to approve this?** Agents acting for the organization may belong on the annual meeting agenda.
 10. **Which accounts does each role get?** For example: read-only bank access for accounting; a mailbox for customer service that can draft but not send.
+11. **What are the agent treasurer and agent counsel called,** and which human signs what each prepares? The Bylaws already name a Treasurer (an officer). Does the board need to adopt anything for agents to prepare its finances and legal work?
 
 ## This weekend
 
@@ -114,6 +122,7 @@ A checklist for the first working session. None of it is done.
 | 2026-12-08 | `agent-runner` is not the base for this | *"it's sort of an idea/draft instead of something I want to work on"* |
 | 2026-12-08 | The agents' server and dashboard are reachable over the Tailnet only | *"we'll expose it over tailnet"* |
 | 2026-12-08 | The agents work in one particular folder of Alex's Google Drive | *"we'll give it access to a particular directory in my drive... It would be accessible in my mobile"* |
+| 2026-12-08 | The roles include a treasurer and a counsel, as agents. Build for agents that do this work better than most people, because Alex is rarely hands-on | *"I actually want a treasurer and counsel... we must build for that future because I don't touch this very often."* |
 
 ## Sources
 
