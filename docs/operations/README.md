@@ -16,6 +16,8 @@ Alex works full-time and studies part-time. Grant work, replies to people and dr
 
 ## Start here
 
+**Dated (Alex, 2026-12-08): the board's annual meeting is to be held in January 2027.** The chief of staff and the treasurer agent matter most because of it. No agent is running yet, so until one is, the meeting's preparation is done by hand from their role files.
+
 **Next up (weekend of 2026-12-12): decide how the agent organization starts.** Read [agent-organization.md](./agent-organization.md) → "This weekend". It has the open questions to grill and a short checklist. Nothing is built.
 
 ## Tracks
@@ -28,7 +30,7 @@ One row per area of the business. Each fact has one home: this table gives the s
 | **Grants and funding** | 🔴 Behind. Grants are the main path to paying people (business plan §7), and no pipeline exists | A tracker of opportunities and deadlines; first drafts | No home yet. [BUSINESS_PLAN.md §7](../BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions) has the strategy |
 | **Correspondence and support** | 🔴 Behind. Mail to `hello@` and `privacy@` forwards to Alex's inbox and replies are slow | Sorted mail with drafted replies waiting for approval | No home yet. Mail setup: [CONFIG.md](../../CONFIG.md) |
 | **Finance and accounting** | 🟡 Bank and accountant in place. AWS now billed to Aweborn | Monthly pack for the accountant; finish the AWS move leftovers | [aws-move.md](../aws-move.md); CPA questions in [BUSINESS_PLAN.md §9](../BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) |
-| **Governance and board** | ✅ In force since 2026-11-19 | Annual meeting (December or January); post the filed documents after redaction | [governance/](../governance/README.md) |
+| **Governance and board** | ✅ In force since 2026-11-19 | **Annual meeting in January 2027:** date, notice, agenda, finance review, draft budget, minutes. Post the filed documents after redaction | [governance/](../governance/README.md); meeting logistics in [roles/chief-of-staff.md](./roles/chief-of-staff.md); [shared-record.md](./shared-record.md) |
 | **Legal and compliance** | 🟡 Public pages went live without the lawyer pass | Lawyer reads the changed pages; attorney questions in the business plan | [legal/](../legal/2026-11-game-layer-pages.md); [BUSINESS_PLAN.md §9](../BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) |
 | **Cards and outreach** | 🟡 Cards exist; events and card machines are being planned | Plan the first placements and events | Product side: [Phase 08](../../phases/08-nfc-trading-cards.md). Operations side: no home yet |
 | **Marketing and publishing** | 🔴 Not started | Decide what Aweborn says in public and where | No home yet. Publishing replays is a later product design ([Phase 10](../../phases/10-game-layer.md)) |
@@ -58,3 +60,4 @@ These already hold everywhere in this repository. They are listed here because a
 | --- | --- |
 | 2026-12-08 | Folder and first draft created, with the agent organization plan |
 | 2026-12-08 | Draft role files added in [roles/](./roles/README.md): chief of staff, grants, engineering, treasurer agent, counsel agent |
+| 2026-12-08 | Chief of staff runs board meeting logistics; [shared-record.md](./shared-record.md) drafted |

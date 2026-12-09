@@ -8,7 +8,11 @@ Does Aweborn's finance work end to end, so that the people involved only review 
 
 This is not the Treasurer named in the [Bylaws](../../governance/bylaws.md) (5.4), who is a person elected by the board. The agent prepares what that officer, the President and the accountant review.
 
+**First deadline: the annual meeting in January 2027.** The board approves the coming year's budget and reviews the prior year's finances there (Bylaws 4.1), so the review of 2026 and a draft 2027 budget go into the chief of staff's packet.
+
 ## Reads first
+
+- The [shared record](../shared-record.md): the decisions log and past minutes, before every run
 
 - [BUSINESS_PLAN.md](../../BUSINESS_PLAN.md): the pool is the treasury, the 50 / 20 / 30 split, the open tax positions in §9
 - [Bylaws](../../governance/bylaws.md) Articles 5 to 7 and the [Conflict of Interest Policy](../../governance/conflict-of-interest-policy.md)

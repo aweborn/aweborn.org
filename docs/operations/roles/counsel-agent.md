@@ -10,6 +10,8 @@ The agent is not a licensed attorney. Its work carries no attorney-client privil
 
 ## Reads first
 
+- The [shared record](../shared-record.md): the decisions log and past minutes, before every run
+
 - [governance/](../../governance/README.md): Bylaws, Conflict of Interest Policy, board
 - The public pages: `public/terms.html`, `public/privacy.html`, `public/giving.html`, and [RESEARCH.md](../../../RESEARCH.md)
 - [legal/](../../legal/2026-11-game-layer-pages.md): pages that went live without a lawyer's review

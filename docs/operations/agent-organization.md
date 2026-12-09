@@ -127,6 +127,7 @@ A checklist for the first working session. None of it is done.
 | 2026-12-08 | The agents work in one particular folder of Alex's Google Drive | *"we'll give it access to a particular directory in my drive... It would be accessible in my mobile"* |
 | 2026-12-08 | The roles include a treasurer and a counsel, as agents. Build for agents that do this work better than most people, because Alex is rarely hands-on | *"I actually want a treasurer and counsel... we must build for that future because I don't touch this very often."* |
 | 2026-12-08 | Role definitions live in this repo; what the roles produce lives in the Drive folder. Keep the human layer small and explicit | *"I agree with your analysis. We can make that human layer as small and explicit as possible"* |
+| 2026-12-08 | The chief of staff emails the directors, schedules and records board meetings, and produces minutes in a form other agents read. Chief of staff and treasurer agent come first, for the January 2027 annual meeting | *"It's very important we have the treasurer agent and chief of staff agent because it's nearing the end of the year and we'll need to have the board's yearly meeting sometime in January."* |
 
 ## Sources
 
