@@ -44,7 +44,7 @@ interface StepCopy {
 const STEPS: readonly StepCopy[] = [
   {
     title: 'Steer your star',
-    touchBody: 'Drag the left STEER stick to turn and look around space.',
+    touchBody: 'Drag the STEER stick, or drag anywhere on the screen, to turn and look around space.',
     desktopBody: 'Use Q / E and W / S to steer and look around space.',
   },
   {

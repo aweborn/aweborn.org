@@ -32,6 +32,8 @@ export const FLIGHT_DT = 1 / FLIGHT_HZ;
 
 /** Angular velocity for pitch/yaw (rad/s). */
 const TURN_RATE = 2.5;
+/** The same rate, for input code that turns finger travel into a turn (touch drag-to-steer). */
+export const FLIGHT_TURN_RATE = TURN_RATE;
 /** Angular velocity for roll (rad/s). */
 const ROLL_RATE = 2.8;
 /** DRIVE (oracle / gravity-free): instant velocity magnitudes (u/s) and hard cap. */

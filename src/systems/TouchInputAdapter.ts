@@ -13,6 +13,8 @@
  *    (Alex, 2026-10-22: "the base seems to move around while I'm moving the knob").
  *  - Space, a quick tap anywhere else: lock onto the planet under the finger
  *    (tapTargeting.ts; the LOCK button is gone, 2026-10-22)
+ *  - Space, anywhere else: drag → steer (turn and look around), alongside the
+ *    stick (playtest feedback, 2026-12-10: "the whole screen touchable")
  *  - World, anywhere else: drag → look (turn / look up-down)
  *
  * On-screen buttons:
@@ -41,6 +43,7 @@ import { cameraController } from './CameraController'
 import { interiorController } from './InteriorController'
 import { useUniverseStore } from '../stores/universeStore'
 import { TURN_RATE, LOOK_RATE } from '@aweborn/shared/sim/interior'
+import { FLIGHT_TURN_RATE } from '@aweborn/shared/sim/flight'
 import { warpSystem } from './WarpSystem'
 import { pickWorldAt, sceneHints } from './tapTargeting'
 import { triggerCarryToggle, triggerPlaceHeld } from '../stores/heldItemStore'
@@ -73,6 +76,10 @@ const UI_POLL_MS = 200
 const SPRINT_AT = 0.92
 /** World: drag-to-look sensitivity (radians of view per CSS px of finger travel). */
 const LOOK_RAD_PER_PX = 0.0055
+/** Space: drag-to-steer sensitivity (radians of turn per CSS px of finger travel). */
+const SPACE_LOOK_RAD_PER_PX = 0.0045
+/** Space: the most turn a drag can leave waiting (rad), so a hard flick ends soon after the finger stops. */
+const SPACE_LOOK_MAX_PENDING = 0.5
 /** Space: a touch this short and this still is a tap (lock onto the planet under it). */
 const TAP_MAX_MS = 350
 const TAP_MAX_MOVE_PX = 12
@@ -125,6 +132,11 @@ export class TouchInputAdapter {
   private _look: { id: number; x: number; y: number } | null = null
   private _lookDX = 0
   private _lookDY = 0
+  /** Space: the finger dragging the view (steers the star). `on` once it has moved past a tap. */
+  private _spaceLook: { id: number; x: number; y: number; on: boolean } | null = null
+  /** Space: turn still owed to the drag (rad), spent at the flight sim's turn rate. */
+  private _spaceYawPending = 0
+  private _spacePitchPending = 0
   /** World: the stick (not the keyboard) is holding sprint. */
   private _stickSprint = false
   /** Space: a finger that may turn out to be a tap (tap a planet = lock on). */
@@ -252,13 +264,15 @@ export class TouchInputAdapter {
         inputManager.setAxis('yaw', 0, 'touch')
         inputManager.setAxis('pitch', 0, 'touch')
       }
+      this._endSpaceLook()
       return
     }
 
     if (this._inWorld && this._look === null) {
       this._look = { id: e.pointerId, x: e.clientX, y: e.clientY }
-    } else if (!this._inWorld && this._tap === null) {
-      this._tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }
+    } else if (!this._inWorld) {
+      if (this._tap === null) this._tap = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() }
+      if (this._spaceLook === null) this._spaceLook = { id: e.pointerId, x: e.clientX, y: e.clientY, on: false }
     }
   }
 
@@ -296,6 +310,35 @@ export class TouchInputAdapter {
       this._look.x = e.clientX
       this._look.y = e.clientY
     }
+    const sl = this._spaceLook
+    if (sl && e.pointerId === sl.id) {
+      // Stays a possible tap until the finger has clearly moved, so locking on never nudges the star
+      if (!sl.on && Math.hypot(e.clientX - sl.x, e.clientY - sl.y) > TAP_MAX_MOVE_PX) {
+        sl.on = true
+        sl.x = e.clientX
+        sl.y = e.clientY
+      }
+      if (sl.on) {
+        const cap = SPACE_LOOK_MAX_PENDING
+        this._spaceYawPending = Math.max(-cap, Math.min(cap, this._spaceYawPending + (e.clientX - sl.x) * SPACE_LOOK_RAD_PER_PX))
+        this._spacePitchPending = Math.max(-cap, Math.min(cap, this._spacePitchPending - (e.clientY - sl.y) * SPACE_LOOK_RAD_PER_PX)) // drag up = pitch up
+        sl.x = e.clientX
+        sl.y = e.clientY
+      }
+    }
+  }
+
+  /** Space drag-to-steer: let go (the turn stops with the finger, like the stick). */
+  private _endSpaceLook(): void {
+    if (!this._spaceLook) return
+    const wasOn = this._spaceLook.on
+    this._spaceLook = null
+    this._spaceYawPending = 0
+    this._spacePitchPending = 0
+    if (wasOn && !this._stick && !this._inWorld) {
+      inputManager.setAxis('yaw', 0, 'touch')
+      inputManager.setAxis('pitch', 0, 'touch')
+    }
   }
 
   private _onPointerUp = (e: PointerEvent): void => {
@@ -331,6 +374,7 @@ export class TouchInputAdapter {
       inputManager.setAxis('yaw', 0, 'touch')
       inputManager.setAxis('pitch', 0, 'touch')
     }
+    if (this._spaceLook && e.pointerId === this._spaceLook.id) this._endSpaceLook()
   }
 
   private _zeroStickAxes(): void {
@@ -494,6 +538,20 @@ export class TouchInputAdapter {
       inputManager.setAxis(this._inWorld ? 'moveY' : 'pitch', this._smoothPitch, 'touch')
     }
 
+    // Space drag-to-steer: spend the turn the finger asked for at the sim's turn rate, on top
+    // of the stick. The sim takes rates in −1..1, so a fast flick is paid out over a few frames.
+    if (this._spaceLook?.on && !this._inWorld && dt > 0) {
+      const step = FLIGHT_TURN_RATE * dt
+      const yaw = Math.max(-1, Math.min(1, this._spaceYawPending / step))
+      const pitch = Math.max(-1, Math.min(1, this._spacePitchPending / step))
+      this._spaceYawPending -= yaw * step
+      this._spacePitchPending -= pitch * step
+      const stickYaw = this._stick ? this._smoothYaw : 0
+      const stickPitch = this._stick ? this._smoothPitch : 0
+      inputManager.setAxis('yaw', Math.max(-1, Math.min(1, stickYaw + yaw)), 'touch')
+      inputManager.setAxis('pitch', Math.max(-1, Math.min(1, stickPitch + pitch)), 'touch')
+    }
+
     if (this._rightStick) {
       const k = 1 - Math.exp(-dt / STICK_SMOOTHING_TAU)
       this._smoothLookYaw += (this._rightStick.targetYaw - this._smoothLookYaw) * k
@@ -620,6 +678,9 @@ export class TouchInputAdapter {
     this._look = null
     this._lookDX = 0
     this._lookDY = 0
+    this._spaceLook = null
+    this._spaceYawPending = 0
+    this._spacePitchPending = 0
     this._stickSprint = false
     this._stickBase?.classList.remove('touch-joystick-base--sprint')
     this._thrustId = null
