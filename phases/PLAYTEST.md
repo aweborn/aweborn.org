@@ -9,8 +9,7 @@ Earlier playtest rounds are in the Phase 07 session log (2026-11-02, 2026-11-06)
 ## 2026-12-10 · first-time-player pass by an agent (live site at 375 × 812 in a desktop browser; fixes checked in the rig)
 
 Alex asked an agent to play as a first-time player and fix what stands between a stranger
-and a good first session. Everything below is on the branch `first-session-polish`,
-**not deployed** (Alex to say when). Record: [docs/sessions](../docs/sessions/2026-12-10-first-session-polish.md).
+and a good first session. Everything below was **deployed 2026-12-10** (merged to `main` on Alex's word). Record: [docs/sessions](../docs/sessions/2026-12-10-first-session-polish.md).
 
 1. ✅ **A card tap put a returning player back at their saved spot.** The arrival notice
    named the card's world; the player stood where they had been. `handleBootLink()` puts
@@ -32,7 +31,7 @@ and a good first session. Everything below is on the branch `first-session-polis
 
 ## 2026-11-08 · Android Chrome, 360 × 808 (portrait), world *Lost*, planning *The Drift*
 
-1. ✅ *(2026-12-10, branch `first-session-polish`: the middle of the sheet is one scroll area; buttons and input stay inside. `check-plan-sheet.mjs` at 390 × 844, 360 × 740, 844 × 390, 1440 × 900 with faked planner routes. Not yet seen on a real phone.)* **The Plan sheet spills over the thumb controls.** With the blueprint closed,
+1. ✅ *(2026-12-10: the middle of the sheet is one scroll area; buttons and input stay inside. `check-plan-sheet.mjs` at 390 × 844, 360 × 740, 844 × 390, 1440 × 900 with faked planner routes. Not yet seen on a real phone.)* **The Plan sheet spills over the thumb controls.** With the blueprint closed,
    the sheet holds the title row, 4 reply chips on 2 rows, the blueprint summary,
    3 making rows (2 lines each), Terrain + Make models, and the *Say more…* input.
    That's about 550 px of content in a sheet about 400 px tall (touch: top 60 px,

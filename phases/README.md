@@ -52,7 +52,7 @@ Every new agent session should follow this sequence:
 
 ## Active Phase
 
-> **➡️ Waiting on Alex (2026-12-10): the branch `first-session-polish`** (drag anywhere to steer in space, card taps for returning players, the Plan sheet on a phone, failed makings with a reason and Retry) is pushed and **not deployed**. What it is, what was checked and what wasn't: [docs/sessions/2026-12-10-first-session-polish.md](../docs/sessions/2026-12-10-first-session-polish.md); open items in [PLAYTEST.md](./PLAYTEST.md).
+> **➡️ NEXT UP (2026-12-10): Alex playtests the first-session fixes on a phone, on the live site.** Deployed 2026-12-10: drag anywhere to steer in space, card taps for returning players, the Plan sheet on a phone, failed makings with a reason and Retry. What was checked and what wasn't: [docs/sessions/2026-12-10-first-session-polish.md](../docs/sessions/2026-12-10-first-session-polish.md); open items in [PLAYTEST.md](./PLAYTEST.md). **Standing rule (Alex, 2026-12-10): *"Always merge your stuff."*** Finished, checked work goes to `main`; no branch waits for him.
 >
 > **📝 Operations have their own roadmap (Alex, 2026-12-08):** grants, money, mail, the board, outreach and a planned set of agents to carry the day-to-day → [docs/operations/](../docs/operations/README.md). A draft; nothing decided or built. This file stays the product's plan.
 >
