@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CHAPTERS, CHAPTER_UNLOCKS, WARP_CHAPTER } from '@aweborn/shared/progress'
 import { useProgressStore } from '../stores/progressStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { inputManager } from '../systems/InputManager'
-import { useSheet } from '../stores/sheetStore'
+import { useSheet, useSheetStore } from '../stores/sheetStore'
+import { isTouchUi } from '../lib/touchUi'
 
 /**
  * Your journey (Rough Draft M3, 2026-10-27): awe = the character's experience.
@@ -199,11 +200,28 @@ export function Journey() {
 const supportsPopover = typeof HTMLElement !== 'undefined' && 'popover' in HTMLElement.prototype
 
 export function ProgressToast() {
-  const toast = useProgressStore((s) => s.toast)
-  const dismiss = useProgressStore((s) => s.dismissToast)
+  const live = useProgressStore((s) => s.toast)
+  const dismissLive = useProgressStore((s) => s.dismissToast)
   const setOpen = useProgressStore((s) => s.setOpen)
   const view = useProgressStore((s) => s.view)
   const ref = useRef<HTMLDivElement>(null)
+  // On a phone the toast sits in the top layer, right where an open sheet has its tabs (Make's
+  // Library · Create · Plan · Portal · Game): for its few seconds those tabs can't be tapped. So
+  // while a sheet is open the toast waits, and shows once the sheet closes (2026-12-10).
+  const sheetOpen = useSheetStore((s) => s.sheet !== null)
+  const waiting = sheetOpen && isTouchUi()
+  const [held, setHeld] = useState<typeof live>(null)
+  useEffect(() => {
+    if (live && waiting) setHeld(live) // keep it for after the sheet
+    else if (live) setHeld(null) // shown now: nothing to replay
+  }, [live, waiting])
+  useEffect(() => {
+    if (waiting || live || !held) return
+    const t = setTimeout(() => setHeld(null), 5000)
+    return () => clearTimeout(t)
+  }, [waiting, live, held])
+  const toast = waiting ? null : (live ?? held)
+  const dismiss = useCallback(() => { setHeld(null); dismissLive() }, [dismissLive])
 
   useEffect(() => {
     const el = ref.current

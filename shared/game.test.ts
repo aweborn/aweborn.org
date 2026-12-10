@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  GAME_LIMITS, GAME_TEMPLATES, TEMPLATE_DEFAULTS, boundsOf, boxesOverlap, defaultSettings, gameMissing, inBox, newGame,
+  GAME_LIMITS, GAME_TEMPLATES, TEMPLATE_DEFAULTS, boundsOf, boxesOverlap, defaultSettings, gameMissing, inBox, lobbySpotBeside, newGame,
   parseGame, sameGame, stageOf, type Game,
 } from "./game.ts";
 
@@ -171,4 +171,25 @@ test("the version passes through as a whole number (the server sets it)", () => 
   assert.equal(ok({ template: "race", version: 4 }).value.version, 4);
   assert.equal(ok({ template: "race", version: -2 }).value.version, 0);
   assert.equal(ok({ template: "race", version: "7" }).value.version, 0);
+});
+
+test("lobbySpotBeside: a lobby marked on the stage slides out the nearest side, clear of the arena", () => {
+  const arena = { at: [0, 0, -8], size: [40, 20, 40] } as const;
+  const size = [12, 6, 12] as const;
+  // 22 m from the middle is still on a 40 m stage with a 12 m lobby
+  const south = lobbySpotBeside([0, 0, 14], [...size], { at: [...arena.at], size: [...arena.size] });
+  assert.deepEqual(south, [0, 0, 19]);
+  assert.equal(boxesOverlap({ at: south, size: [...size] }, { at: [...arena.at], size: [...arena.size] }), false);
+  // nearer the west edge: out the west side, keeping z
+  const west = lobbySpotBeside([-15, 0, -8.5], [...size], { at: [...arena.at], size: [...arena.size] });
+  assert.deepEqual(west, [-27, 0, -8.5]);
+  // dead centre: any side will do, but it must end clear
+  const mid = lobbySpotBeside([0, 0, -8], [...size], { at: [...arena.at], size: [...arena.size] });
+  assert.equal(boxesOverlap({ at: mid, size: [...size] }, { at: [...arena.at], size: [...arena.size] }), false);
+});
+
+test("lobbySpotBeside: a lobby already clear (beside or above) is left where it is", () => {
+  const arena = { at: [0, 0, 0] as [number, number, number], size: [40, 20, 40] as [number, number, number] };
+  assert.deepEqual(lobbySpotBeside([0, 0, 40], [12, 6, 12], arena), [0, 0, 40]);
+  assert.deepEqual(lobbySpotBeside([0, 20, 0], [12, 6, 12], arena), [0, 20, 0]); // the theater box above the ceiling
 });

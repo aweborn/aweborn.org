@@ -208,9 +208,19 @@ export function defaultSettings(template: GameTemplate): GameSettings {
 
 export const DEFAULT_NPC_POLICY: NpcPolicy = { fill: true, hold: true, host: true };
 
-/** A new, empty game: a template and its settings, nothing marked yet. */
+/**
+ * The NPCs a new game starts with, so its creator can try it alone ("Play now with NPCs" needs
+ * a roster, and a creator setting up a first game is nearly always alone). Added 2026-12-10;
+ * before, the roster started empty and a lone creator had no way to start their own game.
+ * They are ordinary roster entries: the NPCs section renames, changes or removes them.
+ */
+export function starterNpcs(): NpcEntry[] {
+  return NPC_NAMES.slice(0, 3).map((name, i) => ({ id: `npc-${i + 1}`, name, behavior: "auto", levels: { min: GAME_LIMITS.npcLevel[0], max: GAME_LIMITS.npcLevel[1] } }));
+}
+
+/** A new game: a template, its settings and three starter NPCs; nothing marked yet. */
 export function newGame(template: GameTemplate = "race"): Game {
-  return { version: 0, template, settings: defaultSettings(template), arena: null, zones: [], lobby: null, npcRoster: [], npc: { ...DEFAULT_NPC_POLICY }, rules: [], credits: [] };
+  return { version: 0, template, settings: defaultSettings(template), arena: null, zones: [], lobby: null, npcRoster: starterNpcs(), npc: { ...DEFAULT_NPC_POLICY }, rules: [], credits: [] };
 }
 
 // ── Geometry ───────────────────────────────────────────────────────────
@@ -235,6 +245,24 @@ export const inBox = (box: GameBox, x: number, y: number, z: number): boolean =>
 export function boxesOverlap(a: GameBox, b: GameBox): boolean {
   const p = boundsOf(a), q = boundsOf(b);
   return p.minX < q.maxX && q.minX < p.maxX && p.minY < q.maxY && q.minY < p.maxY && p.minZ < q.maxZ && q.minZ < p.maxZ;
+}
+
+/**
+ * Where a lobby box should sit so it is off the stage: `at` unchanged when it doesn't overlap
+ * the arena, otherwise slid out sideways the shortest way (toward the side the creator stands
+ * nearer) until it is `gap` metres clear. Height is kept, so a box already above the arena's
+ * ceiling (the theater box) stays put. Added 2026-12-10: the default arena is 40 m across and
+ * the lobby 12 m, so a creator has to stand 26 m from the middle for "Mark here" to be clear
+ * of the stage, and nothing on a phone tells them so.
+ */
+export function lobbySpotBeside(at: Vec3, size: Vec3, arena: GameBox, gap = 1): Vec3 {
+  if (!boxesOverlap({ at, size }, arena)) return at;
+  const dx = at[0] - arena.at[0], dz = at[2] - arena.at[2];
+  const needX = arena.size[0] / 2 + size[0] / 2 + gap, needZ = arena.size[2] / 2 + size[2] / 2 + gap;
+  const pushX = needX - Math.abs(dx), pushZ = needZ - Math.abs(dz);
+  const half = (v: number) => Math.round(v * 2) / 2;
+  if (pushX < pushZ) return [half(arena.at[0] + (dx < 0 ? -needX : needX)), at[1], at[2]];
+  return [at[0], at[1], half(arena.at[2] + (dz < 0 ? -needZ : needZ))];
 }
 
 /**

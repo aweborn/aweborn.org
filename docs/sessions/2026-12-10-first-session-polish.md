@@ -25,3 +25,13 @@ Open items and what was seen on the live site: [phases/PLAYTEST.md](../../phases
 ## Decisions waiting on Alex
 
 - **Drag-to-steer feel:** the drag turns the star (the camera follows). The mobile UI spec had "drag = look / orbit camera" for space; steering was chosen because it is what the stick does and needs no second camera mode. Say if it should orbit instead.
+
+## Later the same day: the creator's path to a mini game
+
+**Asked (Alex):** *"can you continue iterating on the prototype? If I had all the things listed in phases I think we would be ready for a beta launch and card events. But until we have the game studio implemented and merged so I can build a world with a mini game, I don't want to beta release for actual people."*
+
+**What "game studio" was taken to mean:** the game layer's 🎯 Game tab (Phase 10), which builds a mini game in a world and was deployed 2026-11-24. The agent could not open the earlier chat (it is in the Aweborn project; this chat is outside it) and worked from its record in this repo. The separate **creative studio** idea (fine editing of music, sounds, models; importing pictures and audio; 2026-11-24) has no design in the repo and was not touched. If that is what gates the beta, it needs its grill first.
+
+**Done and deployed:** four fixes on the creator's path, listed in [Phase 10 → The creator's path, walked by tapping](../../phases/10-game-layer.md#the-creators-path-walked-by-tapping-2026-12-10), and the script `scripts/verify/rig/check-creator-path.mjs`.
+
+**Checked:** typecheck, oxlint, build, shared tests (307), sync-service tests (243); `check-creator-path.mjs` at three phone sizes; `check-play-live.mjs`, `check-templates-live.mjs` and `check-game-setup.mjs` (updated for the starter NPCs). **Not checked:** a real phone; a second human in a match; a walk around an arena with a thumb. `check-match-e2e.mjs` (three people in three browsers, phone size) also passed: 97 checks.

@@ -28,7 +28,7 @@ export function MakeTabs({ current }: { current: SheetName }) {
     document.getElementById(`make-tab-${current}`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [current])
   return (
-    <nav ref={ref} className="make-tabs" role="tablist" aria-label="Make">
+    <nav ref={ref} className={`make-tabs${tabs.length >= 5 ? ' make-tabs--many' : ''}`} role="tablist" aria-label="Make">
       {tabs.map(([name, label]) => (
         <button
           key={name}
@@ -39,7 +39,10 @@ export function MakeTabs({ current }: { current: SheetName }) {
           className={`make-tab${current === name ? ' is-on' : ''}`}
           onClick={() => setSheet(name, true)}
         >
-          {label}
+          {/* The glyph is its own span so a narrow phone with five tabs can drop it and show every tab at once
+              (2026-12-10: 🎯 Game sat cut off at the right edge of a 390 px screen, behind a sideways scroll) */}
+          <span className="make-tab-glyph" aria-hidden="true">{label.slice(0, label.indexOf(' ') + 1)}</span>
+          {label.slice(label.indexOf(' ') + 1)}
         </button>
       ))}
     </nav>

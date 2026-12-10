@@ -58,6 +58,9 @@ await sub(p, "rules"); await click(p, "#game-rounds-more");
 await shot(p, "phone-3-rules"); await fits(p, "phone rules");
 
 await sub(p, "npcs");
+// A new game starts with three starter NPCs (2026-12-10): they show, and can be removed
+check("a new game has three starter NPCs", (await draft(p)).npcRoster.length === 3, JSON.stringify((await draft(p)).npcRoster.map((n) => n.name)));
+await click(p, "#game-npc-remove-npc-3"); await click(p, "#game-npc-remove-npc-2"); await click(p, "#game-npc-remove-npc-1");
 await click(p, "#game-npc-add"); await click(p, "#game-npc-add");
 await p.select("#game-npc-behavior-npc-2", "guard"); await sleep(120);
 await p.select("#game-npc-name-npc-2", "Nova"); await sleep(120);

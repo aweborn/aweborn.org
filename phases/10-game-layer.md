@@ -136,6 +136,21 @@ Made to fill gaps; each is a constant or a small function, easy to change.
   - Nothing exports research copies yet: `researchCopy` is a function with tests, no route.
 - **One ready check per world at a time.**
 
+#### The creator's path, walked by tapping (2026-12-10)
+
+Alex: *"until we have the game studio implemented and merged so I can build a world with a mini game, I don't want to beta release for actual people."* The Game tab was already deployed (2026-11-24), so an agent walked the path a creator takes, by tapping, at phone size against the real server: Make ▸ Game, the default race, mark the arena, two spawns, a goal and the lobby without changing any size, save, stand in the ring, Play now with NPCs, walk to the goal, results, back to the lobby. Four things stopped a lone creator before a first match; all four are fixed and deployed. The walk is now a script: `scripts/verify/rig/check-creator-path.mjs` (passes at 390 × 844, 360 × 740 and 844 × 390).
+
+| What stopped a creator | Fix |
+|---|---|
+| **🎯 Game was cut off at the right edge of the Make tabs** on a 390 px screen (five tabs in a row that scrolls sideways) | With five tabs they share the row and, under 480 px, drop their glyphs: Library · Create · Plan · Portal · Game all show (`MakeTabs.tsx`, `.make-tabs--many`) |
+| **The "Level 2" banner sat on the Make tabs** for its few seconds (it is in the top layer), so a tap on a tab right after signing in did nothing. Was a known gap below | On a phone the banner waits while a sheet is open and shows when it closes (`Journey.tsx`) |
+| **"Mark here" for the lobby landed on the stage** unless the creator stood 26 m from the arena's middle (the default arena is 40 m across, the lobby 12 m), giving "Game not ready: move the lobby off the stage" with no hint how far | Marking the lobby while standing on the stage puts it just beside the stage, nearest side, and says so; a lobby already on the stage gets a one-tap **Put it beside** (`lobbySpotBeside` in `shared/game.ts`, 2 tests; `GamePlaces.tsx`) |
+| **A lone creator could not start their own game:** a new game had no NPCs, and "Play now with NPCs" needs a roster | A new game starts with three starter NPCs (Bolt, Comet, Dot; auto; levels 1 to 5), shown in the NPCs section and removable (`starterNpcs` in `shared/game.ts`) |
+
+**To confirm with Alex:** starter NPCs in every new game (the alternative is a button "add NPCs so I can try it"); with a 2 to 8 player default, "Play now" filled the match to 4 v 4 with seven NPCs, which may be more bodies than a first try needs.
+
+**Seen and not fixed:** the Game tab's own section row (Game · Places · Rules · NPCs · Cards · Library) still scrolls sideways, so Cards and Library are off screen on a phone; nothing in the Places section shows how big the arena is while the sheet covers the view; places were reached with `standAt` in the script, so walking around an arena with a thumb while placing zones has still not been tried by anyone.
+
 #### Known gaps in the rough draft
 
 - **Nobody has played it.** Only scripts in headless, software-rendered Chrome.
@@ -149,7 +164,7 @@ Made to fill gaps; each is a constant or a small function, easy to change.
 - The planner cannot fill in a game from words yet (Q3); the host NPC only posts fixed lines; NPCs don't build (Q7's third role).
 - "Mine" (a character's replays) is only reachable in worlds that have a game.
 - No sounds for any of it.
-- The ready-check card covers the dock in landscape while it shows; the hologram sits partly behind the watching strip there; the "Level 2" awe banner covers the chips row for a few seconds after sign-in.
+- The ready-check card covers the dock in landscape while it shows; the hologram sits partly behind the watching strip there. *(The "Level 2" awe banner covering a sheet's tabs: fixed 2026-12-10, it waits while a sheet is open on a phone; it can still cover the lobby chips row when no sheet is open.)*
 - **The 3D canvas dies if drei's cloud texture can't load from its CDN** (found in the sandbox, which has no network). That is a risk in production too: bundle the asset.
 - One-team games (survive, build together) with "players to start" at 1 begin a solo ready check at once, so "Play now with NPCs" is never offered; they need a minimum of 2 to get NPCs.
 - With the same number of NPCs from each team on the hill, king of the hill stays a tie (the team with more players on it holds it); NPCs don't yet step off to contest.

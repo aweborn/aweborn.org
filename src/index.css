@@ -5187,6 +5187,13 @@ html.touch-ui .create-panel .make-tabs {
   transition: background 0.15s ease, color 0.15s ease;
 }
 .make-tab.is-on { color: var(--color-text-primary); background: rgba(150, 125, 255, 0.35); }
+/* Five tabs (an owner also gets 🎯 Game): on a phone held upright every tab must show without a
+   sideways scroll, so the tabs share the row and the glyphs go (2026-12-10). */
+html.touch-ui .make-tabs--many .make-tab { flex: 1 1 auto; min-width: 0; padding: 0 6px; }
+@media (max-width: 480px) {
+  html.touch-ui .make-tabs--many { gap: 2px; }
+  html.touch-ui .make-tabs--many .make-tab-glyph { display: none; }
+}
 
 /* ── ••• More sheet (touch, 2026-10-22): Me · Settings · Controls · Give ──
    Same slot and glass as the Make sheet: full width, clear of the thumbs and

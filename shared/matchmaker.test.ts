@@ -112,7 +112,7 @@ test("NPCs fill to min and give every empty team one", () => {
   const few = fillWithNpcs(start, g, 1, 2, "min");
   assert.equal(few.length, 3);
   assert.deepEqual([1, 2, 3].map((t) => few.filter((s) => s.team === t).length), [1, 1, 1]);
-  assert.deepEqual(fillWithNpcs(start, newGame("race"), 1, 2), start); // no roster, no NPCs
+  assert.deepEqual(fillWithNpcs(start, { ...newGame("race"), npcRoster: [] }, 1, 2), start); // no roster, no NPCs (a new game has three starter NPCs since 2026-12-10)
 });
 
 test("fillWithNpcs cycles the roster evenly and numbers a roster NPC used more than once", () => {

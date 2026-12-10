@@ -52,6 +52,8 @@ Every new agent session should follow this sequence:
 
 ## Active Phase
 
+> **➡️ NEXT UP (2026-12-10, later): Alex builds a world with a mini game on his phone.** The creator's path (Make ▸ Game ▸ mark the places ▸ save ▸ ring ▸ Play now with NPCs ▸ results) was walked by tapping and four blockers were fixed and deployed: [Phase 10 → The creator's path](./10-game-layer.md#the-creators-path-walked-by-tapping-2026-12-10). **Open question for Alex:** is the beta gated on this Game tab, or also on the *creative studio* (2026-11-24 idea, no design in the repo yet)?
+>
 > **➡️ NEXT UP (2026-12-10): Alex playtests the first-session fixes on a phone, on the live site.** Deployed 2026-12-10: drag anywhere to steer in space, card taps for returning players, the Plan sheet on a phone, failed makings with a reason and Retry. What was checked and what wasn't: [docs/sessions/2026-12-10-first-session-polish.md](../docs/sessions/2026-12-10-first-session-polish.md); open items in [PLAYTEST.md](./PLAYTEST.md). **Standing rule (Alex, 2026-12-10): *"Always merge your stuff."*** Finished, checked work goes to `main`; no branch waits for him.
 >
 > **📝 Operations have their own roadmap (Alex, 2026-12-08):** grants, money, mail, the board, outreach and a planned set of agents to carry the day-to-day → [docs/operations/](../docs/operations/README.md). A draft; nothing decided or built. This file stays the product's plan.

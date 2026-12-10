@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GAME_LIMITS, type Game, type GameZone, type Vec3, type ZoneKind } from '@aweborn/shared/game'
+import { GAME_LIMITS, boxesOverlap, lobbySpotBeside, type Game, type GameZone, type Vec3, type ZoneKind } from '@aweborn/shared/game'
 import { useGameDraftStore } from '../../lib/game'
 import { Section, SizeSteppers, Stepper, fmtSize, here } from './controls'
 import { ZONE_LABEL, teamName, zoneName } from './labels'
@@ -11,13 +11,28 @@ export function GamePlaces({ g }: { g: Game }) {
   const L = GAME_LIMITS
 
   const markArena = () => edit((d) => ({ ...d, arena: { at: here(1), size: d.arena?.size ?? [40, 20, 40] } }))
+  // Set when "Mark here" had to slide the lobby off the stage, so the creator knows why it isn't under their feet
+  const [lobbyMoved, setLobbyMoved] = useState(false)
   const markLobby = () =>
     edit((d) => {
-      const at = here()
+      const stood = here()
       // A new lobby gets its ring and arrival point in the middle; moving one carries them along
       const size = d.lobby?.size ?? ([12, 6, 12] as Vec3)
+      // Standing on the stage (easy: it is 40 m across by default): put the lobby just beside it instead
+      const at = d.arena ? lobbySpotBeside(stood, size, d.arena) : stood
+      setLobbyMoved(at !== stood)
       const shift = (p: Vec3): Vec3 => (d.lobby ? [p[0] + at[0] - d.lobby.at[0], p[1] + at[1] - d.lobby.at[1], p[2] + at[2] - d.lobby.at[2]] : at)
       return { ...d, lobby: { at, size, ring: { at: shift(d.lobby?.ring.at ?? at), radius: d.lobby?.ring.radius ?? 2 }, arrival: shift(d.lobby?.arrival ?? at) } }
+    })
+  /** One tap out of "Move the lobby off the stage": slide it (with its ring and arrival point) beside the arena. */
+  const lobbyOnStage = !!g.arena && !!g.lobby && boxesOverlap(g.lobby, g.arena)
+  const moveLobbyBeside = () =>
+    edit((d) => {
+      if (!d.arena || !d.lobby) return d
+      const at = lobbySpotBeside(d.lobby.at, d.lobby.size, d.arena)
+      const by: Vec3 = [at[0] - d.lobby.at[0], at[1] - d.lobby.at[1], at[2] - d.lobby.at[2]]
+      const shift = (p: Vec3): Vec3 => [p[0] + by[0], p[1] + by[1], p[2] + by[2]]
+      return { ...d, lobby: { ...d.lobby, at, ring: { ...d.lobby.ring, at: shift(d.lobby.ring.at) }, arrival: shift(d.lobby.arrival) } }
     })
   const addZone = (kind: ZoneKind, team?: number) =>
     edit((d) => {
@@ -93,6 +108,13 @@ export function GamePlaces({ g }: { g: Game }) {
           <span className="game-place-text">{g.lobby ? fmtSize(g.lobby) : 'Not marked'}</span>
           <button id="game-lobby-mark" type="button" className="game-btn game-btn--primary" onClick={markLobby}>{g.lobby ? 'Move here' : 'Mark here'}</button>
         </div>
+        {lobbyMoved && !lobbyOnStage && <p className="game-note" id="game-lobby-moved">You were standing on the stage, so the lobby went just beside it.</p>}
+        {lobbyOnStage && (
+          <div className="game-place">
+            <span className="game-place-text game-note">The lobby is on the stage.</span>
+            <button id="game-lobby-beside" type="button" className="game-btn game-btn--primary" onClick={moveLobbyBeside}>Put it beside</button>
+          </div>
+        )}
         {g.lobby && (
           <>
             <SizeSteppers id="game-lobby" box={g.lobby} xz={L.lobbySize} height={[3, L.lobbySize[1]]} onChange={(size) => edit((d) => (d.lobby ? { ...d, lobby: { ...d.lobby, size } } : d))} />
