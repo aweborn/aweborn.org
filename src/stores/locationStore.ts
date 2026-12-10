@@ -6,6 +6,17 @@ import { flightController } from '../systems/FlightController'
 import { interiorController } from '../systems/InteriorController'
 import { teleportSystem } from '../systems/TeleportSystem'
 import { grantLeashTo } from '../systems/leash'
+import { parseTeleportLink } from '@aweborn/shared/crdt-schema'
+
+/**
+ * Did this page load come from a teleport link (a card tap, a QR, a shared link)?
+ * Read here, when the module loads: `handleBootLink()` puts the address bar back to `/`
+ * straight away, so by the time `restore()` runs the path no longer says. Before
+ * 2026-12-10 `restore()` looked at the path itself, saw `/`, and put a returning player
+ * back at their saved spot on top of the card's teleport (the notice named the card's
+ * world; the player was somewhere else).
+ */
+const bootedFromLink = typeof window !== 'undefined' && parseTeleportLink(window.location.pathname) !== null
 
 /**
  * Where you left off: on reload, a player returns to the same spot, flying in
@@ -138,8 +149,9 @@ function adopt(p: Player): void {
 
 async function restore(): Promise<void> {
   restoring = true
-  const loc = window.location.pathname === '/' ? await read() : null // a teleport link decides where you arrive
-  if (!loc) {
+  // A teleport link decides where you arrive (also a card tapped offline earlier, replayed at boot)
+  const loc = bootedFromLink ? null : await read()
+  if (!loc || teleportSystem.arrivals > 0) {
     restoring = false
     return
   }
@@ -165,7 +177,7 @@ async function restore(): Promise<void> {
         resolve(v)
       }
     })
-    if (known && !useUniverseStore.getState().activeWorldId) {
+    if (known && !useUniverseStore.getState().activeWorldId && teleportSystem.arrivals === 0) {
       const w = loc.world
       interiorController.restoreOnNextReset({ x: w.x, y: w.y, z: w.z, fx: w.fx, fz: w.fz, pitch: w.pitch })
       useUniverseStore.getState().enterWorld(id)

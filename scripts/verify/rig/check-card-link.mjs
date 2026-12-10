@@ -1,0 +1,50 @@
+// A card tap (teleport link) decides where you arrive, also for a player this browser
+// already knows (2026-12-10: the saved spot used to be restored on top of the teleport).
+// Origin's card arrives at the portal. Run against the rig or `npm run dev` + the sync-service.
+import { launch, open, waitFor, sleep, WEB } from "./browser.mjs";
+
+const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
+const probe = (page) => page.evaluate(async () => {
+  const { flightController: f } = await import("/src/systems/FlightController.ts");
+  const { useTeleportStore } = await import("/src/systems/TeleportSystem.ts");
+  const { warpSystem: w } = await import("/src/systems/WarpSystem.ts");
+  const p = f.getState().position;
+  return { path: location.pathname, dist: Math.hypot(p.x, p.y, p.z), notice: useTeleportStore.getState().notice?.detail ?? null, lock: w.getState?.().lockedTarget?.name ?? null };
+});
+let failed = 0;
+const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
+
+const browser = await launch();
+// 1. A brand-new player taps the Origin card
+let ctx = await browser.createBrowserContext();
+let page = await open(browser, WEB + "w/" + ORIGIN, "phone", ctx);
+await waitFor(() => page.$(".touch-overlay"), 60000);
+await sleep(2000);
+let s = await probe(page);
+check("new player: arrives at the portal", s.dist > 4 && s.dist < 10, `(${s.dist.toFixed(1)} u from Origin)`);
+check("new player: the arrival notice shows", s.notice === "The Aweborn Portal", `(${s.notice})`);
+check("new player: the address bar is back to /", s.path === "/");
+await ctx.close();
+
+// 2. A player this browser knows (a saved spot 60 u out) taps the Origin card
+ctx = await browser.createBrowserContext();
+page = await open(browser, WEB, "phone", ctx);
+await waitFor(() => page.$(".touch-overlay"), 60000);
+await sleep(7000); // long enough for the spot to be saved here and on the server
+s = await probe(page);
+check("returning player: first visit starts at the usual spawn", s.dist > 50, `(${s.dist.toFixed(1)} u)`);
+await page.close();
+page = await open(browser, WEB + "w/" + ORIGIN, "phone", ctx);
+await waitFor(() => page.$(".touch-overlay"), 60000);
+await sleep(6000); // past the saved-spot read (server wait is 3 s)
+s = await probe(page);
+check("returning player: the card still takes them to the portal", s.dist > 4 && s.dist < 10, `(${s.dist.toFixed(1)} u from Origin)`);
+await page.close();
+// 3. …and a plain reload afterwards returns to where they were (the saved spot still works)
+page = await open(browser, WEB, "phone", ctx);
+await waitFor(() => page.$(".touch-overlay"), 60000);
+await sleep(6000);
+s = await probe(page);
+check("returning player: a plain visit afterwards restores the saved spot near the portal", s.dist > 4 && s.dist < 10, `(${s.dist.toFixed(1)} u)`);
+await browser.close();
+process.exit(failed ? 1 : 0);

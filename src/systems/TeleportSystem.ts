@@ -213,6 +213,8 @@ function computeArrivalPose(world: WorldLookup): { pos: THREE.Vector3; quat: THR
 class TeleportSystem {
   private _snapRequested = false
   private _enterTimer: ReturnType<typeof setTimeout> | null = null
+  /** How many teleports have landed this page load. A saved spot is never restored on top of one. */
+  arrivals = 0
 
   /**
    * Handle a teleport link in the current URL, if any. Call once on boot.
@@ -306,6 +308,7 @@ class TeleportSystem {
 
   /** Teleport into an already-resolved world (Origin: to the portal). */
   teleportTo(world: WorldLookup): void {
+    this.arrivals++
     // Arriving anywhere settles an older offline tap (replayed or replaced)
     this._waitingFor = null
     takeWaitingTap()
