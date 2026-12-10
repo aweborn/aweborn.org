@@ -27,7 +27,7 @@ Portrait phone (390 × 844) first. One layout to learn: **the same positions mea
 | Zone | Space | World |
 | --- | --- | --- |
 | **Left thumb** | Floating stick = steer (yaw / pitch) | Floating stick = move (walk / strafe); edge of stick = sprint |
-| **Right side (drag)** | Drag = look / orbit camera | Drag = look |
+| **Anywhere on the open screen (drag)** | Drag = steer the star, added to the stick (built 2026-12-10; was planned as right-side look / orbit and never built) | Drag = look |
 | **Right thumb button** | **THRUST** (hold; slide down on it = brake) | **JUMP** (tap); hold in the air = jetpack |
 | **Contextual button** (above thumb) | ENTER (near a world) | KICK / PICK UP (near object) · SET DOWN (holding) |
 | **Second button** | WARP (hold to charge), only while locked on | Held-item strip ⟲ ⟳ − + while holding |

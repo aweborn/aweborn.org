@@ -306,6 +306,8 @@ export function PlannerPanel() {
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
+    // On a phone the log doesn't scroll by itself (the whole middle of the sheet does): bring the newest line into view
+    logRef.current?.lastElementChild?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
   }, [turns, busy])
 
   // Terrain is its own step: instant, no server call (the planner turn already paid for it). Everyone in the world sees it.
@@ -365,8 +367,10 @@ export function PlannerPanel() {
         return
       }
       const byKey = new Map(blueprint.assets.map((a) => [a.key, a]))
+      // Making everything starts the list over; a retry of some rows keeps the others as they are
+      const asked = new Set(j.items.map((it) => it.key))
       setMakings((prev) => [
-        ...prev.filter((m) => m.status === 'queued' || m.status === 'processing'),
+        ...prev.filter((m) => !asked.has(m.key) && (m.status === 'queued' || m.status === 'processing' || !!keys)),
         ...j.items!.filter((it) => byKey.has(it.key)).map((it): Making => ({
           key: it.key,
           jobId: it.jobId,
@@ -471,6 +475,9 @@ export function PlannerPanel() {
         <button id="planner-close" className="planner-close" type="button" onClick={() => setOpen(false)} aria-label="Close planner">×</button>
       </header>
 
+      {/* One scroll area on a phone (log, chips, blueprint, makings); the buttons and the input stay
+          pinned under it, inside the sheet (playtest 2026-11-08: they spilled over the thumb controls). */}
+      <div className="planner-scroll">
       <div className="planner-log" ref={logRef} aria-live="polite">
         {!turns.length && <p className="planner-empty">What are you dreaming of?</p>}
         {!turns.length && (
@@ -632,10 +639,16 @@ export function PlannerPanel() {
         <ul className="planner-makings" aria-live="polite">
           {makings.map((m) => (
             <li key={`${m.key}-${m.jobId ?? m.status}`} className={`planner-making planner-making--${m.status}`}>
-              <span>{m.key.replace(/-/g, ' ')}</span>
-              <span className="planner-making-state">
-                {m.status === 'complete' ? (m.asset.kind === 'music' ? 'playing ♪' : 'made ✦') : m.status === 'later' ? 'later' : m.status === 'failed' ? (m.message ?? 'failed') : `${m.progress}%`}
+              <span className="planner-making-name">
+                {m.key.replace(/-/g, ' ')}
+                {m.status === 'failed' && m.message && <small className="planner-making-why">{m.message}</small>}
               </span>
+              <span className="planner-making-state">
+                {m.status === 'complete' ? (m.asset.kind === 'music' ? 'playing ♪' : 'made ✦') : m.status === 'later' ? 'later' : m.status === 'failed' ? 'didn’t take' : `${m.progress}%`}
+              </span>
+              {m.status === 'failed' && (
+                <button type="button" className="planner-tool planner-making-retry" disabled={manifesting} onClick={() => void manifest([m.key])}>Retry</button>
+              )}
               {(m.status === 'queued' || m.status === 'processing') && (
                 <span className="planner-making-bar" style={{ width: `${Math.max(4, m.progress)}%` }} />
               )}
@@ -643,6 +656,8 @@ export function PlannerPanel() {
           ))}
         </ul>
       )}
+
+      </div>
 
       {blueprint && (
         <div className="planner-actions">

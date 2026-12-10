@@ -52,6 +52,8 @@ Every new agent session should follow this sequence:
 
 ## Active Phase
 
+> **➡️ Waiting on Alex (2026-12-10): the branch `first-session-polish`** (drag anywhere to steer in space, card taps for returning players, the Plan sheet on a phone, failed makings with a reason and Retry) is pushed and **not deployed**. What it is, what was checked and what wasn't: [docs/sessions/2026-12-10-first-session-polish.md](../docs/sessions/2026-12-10-first-session-polish.md); open items in [PLAYTEST.md](./PLAYTEST.md).
+>
 > **📝 Operations have their own roadmap (Alex, 2026-12-08):** grants, money, mail, the board, outreach and a planned set of agents to carry the day-to-day → [docs/operations/](../docs/operations/README.md). A draft; nothing decided or built. This file stays the product's plan.
 >
 > **📝 To grill (Alex, 2026-11-24): the planner becomes a terraforming chat and objects get their own Create flow** → [Phase 07 → the note](./07-genai-creation.md#the-planner-becomes-the-terraformer-objects-get-their-own-flow-alex-2026-11-24-a-note-not-yet-grilled-or-built). Nothing decided or built.

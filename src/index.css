@@ -4910,6 +4910,8 @@ html.touch-ui .plant-open kbd { display: none; }
 }
 .planner-model option { background: #16142a; }
 .planner-close { background: none; border: none; color: var(--color-text-secondary); font-size: 22px; line-height: 1; cursor: pointer; padding: 0 4px; }
+/* The middle of the sheet. Desktop: the log scrolls inside it. Phone: it is the one scroll area (below). */
+.planner-scroll { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
 .planner-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding-right: 4px; }
 .planner-empty { margin: auto; color: var(--color-text-secondary); font-style: italic; }
 .planner-turn { max-width: 88%; font-size: var(--text-sm); line-height: 1.45; }
@@ -4956,6 +4958,16 @@ html.touch-ui .planner {
   right: 12px;
   width: auto;
 }
+/* Phone: everything between the title and the buttons scrolls as one, so the buttons and the
+   input never leave the sheet (playtest 2026-11-08). The inner lists stop scrolling by themselves. */
+html.touch-ui .planner-scroll { overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-right: 2px; }
+html.touch-ui .planner-scroll > * { flex: none; }
+html.touch-ui .planner-log { overflow: visible; padding-right: 0; }
+html.touch-ui .planner-makings,
+html.touch-ui .planner-assets { max-height: none; overflow: visible; }
+html.touch-ui .planner-actions,
+html.touch-ui .planner-form,
+html.touch-ui .planner-head { flex: none; }
 @media (orientation: landscape) {
   html.touch-ui .planner {
     top: calc(12px + env(safe-area-inset-top, 0px));
@@ -4979,6 +4991,11 @@ html.touch-ui .planner {
   font-size: var(--text-xs); color: var(--color-text-secondary);
   padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.04); border: 1px solid var(--glass-border);
 }
+.planner-making { align-items: center; }
+.planner-making-name { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.planner-making-why { display: block; font-size: 11px; line-height: 1.35; color: #ffb4a0; white-space: normal; }
+.planner-making-retry { flex: none; min-height: 32px; padding: 4px 12px; }
+html.touch-ui .planner-making-retry { min-height: 44px; min-width: 64px; }
 .planner-making-state { flex: none; color: #ffd27a; }
 .planner-making--failed .planner-making-state { color: #ffb4a0; }
 .planner-making--later .planner-making-state { color: var(--color-text-secondary); }
@@ -4996,6 +5013,8 @@ html.touch-ui .planner {
 .planner-makings { flex: none; }
 .planner-making { flex: none; align-items: flex-start; }
 .planner-making > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* …but a failed row's name may wrap, with the short reason under it (2026-12-10) */
+.planner-making--failed > span:first-child { white-space: normal; }
 .planner-making-state { max-width: 60%; text-align: right; white-space: normal; }
 .planner-card, .planner-chips, .planner-manifest, .planner-form { flex: none; }
 /* An open card is the sheet's one scroll area: it shrinks to fit instead of pushing the actions and input

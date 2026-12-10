@@ -211,7 +211,17 @@ export function failureMessage(error: string | null): string {
   if (error && /rigging 422|pose estimation|not.*humanoid/i.test(error)) {
     return "That shape couldn't be given a skeleton (it needs two legs and two arms). It can still breathe and roam: try Alive. Nothing was drawn.";
   }
-  return "The making didn't take. Nothing was drawn.";
+  // A short reason the maker can act on (playtest 2026-11-08: two of three models failed
+  // "with no reason"). The full error stays with the job in genai-service.
+  if (error && /timed? ?out|ETIMEDOUT|deadline|took too long/i.test(error)) return "It took too long. Nothing was drawn. Try again.";
+  if (error && /\b(429|502|503|504)\b|rate.?limit|overload|capacity|busy|ECONNRESET|ECONNREFUSED|fetch failed/i.test(error)) {
+    return "The forge was busy. Nothing was drawn. Try again in a minute.";
+  }
+  if (error && /safety|moderat|refus|blocked|content.?policy|unsafe/i.test(error)) {
+    return "The maker wouldn't make that. Nothing was drawn. Try other words.";
+  }
+  if (error && /started \d+ times|giving up|out of retries|retries/i.test(error)) return "It kept failing. Nothing was drawn. Try again later.";
+  return "It didn't take. Nothing was drawn.";
 }
 
 export async function creationStatus(rooms: RoomManager, playerId: string, jobId: string, json: Json): Promise<void> {
