@@ -8,7 +8,7 @@ One or two sentences: what this role is for and how Alex would know it is doing 
 
 ## Reads first
 
-Links to the documents this role must read before working, after the shared ones in [README.md](./README.md).
+Links to the documents this role must read before working, after the shared ones in [README.md](../skills/aweborn-rules/SKILL.md).
 
 ## Does on its own
 

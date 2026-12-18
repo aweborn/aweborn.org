@@ -1,0 +1,81 @@
+# Paperclip-specific settings for this package. Paperclip imports every agent
+# with its heartbeat turned off; Alex turns each one on in the dashboard.
+# cwd is where ops/server/setup-wsl.sh clones this repository on the server.
+# Budgets are a first guess ($10 a month each) for Alex to change.
+schema: paperclip/v1
+company:
+  requireBoardApprovalForNewAgents: true
+agents:
+  chief-of-staff:
+    role: ceo
+    capabilities: Owns Alex's queue and digest; runs board meeting logistics; keeps the shared record
+    adapter:
+      type: claude_local
+      config:
+        cwd: /srv/aweborn/aweborn.org
+    runtime:
+      heartbeat:
+        intervalSec: 21600
+    budgetMonthlyCents: 1000
+    inputs:
+      env:
+        ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+  grants:
+    capabilities: Finds funding, tracks deadlines, drafts applications
+    adapter:
+      type: claude_local
+      config:
+        cwd: /srv/aweborn/aweborn.org
+    runtime:
+      heartbeat:
+        intervalSec: 86400
+    budgetMonthlyCents: 1000
+    inputs:
+      env:
+        ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+  engineering:
+    capabilities: Builds approved product work in small, tested pieces
+    adapter:
+      type: claude_local
+      config:
+        cwd: /srv/aweborn/aweborn.org
+    runtime:
+      heartbeat:
+        intervalSec: 86400
+    budgetMonthlyCents: 1000
+    inputs:
+      env:
+        ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+        GH_TOKEN: { kind: secret, requirement: optional }
+  treasurer-agent:
+    capabilities: Keeps the books, prepares the accountant's pack, the finance review and the draft budget
+    adapter:
+      type: claude_local
+      config:
+        cwd: /srv/aweborn/aweborn.org
+    runtime:
+      heartbeat:
+        intervalSec: 86400
+    budgetMonthlyCents: 1000
+    inputs:
+      env:
+        ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+  counsel-agent:
+    capabilities: Reviews public pages and agreements, drafts policies, keeps the compliance calendar
+    adapter:
+      type: claude_local
+      config:
+        cwd: /srv/aweborn/aweborn.org
+    runtime:
+      heartbeat:
+        intervalSec: 86400
+    budgetMonthlyCents: 1000
+    inputs:
+      env:
+        ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+routines:
+  digest:
+    triggers:
+      - kind: schedule
+        cronExpression: "37 8 * * 2,5"
+        timezone: America/New_York

@@ -1,6 +1,6 @@
 # The agent organization
 
-**Status (2026-12-08): draft from one chat. Nothing is decided and nothing is built.** Parent: [Operations roadmap](./README.md).
+**Status (2026-12-18): the company and the server scripts are written; nothing is installed or running.** Decisions so far are in the table at the end. Parent: [Operations roadmap](./README.md).
 
 ## The idea (Alex, 2026-12-08)
 
@@ -20,7 +20,7 @@ Nothing blocks on Alex. The queue grows until he visits, and the agents carry on
 
 ## Roles
 
-**Role files (drafts, 2026-12-08): [roles/](./roles/README.md).** One file per role, with a template and the rules every role follows. Written so far: chief of staff, grants, engineering, treasurer agent, counsel agent. The table below is the first sketch from the chat; the role files are the source from now on.
+**Role files (drafts, 2026-12-08): [ops/company/](../../ops/company/README.md).** One file per role, with a template and the rules every role follows. Written so far: chief of staff, grants, engineering, treasurer agent, counsel agent. The table below is the first sketch from the chat; the role files are the source from now on.
 
 | Role | Does on its own | Queues for Alex |
 | --- | --- | --- |
@@ -57,7 +57,9 @@ A formal ontology (OWL, a knowledge graph) is worth a second look only if severa
 
 **Generated ontologies (Alex asked, 2026-12-08).** Tools and research pipelines exist that have a language model draft an ontology or knowledge graph from a pile of documents. A cheap experiment for later: point one at this repo and the Drive folder, and have Alex correct the result. The generated draft can't be the guardrail by itself: a guardrail is only worth having if a person has confirmed it, and the definitions that matter most here are Alex's decisions, not patterns in text.
 
-## Where it runs: the options
+## Where it runs
+
+**Decided 2026-12-18 (Alex): Paperclip, on the mini Windows server, reached over the Tailnet.** Runbook: [ops/server/](../../ops/server/README.md). The company Paperclip imports: [ops/company/](../../ops/company/README.md). The comparison below is kept as the record of the choice.
 
 **Update 2026-12-08 (Alex):** `agent-runner` is out. It stays in the table as a record of why. See Decisions.
 
@@ -69,7 +71,7 @@ A formal ontology (OWL, a knowledge graph) is worth a second look only if severa
 
 No recommendation is recorded here yet. In the chat, the agent's suggestion was to try the simplest option that covers a two-role pilot before adding a server.
 
-### If it gets its own server
+### If it gets its own server (superseded 2026-12-18: it runs on the mini Windows server)
 
 Alex asked whether Paperclip should run on a server in Aweborn's AWS account. The agent's answer was yes, with conditions:
 
@@ -106,14 +108,18 @@ The always-on Windows machine stays useful for work that needs a screen: browser
 10. **Which accounts does each role get?** For example: read-only bank access for accounting; a mailbox for customer service that can draft but not send.
 11. **What are the agent treasurer and agent counsel called,** and which human signs what each prepares? The Bylaws already name a Treasurer (an officer). Does the board need to adopt anything for agents to prepare its finances and legal work?
 
-## This weekend
+## Checklist
 
-A checklist for the first working session. None of it is done.
+Updated 2026-12-18.
 
-- [ ] Read Paperclip's deployment docs: memory, database, how each agent signs in, what it costs to run.
+- [x] Read Paperclip's deployment docs (2026-12-18). It runs on macOS, Linux and WSL2, not Windows itself; needs Node.js 24.11+; has a Tailnet-only setting with sign-in; imports a company from a folder; imported agents arrive with their heartbeat off.
+- [x] Write the company package and the server scripts (2026-12-18).
+- [ ] Run [ops/server/](../../ops/server/README.md) on the server.
+- [ ] Decide how the agents reach the Drive folder, and as whom.
+- [ ] Decide what engineering may merge by itself (question 3). Alex's rule of 2026-12-10 (*"Always merge your stuff"*) was said to a session he was running; whether it covers an unattended agent is his call, and the role file still queues every merge.
 - [ ] Answer questions 1, 2 and 6 above. Record the answers in the Decisions table below.
 - [ ] Write the facts-and-terms file (one page).
-- [ ] Read the five draft [role files](./roles/README.md) and correct them. Fill in each budget, schedule and access row.
+- [ ] Read the five draft [role files](../../ops/company/README.md) and correct them. Fill in each budget, schedule and access row.
 - [ ] Set up the pilot for the first two roles with a small budget.
 - [ ] Decide what the first digest contains, and send one by hand to see if it reads well.
 - [ ] Update the [operations roadmap](./README.md) with what was decided.
@@ -128,6 +134,8 @@ A checklist for the first working session. None of it is done.
 | 2026-12-08 | The roles include a treasurer and a counsel, as agents. Build for agents that do this work better than most people, because Alex is rarely hands-on | *"I actually want a treasurer and counsel... we must build for that future because I don't touch this very often."* |
 | 2026-12-08 | Role definitions live in this repo; what the roles produce lives in the Drive folder. Keep the human layer small and explicit | *"I agree with your analysis. We can make that human layer as small and explicit as possible"* |
 | 2026-12-08 | The chief of staff emails the directors, schedules and records board meetings, and produces minutes in a form other agents read. Chief of staff and treasurer agent come first, for the January 2027 annual meeting | *"It's very important we have the treasurer agent and chief of staff agent because it's nearing the end of the year and we'll need to have the board's yearly meeting sometime in January."* |
+| 2026-12-18 | Paperclip runs on the mini Windows server, which is only where it executes; the dashboard is reached over the Tailnet (replaces the AWS server idea of 2026-12-08) | *"I want to run paperclip on the mini windows server I have. Although, that's just where it will execute."* |
+| 2026-12-18 | The repo holds the public personas, rules and memories; all private data stays in the `aweborn` Drive folder, in a patterned structure later agents can audit | *"The repo will hold publicly relevant personas, rules, memories while keeping all private data inside the aweborn folder"* |
 
 ## Sources
 
