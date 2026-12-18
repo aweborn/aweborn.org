@@ -2,7 +2,9 @@
 
 Where Aweborn's agents run: the always-on mini Windows machine, reachable only over the Tailnet. Paperclip is the service that runs them. Parent: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md).
 
-**Status (2026-12-18): scripts written, not yet run on the server.** They were written from Paperclip's own docs (its repository at commit `154a9029`), not from a test install. Expect to adjust them on the first run, and record what changed here.
+**Status (2026-12-18, afternoon): half installed.** Done on the server by hand through the KVM: WSL2, Ubuntu 24.04 (systemd on), a service user `aweborn` with no password and no sudo, Tailscale installed in Ubuntu, Node.js 24.24.0, this repository at `/srv/aweborn/aweborn.org`, Paperclip `2026.1214.0` for `aweborn`, and a sign-in startup entry that keeps Ubuntu running. **Not done:** the Tailscale sign-in for `aweborn-ops` (Alex), `paperclipai onboard`, the board account, the import. Nothing is running yet.
+
+The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
 ## Shape
 
@@ -46,6 +48,30 @@ Steps marked **Alex** need a person: a sign-in, a password, or a key. Nobody els
    Every agent arrives with its heartbeat off.
 6. **Alex:** in the dashboard, check each agent's budget, press "Test environment" on the chief of staff, then turn on only the chief of staff's heartbeat. Its first task is [first-run-check](../company/tasks/first-run-check/TASK.md).
 
+## What was run (2026-12-18)
+
+All from PowerShell on the server. Root steps use `wsl -u root`, so no Linux password exists anywhere.
+
+```powershell
+wsl --install                      # WSL + Virtual Machine Platform; then a restart
+wsl --install -d Ubuntu-24.04 --no-launch
+# Ubuntu's first-run "create a user" window was closed, not answered.
+wsl -d Ubuntu-24.04 -u root -- bash -c "useradd -m -s /bin/bash aweborn; printf '[boot]\nsystemd=true\n[user]\ndefault=aweborn\n' > /etc/wsl.conf; mkdir -p /srv/aweborn; chown aweborn /srv/aweborn; loginctl enable-linger aweborn; apt-get update -qq; apt-get install -y -qq git curl ca-certificates; curl -fsSL https://tailscale.com/install.sh | sh; systemctl enable --now tailscaled"
+wsl -d Ubuntu-24.04 -u root -- bash -c "tailscale up --hostname=aweborn-ops"     # prints the sign-in link; waiting on Alex
+wsl -d Ubuntu-24.04 -u root -- bash -c "curl -fsSL https://deb.nodesource.com/setup_24.x | bash -; apt-get install -y nodejs"
+wsl -d Ubuntu-24.04 -u aweborn -- bash -lc "git clone https://github.com/aweborn/aweborn.org /srv/aweborn/aweborn.org; npx --yes --registry https://registry.npmjs.org paperclipai install --yes"
+# Keep Ubuntu running: a per-user startup entry (HKCU ...\Run, name AwebornUbuntu)
+#   conhost.exe --headless wsl.exe -d Ubuntu-24.04 --exec sleep infinity
+```
+
+Next, once `aweborn-ops` is on the Tailnet:
+
+```powershell
+wsl -d Ubuntu-24.04 -u aweborn -- bash -lc "~/.local/bin/paperclipai onboard --yes --bind tailnet --install-service"
+```
+
+**Working through the KVM:** its keyboard passes no Shift or Ctrl from an automated browser, so type nothing with capitals or symbols; put the text in Toolbox → Clipboard → "Paste To Remote Device" and press Enter in the window. A click on the remote screen often only moves the pointer; look before typing.
+
 ## Not solved yet
 
 - **How agents reach the Drive folder.** Options: Google Drive for desktop on Windows, mounted into Ubuntu (simple, but it is Alex's whole Drive), or `rclone` with a login that can only see `aweborn/ops` (narrower; needs an identity for the agents). Until this is decided the first-run check will report that it can't reach the private folder.
@@ -68,3 +94,4 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | Date | Change |
 | --- | --- |
 | 2026-12-18 | Runbook and scripts written. Not run |
+| 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
