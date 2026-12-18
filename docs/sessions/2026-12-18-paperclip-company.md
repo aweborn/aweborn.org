@@ -24,3 +24,9 @@
 ## Held for Alex
 
 - Whether engineering may merge its own checked work to `main` unattended. The role file still queues every merge.
+
+## Later the same day
+
+- With Alex's go-ahead the agent drove the server through its KVM from Alex's Chrome: WSL2, Ubuntu, Tailscale (`aweborn-ops`), Node.js 24, the repository and Paperclip are installed, and Paperclip runs as a service bound to the Tailnet. `http://aweborn-ops:3100/api/health` answered `ok` from Alex's Mac. Exact commands: [ops/server/README.md](../../ops/server/README.md) → What was run.
+- Still not done: the board account, the import, any agent run. The "Not checked" list above still holds for the package and the scripts.
+- Mistakes: early on, text typed through the KVM went to a Gmail window on the server instead of PowerShell (no visible effect); the server was restarted once for WSL.

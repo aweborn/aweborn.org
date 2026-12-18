@@ -2,7 +2,7 @@
 
 Where Aweborn's agents run: the always-on mini Windows machine, reachable only over the Tailnet. Paperclip is the service that runs them. Parent: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md).
 
-**Status (2026-12-18, afternoon): half installed.** Done on the server by hand through the KVM: WSL2, Ubuntu 24.04 (systemd on), a service user `aweborn` with no password and no sudo, Tailscale installed in Ubuntu, Node.js 24.24.0, this repository at `/srv/aweborn/aweborn.org`, Paperclip `2026.1214.0` for `aweborn`, and a sign-in startup entry that keeps Ubuntu running. **Not done:** the Tailscale sign-in for `aweborn-ops` (Alex), `paperclipai onboard`, the board account, the import. Nothing is running yet.
+**Status (2026-12-18, 16:15): Paperclip is running.** Ubuntu on the server is on the Tailnet as `aweborn-ops`, Paperclip `2026.1214.0` runs as a systemd user service for the user `aweborn`, bound to the Tailnet address only, with sign-in on. The dashboard answers at `http://aweborn-ops:3100` from Alex's Mac. **Not done:** the board account (Alex creates it from the one-time invite), `paperclipai auth login`, the company import, any agent's sign-in to a model. No agent exists yet.
 
 The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
@@ -64,10 +64,25 @@ wsl -d Ubuntu-24.04 -u aweborn -- bash -lc "git clone https://github.com/aweborn
 #   conhost.exe --headless wsl.exe -d Ubuntu-24.04 --exec sleep infinity
 ```
 
-Next, once `aweborn-ops` is on the Tailnet:
+Then, with `aweborn-ops` on the Tailnet (single quotes, so PowerShell leaves `$(...)` alone):
 
 ```powershell
-wsl -d Ubuntu-24.04 -u aweborn -- bash -lc "~/.local/bin/paperclipai onboard --yes --bind tailnet --install-service"
+wsl -d Ubuntu-24.04 -u aweborn -- bash -lc 'cd; export XDG_RUNTIME_DIR=/run/user/$(id -u); export PATH=$HOME/.local/bin:/usr/bin:/bin; paperclipai onboard --yes --bind tailnet --install-service'
+# same prefix, then:
+#   paperclipai allowed-hostname aweborn-ops
+#   paperclipai allowed-hostname aweborn-ops.<tailnet>.ts.net
+#   paperclipai service restart
+#   paperclipai auth bootstrap-ceo      # prints a one-time invite link for the first account
+```
+
+**Tailscale sign-in, learned the hard way:** every `tailscale up` prints a new link, and only the link from the command that is still waiting counts. Run it with a long `--timeout`, without piping its output, and approve that exact link while it waits.
+
+Next, after Alex has created the board account:
+
+```powershell
+# same prefix as above
+#   paperclipai auth login             # Alex approves it in the signed-in browser
+#   paperclipai company import /srv/aweborn/aweborn.org/ops/company --target new --new-company-name "Aweborn"
 ```
 
 **Working through the KVM:** its keyboard passes no Shift or Ctrl from an automated browser, so type nothing with capitals or symbols; put the text in Toolbox → Clipboard → "Paste To Remote Device" and press Enter in the window. A click on the remote screen often only moves the pointer; look before typing.
@@ -95,3 +110,4 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | --- | --- |
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
+| 2026-12-18 | `aweborn-ops` joined the Tailnet; Paperclip onboarded and running as a service; dashboard reachable from Alex's Mac |

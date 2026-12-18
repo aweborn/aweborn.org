@@ -18,7 +18,7 @@ Alex works full-time and studies part-time. Grant work, replies to people and dr
 
 **Dated (Alex, 2026-12-08): the board's annual meeting is to be held in January 2027.** The chief of staff and the treasurer agent matter most because of it. No agent is running yet, so until one is, the meeting's preparation is done by hand from their role files.
 
-**Next up (2026-12-18): install Paperclip on the mini Windows server and import the company.** Runbook: [ops/server/](../../ops/server/README.md). The company: [ops/company/](../../ops/company/README.md). Where private work goes: [private-folder.md](./private-folder.md). Written and pushed; not yet run. Session record: [docs/sessions](../sessions/2026-12-18-paperclip-company.md).
+**Next up (2026-12-18): install Paperclip on the mini Windows server and import the company.** Runbook: [ops/server/](../../ops/server/README.md). The company: [ops/company/](../../ops/company/README.md). Where private work goes: [private-folder.md](./private-folder.md). Paperclip is installed and running; the board account and the import are next. Session record: [docs/sessions](../sessions/2026-12-18-paperclip-company.md).
 
 ## Tracks
 
@@ -26,7 +26,7 @@ One row per area of the business. Each fact has one home: this table gives the s
 
 | Track | State (2026-12-08) | Next step | Home |
 | --- | --- | --- | --- |
-| **Agent organization** | 🟡 Company and server scripts written (2026-12-18); nothing installed or running | Grill the open questions, correct the draft roles, run a small pilot | [agent-organization.md](./agent-organization.md), [ops/company/](../../ops/company/README.md) |
+| **Agent organization** | 🟡 Paperclip running on the server at `http://aweborn-ops:3100` (2026-12-18); board account, import and agents still to do | Grill the open questions, correct the draft roles, run a small pilot | [agent-organization.md](./agent-organization.md), [ops/company/](../../ops/company/README.md) |
 | **Grants and funding** | 🔴 Behind. Grants are the main path to paying people (business plan §7), and no pipeline exists | A tracker of opportunities and deadlines; first drafts | No home yet. [BUSINESS_PLAN.md §7](../BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions) has the strategy |
 | **Correspondence and support** | 🔴 Behind. Mail to `hello@` and `privacy@` forwards to Alex's inbox and replies are slow | Sorted mail with drafted replies waiting for approval | No home yet. Mail setup: [CONFIG.md](../../CONFIG.md) |
 | **Finance and accounting** | 🟡 Bank and accountant in place. AWS now billed to Aweborn | Monthly pack for the accountant; finish the AWS move leftovers | [aws-move.md](../aws-move.md); CPA questions in [BUSINESS_PLAN.md §9](../BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) |
