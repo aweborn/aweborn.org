@@ -20,6 +20,14 @@ mini Windows server (always on)
 - **Sign-in is on.** Bound to the Tailnet, Paperclip runs in its "authenticated, private" mode: the dashboard asks for a login even on the Tailnet.
 - **The server holds no records.** Public things are in this repository, private things in the Drive folder ([layout](../../docs/operations/private-folder.md)). Paperclip's own database (tasks, runs, costs) is the one thing that lives here; Paperclip backs it up under `~/.paperclip/instances/`.
 
+## Tailnet devices (found 2026-12-18)
+
+| Device | Tailnet name | What |
+| --- | --- | --- |
+| The server | `mini-windows-server` | Windows; Paperclip will run inside its Ubuntu |
+| Its KVM | `glkvm` | Screen, keyboard and mouse of the server in a browser, at `https://glkvm.<tailnet>.ts.net`. Its certificate is self-signed, so a browser shows a warning the first time |
+| Ubuntu on the server | `aweborn-ops` | Not created yet; `setup-wsl.sh` adds it |
+
 ## Setup
 
 Steps marked **Alex** need a person: a sign-in, a password, or a key. Nobody else types those.
