@@ -2,7 +2,14 @@
 
 Where Aweborn's agents run: the always-on mini Windows machine, reachable only over the Tailnet. Paperclip is the service that runs them. Parent: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md).
 
-**Status (2026-12-18, 16:15): Paperclip is running.** Ubuntu on the server is on the Tailnet as `aweborn-ops`, Paperclip `2026.1214.0` runs as a systemd user service for the user `aweborn`, bound to the Tailnet address only, with sign-in on. The dashboard answers at `http://aweborn-ops:3100` from Alex's Mac. **Not done:** the board account (Alex creates it from the one-time invite), `paperclipai auth login`, the company import, any agent's sign-in to a model. No agent exists yet.
+**Status (2026-12-18, 16:15): Paperclip is running.** Ubuntu on the server is on the Tailnet as `aweborn-ops`, Paperclip `2026.1214.0` runs as a systemd user service for the user `aweborn`, bound to the Tailnet address only, with sign-in on. The dashboard answers at `http://aweborn-ops:3100` from Alex's Mac. Alex created the board account and an empty company named **Aweborn** (prefix `AWE`) in the dashboard the same afternoon. **Not done:** `paperclipai auth login`, the import, any agent's sign-in to a model. No agent exists yet.
+
+**Pick up here:**
+
+1. **Lock Ubuntu away from Windows before any agent runs.** Ubuntu can read the Windows drive at `/mnt/c` and start Windows programs. Turn both off in `/etc/wsl.conf` (`[automount] enabled=false`, `[interop] enabled=false`), then `wsl --shutdown` and start it again. Proposed to Alex, not yet approved or done.
+2. **Import into the company that already exists,** not a new one, or there will be two: `paperclipai company import /srv/aweborn/aweborn.org/ops/company --target existing --company-id <id>` (check the exact flags with `paperclipai company import --help`).
+3. **Drive:** Alex wants `aweborn-ops` to have limited access to the `aweborn` folder. Proposed: a service identity with the folder shared read-only and `aweborn/ops` as editor, mounted with rclone. He also asked for the keys directory; the agent advised against mounting it (use Paperclip's secrets store, one key per need) and that is undecided.
+4. **Staying on this server or moving to Lightsail** is open; the agent's view was that this is fine for a pilot once step 1 is done.
 
 The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
