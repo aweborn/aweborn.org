@@ -4,12 +4,15 @@ Where Aweborn's agents run: the always-on mini Windows machine, reachable only o
 
 **Status (2026-12-18, 16:15): Paperclip is running.** Ubuntu on the server is on the Tailnet as `aweborn-ops`, Paperclip `2026.1214.0` runs as a systemd user service for the user `aweborn`, bound to the Tailnet address only, with sign-in on. The dashboard answers at `http://aweborn-ops:3100` from Alex's Mac. Alex created the board account and an empty company named **Aweborn** (prefix `AWE`) in the dashboard the same afternoon. **Not done:** `paperclipai auth login`, the import, any agent's sign-in to a model. No agent exists yet.
 
-**Pick up here:**
+**2026-12-20: the company is loaded.** Imported from this repo through the dashboard's Import page (Settings → Import → GitHub URL `https://github.com/aweborn/aweborn.org/tree/main/ops/company`, target "Existing company: Aweborn"). Result: 5 agents, the `aweborn-rules` skill, the starter tasks and 6 routines, **all paused**. Each agent has a $10 monthly budget. Check-in times (Eastern) are in [`.paperclip.yaml`](../company/.paperclip.yaml).
 
-1. **Lock Ubuntu away from Windows before any agent runs.** Ubuntu can read the Windows drive at `/mnt/c` and start Windows programs. Turn both off in `/etc/wsl.conf` (`[automount] enabled=false`, `[interop] enabled=false`), then `wsl --shutdown` and start it again. Proposed to Alex, not yet approved or done.
-2. **Import into the company that already exists,** not a new one, or there will be two: `paperclipai company import /srv/aweborn/aweborn.org/ops/company --target existing --company-id <id>` (check the exact flags with `paperclipai company import --help`).
-3. **Drive:** Alex wants `aweborn-ops` to have limited access to the `aweborn` folder. Proposed: a service identity with the folder shared read-only and `aweborn/ops` as editor, mounted with rclone. He also asked for the keys directory; the agent advised against mounting it (use Paperclip's secrets store, one key per need) and that is undecided.
-4. **Staying on this server or moving to Lightsail** is open; the agent's view was that this is fine for a pilot once step 1 is done.
+**Why they are still paused, and what turns them on:**
+
+1. **No model sign-in.** The Chief of Staff's "Run test" answers "Couldn't connect". On an agent's Harness / Runtime page, "Choose a managed connection" (or sign Claude Code in on the server). A key or a sign-in: Alex does this.
+2. **Lock Ubuntu away from Windows first.** Ubuntu can read the Windows drive at `/mnt/c` and start Windows programs. Turn both off in `/etc/wsl.conf` (`[automount] enabled=false`, `[interop] enabled=false`), then `wsl --shutdown` and start it again. Proposed to Alex, not yet approved or done.
+3. **Then switch on:** Agents page → resume the Chief of Staff; Routines page → turn on its check-in. Add the other roles one at a time.
+
+Still open: Drive access for `aweborn-ops` (scoped to the `aweborn` folder; keys through Paperclip's secrets store was the agent's advice, undecided), staying on this server or moving to Lightsail, and the working directory, which showed empty on the agent's runtime page after import (expected `/srv/aweborn/aweborn.org`; set it before the first run).
 
 The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
@@ -117,4 +120,5 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | --- | --- |
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
+| 2026-12-20 | Company imported: 5 agents, 6 routines, all paused, $10 budgets, Eastern check-in times |
 | 2026-12-18 | `aweborn-ops` joined the Tailnet; Paperclip onboarded and running as a service; dashboard reachable from Alex's Mac |

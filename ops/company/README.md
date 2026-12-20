@@ -2,7 +2,7 @@
 
 The public half of the agent organization: who the agents are, what each may do alone, and what waits for a person. Paperclip imports this folder as a company. The plan and the decisions behind it: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md). The server it runs on: [ops/server/](../server/README.md).
 
-**Status (2026-12-18): written, not yet imported or run.**
+**Status (2026-12-20): imported into Paperclip on the server; every agent and routine is paused. No agent has run.**
 
 | Path | What |
 | --- | --- |
