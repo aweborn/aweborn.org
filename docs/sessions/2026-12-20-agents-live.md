@@ -15,14 +15,13 @@
 
 - Imported tasks arrive as `backlog`. An agent only starts a task in `todo`, and moving it there wakes the agent.
 - Paperclip's bundled Claude Code is too old for the default model; the "Claude CLI" engine uses the one installed on the server.
-- A service account cannot create files in a personal Drive (no storage quota). Reading works. Writing needs another route.
+- A service account cannot create files in a personal Drive (no storage quota). Writing goes through a second connection: Alex's account with the `drive.file` permission, through an app client of Aweborn's own (rclone's shared client is rate-limited by Google).
 - On the subscription token a run's cost is reported but counts as $0 against the budget.
 
 ## Open, for Alex
 
-1. Approve a way for the agents to write to `ops/` ([runbook, "Drive access"](../../ops/server/README.md)).
-2. Answer the Chief of Staff's question in AWE-4: which role to turn on next.
-3. The `keys` folder: share it with the server, or keep keys in Paperclip's secrets store.
-4. Stay on the mini server or move to Lightsail.
+1. Answer the Chief of Staff's question in AWE-4: which role to turn on next.
+2. The `keys` folder: share it with the server, or keep keys in Paperclip's secrets store.
+3. Stay on the mini server or move to Lightsail.
 
 Details and exact commands: [ops/server/README.md](../../ops/server/README.md).

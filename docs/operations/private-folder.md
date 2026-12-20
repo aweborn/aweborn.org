@@ -1,6 +1,6 @@
 # The private folder
 
-**Status (2026-12-20): layout proposed; the `ops` folder is created in Drive, empty. Agents on the server can read the whole `aweborn` folder; they cannot yet create files in `ops/` (see "On the server").** Parent: [Operations roadmap](./README.md).
+**Status (2026-12-20): layout proposed; the `ops` folder is created in Drive, empty. Agents on the server can read the whole `aweborn` folder and write under `ops/` (see "On the server").** Parent: [Operations roadmap](./README.md).
 
 ## Why (Alex, 2026-12-18)
 
@@ -45,15 +45,21 @@ aweborn/                         Alex's existing folder. Nothing here is moved.
 
 ## On the server (2026-12-20)
 
-How an agent on `aweborn-ops` reaches this folder:
+How an agent on `aweborn-ops` reaches this folder. Two paths, one folder:
 
-- **Read:** the `aweborn` folder is at `/srv/aweborn/drive` (so this layout starts at `/srv/aweborn/drive/ops/`). Same thing by command: `rclone lsf aweborn:ops`, `rclone cat aweborn:ops/README.md`. Google Docs, Sheets and Slides show up as exported Office files.
-- **As whom:** the service account `aweborn-ops@aweborn.iam.gserviceaccount.com`, in Alex's Google Cloud project `aweborn`. It is a Viewer on `aweborn` and an Editor on `aweborn/ops`. It sees nothing else in Alex's Drive.
-- **Write: not working yet.** Google gives a service account no storage of its own, so creating a file in `ops/` fails with `storageQuotaExceeded` ("Service Accounts do not have storage quota"). The mount is read-only so that a failed write is loud, not silent. Until this is fixed, **an agent that needs to write a digest, a queue item or a record says so in its task comment and puts the text there**; it does not write private material into this repository.
-- **The fix, waiting on Alex:** a second connection that signs in as Alex with Google's "only files this app created" permission, used for writing. Details in [ops/server/README.md](../../ops/server/README.md), "Drive access".
+| To | Use | What it is |
+| --- | --- | --- |
+| **Read** anything in `aweborn/` | `/srv/aweborn/drive/` (this layout starts at `/srv/aweborn/drive/ops/`) | Read-only. Sees everything, including what Alex adds from his phone. New files show up within about a minute |
+| **Write** under `ops/` | `/srv/aweborn/ops-write/` (the same `ops/` folder) | Writable. Shows **only files the agents created**, so `README.md` and anything Alex added are not listed here |
+
+- **Writing a file:** `mkdir -p /srv/aweborn/ops-write/digest/2026` then write `/srv/aweborn/ops-write/digest/2026/2026-12-20-chief-of-staff-first-digest.md`. A moment later it is in Drive at `aweborn/ops/digest/2026/` and readable at `/srv/aweborn/drive/ops/digest/2026/`.
+- **Check before creating:** look in `/srv/aweborn/drive/ops/` first, because a folder or file Alex made by hand is invisible on the write path, and creating the same name again makes a duplicate in Drive.
+- **Editing a file Alex created** is not possible on the write path. Write a new file that links to it.
+- **By command instead of the paths:** `rclone lsf aweborn:ops` (read), `rclone copy <file> aweborn-write:<folder>` (write).
+- **As whom:** reading is the service account `aweborn-ops@aweborn.iam.gserviceaccount.com` (Viewer on `aweborn`, Editor on `ops`). Writing is Alex's own account through the app client "aweborn-ops rclone" with Google's `drive.file` permission, which reaches only files that client created. Files the agents write are owned by Alex.
+- Google Docs, Sheets and Slides show up on the read path as exported Office files.
 
 ## Open
 
-- How the agents write to `ops/` (reading is solved, above).
 - Whether every role should read the whole `aweborn` folder, or only the folders its `AGENTS.md` lists. Today the one identity can read all of it.
 - How long recordings and transcripts are kept.

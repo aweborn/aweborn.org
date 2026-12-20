@@ -1,0 +1,17 @@
+# Systemd user unit for the Linux user `aweborn` on the operations server.
+# The writable view of Drive `aweborn/ops`, at /srv/aweborn/ops-write.
+# It shows only files the agents created (Google's drive.file permission); read everything
+# else at /srv/aweborn/drive/ops. See ops/server/README.md, "Drive access".
+[Unit]
+Description=Aweborn ops folder, writable (rclone, files the agents created)
+After=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/rclone mount aweborn-write: /srv/aweborn/ops-write --vfs-cache-mode writes --vfs-write-back 2s --dir-cache-time 1m --poll-interval 30s
+ExecStop=/usr/bin/fusermount3 -u /srv/aweborn/ops-write
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=default.target

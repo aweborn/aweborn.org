@@ -28,14 +28,15 @@ Where Aweborn's agents run: the always-on mini Windows machine, reachable only o
 - **Who the agents are in Drive:** the service account `aweborn-ops@aweborn.iam.gserviceaccount.com`, in Alex's existing Google Cloud project `aweborn` (Drive API turned on there). It has no roles in the project.
 - **What it can see:** Viewer on the `aweborn` folder, Editor on `aweborn/ops`. Nothing else in Alex's Drive. Not shared: the `keys` folder (see below).
 - **Its key** is one file, `/home/aweborn/.config/rclone/aweborn-ops-sa.json`, readable only by the Linux user `aweborn`. It was created in the server's own browser and piped into Ubuntu; the Windows copy was deleted. It is nowhere else. To cut the agents off: delete the key on the service account's Keys page, or remove the two shares.
-- **How it is used:** `rclone` remote `aweborn:` (rooted at the folder), mounted read-only at `/srv/aweborn/drive` by the user service [`aweborn-drive.service`](./aweborn-drive.service).
+- **How reading works:** `rclone` remote `aweborn:` (rooted at the folder), mounted read-only at `/srv/aweborn/drive` by the user service [`aweborn-drive.service`](./aweborn-drive.service).
 - **Checked:** listing the folder and `ops/` works; a write outside `ops/` is refused for lack of permission.
-- **Not working: creating files in `ops/`.** Google answers `storageQuotaExceeded`: "Service Accounts do not have storage quota." A service account can read, and can edit a file Alex owns, but cannot own a new file in a personal Drive. That is why the mount is read-only. Ways out:
-  1. **A second rclone connection that signs in as Alex with the `drive.file` permission** ("only files this app created"). The agents write through it into a folder that connection creates; Alex moves that folder under `aweborn/ops` once. A stolen token could touch only what the agents wrote. Needs Alex to approve one Google consent screen.
-  2. A Google Workspace shared drive (free for nonprofits through Google for Nonprofits), with the service account as a member. Cleaner, but a bigger change: the folder moves to a shared drive.
+- **Creating files needs a second connection.** A service account has no storage in a personal Drive (`storageQuotaExceeded`: "Service Accounts do not have storage quota"), so it can read, and edit a file Alex owns, but not own a new file. So:
+- **Writing is Alex's own account, narrowed.** rclone remote `aweborn-write:`, rooted at the `ops` folder, signed in as Alex with Google's `drive.file` permission: it reaches only files this client created. A stolen token could touch what the agents wrote and nothing else. Mounted writable at `/srv/aweborn/ops-write` by [`aweborn-ops-write.service`](./aweborn-ops-write.service). Its token is in `/home/aweborn/.config/rclone/rclone.conf`, readable only by `aweborn`.
+- **The app it signs in through:** OAuth client "aweborn-ops rclone" (type Desktop) in the `aweborn` Google Cloud project, beside the website's "aweborn.org" client. rclone's own shared client was tried first and Google refused it (`rate_limit_exceeded`). Created with [`drive-write-setup.sh`](./drive-write-setup.sh). To cut it off: Alex's Google Account → Security → third-party access → remove "Aweborn", or delete the client.
+- **Checked 2026-12-20:** a file written through `aweborn-write:` into `ops/digest/2026/` appeared in Drive and was readable through the service account.
 - **The `keys` folder is not shared with the server.** Alex asked for it (2026-12-18); the advice was to put each key a role needs into Paperclip's secrets store instead, one at a time. Undecided.
 
-Still open: writing to Drive (above), and staying on this server or moving to Lightsail. The working directory is `/srv/aweborn/aweborn.org` on all five agents (checked 2026-12-20; the import carried it). Note: the Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time.
+Still open: the `keys` folder question, and staying on this server or moving to Lightsail. The working directory is `/srv/aweborn/aweborn.org` on all five agents (checked 2026-12-20; the import carried it). Note: the Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time.
 
 The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
@@ -122,7 +123,7 @@ Next, after Alex has created the board account:
 
 ## Not solved yet
 
-- **How agents write to the Drive folder** (reading works; see "Drive access"). Earlier note: Options: Google Drive for desktop on Windows, mounted into Ubuntu (simple, but it is Alex's whole Drive), or `rclone` with a login that can only see `aweborn/ops` (narrower; needs an identity for the agents). Until this is decided the first-run check will report that it can't reach the private folder.
+- ~~How agents reach the Drive folder.~~ Solved 2026-12-20; see "Drive access". Earlier note: Options: Google Drive for desktop on Windows, mounted into Ubuntu (simple, but it is Alex's whole Drive), or `rclone` with a login that can only see `aweborn/ops` (narrower; needs an identity for the agents). Until this is decided the first-run check will report that it can't reach the private folder.
 - **Mail, calendar and the bank** for the roles that need them. None is connected.
 - **Ubuntu starting before anyone signs in to Windows.** The startup task runs at sign-in. If the machine restarts and nobody signs in, the agents are down until someone does.
 - **Which model each role uses,** and whether usage is billed through a subscription or an API key.
@@ -159,6 +160,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
 | 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-20 | Drive writing: second rclone remote `aweborn-write` (Alex's account, `drive.file`, own OAuth client), mounted at `/srv/aweborn/ops-write` |
 | 2026-12-20 | Drive: service account `aweborn-ops`, Viewer on `aweborn`, Editor on `ops`; rclone mount at `/srv/aweborn/drive`, read-only. Creating files blocked by Google (no storage for service accounts) |
 | 2026-12-20 | Claude Code installed on the server; Chief of Staff given the subscription token and the CLI engine; first successful run |
 | 2026-12-20 | Ubuntu locked away from Windows (no drive mount, no interop); working directories checked |
