@@ -7,4 +7,5 @@ Name: `YYYY-MM-DD-what-it-was.md`. Write it before the session ends (AGENTS.md â
 | Session | What |
 |---------|------|
 | [2026-11-23 to 24: the game layer's first pass](./2026-11-23-game-layer-first-pass.md) | Phase 10 slices 1 to 7 as a rough draft, the 18+ switch merged in, a match's own arena copy, position checks, delete my player |
+| [2026-12-20: the agents go live](./2026-12-20-agents-live.md) | Company imported, all five agents connected to a model, Chief of Staff on its schedule, first-run check passed, Drive read access. Drive writing still blocked |
 | [2026-12-18: the operating company and its server](./2026-12-18-paperclip-company.md) | Roles turned into a Paperclip company under `ops/company/`, a runbook and scripts for the mini Windows server, the private folder layout. Written, not installed |

@@ -1,0 +1,28 @@
+# 2026-12-20: the agents go live
+
+**What Alex asked for:** finish the Paperclip setup with reasonable defaults, wire up all five agents, get the first-run check to start, put the Chief of Staff on its schedule, and give the agents the right Google Drive access.
+
+## Done
+
+- **Company imported** into Paperclip from `ops/company/`: 5 agents, 1 skill, starter tasks, 6 routines. $10 monthly budgets, Eastern check-in times.
+- **Ubuntu locked away from Windows** on the server (no drive mount, no interop).
+- **Model connection:** Alex saved a subscription token as the secret `CLAUDE_CODE_OAUTH_TOKEN`. All five agents have it, use the "Claude CLI" engine and pass the connection test.
+- **Chief of Staff live:** check-in routine and digest routine on. The other four agents stay paused until Alex picks one.
+- **First-run check (AWE-4) passed** except for writing to Drive. The digest is in the task's comments, and the task ends with a question for Alex: which role next.
+- **Drive:** a service account of the agents' own, Viewer on `aweborn`, Editor on `aweborn/ops`, mounted read-only on the server.
+
+## Found
+
+- Imported tasks arrive as `backlog`. An agent only starts a task in `todo`, and moving it there wakes the agent.
+- Paperclip's bundled Claude Code is too old for the default model; the "Claude CLI" engine uses the one installed on the server.
+- A service account cannot create files in a personal Drive (no storage quota). Reading works. Writing needs another route.
+- On the subscription token a run's cost is reported but counts as $0 against the budget.
+
+## Open, for Alex
+
+1. Approve a way for the agents to write to `ops/` ([runbook, "Drive access"](../../ops/server/README.md)).
+2. Answer the Chief of Staff's question in AWE-4: which role to turn on next.
+3. The `keys` folder: share it with the server, or keep keys in Paperclip's secrets store.
+4. Stay on the mini server or move to Lightsail.
+
+Details and exact commands: [ops/server/README.md](../../ops/server/README.md).

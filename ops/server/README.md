@@ -13,12 +13,29 @@ Where Aweborn's agents run: the always-on mini Windows machine, reachable only o
    - **Install Claude Code on the server:** `wsl -d Ubuntu-24.04 -u root -- bash -c "npm install -g @anthropic-ai/claude-code"` (2.1.353 at `/usr/bin/claude`).
    - **Set the agent's execution engine to "Claude CLI"** (Harness / Runtime). The default engine uses a Claude Code bundled with Paperclip (2.1.257) that is too old for the default model.
    - Result: the connection test passes and one on-demand run succeeded in 12 seconds. It found nothing to do; the imported starter tasks were not picked up, so check their status before expecting work.
-   - **Spend is not metered on this route.** The run's cost showed as "-", so the $10 budgets do not limit an agent that uses the subscription token.
-   - The other four agents still need the secret and the "Claude CLI" engine before they can run.
+   - **Spend is reported but not charged on this route.** Runs show a dollar figure marked "subscription included" and count as $0 against the budget, so the $10 budgets do not stop an agent that uses the subscription token.
+   - ~~The other four agents still need the secret and the "Claude CLI" engine.~~ Done the same afternoon; all four pass the connection test.
 2. ~~Lock Ubuntu away from Windows.~~ **Done 2026-12-20.** `/etc/wsl.conf` now has `[automount] enabled=false`, `mountFsTab=false`, `[interop] enabled=false`, `appendWindowsPath=false` (the old file is kept beside it as `wsl.conf.bak-2026-12-20`). After `wsl --shutdown` and a restart: `/mnt/c` is empty, no Windows program is on the path, Tailscale came back at the same address and Paperclip's health check answered `ok`.
-3. **State now:** the Chief of Staff is resumed and idle. All six routines are off and the other four agents are paused. To go live: Routines page → turn on the Chief of Staff's check-in, then add roles one at a time.
+3. **State now (2026-12-20, 15:10 Eastern):**
+   - **All five agents can run.** Each has the `CLAUDE_CODE_OAUTH_TOKEN` secret and the "Claude CLI" engine, and each passed the connection test.
+   - **The Chief of Staff is live.** Its check-in routine (8:05, 10:05, 13:05, 16:05 Eastern, every day) and the digest routine (Tuesday and Friday 8:37) are on.
+   - **Grants, Engineering, Treasurer agent, Counsel agent are still paused,** and their four check-in routines are off. Turning one on is Alex's choice; the Chief of Staff asked him which in task AWE-4.
+   - **The first-run check (AWE-4) ran and passed, except for writing to Drive.** 81 seconds, reported as about $0.65 of subscription usage. Its digest is in the task's comments.
+   - **Why the starter tasks sat untouched:** the import gives every task the status `backlog`, and an agent only picks up `todo`. Moving a task to `todo` wakes its agent at once. AWE-2, AWE-3 and AWE-5 are still in `backlog` on purpose.
 
-Still open: Drive access for `aweborn-ops` (scoped to the `aweborn` folder; keys through Paperclip's secrets store was the agent's advice, undecided), and staying on this server or moving to Lightsail. The working directory is `/srv/aweborn/aweborn.org` on all five agents (checked 2026-12-20; the import carried it). Note: the Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time.
+## Drive access (2026-12-20)
+
+- **Who the agents are in Drive:** the service account `aweborn-ops@aweborn.iam.gserviceaccount.com`, in Alex's existing Google Cloud project `aweborn` (Drive API turned on there). It has no roles in the project.
+- **What it can see:** Viewer on the `aweborn` folder, Editor on `aweborn/ops`. Nothing else in Alex's Drive. Not shared: the `keys` folder (see below).
+- **Its key** is one file, `/home/aweborn/.config/rclone/aweborn-ops-sa.json`, readable only by the Linux user `aweborn`. It was created in the server's own browser and piped into Ubuntu; the Windows copy was deleted. It is nowhere else. To cut the agents off: delete the key on the service account's Keys page, or remove the two shares.
+- **How it is used:** `rclone` remote `aweborn:` (rooted at the folder), mounted read-only at `/srv/aweborn/drive` by the user service [`aweborn-drive.service`](./aweborn-drive.service).
+- **Checked:** listing the folder and `ops/` works; a write outside `ops/` is refused for lack of permission.
+- **Not working: creating files in `ops/`.** Google answers `storageQuotaExceeded`: "Service Accounts do not have storage quota." A service account can read, and can edit a file Alex owns, but cannot own a new file in a personal Drive. That is why the mount is read-only. Ways out:
+  1. **A second rclone connection that signs in as Alex with the `drive.file` permission** ("only files this app created"). The agents write through it into a folder that connection creates; Alex moves that folder under `aweborn/ops` once. A stolen token could touch only what the agents wrote. Needs Alex to approve one Google consent screen.
+  2. A Google Workspace shared drive (free for nonprofits through Google for Nonprofits), with the service account as a member. Cleaner, but a bigger change: the folder moves to a shared drive.
+- **The `keys` folder is not shared with the server.** Alex asked for it (2026-12-18); the advice was to put each key a role needs into Paperclip's secrets store instead, one at a time. Undecided.
+
+Still open: writing to Drive (above), and staying on this server or moving to Lightsail. The working directory is `/srv/aweborn/aweborn.org` on all five agents (checked 2026-12-20; the import carried it). Note: the Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time.
 
 The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
@@ -44,7 +61,7 @@ mini Windows server (always on)
 | --- | --- | --- |
 | The server | `mini-windows-server` | Windows; Paperclip will run inside its Ubuntu |
 | Its KVM | `glkvm` | Screen, keyboard and mouse of the server in a browser, at `https://glkvm.<tailnet>.ts.net`. Its certificate is self-signed, so a browser shows a warning the first time |
-| Ubuntu on the server | `aweborn-ops` | Not created yet; `setup-wsl.sh` adds it |
+| Ubuntu on the server | `aweborn-ops` | Where Paperclip runs; dashboard at `http://aweborn-ops:3100` |
 
 ## Setup
 
@@ -105,10 +122,25 @@ Next, after Alex has created the board account:
 
 ## Not solved yet
 
-- **How agents reach the Drive folder.** Options: Google Drive for desktop on Windows, mounted into Ubuntu (simple, but it is Alex's whole Drive), or `rclone` with a login that can only see `aweborn/ops` (narrower; needs an identity for the agents). Until this is decided the first-run check will report that it can't reach the private folder.
+- **How agents write to the Drive folder** (reading works; see "Drive access"). Earlier note: Options: Google Drive for desktop on Windows, mounted into Ubuntu (simple, but it is Alex's whole Drive), or `rclone` with a login that can only see `aweborn/ops` (narrower; needs an identity for the agents). Until this is decided the first-run check will report that it can't reach the private folder.
 - **Mail, calendar and the bank** for the roles that need them. None is connected.
 - **Ubuntu starting before anyone signs in to Windows.** The startup task runs at sign-in. If the machine restarts and nobody signs in, the agents are down until someone does.
 - **Which model each role uses,** and whether usage is billed through a subscription or an API key.
+
+## What was run for Drive (2026-12-20)
+
+```powershell
+wsl -d Ubuntu-24.04 -u root -- bash -c "apt-get install -y rclone fuse3"
+# Key: created on the service account's Keys page in the server's Chrome, saved to Downloads, then
+$k = Get-ChildItem "$env:USERPROFILE\Downloads\aweborn-*.json" | Select-Object -First 1
+Get-Content -Raw $k.FullName | wsl -d Ubuntu-24.04 -u aweborn -- bash -c 'umask 077; mkdir -p ~/.config/rclone; cat > ~/.config/rclone/aweborn-ops-sa.json'
+Remove-Item $k.FullName
+wsl -d Ubuntu-24.04 -u aweborn -- bash -lc 'rclone config create aweborn drive scope drive service_account_file /home/aweborn/.config/rclone/aweborn-ops-sa.json root_folder_id <id of the aweborn folder>'
+# then, with XDG_RUNTIME_DIR set as above: copy aweborn-drive.service to ~/.config/systemd/user/,
+#   systemctl --user daemon-reload; systemctl --user enable --now aweborn-drive.service
+```
+
+Piping from PowerShell into `wsl` still works with interop off; interop only stops Linux from starting Windows programs. In the Google Cloud console through the KVM, menus answered to the arrow keys and Enter when clicks did not.
 
 ## Day to day
 
@@ -126,6 +158,8 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | --- | --- |
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
+| 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-20 | Drive: service account `aweborn-ops`, Viewer on `aweborn`, Editor on `ops`; rclone mount at `/srv/aweborn/drive`, read-only. Creating files blocked by Google (no storage for service accounts) |
 | 2026-12-20 | Claude Code installed on the server; Chief of Staff given the subscription token and the CLI engine; first successful run |
 | 2026-12-20 | Ubuntu locked away from Windows (no drive mount, no interop); working directories checked |
 | 2026-12-20 | Company imported: 5 agents, 6 routines, all paused, $10 budgets, Eastern check-in times |
