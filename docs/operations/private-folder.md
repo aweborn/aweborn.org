@@ -1,6 +1,6 @@
 # The private folder
 
-**Status (2026-12-18): layout proposed; the `ops` folder is created in Drive, empty.** Parent: [Operations roadmap](./README.md).
+**Status (2026-12-20): layout proposed; the `ops` folder is created in Drive, empty. Agents on the server can read the whole `aweborn` folder; they cannot yet create files in `ops/` (see "On the server").** Parent: [Operations roadmap](./README.md).
 
 ## Why (Alex, 2026-12-18)
 
@@ -43,7 +43,17 @@ aweborn/                         Alex's existing folder. Nothing here is moved.
 3. **Restricted material** (a person's pay, conflict-of-interest disclosures, signed originals) stays in the existing folders, outside `ops/`.
 4. **A new kind of file gets a line here first.** If the layout has no place for something, add the place in this file before writing it.
 
+## On the server (2026-12-20)
+
+How an agent on `aweborn-ops` reaches this folder:
+
+- **Read:** the `aweborn` folder is at `/srv/aweborn/drive` (so this layout starts at `/srv/aweborn/drive/ops/`). Same thing by command: `rclone lsf aweborn:ops`, `rclone cat aweborn:ops/README.md`. Google Docs, Sheets and Slides show up as exported Office files.
+- **As whom:** the service account `aweborn-ops@aweborn.iam.gserviceaccount.com`, in Alex's Google Cloud project `aweborn`. It is a Viewer on `aweborn` and an Editor on `aweborn/ops`. It sees nothing else in Alex's Drive.
+- **Write: not working yet.** Google gives a service account no storage of its own, so creating a file in `ops/` fails with `storageQuotaExceeded` ("Service Accounts do not have storage quota"). The mount is read-only so that a failed write is loud, not silent. Until this is fixed, **an agent that needs to write a digest, a queue item or a record says so in its task comment and puts the text there**; it does not write private material into this repository.
+- **The fix, waiting on Alex:** a second connection that signs in as Alex with Google's "only files this app created" permission, used for writing. Details in [ops/server/README.md](../../ops/server/README.md), "Drive access".
+
 ## Open
 
-- How the agents on the server reach this folder, and as whom ([plan](./agent-organization.md), question 8). The safest answer is an identity of their own, shared on `ops/` and on the listed existing folders read-only.
+- How the agents write to `ops/` (reading is solved, above).
+- Whether every role should read the whole `aweborn` folder, or only the folders its `AGENTS.md` lists. Today the one identity can read all of it.
 - How long recordings and transcripts are kept.

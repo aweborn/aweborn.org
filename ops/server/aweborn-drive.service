@@ -1,0 +1,18 @@
+# Systemd user unit for the Linux user `aweborn` on the operations server.
+# Shows Alex's Drive folder `aweborn` at /srv/aweborn/drive, read-only.
+# Install: cp to ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now aweborn-drive.service
+# See ops/server/README.md, "Drive access".
+[Unit]
+Description=Aweborn Drive folder, read-only (rclone)
+After=network-online.target
+
+[Service]
+Type=notify
+ExecStart=/usr/bin/rclone mount aweborn: /srv/aweborn/drive --read-only --dir-cache-time 1m --poll-interval 30s
+ExecStop=/usr/bin/fusermount3 -u /srv/aweborn/drive
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=default.target
