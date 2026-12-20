@@ -9,10 +9,10 @@ Where Aweborn's agents run: the always-on mini Windows machine, reachable only o
 **Why they are still paused, and what turns them on:**
 
 1. **No model sign-in.** The Chief of Staff's "Run test" answers "Couldn't connect". On an agent's Harness / Runtime page, "Choose a managed connection" (or sign Claude Code in on the server). A key or a sign-in: Alex does this.
-2. **Lock Ubuntu away from Windows first.** Ubuntu can read the Windows drive at `/mnt/c` and start Windows programs. Turn both off in `/etc/wsl.conf` (`[automount] enabled=false`, `[interop] enabled=false`), then `wsl --shutdown` and start it again. Proposed to Alex, not yet approved or done.
+2. ~~Lock Ubuntu away from Windows.~~ **Done 2026-12-20.** `/etc/wsl.conf` now has `[automount] enabled=false`, `mountFsTab=false`, `[interop] enabled=false`, `appendWindowsPath=false` (the old file is kept beside it as `wsl.conf.bak-2026-12-20`). After `wsl --shutdown` and a restart: `/mnt/c` is empty, no Windows program is on the path, Tailscale came back at the same address and Paperclip's health check answered `ok`.
 3. **Then switch on:** Agents page → resume the Chief of Staff; Routines page → turn on its check-in. Add the other roles one at a time.
 
-Still open: Drive access for `aweborn-ops` (scoped to the `aweborn` folder; keys through Paperclip's secrets store was the agent's advice, undecided), staying on this server or moving to Lightsail, and the working directory, which showed empty on the agent's runtime page after import (expected `/srv/aweborn/aweborn.org`; set it before the first run).
+Still open: Drive access for `aweborn-ops` (scoped to the `aweborn` folder; keys through Paperclip's secrets store was the agent's advice, undecided), and staying on this server or moving to Lightsail. The working directory is `/srv/aweborn/aweborn.org` on all five agents (checked 2026-12-20; the import carried it). Note: the Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time.
 
 The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
@@ -120,5 +120,6 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | --- | --- |
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
+| 2026-12-20 | Ubuntu locked away from Windows (no drive mount, no interop); working directories checked |
 | 2026-12-20 | Company imported: 5 agents, 6 routines, all paused, $10 budgets, Eastern check-in times |
 | 2026-12-18 | `aweborn-ops` joined the Tailnet; Paperclip onboarded and running as a service; dashboard reachable from Alex's Mac |
