@@ -73,9 +73,37 @@ agents:
     inputs:
       env:
         ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+# Wake-up times are Eastern. Each role checks in on a schedule and is also
+# woken when a task is assigned to it. Times are staggered so two agents
+# rarely start at once.
 routines:
   digest:
     triggers:
       - kind: schedule
         cronExpression: "37 8 * * 2,5"
+        timezone: America/New_York
+  check-in-chief-of-staff:
+    triggers:
+      - kind: schedule
+        cronExpression: "5 8,10,13,16 * * *"
+        timezone: America/New_York
+  check-in-treasurer-agent:
+    triggers:
+      - kind: schedule
+        cronExpression: "20 8,14 * * 1-5"
+        timezone: America/New_York
+  check-in-grants:
+    triggers:
+      - kind: schedule
+        cronExpression: "35 8,13 * * 1-5"
+        timezone: America/New_York
+  check-in-counsel-agent:
+    triggers:
+      - kind: schedule
+        cronExpression: "5 9 * * 1-5"
+        timezone: America/New_York
+  check-in-engineering:
+    triggers:
+      - kind: schedule
+        cronExpression: "20 9,15 * * 1-5"
         timezone: America/New_York
