@@ -8,8 +8,8 @@
 - **Ubuntu locked away from Windows** on the server (no drive mount, no interop).
 - **Model connection:** Alex saved a subscription token as the secret `CLAUDE_CODE_OAUTH_TOKEN`. All five agents have it, use the "Claude CLI" engine and pass the connection test.
 - **Chief of Staff live:** check-in routine and digest routine on. The other four agents stay paused until Alex picks one.
-- **First-run check (AWE-4) passed** except for writing to Drive. The digest is in the task's comments, and the task ends with a question for Alex: which role next.
-- **Drive:** a service account of the agents' own, Viewer on `aweborn`, Editor on `aweborn/ops`, mounted read-only on the server.
+- **First-run check (AWE-4) passed.** The first digest and the first queue item are in Drive under `ops/`, written by the Chief of Staff. The task ends with a question for Alex: which role next.
+- **Drive:** reading through a service account of the agents' own (Viewer on `aweborn`), writing under `ops/` through Alex's account limited to files the agents created. Two paths on the server: `/srv/aweborn/drive` and `/srv/aweborn/ops-write`.
 
 ## Found
 

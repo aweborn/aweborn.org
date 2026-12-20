@@ -20,7 +20,7 @@ Where Aweborn's agents run: the always-on mini Windows machine, reachable only o
    - **All five agents can run.** Each has the `CLAUDE_CODE_OAUTH_TOKEN` secret and the "Claude CLI" engine, and each passed the connection test.
    - **The Chief of Staff is live.** Its check-in routine (8:05, 10:05, 13:05, 16:05 Eastern, every day) and the digest routine (Tuesday and Friday 8:37) are on.
    - **Grants, Engineering, Treasurer agent, Counsel agent are still paused,** and their four check-in routines are off. Turning one on is Alex's choice; the Chief of Staff asked him which in task AWE-4.
-   - **The first-run check (AWE-4) ran and passed, except for writing to Drive.** 81 seconds, reported as about $0.65 of subscription usage. Its digest is in the task's comments.
+   - **The first-run check (AWE-4) ran and passed.** 81 seconds, reported as about $0.65 of subscription usage. Writing to Drive failed on the first pass and was fixed the same afternoon; the digest and the queue item are now in Drive at `ops/digest/2026/` and `ops/queue/2026/`, written by the Chief of Staff.
    - **Why the starter tasks sat untouched:** the import gives every task the status `backlog`, and an agent only picks up `todo`. Moving a task to `todo` wakes its agent at once. AWE-2, AWE-3 and AWE-5 are still in `backlog` on purpose.
 
 ## Drive access (2026-12-20)
