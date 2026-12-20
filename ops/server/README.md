@@ -8,9 +8,15 @@ Where Aweborn's agents run: the always-on mini Windows machine, reachable only o
 
 **Why they are still paused, and what turns them on:**
 
-1. **No model sign-in.** The Chief of Staff's "Run test" answers "Couldn't connect". On an agent's Harness / Runtime page, "Choose a managed connection" (or sign Claude Code in on the server). A key or a sign-in: Alex does this.
+1. ~~No model sign-in.~~ **Done 2026-12-20 for the Chief of Staff.** Alex created a subscription token with `claude setup-token` and saved it in Paperclip as the secret `CLAUDE_CODE_OAUTH_TOKEN`. What it took to make a run work:
+   - **Give the agent the secret:** Settings → Secrets → the secret → "Add agent". Only the Chief of Staff has it so far.
+   - **Install Claude Code on the server:** `wsl -d Ubuntu-24.04 -u root -- bash -c "npm install -g @anthropic-ai/claude-code"` (2.1.353 at `/usr/bin/claude`).
+   - **Set the agent's execution engine to "Claude CLI"** (Harness / Runtime). The default engine uses a Claude Code bundled with Paperclip (2.1.257) that is too old for the default model.
+   - Result: the connection test passes and one on-demand run succeeded in 12 seconds. It found nothing to do; the imported starter tasks were not picked up, so check their status before expecting work.
+   - **Spend is not metered on this route.** The run's cost showed as "-", so the $10 budgets do not limit an agent that uses the subscription token.
+   - The other four agents still need the secret and the "Claude CLI" engine before they can run.
 2. ~~Lock Ubuntu away from Windows.~~ **Done 2026-12-20.** `/etc/wsl.conf` now has `[automount] enabled=false`, `mountFsTab=false`, `[interop] enabled=false`, `appendWindowsPath=false` (the old file is kept beside it as `wsl.conf.bak-2026-12-20`). After `wsl --shutdown` and a restart: `/mnt/c` is empty, no Windows program is on the path, Tailscale came back at the same address and Paperclip's health check answered `ok`.
-3. **Then switch on:** Agents page → resume the Chief of Staff; Routines page → turn on its check-in. Add the other roles one at a time.
+3. **State now:** the Chief of Staff is resumed and idle. All six routines are off and the other four agents are paused. To go live: Routines page → turn on the Chief of Staff's check-in, then add roles one at a time.
 
 Still open: Drive access for `aweborn-ops` (scoped to the `aweborn` folder; keys through Paperclip's secrets store was the agent's advice, undecided), and staying on this server or moving to Lightsail. The working directory is `/srv/aweborn/aweborn.org` on all five agents (checked 2026-12-20; the import carried it). Note: the Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time.
 
@@ -120,6 +126,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | --- | --- |
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
+| 2026-12-20 | Claude Code installed on the server; Chief of Staff given the subscription token and the CLI engine; first successful run |
 | 2026-12-20 | Ubuntu locked away from Windows (no drive mount, no interop); working directories checked |
 | 2026-12-20 | Company imported: 5 agents, 6 routines, all paused, $10 budgets, Eastern check-in times |
 | 2026-12-18 | `aweborn-ops` joined the Tailnet; Paperclip onboarded and running as a service; dashboard reachable from Alex's Mac |
