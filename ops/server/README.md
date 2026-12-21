@@ -49,6 +49,7 @@ None of these is backed up, on purpose: every one can be made again in a minute,
 | `CLAUDE_CODE_OAUTH_TOKEN` | Alex's Claude subscription token, good for a year | All five agents | `claude setup-token` on any machine signed in as Alex; paste into the secret with "Replace value" |
 | `STAFF_MAIL_KEY_ID_CHIEF_OF_STAFF`, `STAFF_MAIL_SECRET_CHIEF_OF_STAFF` | Access key of IAM user `aweborn-staff-chief-of-staff` | Chief of Staff | `infra/set-staff-key.sh chief-of-staff` on Alex's Mac; it also deletes the old key |
 | `MERCURY_READONLY_TOKEN` | Mercury API token, type "Read Only": balances, transactions, statements; cannot move money | Treasurer agent | Mercury → Settings → Tokens → create a new Read Only token, paste into the secret with "Replace value", then delete the old token in Mercury. Mercury deletes a token unused for 45 days |
+| `TREASURER_DRIVE_KEY` | JSON key of the Google service account `aweborn-treasurer` (project `aweborn`, no project roles). Editor on the Drive folder `finance`, nothing else | Treasurer agent | Google Cloud console → IAM → Service accounts → `aweborn-treasurer` → Keys → Add key → JSON; paste the file's contents into the secret with "Replace value", delete the downloaded file, then delete the old key on the same page |
 
 Also on the server and equally replaceable: the calendar token (`ops/server/calendar-auth.py` makes it again), the Drive service-account key and the Drive write token (see "Drive access"), and Paperclip's own secrets master key, which only matters for decrypting the secrets above.
 
@@ -181,6 +182,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
 | 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-21 | Treasurer's own Drive identity: service account `aweborn-treasurer`, Editor on `finance` only; Sheets API turned on in project `aweborn` (Alex) |
 | 2026-12-21 | Bank: read-only tool `ops/tools/staff-bank` and skill `aweborn-bank` for the treasurer agent; the Mercury token is Alex's to create and enter |
 | 2026-12-21 | Calendar connected: Calendar API enabled in project `aweborn`, sign-in approved by Alex (`calendar.app.created` only), "Aweborn" calendar created, Meet link test passed ([staff-calendar.md](../../docs/operations/staff-calendar.md)) |
 | 2026-12-21 | Staff mail live for the Chief of Staff: key in Paperclip (Alex), first message sent to Alex alone and delivered to his inbox (task AWE-9). Inbound not yet tested |
