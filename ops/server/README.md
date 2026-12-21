@@ -154,7 +154,7 @@ wsl -d Ubuntu-24.04 -u aweborn -- bash -lc 'rclone config create aweborn drive s
 #   systemctl --user daemon-reload; systemctl --user enable --now aweborn-drive.service
 ```
 
-Piping from PowerShell into `wsl` still works with interop off; interop only stops Linux from starting Windows programs. In the Google Cloud console through the KVM, menus answered to the arrow keys and Enter when clicks did not.
+`wsl ... bash -lc '...'` from PowerShell: a `$NAME` or `$(...)` inside the quotes is expanded before bash runs the line, so do not set a variable and use it in the same command, and do not use `$(...)` on a file the same command creates. Piping from PowerShell into `wsl` still works with interop off; interop only stops Linux from starting Windows programs. In the Google Cloud console through the KVM, menus answered to the arrow keys and Enter when clicks did not.
 
 ## Day to day
 
@@ -180,6 +180,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
 | 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-21 | Calendar connected: Calendar API enabled in project `aweborn`, sign-in approved by Alex (`calendar.app.created` only), "Aweborn" calendar created, Meet link test passed ([staff-calendar.md](../../docs/operations/staff-calendar.md)) |
 | 2026-12-21 | Staff mail live for the Chief of Staff: key in Paperclip (Alex), first message sent to Alex alone and delivered to his inbox (task AWE-9). Inbound not yet tested |
 | 2026-12-20 | Paperclip telemetry off (drop-in [`paperclipai-env.conf`](./paperclipai-env.conf)); nightly copy of the database backup to Drive at 03:17 server time, which is Pacific ([`backup-to-drive.sh`](./backup-to-drive.sh), `aweborn-backup.timer`); first copy made. First-pass audit: [paperclip-audit.md](../../docs/operations/paperclip-audit.md) |
 | 2026-12-20 | Every agent's model set to `claude-fable-5-2` (Alex: "all the default models to be fable or above"); one Chief of Staff run confirmed it works on the subscription token. Alex turned on the Treasurer agent |

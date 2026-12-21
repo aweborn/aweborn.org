@@ -1,6 +1,6 @@
 # The Aweborn calendar
 
-**Status (2026-12-21): tool and rules written; waiting for Alex to approve the Google sign-in on the server.** Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md).
+**Status (2026-12-21): connected and working.** Alex approved the sign-in; the "Aweborn" calendar exists in his Google account; a test event with a Meet link was created and cancelled from the server. Not done: sharing the calendar (Alex decides who sees it), and getting meeting transcripts to the private folder. Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md).
 
 ## Why (Alex, 2026-12-21)
 
@@ -38,13 +38,11 @@ Then Stief runs `ops/tools/staff-calendar init`, and Alex shares the new calenda
 
 ## Not done
 
-- The sign-in (Alex).
-- Sharing the calendar (Alex, after `init`).
-- Whether Google shows an "unverified app" warning for this permission is not known until the sign-in is tried.
-- Meeting transcripts reaching the private folder: Meet saves recordings and transcripts to Alex's Drive ("Meet Recordings"), which the agents cannot read. Moving a transcript into `aweborn/ops` is a manual step for now.
+- **Sharing the calendar.** Until Alex shares it, only he can see it. Google Calendar → the "Aweborn" calendar → Settings and sharing.
+- **Meeting transcripts reaching the private folder.** Meet saves recordings and transcripts to Alex's own Drive ("Meet Recordings"), which the agents cannot read. Proposed: a small Apps Script in Alex's account that moves files whose names start with "Aweborn" into `aweborn/ops/record/meetings/inbox/`. Not built.
 
 ## History
 
 | Date | Change |
 | --- | --- |
-| 2026-12-21 | Designed and written |
+| 2026-12-21 | Designed and written; Calendar API enabled; sign-in approved by Alex; calendar created; test event with a Meet link made and cancelled |
