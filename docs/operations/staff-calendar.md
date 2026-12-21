@@ -1,6 +1,6 @@
 # The Aweborn calendar
 
-**Status (2026-12-21): connected and working.** Alex approved the sign-in; the "Aweborn" calendar exists in his Google account; a test event with a Meet link was created and cancelled from the server. Meet rooms and transcript fetching are written and wait for one more sign-in. Not done: sharing the calendar (Alex decides who sees it). Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md).
+**Status (2026-12-21): working.** The "Aweborn" calendar exists in Alex's Google account and is shared, view only, with the other three directors. Stief can add events with a Meet room that records and transcribes automatically. Not yet seen: a real meeting's transcript coming back. Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md).
 
 ## Why (Alex, 2026-12-21)
 
@@ -53,15 +53,13 @@ So Stief reads the transcript straight from Google Meet:
 
 ## Not done
 
-- **The second sign-in.** The Meet permission was added after Alex's first approval, so `ops/server/calendar-auth.py` has to be approved once more. Until then `add --meet` and `transcript` stop with a message.
-- **Not tested against Google.** The Meet part was tested only against a stand-in. The first real test is a short meeting with transcription on, then `transcript`.
-- **Whether automatic recording is allowed on Alex's Google plan** is unknown until the first `add --meet`.
-- **Sharing the calendar.** Until Alex shares it, only he can see it. Google Calendar → the "Aweborn" calendar → Settings and sharing.
+- **A real transcript has not been fetched yet.** Checked against Google on 2026-12-21: a Meet room is created, Google accepts the automatic recording and transcription setting on Alex's account, and asking for the transcript of a room nobody has met in answers "No meeting has been held in this room yet." Still to see: an actual meeting's transcript coming back.
 - **Joining:** nobody is invited to the event, so depending on the room's defaults directors may have to be let in by Alex when they join.
 
 ## History
 
 | Date | Change |
 | --- | --- |
-| 2026-12-21 | Meet rooms and transcripts added to the tool (Meet API); waiting for the second sign-in |
+| 2026-12-21 | Calendar shared by Alex's instruction with the three other directors, view only ("See event details"). Google emailed each of them the share |
+| 2026-12-21 | Meet rooms and transcripts added to the tool (Meet API enabled); second sign-in approved by Alex; room creation with automatic recording confirmed |
 | 2026-12-21 | Designed and written; Calendar API enabled; sign-in approved by Alex; calendar created; test event with a Meet link made and cancelled |
