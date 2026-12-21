@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Read Aweborn's bank records at Mercury. Read only: this tool has no command that changes anything.
+
+  staff-bank accounts
+  staff-bank transactions [--account NAME] [--start 2026-01-01] [--end 2026-12-31] [--csv out.csv]
+  staff-bank statements [--account NAME]
+
+Environment (a Paperclip secret, given to the treasurer agent only):
+  MERCURY_READONLY_TOKEN     a Mercury API token of type "Read Only", created by Alex
+
+Account and routing numbers are never printed or written: accounts show their last four digits,
+and the counterparty bank details Mercury returns with a transaction are dropped.
+"""
+import argparse, csv, json, os, sys, urllib.error, urllib.parse, urllib.request
+
+API = "https://api.mercury.com/api/v1"
+
+
+def get(path, query=None):
+    token = (os.environ.get("MERCURY_READONLY_TOKEN") or "").strip()
+    if not token:
+        sys.exit("MERCURY_READONLY_TOKEN is not set for this agent. Queue this for Alex.")
+    url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + token, "Accept": "application/json"})
+    try:
+        return json.load(urllib.request.urlopen(req))
+    except urllib.error.HTTPError as e:
+        if e.code in (401, 403):
+            sys.exit(f"Mercury refused the token ({e.code}). It may have been removed, or deleted after 45 days unused. Queue this for Alex.")
+        sys.exit(f"Mercury API error {e.code}: {e.read().decode(errors='replace')[:300]}")
+
+
+def accounts():
+    return get("/accounts").get("accounts", [])
+
+
+def pick(name):
+    acc = accounts()
+    if not name:
+        return acc
+    hit = [a for a in acc if name.lower() in (a.get("name") or "").lower() or name == a.get("id")]
+    if not hit:
+        sys.exit("No account matches that name. Accounts: " + ", ".join(a.get("name", "?") for a in acc))
+    return hit
+
+
+def money(v):
+    return f"{v:,.2f}" if isinstance(v, (int, float)) else "?"
+
+
+def cmd_accounts(a):
+    for acc in accounts():
+        last4 = (acc.get("accountNumber") or "")[-4:]
+        print(f"{acc.get('name')}  ({acc.get('kind')}, {acc.get('status')}, ending {last4})\n"
+              f"    current: {money(acc.get('currentBalance'))}   available: {money(acc.get('availableBalance'))}")
+
+
+FIELDS = ["date", "account", "amount", "counterparty", "kind", "status", "description", "note", "id"]
+
+
+def rows(a):
+    for acc in pick(a.account):
+        offset = 0
+        while True:
+            q = {"limit": 500, "offset": offset, "order": "asc"}
+            if a.start:
+                q["start"] = a.start
+            if a.end:
+                q["end"] = a.end
+            page = get(f"/account/{acc['id']}/transactions", q).get("transactions", [])
+            for t in page:
+                yield {"date": (t.get("postedAt") or t.get("createdAt") or "")[:10], "account": acc.get("name"),
+                       "amount": t.get("amount"), "counterparty": t.get("counterpartyNickname") or t.get("counterpartyName"),
+                       "kind": t.get("kind"), "status": t.get("status"),
+                       "description": t.get("bankDescription"), "note": t.get("note") or t.get("externalMemo"), "id": t.get("id")}
+            if len(page) < 500:
+                break
+            offset += 500
+
+
+def cmd_transactions(a):
+    data = list(rows(a))
+    if a.csv:
+        with open(a.csv, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=FIELDS); w.writeheader(); w.writerows(data)
+        total = sum(r["amount"] for r in data if isinstance(r["amount"], (int, float)))
+        print(f"wrote {a.csv}: {len(data)} transactions, net {money(total)}")
+        return
+    if not data:
+        print("(no transactions in that range)")
+    for r in data:
+        print(f"{r['date']}  {money(r['amount']):>12}  {r['counterparty'] or ''}  [{r['kind']}, {r['status']}]  {r['description'] or ''}")
+
+
+def cmd_statements(a):
+    for acc in pick(a.account):
+        st = get(f"/account/{acc['id']}/statements").get("statements", [])
+        print(f"{acc.get('name')}: {len(st)} statements")
+        for s in st:
+            print(f"    {s.get('startDate', '')[:10]} to {s.get('endDate', '')[:10]}  ending balance {money(s.get('endingBalance'))}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("accounts").set_defaults(fn=cmd_accounts)
+    t = sub.add_parser("transactions"); t.add_argument("--account"); t.add_argument("--start"); t.add_argument("--end"); t.add_argument("--csv")
+    t.set_defaults(fn=cmd_transactions)
+    s = sub.add_parser("statements"); s.add_argument("--account"); s.set_defaults(fn=cmd_statements)
+    a = p.parse_args(); a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

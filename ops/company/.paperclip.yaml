@@ -73,6 +73,8 @@ agents:
     inputs:
       env:
         ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+        # Bank records, read only (ops/company/skills/aweborn-bank): a Mercury "Read Only" API token
+        MERCURY_READONLY_TOKEN: { kind: secret, requirement: optional }
   counsel-agent:
     capabilities: Reviews public pages and agreements, drafts policies, keeps the compliance calendar
     adapter:
