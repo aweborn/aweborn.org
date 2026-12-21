@@ -11,6 +11,18 @@ set -euo pipefail
 role="${1:?usage: infra/set-staff-key.sh <role>   e.g. chief-of-staff}"
 user="aweborn-staff-$role"
 upper="$(printf %s "$role" | tr 'a-z-' 'A-Z_')"
+
+# Right account, right region, or stop before touching anything.
+export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1
+WANT_ACCOUNT=285037497167   # Aweborn's own AWS account (HANDOFF.md → Infrastructure stacks)
+who="$(aws sts get-caller-identity --query '[Account,Arn]' --output text 2>/dev/null)" \
+  || { echo "Not signed in to AWS. Run: aws login" >&2; exit 1; }
+acct="${who%%$'\t'*}"
+if [[ "$acct" != "$WANT_ACCOUNT" ]]; then
+  echo "Wrong AWS account: signed in to $acct, but Aweborn's is $WANT_ACCOUNT. Nothing was changed." >&2
+  echo "Sign in to Aweborn's account (aws login) and run this again." >&2; exit 1
+fi
+echo "Signed in to Aweborn's account $acct as ${who#*$'\t'} (region $AWS_REGION)."
 aws iam get-user --user-name "$user" >/dev/null || { echo "No IAM user $user. Deploy the stack first: infra/deploy-staff.sh" >&2; exit 1; }
 old="$(aws iam list-access-keys --user-name "$user" --query 'AccessKeyMetadata[].AccessKeyId' --output text)"
 if [[ "$(wc -w <<<"$old")" -ge 2 ]]; then echo "$user already has two keys; delete one in the IAM console first." >&2; exit 1; fi

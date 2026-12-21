@@ -11,6 +11,18 @@
 #   ~/keys/AWEBORN_STAFF_INBOUND_ALLOWLIST.txt
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# Right account, right region, or stop before touching anything.
+export AWS_REGION=us-east-1 AWS_DEFAULT_REGION=us-east-1
+WANT_ACCOUNT=285037497167   # Aweborn's own AWS account (HANDOFF.md → Infrastructure stacks)
+who="$(aws sts get-caller-identity --query '[Account,Arn]' --output text 2>/dev/null)" \
+  || { echo "Not signed in to AWS. Run: aws login" >&2; exit 1; }
+acct="${who%%$'\t'*}"
+if [[ "$acct" != "$WANT_ACCOUNT" ]]; then
+  echo "Wrong AWS account: signed in to $acct, but Aweborn's is $WANT_ACCOUNT. Nothing was changed." >&2
+  echo "Sign in to Aweborn's account (aws login) and run this again." >&2; exit 1
+fi
+echo "Signed in to Aweborn's account $acct as ${who#*$'\t'} (region $AWS_REGION)."
 KEYS="${AWEBORN_KEYS_DIR:-$HOME/keys}"
 file="$KEYS/AWEBORN_BOARD_RECIPIENTS.txt"
 [[ -s "$file" ]] || { echo "Missing $file (the directors' addresses, comma-separated)" >&2; exit 1; }
