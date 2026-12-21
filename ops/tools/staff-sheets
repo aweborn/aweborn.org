@@ -6,6 +6,11 @@
   staff-sheets tabs <spreadsheet id>
   staff-sheets get <spreadsheet id> "<Tab>!A1:D20" [--formulas]
   staff-sheets set <spreadsheet id> "<Tab>!B7" <value> [<value> ...]      one row, left to right
+  staff-sheets insert-rows <spreadsheet id> "<Tab>" --before ROW [--count N]
+
+insert-rows adds N empty rows above ROW; ROW and everything under it move down. A formula range
+grows by itself only when the new rows land inside it: for a range covering rows 2 to 65, use
+--before 65 (or lower), not --before 66. The new rows take the formatting of the row above.
 
 Environment (a Paperclip secret, given to the treasurer agent only):
   TREASURER_DRIVE_KEY     JSON key of the service account aweborn-treasurer
@@ -82,6 +87,7 @@ def main():
     t = sub.add_parser("tabs"); t.add_argument("id")
     g = sub.add_parser("get"); g.add_argument("id"); g.add_argument("range"); g.add_argument("--formulas", action="store_true")
     s = sub.add_parser("set"); s.add_argument("id"); s.add_argument("range"); s.add_argument("values", nargs="+")
+    i = sub.add_parser("insert-rows"); i.add_argument("id"); i.add_argument("tab"); i.add_argument("--before", type=int, required=True); i.add_argument("--count", type=int, default=1)
     a = p.parse_args()
     if a.cmd == "whoami":
         print(key()[0])
@@ -102,6 +108,20 @@ def main():
         d = call("GET", SHEETS + a.id + "/values/" + urllib.parse.quote(a.range) + "?valueRenderOption=" + opt)
         for row in d.get("values", []):
             print("\t".join(str(c) for c in row))
+    elif a.cmd == "insert-rows":
+        if a.before < 2 or not 1 <= a.count <= 200:
+            sys.exit("--before must be row 2 or lower down (row 1 is the header), and --count between 1 and 200.")
+        d = call("GET", SHEETS + a.id + "?fields=sheets.properties(sheetId,title,gridProperties.rowCount)")
+        hit = [x["properties"] for x in d["sheets"] if x["properties"]["title"] == a.tab]
+        if not hit:
+            sys.exit("No tab with exactly that name. Tabs: " + ", ".join(x["properties"]["title"] for x in d["sheets"]))
+        rows = hit[0].get("gridProperties", {}).get("rowCount", 0)
+        if a.before > rows:
+            sys.exit(f"The tab has {rows} rows; --before {a.before} is past the end.")
+        call("POST", SHEETS + a.id + ":batchUpdate", {"requests": [{"insertDimension": {
+            "range": {"sheetId": hit[0]["sheetId"], "dimension": "ROWS", "startIndex": a.before - 1, "endIndex": a.before - 1 + a.count},
+            "inheritFromBefore": True}}]})
+        print(f"inserted {a.count} empty row(s) in '{a.tab}' at rows {a.before} to {a.before + a.count - 1}; the old row {a.before} is now row {a.before + a.count}")
     elif a.cmd == "set":
         d = call("PUT", SHEETS + a.id + "/values/" + urllib.parse.quote(a.range) + "?valueInputOption=USER_ENTERED",
                  {"values": [[parse(v) for v in a.values]]})

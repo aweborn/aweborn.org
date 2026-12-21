@@ -37,10 +37,13 @@ ops/tools/staff-sheets files
 ops/tools/staff-sheets tabs <spreadsheet id>
 ops/tools/staff-sheets get <spreadsheet id> "Tab name!A1:F40" --formulas
 ops/tools/staff-sheets set <spreadsheet id> "Tab name!B7" 1250.00
+ops/tools/staff-sheets insert-rows <spreadsheet id> "Tab name" --before 65 --count 4
 ```
 
 8. **Copy first.** Try every new kind of edit on the file whose name starts with "TEST COPY" before the real workbook.
-9. **Read before you write, and log it.** Read the cells you are about to change, and record old value, new value, cell and reason in a dated corrections file under your role's folder in `ops/`. Never overwrite a formula with a number.
+9. **Insert inside the formulas' range.** A total that covers rows 2 to 65 grows only if the new rows land at row 65 or above. After inserting, read the total's formula back and check its range grew, and check the row that moved down.
+
+9a. **Read before you write, and log it.** Read the cells you are about to change, and record old value, new value, cell and reason in a dated corrections file under your role's folder in `ops/`. Never overwrite a formula with a number.
 
 ## Stripe (donations and payouts)
 
