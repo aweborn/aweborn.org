@@ -6,6 +6,86 @@ idea. Status: ⬜ open · 🟡 in progress · ✅ fixed (with commit).
 
 Earlier playtest rounds are in the Phase 07 session log (2026-11-02, 2026-11-06).
 
+## 2026-12-21 · Alex watching 20+ first-time players open the game from a card (holidays, in person)
+
+Alex has handed out over 20 of the first batch of cards and watched people open the game.
+People do open it and play. **Non-gamers are confused in the first minute**: they don't
+know how to control the star, and many get worried the moment it starts moving and stop
+trying things (being watched by the maker may add to that). Alex, 2026-12-21: *"I just hate
+to watch people flounder so much upon opening."* He keeps handing out cards in small groups;
+each round is a check on these fixes. **These items come before new features.**
+
+What the code says is from a read of the files on 2026-12-21, not from a phone.
+
+**Decided by Alex (build these):**
+
+1. ⬜ **Start further out.** *"Players are zoomed in too much to start."* Zoom out a little
+   by default. The camera starts on the Medium preset (distance 7, height 2.5) in
+   `src/systems/CameraController.ts` (`DISTANCES`, `_targetDistance`). The next preset,
+   Far, is 14, which is double; the ask is "a little", so try a start between the two
+   (pinch-zoom already takes any distance from 3.5 to 25) and let Alex pick on a phone.
+2. ⬜ **The Origin card lands too close: the centre Aweborn object covers most of the screen.**
+   *"Players are 'blinded' or 'obscured' or don't understand the center aweborn object as it
+   covers most of the screen when they enter the world."* Back up when the **Origin** card is
+   what brought the player in. Origin is the special case: other cards land inside their
+   world. `src/systems/TeleportSystem.ts`: `PORTAL_ARRIVAL_DISTANCE = 6` ("arrive just
+   outside it"; the halo is r≈2.5, the ring r=3) and the arrival ring that scatters a crowd.
+   Arrive far enough that the whole object and some sky around it fit a 375 px wide portrait
+   screen with the new default zoom from item 1, facing it. Check both together.
+3. ⬜ **THRUST is on or off. No brake on the button.** *"I don't think the thrust button
+   should have a brake if pulled back. The thrust should just be on/off."* Today, sliding
+   the thumb down on THRUST switches to brake (`BRAKE_PULL_PX = 36`, `BRAKE_RELEASE_PX`,
+   `BRAKE_TINT_START_PX` in `src/systems/TouchInputAdapter.ts`). A thumb that drifts while
+   holding the button brakes without the player meaning to. Remove the slide-to-brake from
+   the touch button. Keyboard (Space) and gamepad (LT / A) braking are separate and were
+   not part of the feedback; leave them. **Open for the builder:** with no brake on touch,
+   how a touch player stops. Letting go of THRUST should be enough for a first-time
+   player; say what the star does when thrust is released and whether that is enough, and
+   ask Alex only if it is not. Also update the controls guide and `OnboardingHint.tsx`,
+   which mention braking.
+4. ⬜ **Dragging the screen and using the stick must feel the same.** *"The sensitivity of
+   dragging the screen to steer versus the joystick needs to be very similar so the player
+   doesn't need to recalibrate once they learn the screen and the joystick do the same
+   thing."* The two are tuned separately today: the drag is a fixed
+   `SPACE_LOOK_RAD_PER_PX = 0.0045` (marked a guess on 2026-12-10), the stick is a rate
+   with a deadzone, an exponent of 1.8 and smoothing (`STICK_*`). They are different kinds
+   of control (the drag sets an angle per pixel, the stick sets a turn speed), so "the
+   same" has to be defined: a thumb moved the same distance, at an ordinary speed, should
+   turn the star about the same amount with either. Write the rule down, tune to it, and
+   add a check to the rig.
+5. ✅ *(decision, nothing to build)* **The stick stays.** Some players said to remove it.
+   Alex: *"I think it's a nice visual indicator that something is movable about this star
+   thing."*
+
+**Ideas, not decided (design first, then ask Alex; do not build from this):**
+
+6. ⬜ **People can't find a world without being told to keep looking.** *"Maybe the radar or
+   some pointer indicator could help guide them toward the closest world?"* A pointer to
+   the nearest world on the radar (`src/components/RadarMinimap.tsx`) or at the screen
+   edge. Small, and it does not change the rules of the universe, so it can be proposed
+   with a build behind a branch.
+7. ⬜ **Keep new players inside the Living Frontier until a certain level?** Alex's question,
+   not a decision. It touches a recorded design (Phase 05 → Living Frontier, and awe → XP /
+   levels, which are deferred). Write the options and what each costs; Alex decides.
+8. ⬜ **Choppy frames on some people's devices (Thanksgiving break).** Devices and where in
+   the game were not recorded. Ties to the open in-world frame-drop item and the "steady
+   30 fps on a ~3-year-old mid-range Android" target in [README.md](./README.md). Next
+   step is finding out which devices and where, not a rewrite.
+9. ⬜ **A 2D mode.** Alex has been toying with it: the player stays on the xy plane, moves
+   in 2D, sees only worlds made on that plane, and the radar shows only those; switching
+   to 3D animates into the space people fly in today. It would lower what a device needs
+   and may be easier for non-gamers. Alex, same message: *"the 2d mode idea is like a whole
+   thing and perhaps it's unnecessary to get the performance better."* So: **not started,
+   not approved.** Earlier notes on 2D are about arenas inside a world
+   ([docs/research/2026-11-game-layer-next/](../docs/research/2026-11-game-layer-next/)),
+   which is a different thing. If items 1 to 4, 6 and 8 fix the first minute and the frame
+   rate, this may not be needed; revisit after the next rounds of cards.
+
+**Also from the same conversation:** being watched changes how people play. A first session
+that can be looked at afterwards (the game already records matches for replay) would let
+Alex hand over a card and walk away. An idea from the session's assistant, not asked for
+by Alex; anything recorded about a player moves the Privacy page in the same change.
+
 ## 2026-12-10 · first-time-player pass by an agent (live site at 375 × 812 in a desktop browser; fixes checked in the rig)
 
 Alex asked an agent to play as a first-time player and fix what stands between a stranger

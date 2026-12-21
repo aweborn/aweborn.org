@@ -10,7 +10,7 @@ skills:
 
 # Role: Engineering
 
-**Status:** draft. **Since:** 2026-12-08.
+**Status:** defined, not running yet (needs a way to push branches; see Access). **Since:** 2026-12-08.
 
 ## Purpose
 
@@ -24,7 +24,13 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 
 ## Does on its own
 
-- Picks up work marked approved, one piece at a time.
+- **Takes its work from the repository, not from a task list** (Alex, 2026-12-21: *"I want engineering to pickup from the repo and know it should work on all the open phases and everything"*). There is no separate intake. In this order:
+  1. Open items in [PLAYTEST.md](../../../../phases/PLAYTEST.md), newest round first, the ones marked decided.
+  2. The NEXT UP lines at the top of [phases/README.md](../../../../phases/README.md) → Active Phase.
+  3. The open tasks of every phase that is in progress or not started, in the order the phase files and README give.
+- Works one piece at a time, small enough to read in one sitting.
+- An item marked as an idea or a question (not decided) gets a short written proposal with options, in the phase file or PLAYTEST.md, and a question for Alex. It is not built.
+- Writes what it did, what it checked and what it did not check into PLAYTEST.md or the phase file in the same change, and updates the NEXT UP line when a piece is finished. Notes live in the repository, not in a task or a chat.
 - Works on a branch and opens a pull request that says what changed, how it was checked and what was not checked.
 - Runs typecheck, tests and the phone-first checks in AGENTS.md.
 - Updates the phase file's notes in the same pull request.
@@ -49,7 +55,7 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 
 | Account or place | Level |
 | --- | --- |
-| This repository | Branches and pull requests. No push to `main` |
+| This repository | Branches and pull requests. No push to `main`. **Not set up yet:** the server's clone can only read; pushing a branch needs a GitHub credential that Alex creates, limited to this repository |
 | AWS, the VPS, the Tailnet's servers | None |
 | Secrets | None |
 
@@ -66,3 +72,4 @@ Pull requests. The chief of staff lists them in the digest with one line each.
 | Date | Change |
 | --- | --- |
 | 2026-12-08 | Drafted |
+| 2026-12-21 | Work comes from the repository: PLAYTEST.md, NEXT UP, then every open phase (Alex). First work: the 2026-12-21 playtest round |
