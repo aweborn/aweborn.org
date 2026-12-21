@@ -1,0 +1,11 @@
+# Install both aweborn-backup.* files in ~/.config/systemd/user/, then
+#   systemctl --user daemon-reload && systemctl --user enable --now aweborn-backup.timer
+[Unit]
+Description=Nightly copy of Paperclip's database backup to Drive
+
+[Timer]
+OnCalendar=*-*-* 03:17:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

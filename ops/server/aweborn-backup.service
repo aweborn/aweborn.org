@@ -1,0 +1,8 @@
+# Systemd user unit: one nightly copy of Paperclip's database backup into Drive.
+[Unit]
+Description=Copy Paperclip's newest database backup to Drive (aweborn/ops/backups/paperclip)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/srv/aweborn/aweborn.org/ops/server/backup-to-drive.sh
