@@ -27,3 +27,17 @@ ops/tools/staff-bank statements
 5. **Say when you looked.** Balances move. Every figure carries the date and time you read it.
 6. **Keep the token alive.** Mercury deletes a token that goes 45 days unused. Your check-ins use it often enough; if the tool says the token was refused, queue it for Alex.
 7. **Only you.** Other roles that need a bank figure ask you with a task.
+
+## The finance workbook
+
+`ops/tools/staff-sheets` reads and edits Google Sheets in the Drive folder `finance/` as your own Google identity (secret `TREASURER_DRIVE_KEY`). You can edit files there; you cannot create them.
+
+```sh
+ops/tools/staff-sheets files
+ops/tools/staff-sheets tabs <spreadsheet id>
+ops/tools/staff-sheets get <spreadsheet id> "Tab name!A1:F40" --formulas
+ops/tools/staff-sheets set <spreadsheet id> "Tab name!B7" 1250.00
+```
+
+8. **Copy first.** Try every new kind of edit on the file whose name starts with "TEST COPY" before the real workbook.
+9. **Read before you write, and log it.** Read the cells you are about to change, and record old value, new value, cell and reason in a dated corrections file under your role's folder in `ops/`. Never overwrite a formula with a number.
