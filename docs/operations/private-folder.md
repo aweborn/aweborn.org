@@ -23,6 +23,7 @@ aweborn/                         Alex's existing folder. Nothing here is moved.
     │   ├── actions.md           who owes what by when
     │   └── corrections/YYYY.md  what turned out wrong, and what it corrects
     ├── facts/                   facts-and-terms and other things every role reads
+    ├── backups/paperclip/       nightly copy of Paperclip's database; written by the server, not by a role
     └── roles/<role>/
         ├── notes/               what the role has learned (private memory)
         └── work/YYYY/           drafts and working files
@@ -39,7 +40,7 @@ aweborn/                         Alex's existing folder. Nothing here is moved.
 ## Rules
 
 1. **Agents write only under `ops/`.** The existing folders are read-only to them, and only the ones a role's `AGENTS.md` lists.
-2. **Nothing is deleted.** A superseded file gets `status: superseded` and a link to what replaced it. Drive's version history is the undo.
+2. **Nothing is deleted.** A superseded file gets `status: superseded` and a link to what replaced it. Drive's version history is the undo. One exception: `backups/paperclip/` keeps 30 days, and older copies go to Drive's trash.
 3. **Restricted material** (a person's pay, conflict-of-interest disclosures, signed originals) stays in the existing folders, outside `ops/`.
 4. **A new kind of file gets a line here first.** If the layout has no place for something, add the place in this file before writing it.
 

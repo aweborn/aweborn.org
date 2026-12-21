@@ -145,6 +145,13 @@ Piping from PowerShell into `wsl` still works with interop off; interop only sto
 
 ## Day to day
 
+**Version: `2026.1214.0`, pinned by doing nothing.** Paperclip does not update itself. Update on purpose, about monthly, after reading the changelog and after the nightly backup has run. The server's clock is Pacific time.
+
+```sh
+systemctl --user list-timers | grep backup          # when the next Drive copy runs
+systemctl --user start aweborn-backup.service       # copy the newest backup to Drive now
+```
+
 ```sh
 paperclipai service status      # is it running
 paperclipai service logs -f     # watch it
@@ -160,6 +167,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
 | 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-20 | Paperclip telemetry off (drop-in [`paperclipai-env.conf`](./paperclipai-env.conf)); nightly copy of the database backup to Drive at 03:17 server time, which is Pacific ([`backup-to-drive.sh`](./backup-to-drive.sh), `aweborn-backup.timer`); first copy made. First-pass audit: [paperclip-audit.md](../../docs/operations/paperclip-audit.md) |
 | 2026-12-20 | Every agent's model set to `claude-fable-5-2` (Alex: "all the default models to be fable or above"); one Chief of Staff run confirmed it works on the subscription token. Alex turned on the Treasurer agent |
 | 2026-12-20 | Drive writing: second rclone remote `aweborn-write` (Alex's account, `drive.file`, own OAuth client), mounted at `/srv/aweborn/ops-write` |
 | 2026-12-20 | Drive: service account `aweborn-ops`, Viewer on `aweborn`, Editor on `ops`; rclone mount at `/srv/aweborn/drive`, read-only. Creating files blocked by Google (no storage for service accounts) |

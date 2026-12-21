@@ -11,6 +11,9 @@
 - **First-run check (AWE-4) passed.** The first digest and the first queue item are in Drive under `ops/`, written by the Chief of Staff. The task ends with a question for Alex: which role next.
 - **Drive:** reading through a service account of the agents' own (Viewer on `aweborn`), writing under `ops/` through Alex's account limited to files the agents created. Two paths on the server: `/srv/aweborn/drive` and `/srv/aweborn/ops-write`.
 
+- **Models:** every role on Fable 5.2.
+- **Owning the data:** Paperclip telemetry off, nightly database copy to Drive, first-pass [audit](../operations/paperclip-audit.md).
+
 ## Found
 
 - Imported tasks arrive as `backlog`. An agent only starts a task in `todo`, and moving it there wakes the agent.
@@ -23,5 +26,6 @@
 1. Answer the Chief of Staff's question in AWE-4: which role to turn on next.
 2. The `keys` folder: share it with the server, or keep keys in Paperclip's secrets store.
 3. Stay on the mini server or move to Lightsail.
+4. Run the agents as a separate Linux user from Paperclip (audit, risk 1).
 
 Details and exact commands: [ops/server/README.md](../../ops/server/README.md).
