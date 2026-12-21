@@ -55,6 +55,7 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-08 | Operations get their own roadmap, separate from the product's | *"a meta roadmap for things that aren't the website, but for the business operations"* |
 | 2026-12-21 | Work reaches the agents through the private folder's inbox and the repository, not only the dashboard: [working-without-the-dashboard.md](./working-without-the-dashboard.md) | *"let's remove this dependence on the KVM, browser tab, etc. to control paperclip"* |
 | 2026-12-21 | Paper mail is scanned into the inbox and routed by the chief of staff | *"just take pictures of physical mail I get"* |
+| 2026-12-21 | Paperclip moves from the home server to a Lightsail instance defined in `infra/`, after the engineering agent is set up: [paperclip-to-aws.md](./paperclip-to-aws.md) | *"paperclip is the infra and service that runs the ops of the company"* |
 
 ## History
 
