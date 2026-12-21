@@ -32,10 +32,11 @@ template_for() {
     aweborn-ci)      echo infra/cloudformation-ci.yml ;;
     aweborn-mail)    echo infra/cloudformation-mail.yml ;;
     aweborn-staff)   echo infra/cloudformation-staff.yml ;;
+    aweborn-ops)     echo infra/cloudformation-ops.yml ;;
     *) return 1 ;;
   esac
 }
-ORDER=(aweborn-website aweborn-vps aweborn-backups aweborn-ci aweborn-mail aweborn-staff aweborn-assets)
+ORDER=(aweborn-website aweborn-vps aweborn-backups aweborn-ci aweborn-mail aweborn-staff aweborn-ops aweborn-assets)
 
 DRIFT=0; STACKS=()
 for a in "$@"; do
@@ -90,11 +91,11 @@ for stack in "${STACKS[@]}"; do
     fi
   fi
 
-  # IMDS hardening (VPS only). The stack's ImdsHardening custom resource sets
+  # IMDS hardening (the two Lightsail stacks). The stack's ImdsHardening custom resource sets
   # it, but can't notice a later manual revert; this check does. The user-data
   # holds the Tailscale OAuth secret: IMDSv2-only + hop limit 1 keeps pods out.
-  if [[ "$stack" == aweborn-vps ]]; then
-    name="$(jq -r '.Stacks[0].Parameters // [] | map(select(.ParameterKey=="InstanceName"))[0].ParameterValue // "aweborn-vps"' <<<"$deployed")"
+  if [[ "$stack" == aweborn-vps || "$stack" == aweborn-ops ]]; then
+    name="$(jq -r --arg d "$stack" '.Stacks[0].Parameters // [] | map(select(.ParameterKey=="InstanceName"))[0].ParameterValue // $d' <<<"$deployed")"
     md="$(aws lightsail get-instance --instance-name "$name" --query 'instance.metadataOptions' --output json 2>/dev/null || echo '{}')"
     if [[ "$(jq -r '"\(.httpTokens)/\(.httpPutResponseHopLimit)"' <<<"$md")" == "required/1" ]]; then
       out "🔒 IMDS hardened on \`$name\` (IMDSv2 only, hop limit 1)."

@@ -1,5 +1,7 @@
 # The operations server
 
+> **Moving to AWS (2026-12-21).** The new machine is the stack `aweborn-ops` ([infra/cloudformation-ops.yml](../../infra/cloudformation-ops.yml)), set up at first boot by [setup-lightsail.sh](./setup-lightsail.sh) and filled by [move-to-aws.sh](./move-to-aws.sh), run once on the home server. Plan and decisions: [docs/operations/paperclip-to-aws.md](../../docs/operations/paperclip-to-aws.md). Until the cutover is recorded in History below, everything on this page still describes the home server.
+
 Where Aweborn's agents run: the always-on mini Windows machine, reachable only over the Tailnet. Paperclip is the service that runs them. Parent: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md).
 
 **Status (2026-12-18, 16:15): Paperclip is running.** Ubuntu on the server is on the Tailnet as `aweborn-ops`, Paperclip `2026.1214.0` runs as a systemd user service for the user `aweborn`, bound to the Tailnet address only, with sign-in on. The dashboard answers at `http://aweborn-ops:3100` from Alex's Mac. Alex created the board account and an empty company named **Aweborn** (prefix `AWE`) in the dashboard the same afternoon. **Not done:** `paperclipai auth login`, the import, any agent's sign-in to a model. No agent exists yet.

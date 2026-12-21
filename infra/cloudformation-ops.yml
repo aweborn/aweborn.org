@@ -1,0 +1,199 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Aweborn operations server: the Lightsail instance Paperclip and the agents
+  run on. No public ports except the Lightsail browser console's SSH. It joins
+  the Tailnet by itself on first boot as tag:ops and is reached only there.
+  See docs/operations/paperclip-to-aws.md and ops/server/README.md.
+
+Parameters:
+  InstanceBundle:
+    Type: String
+    Default: medium_3_0
+    Description: >
+      Lightsail bundle. medium_3_0 = 4 GB RAM, 2 vCPU, 80 GB SSD (Alex, 2026-12-21:
+      "4GB memory to start"). Changing it replaces the instance, which the stack
+      policy blocks: move Paperclip's data first.
+    AllowedValues:
+      - small_3_0
+      - medium_3_0
+      - large_3_0
+
+  AvailabilityZone:
+    Type: String
+    Default: us-east-1a
+
+  InstanceName:
+    Type: String
+    Default: aweborn-ops
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{0,62}$'
+    Description: Lightsail instance name. Changing it REPLACES the instance (blocked by the stack policy).
+
+  TailnetHostname:
+    Type: String
+    Default: aweborn-ops-aws
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{0,62}$'
+    Description: >
+      Name the server takes on the Tailnet. aweborn-ops-aws while the home
+      machine still holds aweborn-ops; renamed on the box at cutover
+      (tailscale set --hostname), not here: UserData does not run again.
+
+  TailscaleOAuthSecret:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: >
+      Tailscale OAuth client secret (tskey-client-...), scope auth_keys, tag
+      tag:ops only. Used once at first boot. Never commit it; it lives in
+      ~/keys/AWEBORN_TAILSCALE_OPS_OAUTH_SECRET.txt and is passed by
+      infra/create-ops.sh.
+
+Resources:
+  OpsInstance:
+    Type: AWS::Lightsail::Instance
+    Properties:
+      InstanceName: !Ref InstanceName
+      BlueprintId: ubuntu_24_04
+      BundleId: !Ref InstanceBundle
+      AvailabilityZone: !Ref AvailabilityZone
+      Networking:
+        Ports:
+          # Nothing is open to the internet. The dashboard (3100) and SSH are
+          # reached over the Tailnet, which rides outbound WireGuard and does
+          # not need a port here. Break-glass: the Lightsail browser console.
+          - FromPort: 22
+            ToPort: 22
+            Protocol: tcp
+            Cidrs: []
+            Ipv6Cidrs: []
+            CidrListAliases:
+              - lightsail-connect
+            AccessType: public
+      # UserData is a !Sub string: only ${TailnetHostname} and
+      # ${TailscaleOAuthSecret} are filled in. Write any other ${...} as ${!...}.
+      # The rendered user-data holds the secret and IMDS serves it, so the
+      # instance is made IMDSv2-only with hop limit 1 by ImdsHardening below.
+      UserData: !Sub |
+        #!/bin/sh
+        if [ -z "$BASH_VERSION" ]; then
+          exec /bin/bash "$0" "$@"
+        fi
+        set -euo pipefail
+        exec > /var/log/aweborn-ops-bootstrap.log 2>&1
+        echo "=== Aweborn ops bootstrap starting at $(date) ==="
+        export DEBIAN_FRONTEND=noninteractive
+        apt-get update -y
+        apt-get upgrade -y
+        apt-get install -y git curl ca-certificates
+
+        # >>> tailscale-join (same block as infra/cloudformation-vps.yml, tag:ops, with Tailscale SSH)
+        TS_HOSTNAME='${TailnetHostname}'
+        TS_KEY_FILE=$(mktemp /root/.ts-authkey.XXXXXX)
+        cat > "$TS_KEY_FILE" <<'TS_SECRET_EOF'
+        ${TailscaleOAuthSecret}
+        TS_SECRET_EOF
+        sed -i 's/^[[:space:]]*//;s/[[:space:]]*$//' "$TS_KEY_FILE"
+        if ! grep -q '^tskey-client-' "$TS_KEY_FILE"; then
+          rm -f "$TS_KEY_FILE"
+          echo "!!! TailscaleOAuthSecret is empty or not a tskey-client-... secret. Aborting."
+          exit 1
+        fi
+        sed -i 's/$/?ephemeral=false\&preauthorized=true/' "$TS_KEY_FILE"
+        curl -fsSL https://tailscale.com/install.sh | sh
+        tailscale up --auth-key="file:$TS_KEY_FILE" \
+          --advertise-tags=tag:ops --hostname="$TS_HOSTNAME" --ssh --timeout=180s
+        rm -f "$TS_KEY_FILE"
+        echo "Joined the Tailnet as $TS_HOSTNAME ($(tailscale ip -4))"
+        rm -f /var/lib/cloud/instances/*/user-data.txt* \
+              /var/lib/cloud/instances/*/scripts/* \
+              /var/lib/cloud/instances/*/obj.pkl 2>/dev/null || true
+        # <<< tailscale-join
+
+        # The agents' Linux user and this repository, at the same paths as on
+        # the home server so every stored path keeps working after the move.
+        id aweborn >/dev/null 2>&1 || useradd -m -s /bin/bash aweborn
+        mkdir -p /srv/aweborn
+        chown aweborn:aweborn /srv/aweborn
+        sudo -u aweborn -H git clone https://github.com/aweborn/aweborn.org /srv/aweborn/aweborn.org
+        bash /srv/aweborn/aweborn.org/ops/server/setup-lightsail.sh
+        echo "=== Aweborn ops bootstrap complete at $(date) ==="
+
+  # IMDS hardening: same custom resource as the VPS stack, its own role and function.
+  ImdsHardenerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aweborn-ops-imds-hardener
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: lightsail-metadata-options
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - lightsail:UpdateInstanceMetadataOptions
+                  - lightsail:GetInstance
+                Resource: '*'
+
+  ImdsHardenerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: aweborn-ops-imds-hardener
+      Description: Makes the ops server IMDS v2-only with hop limit 1 (custom resource)
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 120
+      Role: !GetAtt ImdsHardenerRole.Arn
+      Code:
+        ZipFile: |
+          import time
+          import boto3
+          import cfnresponse
+
+          def handler(event, context):
+              props = event["ResourceProperties"]
+              name = props["InstanceName"]
+              try:
+                  if event["RequestType"] in ("Create", "Update"):
+                      ls = boto3.client("lightsail")
+                      ls.update_instance_metadata_options(
+                          instanceName=name, httpTokens="required",
+                          httpPutResponseHopLimit=1, httpEndpoint="enabled")
+                      for _ in range(20):
+                          md = ls.get_instance(instanceName=name)["instance"]["metadataOptions"]
+                          if (md.get("state") == "applied" and md.get("httpTokens") == "required"
+                                  and md.get("httpPutResponseHopLimit") == 1):
+                              break
+                          time.sleep(5)
+                      else:
+                          raise RuntimeError(f"metadata options not applied: {md}")
+                      print(f"IMDS hardened on {name}: {md}")
+                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {}, f"imds-{name}")
+              except Exception as e:
+                  print(f"FAILED: {e}")
+                  cfnresponse.send(event, context, cfnresponse.FAILED, {}, f"imds-{name}", reason=str(e)[:200])
+
+  ImdsHardening:
+    Type: Custom::LightsailImdsHardening
+    Properties:
+      ServiceToken: !GetAtt ImdsHardenerFunction.Arn
+      InstanceName: !Ref OpsInstance
+      Revision: '1'
+
+Outputs:
+  InstanceName:
+    Value: !Ref OpsInstance
+  Dashboard:
+    Description: Paperclip's dashboard, Tailnet only
+    Value: !Sub 'http://${TailnetHostname}:3100'
+  SSHCommand:
+    Description: Tailscale SSH, from Alex's devices only (Tailnet policy). aweborn is the agents' user (no sudo); ubuntu is for administration
+    Value: !Sub 'ssh ubuntu@${TailnetHostname}'
+  BootstrapLogCommand:
+    Value: 'sudo tail -f /var/log/aweborn-ops-bootstrap.log'
