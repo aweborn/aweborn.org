@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""One-time sign-in that lets the agents keep an Aweborn calendar in Alex's Google account.
+"""One-time sign-in that lets the agents keep an Aweborn calendar, and its Meet rooms, in Alex's Google account.
 
 Run on the operations server as the user `aweborn`:   ops/server/calendar-auth.py
 It prints a local link. Open it in a browser ON THE SERVER, choose Alex's account, approve.
 
-What is asked for: Google's `calendar.app.created` permission only, which reads
-"Make secondary Google calendars, and see, create, change, and delete events on them."
-It cannot see or change Alex's own calendar or any calendar this app did not create.
+What is asked for, and nothing else:
+- `calendar.app.created`: "Make secondary Google calendars, and see, create, change, and delete
+  events on them." It cannot see or change Alex's own calendar or any calendar this app did not create.
+- `meetings.space.created`: create Google Meet rooms, and read the records (including the
+  transcript) of meetings held in rooms this app created. It cannot read any other meeting.
 
 Uses the OAuth client already stored for Drive writing (rclone remote `aweborn-write`), so no
 new secret is handled. The token goes to ~/.config/aweborn/calendar-token.json (this user only)
@@ -14,7 +16,11 @@ and is never printed. To cut it off: Alex's Google Account → Security → thir
 """
 import configparser, http.server, json, os, secrets, sys, urllib.parse, urllib.request
 
-SCOPE = "https://www.googleapis.com/auth/calendar.app.created"
+SCOPES = [
+    "https://www.googleapis.com/auth/calendar.app.created",
+    "https://www.googleapis.com/auth/meetings.space.created",
+]
+SCOPE = " ".join(SCOPES)
 PORT = 53683
 REDIRECT = f"http://127.0.0.1:{PORT}/"
 TOKEN_FILE = os.path.expanduser("~/.config/aweborn/calendar-token.json")
@@ -66,8 +72,9 @@ def main():
     tok = json.load(urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=data)))
     if "refresh_token" not in tok:
         sys.exit("Google returned no refresh token. Remove the app's access in the Google Account and run this again.")
-    if SCOPE not in tok.get("scope", "").split():
-        sys.exit("The calendar permission was not granted (its box may have been left unticked). Nothing was saved.")
+    missing = [x.rsplit("/", 1)[1] for x in SCOPES if x not in tok.get("scope", "").split()]
+    if missing:
+        sys.exit("Not every permission was granted (a box may have been left unticked): " + ", ".join(missing) + ". Nothing was saved.")
     os.makedirs(os.path.dirname(TOKEN_FILE), mode=0o700, exist_ok=True)
     old = {}
     if os.path.exists(TOKEN_FILE):

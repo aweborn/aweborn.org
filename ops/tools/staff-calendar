@@ -7,17 +7,21 @@
   staff-calendar add --title "..." --start 2027-01-19T19:00 --end 2027-01-19T20:40 [--description-file f.md] [--meet]
   staff-calendar move <event id> --start ... --end ...
   staff-calendar cancel <event id>            (goes to the calendar's trash for 30 days)
+  staff-calendar transcript <event id> [--out file.md]   the meeting's transcript, once it has been held
 
-Times are local to --tz (default America/New_York). --meet attaches a Google Meet link.
+Times are local to --tz (default America/New_York). --meet makes a Google Meet room for the event
+and asks Meet to record and transcribe it automatically (if the account allows; it says so if not).
+The transcript can be fetched for 30 days after the meeting ends, and only for rooms made here.
 
 It can reach only calendars this connection created (Google's calendar.app.created permission),
 never Alex's own calendar. It does not invite anyone: people subscribe to the calendar, and the
 chief of staff sends notices by mail. Setup, once, on the server: ops/server/calendar-auth.py.
 """
-import argparse, datetime, json, os, sys, urllib.error, urllib.parse, urllib.request, uuid, configparser
+import argparse, datetime, json, os, sys, urllib.error, urllib.parse, urllib.request, configparser
 
 TOKEN_FILE = os.path.expanduser("~/.config/aweborn/calendar-token.json")
 API = "https://www.googleapis.com/calendar/v3"
+MEET = "https://meet.googleapis.com/v2"
 
 
 def state():
@@ -44,16 +48,51 @@ def access_token(st):
         sys.exit(f"Google refused the calendar connection ({e.code}). Alex may have removed it; queue this for him.")
 
 
-def call(method, path, st, body=None, query=None):
-    url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
+class ApiError(Exception):
+    def __init__(self, code, detail):
+        super().__init__(f"{code}: {detail}"); self.code = code; self.detail = detail
+
+
+def request(method, url, st, body=None, query=None):
+    url = url + ("?" + urllib.parse.urlencode(query) if query else "")
     req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
                                  headers={"Authorization": "Bearer " + access_token(st), "Content-Type": "application/json"})
     try:
         raw = urllib.request.urlopen(req).read()
         return json.loads(raw) if raw else {}
     except urllib.error.HTTPError as e:
-        detail = e.read().decode(errors="replace")[:400]
-        sys.exit(f"Calendar API error {e.code}: {detail}")
+        raise ApiError(e.code, e.read().decode(errors="replace")[:400])
+
+
+def call(method, path, st, body=None, query=None):
+    try:
+        return request(method, API + path, st, body, query)
+    except ApiError as e:
+        sys.exit(f"Calendar API error {e.code}: {e.detail}")
+
+
+def meet(method, path, st, body=None, query=None):
+    try:
+        return request(method, MEET + path, st, body, query)
+    except ApiError as e:
+        if e.code == 403 and "scope" in e.detail.lower():
+            sys.exit("The Meet permission has not been approved on this machine (ops/server/calendar-auth.py). Queue this for Alex.")
+        raise
+
+
+def new_room(st):
+    """A Meet room of our own, set to record and transcribe automatically where the account allows."""
+    auto = {"config": {"artifactConfig": {"recordingConfig": {"autoRecordingGeneration": "ON"},
+                                           "transcriptionConfig": {"autoTranscriptionGeneration": "ON"}}}}
+    try:
+        return meet("POST", "/spaces", st, auto), True
+    except ApiError as e:
+        if e.code not in (400, 403):
+            sys.exit(f"Meet API error {e.code}: {e.detail}")
+    try:
+        return meet("POST", "/spaces", st, {}), False
+    except ApiError as e:
+        sys.exit(f"Meet API error {e.code}: {e.detail}")
 
 
 def cal(st):
@@ -70,8 +109,9 @@ def when(value, tz):
 def show(e):
     start = e.get("start", {}).get("dateTime") or e.get("start", {}).get("date")
     print(f"{start}  {e.get('summary', '(no title)')}\n    id: {e['id']}")
-    if e.get("hangoutLink"):
-        print(f"    meet: {e['hangoutLink']}")
+    link = e.get("hangoutLink") or e.get("extendedProperties", {}).get("private", {}).get("meetUri")
+    if link:
+        print(f"    meet: {link}")
     if e.get("htmlLink"):
         print(f"    link: {e['htmlLink']}")
 
@@ -113,10 +153,17 @@ def cmd_add(a):
     if a.description_file:
         body["description"] = open(a.description_file, encoding="utf-8").read()
     query = {"sendUpdates": "none"}
+    auto = None
     if a.meet:
-        body["conferenceData"] = {"createRequest": {"requestId": uuid.uuid4().hex, "conferenceSolutionKey": {"type": "hangoutsMeet"}}}
-        query["conferenceDataVersion"] = "1"
+        room, auto = new_room(st)
+        body["location"] = room["meetingUri"]
+        body["description"] = (body.get("description", "") + "\n\nJoin: " + room["meetingUri"]).strip()
+        body["extendedProperties"] = {"private": {"meetSpace": room["name"], "meetUri": room["meetingUri"]}}
     show(call("POST", f"/calendars/{cal(st)}/events", st, body, query))
+    if auto is True:
+        print("    recording and transcript: set to start automatically")
+    elif auto is False:
+        print("    recording and transcript: NOT automatic on this account; a person in the meeting must start them")
 
 
 def cmd_move(a):
@@ -129,6 +176,55 @@ def cmd_cancel(a):
     st = state()
     call("DELETE", f"/calendars/{cal(st)}/events/{urllib.parse.quote(a.id)}", st, query={"sendUpdates": "none"})
     print("cancelled (in the calendar's trash for 30 days)")
+
+
+def all_pages(st, path, key, query=None):
+    items, q = [], dict(query or {})
+    while True:
+        r = meet("GET", path, st, query=q)
+        items += r.get(key, [])
+        if not r.get("nextPageToken"):
+            return items
+        q["pageToken"] = r["nextPageToken"]
+
+
+def cmd_transcript(a):
+    st = state()
+    ev = call("GET", f"/calendars/{cal(st)}/events/{urllib.parse.quote(a.id)}", st)
+    space = ev.get("extendedProperties", {}).get("private", {}).get("meetSpace")
+    if not space:
+        sys.exit("This event has no Meet room made by this tool, so its transcript cannot be read here.")
+    try:
+        records = all_pages(st, "/conferenceRecords", "conferenceRecords", {"filter": f'space.name = "{space}"'})
+        if not records:
+            sys.exit("No meeting has been held in this room yet.")
+        names, lines, found = {}, [], 0
+        for rec in sorted(records, key=lambda r: r.get("startTime", "")):
+            for tr in all_pages(st, f"/{rec['name']}/transcripts", "transcripts"):
+                found += 1
+                lines.append(f"\n## Session started {rec.get('startTime', '?')} (transcript state: {tr.get('state', '?')})\n")
+                for en in all_pages(st, f"/{tr['name']}/entries", "transcriptEntries", {"pageSize": "100"}):
+                    who = en.get("participant", "")
+                    if who and who not in names:
+                        try:
+                            p = meet("GET", f"/{who}", st)
+                            names[who] = (p.get("signedinUser") or p.get("anonymousUser") or p.get("phoneUser") or {}).get("displayName") or "Unknown"
+                        except ApiError:
+                            names[who] = "Unknown"
+                    lines.append(f"[{en.get('startTime', '')[11:19]}] {names.get(who, 'Unknown')}: {en.get('text', '')}")
+    except ApiError as e:
+        sys.exit(f"Meet API error {e.code}: {e.detail}")
+    if not found:
+        sys.exit("The meeting was held, but Meet has no transcript for it (transcription was not on, or it is still being prepared).")
+    head = (f"# Transcript: {ev.get('summary', '(no title)')}\n\nEvent: {a.id}\nRoom: {space}\n"
+            "Source: Google Meet transcript entries, as spoken. Machine-made; names and words can be wrong. Times are UTC.\n")
+    text = head + "\n".join(lines) + "\n"
+    if a.out:
+        with open(a.out, "w", encoding="utf-8") as f:
+            f.write(text)
+        print(f"wrote {a.out} ({len(lines)} lines)")
+    else:
+        print(text)
 
 
 def main():
@@ -144,6 +240,7 @@ def main():
     m = sub.add_parser("move"); m.add_argument("id"); m.add_argument("--start", required=True); m.add_argument("--end", required=True)
     m.set_defaults(fn=cmd_move)
     c = sub.add_parser("cancel"); c.add_argument("id"); c.set_defaults(fn=cmd_cancel)
+    t = sub.add_parser("transcript"); t.add_argument("id"); t.add_argument("--out"); t.set_defaults(fn=cmd_transcript)
     a = p.parse_args(); a.fn(a)
 
 
