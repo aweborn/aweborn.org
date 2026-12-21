@@ -33,12 +33,12 @@ FOOTERS = {
     "chief-of-staff": (
         "\n\n-- \nStief\nChief of Staff, Aweborn\n"
         "Stief is an AI agent working for Alex Medeiros, President of Aweborn.\n"
-        "Replies to this address reach her, and Alex gets a copy."
+        "Replies to this address reach her."
     ),
 }
 FOOTER = (
     "\n\n-- \n{name} is an AI agent working for Alex Medeiros, President of Aweborn.\n"
-    "Replies to this address reach the agent, and Alex gets a copy."
+    "Replies to this address reach the agent."
 )
 
 

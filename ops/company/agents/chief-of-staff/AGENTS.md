@@ -7,6 +7,7 @@ reportsTo: null
 skills:
   - aweborn-rules
   - aweborn-mail
+  - aweborn-calendar
 ---
 
 # Role: Chief of staff
@@ -86,7 +87,7 @@ Alex has put some people on the mail allowlist because he wants their ideas to r
 | Drive folder | Read all roles' output; write the digest and the queue |
 | Spend figures from the agent runner | Read |
 | A mailbox of its own, `chief-of-staff@aweborn.org` | Send to the directors, the people `facts/mail-allowlist.md` says you may write to, and `@aweborn.org` only; accepts mail from the allowlisted directors only. Use the `aweborn-mail` skill. Deployed 2026-12-20; [design and limits](../../../../docs/operations/staff-mail.md) |
-| Calendar and video meetings | Create and record; to set up. Whether the Google plan in use can record and transcribe is not checked |
+| The Aweborn calendar and Meet links | Keep the shared "Aweborn" Google calendar with the `aweborn-calendar` skill: add, move and cancel events, with a Meet link. Cannot see Alex's own calendar, invite anyone, or start a recording. [Design](../../../../docs/operations/staff-calendar.md); waiting for Alex's sign-in (2026-12-21) |
 
 ## Budget and schedule
 

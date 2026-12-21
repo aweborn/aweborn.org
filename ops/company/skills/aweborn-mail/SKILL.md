@@ -33,7 +33,7 @@ ops/tools/staff-mail read inbox/<role>/<id>
 
 - **You can send only as your own address and only to the recipients your role is allowed.** AWS refuses anything else with `AccessDenied`. That refusal is the system working. Report it; do not look for another way to send.
 - **Your inbox accepts mail only from an allowlist of senders** (to start: the directors). Mail from anyone else never arrives, so an empty inbox does not mean nobody wrote.
-- **Alex gets a copy of every message that reaches your inbox**, and every message you send is kept in `sent/<role>/`.
+- **Alex does not get a copy of your inbox** (he turned the forwarding off on 2026-12-21). So you are how he finds out: every digest lists each message that arrived since the last one, with sender, subject and key, even when nothing needed doing. Every message you send is kept in `sent/<role>/`.
 
 ## Reading mail
 

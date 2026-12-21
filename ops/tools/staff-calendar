@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""The Aweborn calendar: one shared Google calendar the chief of staff keeps.
+
+  staff-calendar init [--name "Aweborn"]      create the calendar once (does nothing if it exists)
+  staff-calendar status
+  staff-calendar list [--days 90]
+  staff-calendar add --title "..." --start 2027-01-19T19:00 --end 2027-01-19T20:40 [--description-file f.md] [--meet]
+  staff-calendar move <event id> --start ... --end ...
+  staff-calendar cancel <event id>            (goes to the calendar's trash for 30 days)
+
+Times are local to --tz (default America/New_York). --meet attaches a Google Meet link.
+
+It can reach only calendars this connection created (Google's calendar.app.created permission),
+never Alex's own calendar. It does not invite anyone: people subscribe to the calendar, and the
+chief of staff sends notices by mail. Setup, once, on the server: ops/server/calendar-auth.py.
+"""
+import argparse, datetime, json, os, sys, urllib.error, urllib.parse, urllib.request, uuid, configparser
+
+TOKEN_FILE = os.path.expanduser("~/.config/aweborn/calendar-token.json")
+API = "https://www.googleapis.com/calendar/v3"
+
+
+def state():
+    if not os.path.exists(TOKEN_FILE):
+        sys.exit("The calendar is not connected on this machine yet (ops/server/calendar-auth.py). Queue this for Alex.")
+    return json.load(open(TOKEN_FILE))
+
+
+def save(st):
+    fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        json.dump(st, f)
+
+
+def access_token(st):
+    cfg = configparser.ConfigParser()
+    cfg.read(os.path.expanduser("~/.config/rclone/rclone.conf"))
+    sec = cfg["aweborn-write"]
+    data = urllib.parse.urlencode({"client_id": sec["client_id"], "client_secret": sec["client_secret"],
+                                   "refresh_token": st["refresh_token"], "grant_type": "refresh_token"}).encode()
+    try:
+        return json.load(urllib.request.urlopen(urllib.request.Request("https://oauth2.googleapis.com/token", data=data)))["access_token"]
+    except urllib.error.HTTPError as e:
+        sys.exit(f"Google refused the calendar connection ({e.code}). Alex may have removed it; queue this for him.")
+
+
+def call(method, path, st, body=None, query=None):
+    url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Authorization": "Bearer " + access_token(st), "Content-Type": "application/json"})
+    try:
+        raw = urllib.request.urlopen(req).read()
+        return json.loads(raw) if raw else {}
+    except urllib.error.HTTPError as e:
+        detail = e.read().decode(errors="replace")[:400]
+        sys.exit(f"Calendar API error {e.code}: {detail}")
+
+
+def cal(st):
+    if not st.get("calendar_id"):
+        sys.exit("No Aweborn calendar yet. Run: ops/tools/staff-calendar init")
+    return urllib.parse.quote(st["calendar_id"], safe="")
+
+
+def when(value, tz):
+    datetime.datetime.fromisoformat(value)  # fail early on a bad time
+    return {"dateTime": value if len(value) > 16 else value + ":00", "timeZone": tz}
+
+
+def show(e):
+    start = e.get("start", {}).get("dateTime") or e.get("start", {}).get("date")
+    print(f"{start}  {e.get('summary', '(no title)')}\n    id: {e['id']}")
+    if e.get("hangoutLink"):
+        print(f"    meet: {e['hangoutLink']}")
+    if e.get("htmlLink"):
+        print(f"    link: {e['htmlLink']}")
+
+
+def cmd_init(a):
+    st = state()
+    if st.get("calendar_id"):
+        print(f"Already exists: {st['calendar_id']}"); return
+    c = call("POST", "/calendars", st, {"summary": a.name, "timeZone": a.tz,
+                                         "description": "Aweborn's meetings and dates. Kept by Stief, Aweborn's chief of staff (an AI agent working for Alex Medeiros)."})
+    st["calendar_id"] = c["id"]; save(st)
+    print(f"Created the calendar \"{c['summary']}\"\nid: {c['id']}\nSharing it (who can see or subscribe) is set by Alex in Google Calendar's settings.")
+
+
+def cmd_status(a):
+    st = state()
+    c = call("GET", f"/calendars/{cal(st)}", st)
+    print(f"calendar: {c['summary']}\nid: {c['id']}\ntime zone: {c.get('timeZone')}")
+    print("subscribe link (works once Alex has shared the calendar): https://calendar.google.com/calendar/u/0?cid=" +
+          __import__("base64").b64encode(c["id"].encode()).decode().rstrip("="))
+
+
+def cmd_list(a):
+    st = state()
+    now = datetime.datetime.now(datetime.timezone.utc)
+    r = call("GET", f"/calendars/{cal(st)}/events", st, query={
+        "timeMin": now.isoformat(), "timeMax": (now + datetime.timedelta(days=a.days)).isoformat(),
+        "singleEvents": "true", "orderBy": "startTime", "maxResults": "100"})
+    items = r.get("items", [])
+    if not items:
+        print("(nothing scheduled)")
+    for e in items:
+        show(e)
+
+
+def cmd_add(a):
+    st = state()
+    body = {"summary": a.title, "start": when(a.start, a.tz), "end": when(a.end, a.tz)}
+    if a.description_file:
+        body["description"] = open(a.description_file, encoding="utf-8").read()
+    query = {"sendUpdates": "none"}
+    if a.meet:
+        body["conferenceData"] = {"createRequest": {"requestId": uuid.uuid4().hex, "conferenceSolutionKey": {"type": "hangoutsMeet"}}}
+        query["conferenceDataVersion"] = "1"
+    show(call("POST", f"/calendars/{cal(st)}/events", st, body, query))
+
+
+def cmd_move(a):
+    st = state()
+    show(call("PATCH", f"/calendars/{cal(st)}/events/{urllib.parse.quote(a.id)}", st,
+              {"start": when(a.start, a.tz), "end": when(a.end, a.tz)}, {"sendUpdates": "none"}))
+
+
+def cmd_cancel(a):
+    st = state()
+    call("DELETE", f"/calendars/{cal(st)}/events/{urllib.parse.quote(a.id)}", st, query={"sendUpdates": "none"})
+    print("cancelled (in the calendar's trash for 30 days)")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--tz", default="America/New_York")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    i = sub.add_parser("init"); i.add_argument("--name", default="Aweborn"); i.set_defaults(fn=cmd_init)
+    sub.add_parser("status").set_defaults(fn=cmd_status)
+    l = sub.add_parser("list"); l.add_argument("--days", type=int, default=90); l.set_defaults(fn=cmd_list)
+    ad = sub.add_parser("add"); ad.add_argument("--title", required=True); ad.add_argument("--start", required=True)
+    ad.add_argument("--end", required=True); ad.add_argument("--description-file"); ad.add_argument("--meet", action="store_true")
+    ad.set_defaults(fn=cmd_add)
+    m = sub.add_parser("move"); m.add_argument("id"); m.add_argument("--start", required=True); m.add_argument("--end", required=True)
+    m.set_defaults(fn=cmd_move)
+    c = sub.add_parser("cancel"); c.add_argument("id"); c.set_defaults(fn=cmd_cancel)
+    a = p.parse_args(); a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

@@ -34,14 +34,10 @@ send="$board"
 [[ -s "$KEYS/AWEBORN_CHIEF_OF_STAFF_EXTRA_RECIPIENTS.txt" ]] && send="$board,$(tr -d ' \n\r' < "$KEYS/AWEBORN_CHIEF_OF_STAFF_EXTRA_RECIPIENTS.txt")"
 allow="$board"
 [[ -s "$KEYS/AWEBORN_STAFF_INBOUND_ALLOWLIST.txt" ]] && allow="$(tr -d ' \n\r' < "$KEYS/AWEBORN_STAFF_INBOUND_ALLOWLIST.txt")"
-out() { aws cloudformation describe-stacks --stack-name aweborn-mail \
-  --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
-bucket="$(out InboundBucket)"; fn="$(out ForwarderFunction)"
-[[ -n "$bucket" && -n "$fn" ]] || { echo "Could not read the aweborn-mail stack's outputs" >&2; exit 1; }
 
 aws cloudformation deploy --stack-name aweborn-staff \
   --template-file infra/cloudformation-staff.yml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides BoardRecipients="$send" InboundAllowlist="$allow" ForwardBucket="$bucket" ForwarderFunction="$fn"
+  --parameter-overrides BoardRecipients="$send" InboundAllowlist="$allow"
 aws cloudformation update-termination-protection --enable-termination-protection --stack-name aweborn-staff >/dev/null
 echo "aweborn-staff is deployed. Mailboxes:"
 aws iam list-users --path-prefix /staff/ --query 'Users[].UserName' --output text | tr '\t' '\n' | sed 's/^aweborn-staff-/  /; s/$/@aweborn.org/'

@@ -1,6 +1,6 @@
 # Staff mail: a mailbox for each agent role, in our own AWS
 
-**Status (2026-12-21): live for the chief of staff.** Its first message went to Alex alone and reached his inbox (Paperclip task AWE-9). Not tested yet: a reply coming back in, and a message from a sender who is not on the allowlist being dropped. The other four roles have mailboxes but no keys. Parent: [Operations roadmap](./README.md). Stack: [`infra/cloudformation-staff.yml`](../../infra/cloudformation-staff.yml).
+**Status (2026-12-21): live for the chief of staff.** Its first message went to Alex alone and reached his inbox (Paperclip task AWE-9). Inbound works too (a director's reply arrived). Not tested yet: a message from a sender who is not on the allowlist being dropped. The other four roles have mailboxes but no keys. Parent: [Operations roadmap](./README.md). Stack: [`infra/cloudformation-staff.yml`](../../infra/cloudformation-staff.yml).
 
 ## Why (Alex, 2026-12-20)
 
@@ -31,7 +31,7 @@ Paperclip's built-in choice, AgentMail, was turned down: it would put board mail
 | A mailbox accepts mail only from the allowlist, and only when the message passes DMARC for the sender's domain (so a forged From line is not enough) | AWS (a small Lambda that runs first in each rule) |
 | Mail from anyone else is dropped: not stored, not forwarded, not bounced | Same |
 | A role reads only its own mail | AWS (IAM, by S3 prefix) |
-| Alex gets a copy of every message that reaches a staff mailbox | AWS (the `aweborn-mail` forwarder; arrives plus-tagged `aweborn-<role>`) |
+| Alex hears about every message that reaches a staff mailbox | Stief's digest lists them. (A forwarded copy to Alex's inbox was removed 2026-12-21: when a director replied to all, he got the message twice) |
 | Every sent message is kept under `sent/<role>/` | The tool. An agent that bypassed the tool could skip this; SES still logs the send |
 | Each message says it is from an AI agent working for Alex | The tool |
 
@@ -70,6 +70,7 @@ Then, in Paperclip, give the chief of staff access to those two secrets (each se
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | Forwarded copies to Alex removed at his request; the digest reports inbound mail instead. First real inbound test passed: a director's reply-all reached Stief's inbox |
 | 2026-12-21 | The chief of staff is named Stief and is the only role that communicates outside (Alex: *"the tunnel between public and the internal company"*). Her mail is signed "Stief, Chief of Staff, Aweborn" and still says she is an AI agent |
 | 2026-12-21 | The chief of staff may write back to the one non-director on the inbound list (Alex: *"He can write back!"*); what it may say to her is in its role file |
 | 2026-12-21 | Inbound list widened beyond the directors at Alex's request (one person whose ideas he wants to reach the company); names are in the private folder only |

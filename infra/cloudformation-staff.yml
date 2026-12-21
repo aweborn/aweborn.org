@@ -3,13 +3,11 @@ Description: >
   Aweborn staff: one entry per agent role. Each role gets a mailbox at
   <role>@aweborn.org and an IAM user that can send only as that address, only
   to the recipients its role allows, and read only its own mail. Inbound mail
-  is accepted only from an allowlist of authenticated senders, stored in S3 and a copy is forwarded to Alex by the aweborn-mail stack's
-  forwarder. Roles are defined in ops/company/agents/; this file is the
+  is accepted only from an allowlist of authenticated senders and stored in S3. Roles are defined in ops/company/agents/; this file is the
   infrastructure side of the same list. See docs/operations/staff-mail.md.
 
-  Deploy with infra/deploy-staff.sh (it looks up the mail stack's bucket and
-  forwarder and reads the directors' addresses from ~/keys, so they never land
-  in this public repo). Access keys are made out-of-band with
+  Deploy with infra/deploy-staff.sh (it reads the directors' addresses from
+  ~/keys, so they never land in this public repo). Access keys are made out-of-band with
   infra/set-staff-key.sh and are never a stack output.
 
 Parameters:
@@ -30,12 +28,6 @@ Parameters:
   InboundAllowlist:
     Type: CommaDelimitedList
     Description: The only senders whose mail a staff mailbox accepts. Starts as the directors. Passed at deploy time.
-  ForwardBucket:
-    Type: String
-    Description: The mail stack's inbound bucket (its forwarder reads from inbound/ there).
-  ForwarderFunction:
-    Type: String
-    Description: Name of the mail stack's forwarder Lambda, which sends Alex a copy of inbound mail.
 
 Resources:
   # --- Where staff mail is kept ----------------------------------------------
@@ -209,14 +201,6 @@ Resources:
           - S3Action:
               BucketName: !Ref StaffMailBucket
               ObjectKeyPrefix: inbox/chief-of-staff/
-          # A second copy where the mail stack's forwarder expects it, then the
-          # forwarder sends it to Alex (plus-tagged aweborn-chief-of-staff).
-          - S3Action:
-              BucketName: !Ref ForwardBucket
-              ObjectKeyPrefix: inbound/
-          - LambdaAction:
-              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
-              InvocationType: Event
 
   # --- Grants: grants@aweborn.org ---
   GrantsUser:
@@ -281,14 +265,6 @@ Resources:
           - S3Action:
               BucketName: !Ref StaffMailBucket
               ObjectKeyPrefix: inbox/grants/
-          # A second copy where the mail stack's forwarder expects it, then the
-          # forwarder sends it to Alex (plus-tagged aweborn-grants).
-          - S3Action:
-              BucketName: !Ref ForwardBucket
-              ObjectKeyPrefix: inbound/
-          - LambdaAction:
-              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
-              InvocationType: Event
 
   # --- Engineering: engineering@aweborn.org ---
   EngineeringUser:
@@ -353,14 +329,6 @@ Resources:
           - S3Action:
               BucketName: !Ref StaffMailBucket
               ObjectKeyPrefix: inbox/engineering/
-          # A second copy where the mail stack's forwarder expects it, then the
-          # forwarder sends it to Alex (plus-tagged aweborn-engineering).
-          - S3Action:
-              BucketName: !Ref ForwardBucket
-              ObjectKeyPrefix: inbound/
-          - LambdaAction:
-              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
-              InvocationType: Event
 
   # --- Treasurer agent: treasurer-agent@aweborn.org ---
   TreasurerAgentUser:
@@ -425,14 +393,6 @@ Resources:
           - S3Action:
               BucketName: !Ref StaffMailBucket
               ObjectKeyPrefix: inbox/treasurer-agent/
-          # A second copy where the mail stack's forwarder expects it, then the
-          # forwarder sends it to Alex (plus-tagged aweborn-treasurer-agent).
-          - S3Action:
-              BucketName: !Ref ForwardBucket
-              ObjectKeyPrefix: inbound/
-          - LambdaAction:
-              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
-              InvocationType: Event
 
   # --- Counsel agent: counsel-agent@aweborn.org ---
   CounselAgentUser:
@@ -497,14 +457,6 @@ Resources:
           - S3Action:
               BucketName: !Ref StaffMailBucket
               ObjectKeyPrefix: inbox/counsel-agent/
-          # A second copy where the mail stack's forwarder expects it, then the
-          # forwarder sends it to Alex (plus-tagged aweborn-counsel-agent).
-          - S3Action:
-              BucketName: !Ref ForwardBucket
-              ObjectKeyPrefix: inbound/
-          - LambdaAction:
-              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
-              InvocationType: Event
 
 Outputs:
   StaffMailBucket:
