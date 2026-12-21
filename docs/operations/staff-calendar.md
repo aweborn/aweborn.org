@@ -24,7 +24,8 @@ He also confirmed that recording a Google Meet works on his account.
 | Nobody is invited or emailed by the calendar; notices go out as Stief's own mail, under her mail limits | The tool (no attendees; `sendUpdates` is always none) |
 | Who can see the calendar | Alex, in Google Calendar's sharing settings. The connection cannot change sharing |
 | Only Stief changes the calendar | The rules. All agents share one Linux user on the server ([audit](./paperclip-audit.md), risk 1), so this is not technical yet |
-| Recording and transcription | Started by a person in the meeting. The agents cannot start it |
+| Who can enter a meeting | Anyone with the link, straight in, no admission (Alex's choice, 2026-12-21). The link is on the shared calendar and in Stief's notice only |
+| Recording and transcription | Set to start automatically when the room is made; the agents cannot start or stop them during a meeting |
 
 ## Why not a service account or an invitation from Alex
 
@@ -60,12 +61,13 @@ Alex joined a room the tool had created, spoke for a minute, and left. Recording
 
 ## Not done
 
-- **Joining:** nobody is invited to the event, so depending on the room's defaults directors may have to be let in by Alex when they join. Not tested with a second person.
+- **Open rooms with a second person** have not been tried: the setting is accepted by Google, but nobody other than Alex has joined one yet.
 
 ## History
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | Rooms made open: people with the link enter without being admitted (Alex) |
 | 2026-12-21 | Real test passed: Alex's one-minute meeting came back as a transcript with his name and times |
 | 2026-12-21 | Calendar shared by Alex's instruction with the three other directors, view only ("See event details"). Google emailed each of them the share |
 | 2026-12-21 | Meet rooms and transcripts added to the tool (Meet API enabled); second sign-in approved by Alex; room creation with automatic recording confirmed |

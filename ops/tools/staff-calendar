@@ -10,7 +10,8 @@
   staff-calendar transcript <event id> [--out file.md]   the meeting's transcript, once it has been held
 
 Times are local to --tz (default America/New_York). --meet makes a Google Meet room for the event
-and asks Meet to record and transcribe it automatically (if the account allows; it says so if not).
+that anyone with the link can walk straight into, and asks Meet to record and transcribe it
+automatically (if the account allows; it says so if not).
 The transcript can be fetched for 30 days after the meeting ends, and only for rooms made here.
 
 It can reach only calendars this connection created (Google's calendar.app.created permission),
@@ -82,15 +83,17 @@ def meet(method, path, st, body=None, query=None):
 
 def new_room(st):
     """A Meet room of our own, set to record and transcribe automatically where the account allows."""
-    auto = {"config": {"artifactConfig": {"recordingConfig": {"autoRecordingGeneration": "ON"},
-                                           "transcriptionConfig": {"autoTranscriptionGeneration": "ON"}}}}
+    # OPEN: anyone with the link walks straight in, nobody has to let them in (Alex, 2026-12-21).
+    auto = {"config": {"accessType": "OPEN",
+                       "artifactConfig": {"recordingConfig": {"autoRecordingGeneration": "ON"},
+                                          "transcriptionConfig": {"autoTranscriptionGeneration": "ON"}}}}
     try:
         return meet("POST", "/spaces", st, auto), True
     except ApiError as e:
         if e.code not in (400, 403):
             sys.exit(f"Meet API error {e.code}: {e.detail}")
     try:
-        return meet("POST", "/spaces", st, {}), False
+        return meet("POST", "/spaces", st, {"config": {"accessType": "OPEN"}}), False
     except ApiError as e:
         sys.exit(f"Meet API error {e.code}: {e.detail}")
 
@@ -160,6 +163,10 @@ def cmd_add(a):
         body["description"] = (body.get("description", "") + "\n\nJoin: " + room["meetingUri"]).strip()
         body["extendedProperties"] = {"private": {"meetSpace": room["name"], "meetUri": room["meetingUri"]}}
     show(call("POST", f"/calendars/{cal(st)}/events", st, body, query))
+    if a.meet:
+        access = room.get("config", {}).get("accessType", "?")
+        print("    joining: " + ("anyone with the link walks straight in" if access == "OPEN"
+                                 else f"NOT open (Meet says {access}); people may have to be let in"))
     if auto is True:
         print("    recording and transcript: set to start automatically")
     elif auto is False:

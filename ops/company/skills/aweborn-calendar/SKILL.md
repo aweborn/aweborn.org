@@ -32,8 +32,9 @@ ops/tools/staff-calendar transcript <event id> --out /srv/aweborn/ops-write/reco
 ## Rules
 
 1. **A date goes on the calendar only when it is decided**, by Alex or by the rule your role file gives (for the annual meeting: the time most directors can make, with a quorum). A poll's options do not go on the calendar.
-2. **What you write in an event is visible to everyone who can see the calendar.** Title, time, the Meet link and a short public agenda only. No papers, no finances, nothing from the private folder.
-3. **Moving or cancelling a meeting people were told about** is followed by a mail to the same people, the same day.
-4. **Record it:** the event id, the Meet link and the date go in the meeting's file in the shared record.
-5. **A transcript is private and is raw material, not the minutes.** Save it under `record/meetings/YYYY/` in the private folder with `status: draft`, never in the repository or an event. It is machine-made: names and words can be wrong, so the minutes you draft from it go to the Secretary and Alex for correction before anyone approves them.
-6. If the tool says the calendar is not connected, or Google refuses, queue it for Alex with the exact message. Do not look for another way.
+2. **The Meet link is the key to the room.** Rooms are open: anyone who has the link walks straight in, with nobody letting them in (Alex, 2026-12-21: *"I want them to enter into the room immediately WITHOUT my permission"*). So the link goes only on the calendar and in your notice to the people who should attend. Never post it anywhere public, and make a new room (a new event) instead of reusing one whose link has spread.
+3. **What you write in an event is visible to everyone who can see the calendar.** Title, time, the Meet link and a short public agenda only. No papers, no finances, nothing from the private folder.
+4. **Moving or cancelling a meeting people were told about** is followed by a mail to the same people, the same day.
+5. **Record it:** the event id, the Meet link and the date go in the meeting's file in the shared record.
+6. **A transcript is private and is raw material, not the minutes.** Save it under `record/meetings/YYYY/` in the private folder with `status: draft`, never in the repository or an event. It is machine-made: names and words can be wrong, so the minutes you draft from it go to the Secretary and Alex for correction before anyone approves them.
+7. If the tool says the calendar is not connected, or Google refuses, queue it for Alex with the exact message. Do not look for another way.
