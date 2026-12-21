@@ -155,7 +155,7 @@ function FlightSystem() {
   const MAX_SUBSTEPS = 4 // safety cap to prevent spiral-of-death at very low fps
   const physicsAccumulator = useRef(0)
   // Progress (M3): how long thrust / steering has been held, and edges for brake + approach
-  const skillHold = useRef({ thrust: 0, steer: 0, brake: false, canEnter: false })
+  const skillHold = useRef({ thrust: 0, steer: 0, brake: false, thrusting: false, canEnter: false })
   const prevPos = useRef(new THREE.Vector3())
 
   useFrame((state, delta) => {
@@ -292,8 +292,14 @@ function FlightSystem() {
         inputManager.getAxis('yaw') !== 0 || inputManager.getAxis('pitch') !== 0
       hold.steer = steering ? hold.steer + dt : 0
       if (hold.steer >= 0.4) { progress.use('steer'); hold.steer = 0 }
-      if (a.brake && !hold.brake && speedSqBefore > 4) progress.use('brake')
+      // Stopping counts two ways: the brake (keys, gamepad), or letting go of thrust while
+      // flying in DRIVE, which stops the star. The touch THRUST button has no brake
+      // (2026-12-21), so the second is how a phone player learns it.
+      const thrusting = a.thrust || a.reverse
+      const letGo = hold.thrusting && !thrusting && speedSqBefore > 4 && !flightController.getState().gravityEnabled
+      if ((a.brake && !hold.brake && speedSqBefore > 4) || letGo) progress.use('brake')
       hold.brake = a.brake
+      hold.thrusting = thrusting
       const phase = warpSystem.getState().phase
       progress.flightFrame(dt, flightController.position, phase === 'leaping' || phase === 'arriving' || teleportSnap || warpSnap, prevPos.current)
     }

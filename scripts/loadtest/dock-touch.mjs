@@ -1,7 +1,7 @@
 // Touch dock + fixed stick + THRUST check (2026-10-22).
 // usage: W=390 H=844 OUT=<dir> node scripts/loadtest/dock-touch.mjs [url]   (needs the Vite dev server; Chrome installed)
 // Space: stick base must not move while the knob is dragged past the rim; THRUST holds thrust,
-// sliding down on it brakes. Dock: Plant / Index / Chat open their sheets. World: Make opens the
+// sliding down on it no longer brakes (2026-12-21). Dock: Plant / Index / Chat open their sheets. World: Make opens the
 // Library, its tabs switch to Create / Plan; the old top pills are hidden.
 import puppeteer from 'puppeteer-core'
 
@@ -67,7 +67,8 @@ await shot('1-steer')
 await touch('touchEnd', [])
 await sleep(200)
 
-// THRUST: hold, then slide down to brake (with the stick held at the same time)
+// THRUST: hold, then slide the thumb down. Since 2026-12-21 that does not brake: THRUST is on or off
+// (r.braking should still read thrust: true, brake: false)
 const t = r.thrustBtn
 const tx = (t.l + t.r) / 2, ty = (t.t + t.b) / 2
 await touch('touchStart', [[tx, ty, 2]])

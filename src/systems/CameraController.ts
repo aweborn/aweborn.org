@@ -44,6 +44,14 @@ const HEIGHTS: Record<CameraPreset, number> = {
   [CameraPreset.Cinematic]: 8,
 }
 
+/**
+ * Where the camera starts, and returns to on entering or leaving a world: a little
+ * further out than Medium (playtest 2026-12-21, Alex: "players are zoomed in too much
+ * to start"). Far (14) is double Medium, so this sits between the two. Not a preset:
+ * keys 1–4 and pinch-zoom work as before.
+ */
+const START_DISTANCE = 10
+
 // ── Tuning ───────────────────────────────────────────────────────────
 
 /** How fast the camera distance transitions between presets */
@@ -72,13 +80,13 @@ class CameraController {
   /** Current distance preset */
   private _preset: CameraPreset = CameraPreset.Medium
   /** Target camera distance (set by preset keys 1–4 or pinch-to-zoom) */
-  private _targetDistance = DISTANCES[CameraPreset.Medium]
+  private _targetDistance = START_DISTANCE
   /** Target camera height offset */
-  private _targetHeight = HEIGHTS[CameraPreset.Medium]
+  private _targetHeight = heightForDistance(START_DISTANCE)
   /** Current actual camera distance (lerps toward target) */
-  private _currentDistance = DISTANCES[CameraPreset.Medium]
+  private _currentDistance = START_DISTANCE
   /** Current actual camera height offset */
-  private _currentHeight = HEIGHTS[CameraPreset.Medium]
+  private _currentHeight = heightForDistance(START_DISTANCE)
 
   /** Spring velocity for position */
   private _springVelocity = new THREE.Vector3()
@@ -240,10 +248,10 @@ class CameraController {
   /** Reset the camera state (e.g., when entering/exiting worlds). */
   reset(): void {
     this._preset = CameraPreset.Medium
-    this._targetDistance = DISTANCES[CameraPreset.Medium]
-    this._targetHeight = HEIGHTS[CameraPreset.Medium]
-    this._currentDistance = DISTANCES[CameraPreset.Medium]
-    this._currentHeight = HEIGHTS[CameraPreset.Medium]
+    this._targetDistance = START_DISTANCE
+    this._targetHeight = heightForDistance(START_DISTANCE)
+    this._currentDistance = START_DISTANCE
+    this._currentHeight = heightForDistance(START_DISTANCE)
     this._springVelocity.set(0, 0, 0)
     this._freeLook = false
     this._lookBehindBlend = 0

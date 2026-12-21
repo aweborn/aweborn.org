@@ -18,7 +18,8 @@
  *  - World, anywhere else: drag → look (turn / look up-down)
  *
  * On-screen buttons:
- *  - Space: THRUST (hold; slide down on it = brake) · DRIVE / NEUTRAL (G) · and, only
+ *  - Space: THRUST (hold = fly, let go = stop thrusting; no brake on it since
+ *    2026-12-21) · DRIVE / NEUTRAL (G) · and, only
  *    when they'd do something, WARP (hold, K; while locked on) and ENTER (N; near a world)
  *  - World: JUMP (big, right thumb; hold in the air = jetpack) · KICK (N); hold the
  *    top-right place pill (0.6 s) to return to space
@@ -44,6 +45,7 @@ import { interiorController } from './InteriorController'
 import { useUniverseStore } from '../stores/universeStore'
 import { TURN_RATE, LOOK_RATE } from '@aweborn/shared/sim/interior'
 import { FLIGHT_TURN_RATE } from '@aweborn/shared/sim/flight'
+import { SPACE_LOOK_RAD_PER_RADIUS, spaceStickRate } from '@aweborn/shared/touchSteer'
 import { warpSystem } from './WarpSystem'
 import { pickWorldAt, sceneHints } from './tapTargeting'
 import { triggerCarryToggle, triggerPlaceHeld } from '../stores/heldItemStore'
@@ -64,20 +66,13 @@ const STICK_EXPONENT = 1.8
 const STICK_SMOOTHING_TAU = 0.05
 /** Shortest press a tap button holds its action, so a quick tap spans a frame. */
 const MIN_PULSE_MS = 90
-/** THRUST button: slide this far down from where the thumb landed to switch to brake. */
-const BRAKE_PULL_PX = 36
-/** …and come back above this to resume thrust (hysteresis, no flicker). */
-const BRAKE_RELEASE_PX = 24
-/** Ring starts reddening after this much pull (px). */
-const BRAKE_TINT_START_PX = 6
 /** How often to check for open modals / world state (ms). */
 const UI_POLL_MS = 200
 /** World: stick past this fraction of its radius = sprint. */
 const SPRINT_AT = 0.92
 /** World: drag-to-look sensitivity (radians of view per CSS px of finger travel). */
 const LOOK_RAD_PER_PX = 0.0055
-/** Space: drag-to-steer sensitivity (radians of turn per CSS px of finger travel). */
-const SPACE_LOOK_RAD_PER_PX = 0.0045
+// Space: drag-to-steer sensitivity and the stick's response live in shared/touchSteer.ts, tuned together.
 /** Space: the most turn a drag can leave waiting (rad), so a hard flick ends soon after the finger stops. */
 const SPACE_LOOK_MAX_PENDING = 0.5
 /** Space: a touch this short and this still is a tap (lock onto the planet under it). */
@@ -116,9 +111,6 @@ export class TouchInputAdapter {
   private _stick: StickState | null = null
   private _rightStick: StickState | null = null
   private _thrustId: number | null = null
-  /** Where the thrust thumb landed (y), for pull-back-to-brake. */
-  private _thrustAnchorY = 0
-  private _thrustBraking = false
   private _smoothYaw = 0
   private _smoothPitch = 0
   private _smoothLookYaw = 0
@@ -160,7 +152,6 @@ export class TouchInputAdapter {
   private _rightStickBase: HTMLDivElement | null = null
   private _rightStickKnob: HTMLDivElement | null = null
   private _stickR = 0
-  private _thrustBtn: HTMLButtonElement | null = null
   private _modeButton: HTMLButtonElement | null = null
   private _modeIsNeutral: boolean | null = null
   private _toast: HTMLDivElement | null = null
@@ -320,8 +311,9 @@ export class TouchInputAdapter {
       }
       if (sl.on) {
         const cap = SPACE_LOOK_MAX_PENDING
-        this._spaceYawPending = Math.max(-cap, Math.min(cap, this._spaceYawPending + (e.clientX - sl.x) * SPACE_LOOK_RAD_PER_PX))
-        this._spacePitchPending = Math.max(-cap, Math.min(cap, this._spacePitchPending - (e.clientY - sl.y) * SPACE_LOOK_RAD_PER_PX)) // drag up = pitch up
+        const radPerPx = SPACE_LOOK_RAD_PER_RADIUS / this._stickRadius() // scales with the stick, so the two stay matched
+        this._spaceYawPending = Math.max(-cap, Math.min(cap, this._spaceYawPending + (e.clientX - sl.x) * radPerPx))
+        this._spacePitchPending = Math.max(-cap, Math.min(cap, this._spacePitchPending - (e.clientY - sl.y) * radPerPx)) // drag up = pitch up
         sl.x = e.clientX
         sl.y = e.clientY
       }
@@ -397,52 +389,26 @@ export class TouchInputAdapter {
     this._stickBase?.classList.toggle('touch-joystick-base--sprint', on)
   }
 
-  /** Slide the thumb down on THRUST to brake; slide back up to thrust again. */
-  private _updateThrustPull(y: number): void {
-    const pull = y - this._thrustAnchorY
-    if (!this._thrustBraking && pull >= BRAKE_PULL_PX) {
-      this._thrustBraking = true
-      inputManager.setAction('thrust', false)
-      inputManager.setAction('brake', true)
-      this._thrustBtn?.classList.add('touch-btn--braking')
-    } else if (this._thrustBraking && pull < BRAKE_RELEASE_PX) {
-      this._endThrustBrake()
-      inputManager.setAction('thrust', true)
-    }
-    const t = clamp((pull - BRAKE_TINT_START_PX) / (BRAKE_PULL_PX - BRAKE_TINT_START_PX), 0, 1)
-    this._thrustBtn?.style.setProperty('--pull', t.toFixed(3))
-  }
-
-  private _endThrustBrake(): void {
-    if (!this._thrustBraking) return
-    this._thrustBraking = false
-    this._thrustBtn?.classList.remove('touch-btn--braking')
-    inputManager.setAction('brake', false)
-  }
-
-  /** THRUST: its own finger (pointer capture), so steering and other buttons work at once. */
+  /**
+   * THRUST: its own finger (pointer capture), so steering and other buttons work at once.
+   * On or off, nothing else: the thumb can drift anywhere while it is down (playtest
+   * 2026-12-21: sliding down used to brake, and a drifting thumb braked by accident).
+   */
   private _bindThrust(el: HTMLButtonElement): void {
     const end = (e: PointerEvent) => {
       if (e.pointerId !== this._thrustId) return
       this._thrustId = null
       inputManager.setAction('thrust', false)
-      this._endThrustBrake()
       el.classList.remove('touch-btn--pressed')
-      el.style.setProperty('--pull', '0')
     }
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault()
       e.stopPropagation()
       if (this._thrustId !== null) return
       this._thrustId = e.pointerId
-      this._thrustAnchorY = e.clientY
-      this._thrustBraking = false
       try { el.setPointerCapture(e.pointerId) } catch { /* already gone */ }
       el.classList.add('touch-btn--pressed')
       inputManager.setAction('thrust', true)
-    })
-    el.addEventListener('pointermove', (e) => {
-      if (e.pointerId === this._thrustId) this._updateThrustPull(e.clientY)
     })
     el.addEventListener('pointerup', end)
     el.addEventListener('pointercancel', end)
@@ -464,7 +430,10 @@ export class TouchInputAdapter {
       dist = s.radius
     }
 
-    const shaped = shapeAxis(dist / s.radius, STICK_DEADZONE, STICK_EXPONENT)
+    // World: the stick walks at its own curve. Space: it steers on the curve matched to drag-to-steer.
+    const shaped = this._inWorld
+      ? shapeAxis(dist / s.radius, STICK_DEADZONE, STICK_EXPONENT)
+      : spaceStickRate(dist / s.radius, STICK_DEADZONE)
     if (dist > 0 && shaped > 0) {
       s.targetYaw = (dx / dist) * shaped
       s.targetPitch = -(dy / dist) * shaped // screen up = nose up (world: forward)
@@ -684,9 +653,6 @@ export class TouchInputAdapter {
     this._stickSprint = false
     this._stickBase?.classList.remove('touch-joystick-base--sprint')
     this._thrustId = null
-    this._thrustBraking = false
-    this._thrustBtn?.classList.remove('touch-btn--braking')
-    this._thrustBtn?.style.setProperty('--pull', '0')
     this._smoothYaw = 0
     this._smoothPitch = 0
     this._smoothLookYaw = 0
@@ -724,7 +690,6 @@ export class TouchInputAdapter {
       if (prev !== undefined) clearTimeout(prev)
       this._releaseTimers.set(action, window.setTimeout(() => {
         this._releaseTimers.delete(action)
-        if (action === 'brake' && this._thrustBraking) return // thumb still pulling back
         inputManager.setAction(action, false)
       }, wait))
     }
@@ -857,13 +822,13 @@ export class TouchInputAdapter {
     this._bindTapButton(place, triggerPlaceHeld)
     cluster.appendChild(place)
 
-    // THRUST (space): the big right-thumb button; slide down on it to brake
+    // THRUST (space): the big right-thumb button; on while held, off when let go
     const thrust = document.createElement('button')
     thrust.type = 'button'
     thrust.id = 'touch-btn-thrust'
     thrust.className = 'touch-btn touch-btn--thrust'
-    thrust.innerHTML = 'THRUST<span class="touch-btn-sub" aria-hidden="true">↓ brake</span>'
-    thrust.setAttribute('aria-label', 'Thrust (hold; slide down to brake)')
+    thrust.textContent = 'THRUST'
+    thrust.setAttribute('aria-label', 'Thrust (hold to fly)')
     this._bindThrust(thrust)
     cluster.appendChild(thrust)
 
@@ -896,7 +861,6 @@ export class TouchInputAdapter {
     this._rightStickBase = rightBase
     this._rightStickKnob = rightKnob
     this._stickR = 0
-    this._thrustBtn = thrust
     this._warpBtn = cluster.querySelector<HTMLButtonElement>('#touch-btn-warp')
     this._enterBtn = cluster.querySelector<HTMLButtonElement>('#touch-btn-enter')
     this._grabBtn = grab
@@ -960,7 +924,6 @@ export class TouchInputAdapter {
     this._stickLabel = null
     this._rightStickBase = null
     this._rightStickKnob = null
-    this._thrustBtn = null
     this._warpBtn = null
     this._enterBtn = null
     this._grabBtn = null

@@ -35,7 +35,7 @@ export const SKILL_LABELS: Record<Skill, string> = {
   move: "Fly (thrust)",
   steer: "Steer",
   drive: "Switch flight mode",
-  brake: "Brake",
+  brake: "Stop",
   approach: "Fly close to a world",
   enter: "Enter a world",
   leave: "Leave a world",

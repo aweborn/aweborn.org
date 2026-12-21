@@ -167,7 +167,8 @@ export function MoreSheet() {
           ) : (
             <>
               <li><b>Left stick</b> steer</li>
-              <li><b>THRUST</b> hold to fly · slide down to brake</li>
+              <li><b>Left stick</b> or <b>drag the screen</b> both steer the same way</li>
+              <li><b>THRUST</b> hold to fly · let go to stop</li>
               <li><b>Pinch</b> zoom camera in or out</li>
               <li><b>Tap a world</b> (or its radar dot) to lock on · tap the name at the top to switch</li>
               <li><b>WARP</b> appears when you're locked on · hold, then let go to leap</li>

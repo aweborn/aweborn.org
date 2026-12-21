@@ -28,7 +28,7 @@ Portrait phone (390 × 844) first. One layout to learn: **the same positions mea
 | --- | --- | --- |
 | **Left thumb** | Floating stick = steer (yaw / pitch) | Floating stick = move (walk / strafe); edge of stick = sprint |
 | **Anywhere on the open screen (drag)** | Drag = steer the star, added to the stick (built 2026-12-10; was planned as right-side look / orbit and never built) | Drag = look |
-| **Right thumb button** | **THRUST** (hold; slide down on it = brake) | **JUMP** (tap); hold in the air = jetpack |
+| **Right thumb button** | **THRUST** (hold = fly, let go = stop; no slide-to-brake since 2026-12-21, see [PLAYTEST.md](../../phases/PLAYTEST.md)) | **JUMP** (tap); hold in the air = jetpack |
 | **Contextual button** (above thumb) | ENTER (near a world) | KICK / PICK UP (near object) · SET DOWN (holding) |
 | **Second button** | WARP (hold to charge), only while locked on | Held-item strip ⟲ ⟳ − + while holding |
 | **Mode pill** | DRIVE / NEUTRAL | — |
@@ -42,7 +42,7 @@ Portrait phone (390 × 844) first. One layout to learn: **the same positions mea
 ### Movement & camera
 | Ability (key) | Touch | Notes |
 | --- | --- | --- |
-| Thrust / reverse (W/S) | THRUST button hold; slide down = brake | Replaces "right half = thrust" |
+| Thrust / reverse (W/S) | THRUST button hold (on or off; no brake since 2026-12-21) | Replaces "right half = thrust" |
 | Steer yaw/pitch/roll (Q/E/R/F, A/D) | Left stick | Roll: auto-orient handles it |
 | Brake (Space) | Slide down on THRUST | No separate BRAKE button |
 | Warp (K) | WARP hold button, appears only when locked on | Also "Warp here" in World Index |

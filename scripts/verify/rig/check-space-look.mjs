@@ -39,7 +39,7 @@ for (const size of ["phone", "small", "landscape"]) {
   await drag(page, cx - 40, cy, cx + 60, cy);
   q1 = await quat(page);
   const a = angle(q0, q1);
-  check(`${size}: a 100 px sideways drag turns the star`, a > 0.2 && a < 0.7, `(${a.toFixed(3)} rad)`);
+  check(`${size}: a 100 px sideways drag turns the star`, a > 0.6 && a < 1.2, `(${a.toFixed(3)} rad)`); // 0.009 rad/px since 2026-12-21 (touchSteer.ts)
 
   q0 = await quat(page);
   await drag(page, cx, cy + 40, cx, cy - 40);

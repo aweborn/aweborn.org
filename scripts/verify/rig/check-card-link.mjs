@@ -21,7 +21,7 @@ let page = await open(browser, WEB + "w/" + ORIGIN, "phone", ctx);
 await waitFor(() => page.$(".touch-overlay"), 60000);
 await sleep(2000);
 let s = await probe(page);
-check("new player: arrives at the portal", s.dist > 4 && s.dist < 10, `(${s.dist.toFixed(1)} u from Origin)`);
+check("new player: arrives at the portal", s.dist > 13 && s.dist < 17, `(${s.dist.toFixed(1)} u from Origin)`);
 check("new player: the arrival notice shows", s.notice === "The Aweborn Portal", `(${s.notice})`);
 check("new player: the address bar is back to /", s.path === "/");
 await ctx.close();
@@ -38,13 +38,13 @@ page = await open(browser, WEB + "w/" + ORIGIN, "phone", ctx);
 await waitFor(() => page.$(".touch-overlay"), 60000);
 await sleep(6000); // past the saved-spot read (server wait is 3 s)
 s = await probe(page);
-check("returning player: the card still takes them to the portal", s.dist > 4 && s.dist < 10, `(${s.dist.toFixed(1)} u from Origin)`);
+check("returning player: the card still takes them to the portal", s.dist > 13 && s.dist < 17, `(${s.dist.toFixed(1)} u from Origin)`);
 await page.close();
 // 3. …and a plain reload afterwards returns to where they were (the saved spot still works)
 page = await open(browser, WEB, "phone", ctx);
 await waitFor(() => page.$(".touch-overlay"), 60000);
 await sleep(6000);
 s = await probe(page);
-check("returning player: a plain visit afterwards restores the saved spot near the portal", s.dist > 4 && s.dist < 10, `(${s.dist.toFixed(1)} u)`);
+check("returning player: a plain visit afterwards restores the saved spot near the portal", s.dist > 13 && s.dist < 17, `(${s.dist.toFixed(1)} u)`);
 await browser.close();
 process.exit(failed ? 1 : 0);

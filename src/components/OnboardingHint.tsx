@@ -49,7 +49,7 @@ const STEPS: readonly StepCopy[] = [
   },
   {
     title: 'Fly through space',
-    touchBody: 'Hold THRUST on the right to fly toward a world (slide down to brake).',
+    touchBody: 'Hold THRUST on the right to fly toward a world. Let go to stop.',
     desktopBody: 'Hold W to thrust toward a world (Space to brake).',
   },
   {

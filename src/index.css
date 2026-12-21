@@ -839,13 +839,9 @@ html.touch-ui .hud-top-center {
 }
 
 /* THRUST (space): the big right-thumb button, level with the left STEER stick.
-   --pull (0–1, from JS) = how far the thumb has slid down toward brake:
-   thrust orange → deep brake red. */
+   On while held, off when let go (no slide-to-brake since 2026-12-21). */
 .touch-btn.touch-btn--thrust {
-  --pull: 0;
-  --ring-thrust: rgb(255, 170, 90);
-  --ring-brake: rgb(190, 30, 36);
-  --ring-color: color-mix(in oklab, var(--ring-brake) calc(var(--pull) * 100%), var(--ring-thrust));
+  --ring-color: rgb(255, 170, 90);
   grid-area: thrust;
   width: 88px;
   height: 88px;
@@ -859,19 +855,11 @@ html.touch-ui .hud-top-center {
   border: 2px solid color-mix(in srgb, var(--ring-color) 70%, transparent);
   box-shadow: 0 0 22px color-mix(in srgb, var(--ring-color) 30%, transparent), inset 0 0 16px color-mix(in srgb, var(--ring-color) 14%, transparent);
 }
-.touch-btn-sub { font-size: 0.55rem; font-weight: 600; letter-spacing: 0.08em; opacity: 0.6; }
 .touch-btn.touch-btn--thrust.touch-btn--pressed {
   transform: scale(0.94);
   background: color-mix(in srgb, var(--ring-color) 22%, rgba(18, 20, 42, 0.6));
   animation: touch-thrust-pulse 0.9s ease-in-out infinite;
 }
-.touch-btn.touch-btn--thrust.touch-btn--braking {
-  animation: none;
-  border-color: rgba(190, 30, 36, 0.9);
-  background: rgba(110, 10, 18, 0.6);
-  box-shadow: 0 0 26px rgba(170, 20, 28, 0.55), inset 0 0 16px rgba(120, 10, 18, 0.5);
-}
-
 @keyframes touch-thrust-pulse {
   0%, 100% { box-shadow: 0 0 18px color-mix(in srgb, var(--ring-color) 35%, transparent); }
   50% { box-shadow: 0 0 30px color-mix(in srgb, var(--ring-color) 65%, transparent); }

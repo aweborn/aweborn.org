@@ -40,8 +40,16 @@ export const SYNC_HTTP_URL = SYNC_URL.replace(/^ws/, 'http').replace(/\/+$/, '')
  */
 const ORBIT_ARRIVAL_DISTANCE = 2.5
 
-/** The portal is bigger (halo r≈2.5, ring r=3): arrive just outside it. */
-const PORTAL_ARRIVAL_DISTANCE = 6
+/**
+ * Origin's card is the special case: Origin has no interior, so its card arrives in
+ * space facing the portal (other cards land inside their world). The portal is big
+ * (halo r≈2.5, ring r=3). Arrive far enough back that all of it and some sky fit a
+ * portrait phone: at 6 it covered most of a 375 px wide screen and people couldn't
+ * tell what they were looking at (playtest 2026-12-21). With the camera's start
+ * distance of 10 behind the star and a 60° field of view, 14 puts the ring at about
+ * half the screen's width.
+ */
+const PORTAL_ARRIVAL_DISTANCE = 14
 
 /** Pause between the arrival flash and entering the world. */
 const ENTER_DELAY_MS = 700

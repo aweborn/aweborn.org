@@ -19,12 +19,12 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
 
 **Decided by Alex (build these):**
 
-1. ⬜ **Start further out.** *"Players are zoomed in too much to start."* Zoom out a little
+1. ✅ *(2026-12-21, deployed: the camera starts at distance 10, between Medium 7 and Far 14, and returns there on entering or leaving a world; keys 1–4 and pinch are unchanged. `START_DISTANCE` in `CameraController.ts`. Not yet seen on a phone: Alex picks the number.)* **Start further out.** *"Players are zoomed in too much to start."* Zoom out a little
    by default. The camera starts on the Medium preset (distance 7, height 2.5) in
    `src/systems/CameraController.ts` (`DISTANCES`, `_targetDistance`). The next preset,
    Far, is 14, which is double; the ask is "a little", so try a start between the two
    (pinch-zoom already takes any distance from 3.5 to 25) and let Alex pick on a phone.
-2. ⬜ **The Origin card lands too close: the centre Aweborn object covers most of the screen.**
+2. ✅ *(2026-12-21, deployed: `PORTAL_ARRIVAL_DISTANCE` 6 → 14. In the rig at 390 × 844 the portal's ring takes about 43% of the screen's width, from about 80%; screenshot checked by eye. Software rendering, not a phone.)* **The Origin card lands too close: the centre Aweborn object covers most of the screen.**
    *"Players are 'blinded' or 'obscured' or don't understand the center aweborn object as it
    covers most of the screen when they enter the world."* Back up when the **Origin** card is
    what brought the player in. Origin is the special case: other cards land inside their
@@ -32,7 +32,7 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    outside it"; the halo is r≈2.5, the ring r=3) and the arrival ring that scatters a crowd.
    Arrive far enough that the whole object and some sky around it fit a 375 px wide portrait
    screen with the new default zoom from item 1, facing it. Check both together.
-3. ⬜ **THRUST is on or off. No brake on the button.** *"I don't think the thrust button
+3. ✅ *(2026-12-21, deployed: the slide-to-brake is gone from the touch button; the thumb can drift anywhere while it is down. How a touch player stops: beginners start in DRIVE, where letting go of THRUST stops the star at once (checked: speed 12 → 0). In NEUTRAL the star coasts and slows slowly; a touch player there switches back to DRIVE to stop. **Side effect handled:** the "Pilot" chapter needs the brake skill, which a phone player could no longer earn, so letting go of THRUST while flying in DRIVE now counts, and the skill reads "Stop". Guide and hint text updated.)* **THRUST is on or off. No brake on the button.** *"I don't think the thrust button
    should have a brake if pulled back. The thrust should just be on/off."* Today, sliding
    the thumb down on THRUST switches to brake (`BRAKE_PULL_PX = 36`, `BRAKE_RELEASE_PX`,
    `BRAKE_TINT_START_PX` in `src/systems/TouchInputAdapter.ts`). A thumb that drifts while
@@ -43,7 +43,7 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    player; say what the star does when thrust is released and whether that is enough, and
    ask Alex only if it is not. Also update the controls guide and `OnboardingHint.tsx`,
    which mention braking.
-4. ⬜ **Dragging the screen and using the stick must feel the same.** *"The sensitivity of
+4. ✅ *(2026-12-21, deployed, **values are a first setting by arithmetic, not by feel**: both are tuned in one file, `shared/touchSteer.ts`, with the rule written at its top: the thumb moved N px and held half a second on the stick turns the star about as much as dragging N px, within a factor of 1.7, meeting at half deflection. To get there the drag is twice as strong (0.009 rad per px on a phone, now scaled to the stick's size), and in space the stick tops out at 70% of the full turn rate with a gentler curve. `shared/touchSteer.test.ts` holds the rule; `check-first-minute.mjs` measured 1.08 on a 390 px phone and 1.80 on a 360 px one, where the browser's timing is rough. Experienced players lose some top turn speed on the stick alone; stick plus drag still reaches full rate.)* **Dragging the screen and using the stick must feel the same.** *"The sensitivity of
    dragging the screen to steer versus the joystick needs to be very similar so the player
    doesn't need to recalibrate once they learn the screen and the joystick do the same
    thing."* The two are tuned separately today: the drag is a fixed
@@ -67,8 +67,10 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
 7. ⬜ **Keep new players inside the Living Frontier until a certain level?** Alex's question,
    not a decision. It touches a recorded design (Phase 05 → Living Frontier, and awe → XP /
    levels, which are deferred). Write the options and what each costs; Alex decides.
-8. ⬜ **Choppy frames on some people's devices (Thanksgiving break).** Devices and where in
-   the game were not recorded. Ties to the open in-world frame-drop item and the "steady
+8. ⬜ **Choppy frames on some people's devices (Thanksgiving break).** One device is known
+   (Alex, 2026-12-21): an iPhone a few generations old, *"probably like 4 years old or more"*,
+   handed down. Where in the game was not recorded. That is iOS Safari on an older Apple
+   chip, which the Android-focused target below does not cover. Ties to the open in-world frame-drop item and the "steady
    30 fps on a ~3-year-old mid-range Android" target in [README.md](./README.md). Next
    step is finding out which devices and where, not a rewrite.
 9. ⬜ **A 2D mode.** Alex has been toying with it: the player stays on the xy plane, moves
