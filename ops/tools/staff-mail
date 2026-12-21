@@ -6,10 +6,11 @@
   staff-mail list [--sent] [--limit 20]
   staff-mail read <key>
 
-Environment (set per agent in Paperclip; the two key values are secrets):
-  STAFF_MAIL_ROLE          the role slug, e.g. chief-of-staff
-  AWS_ACCESS_KEY_ID        key of the IAM user aweborn-staff-<role>
-  AWS_SECRET_ACCESS_KEY
+Environment (in Paperclip, give the agent its two mail secrets; nothing else is needed):
+  STAFF_MAIL_KEY_ID_<ROLE>   key of the IAM user aweborn-staff-<role>, e.g. STAFF_MAIL_KEY_ID_CHIEF_OF_STAFF
+  STAFF_MAIL_SECRET_<ROLE>
+The role is read from the secret's name. STAFF_MAIL_ROLE with AWS_ACCESS_KEY_ID and
+AWS_SECRET_ACCESS_KEY also works.
 Optional: STAFF_MAIL_DOMAIN (aweborn.org), STAFF_MAIL_BUCKET, AWS_REGION (us-east-1).
 
 AWS enforces the limits, not this script: the key can send only as <role>@aweborn.org,
@@ -36,8 +37,13 @@ FOOTER = (
 
 def env():
     role = os.environ.get("STAFF_MAIL_ROLE", "").strip()
+    if not role:
+        # Paperclip hands a secret over under its own name, so the role can be read off it.
+        found = [k[len("STAFF_MAIL_KEY_ID_"):] for k in os.environ if k.startswith("STAFF_MAIL_KEY_ID_")]
+        if len(found) == 1:
+            role = found[0].lower().replace("_", "-")
     if not re.fullmatch(r"[a-z][a-z0-9-]*", role):
-        sys.exit("STAFF_MAIL_ROLE is not set (e.g. chief-of-staff)")
+        sys.exit("No mail key for this role: neither STAFF_MAIL_ROLE nor exactly one STAFF_MAIL_KEY_ID_<ROLE> is set")
     domain = os.environ.get("STAFF_MAIL_DOMAIN", "aweborn.org")
     region = os.environ.get("AWS_REGION") or os.environ.get("AWS_DEFAULT_REGION") or "us-east-1"
     return role, f"{role}@{domain}", region
@@ -48,7 +54,12 @@ def clients(region):
         import boto3
     except ImportError:
         sys.exit("python3-boto3 is not installed on this machine")
-    return boto3.client("sesv2", region_name=region), boto3.client("s3", region_name=region), boto3.client("sts", region_name=region)
+    role = env()[0].upper().replace("-", "_")
+    kid, secret = os.environ.get(f"STAFF_MAIL_KEY_ID_{role}"), os.environ.get(f"STAFF_MAIL_SECRET_{role}")
+    # The role's own key if Paperclip supplied one; otherwise whatever AWS credentials the environment has.
+    kw = {"aws_access_key_id": kid.strip(), "aws_secret_access_key": secret.strip()} if kid and secret else {}
+    session = boto3.session.Session(region_name=region, **kw)
+    return session.client("sesv2"), session.client("s3"), session.client("sts")
 
 
 def bucket(sts):

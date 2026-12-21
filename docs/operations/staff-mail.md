@@ -55,7 +55,7 @@ infra/deploy-staff.sh
 infra/set-staff-key.sh chief-of-staff
 ```
 
-Then, in Paperclip, the chief of staff gets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY` from those two secrets and the plain variable `STAFF_MAIL_ROLE=chief-of-staff`, and the `aweborn-mail` skill. On the server: `apt-get install python3-boto3`. Other roles get a key only when their role file gives them a reason to send.
+Then, in Paperclip, give the chief of staff access to those two secrets (each secret's page → Add agent). The tool reads the role from the secret's name. On the server: `apt-get install python3-boto3`. Other roles get a key only when their role file gives them a reason to send.
 
 ## Not done, and known gaps
 

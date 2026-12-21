@@ -25,9 +25,8 @@ agents:
       env:
         ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
         # Mail (docs/operations/staff-mail.md): the key of IAM user aweborn-staff-chief-of-staff
-        AWS_ACCESS_KEY_ID: { kind: secret, requirement: optional }
-        AWS_SECRET_ACCESS_KEY: { kind: secret, requirement: optional }
-        STAFF_MAIL_ROLE: { kind: plain, requirement: optional, default: chief-of-staff }
+        STAFF_MAIL_KEY_ID_CHIEF_OF_STAFF: { kind: secret, requirement: optional }
+        STAFF_MAIL_SECRET_CHIEF_OF_STAFF: { kind: secret, requirement: optional }
   grants:
     capabilities: Finds funding, tracks deadlines, drafts applications
     adapter:

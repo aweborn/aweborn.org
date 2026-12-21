@@ -40,5 +40,4 @@ echo "     New secret, name: STAFF_MAIL_SECRET_$upper, paste, save."
 read -r -p "     Press Enter when saved. "
 printf "" | pbcopy
 for k in $old; do aws iam delete-access-key --user-name "$user" --access-key-id "$k"; echo "Deleted the older key ${k:0:8}…"; done
-echo "Done. The clipboard is cleared. Tell Claude, or give both secrets to the agent yourself:"
-echo "  agent → Secrets & variables: AWS_ACCESS_KEY_ID = STAFF_MAIL_KEY_ID_$upper, AWS_SECRET_ACCESS_KEY = STAFF_MAIL_SECRET_$upper, STAFF_MAIL_ROLE = $role"
+echo "Done. The clipboard is cleared. Last step: on each of the two secrets' pages in Paperclip, Add agent → the $role agent."
