@@ -14,6 +14,8 @@
 - **Models:** every role on Fable 5.2.
 - **Owning the data:** Paperclip telemetry off, nightly database copy to Drive, first-pass [audit](../operations/paperclip-audit.md).
 
+- **Mail:** a mailbox per role on Aweborn's own AWS, with a sender allowlist. Written, [not deployed](../operations/staff-mail.md). The directors' addresses are in Drive at `ops/facts/directors.md`.
+
 ## Found
 
 - Imported tasks arrive as `backlog`. An agent only starts a task in `todo`, and moving it there wakes the agent.
@@ -23,6 +25,7 @@
 
 ## Open, for Alex
 
+0. Turn on staff mail: three commands in [staff-mail.md](../operations/staff-mail.md).
 1. Answer the Chief of Staff's question in AWE-4: which role to turn on next.
 2. The `keys` folder: share it with the server, or keep keys in Paperclip's secrets store.
 3. Stay on the mini server or move to Lightsail.

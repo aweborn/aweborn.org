@@ -31,10 +31,11 @@ template_for() {
     aweborn-assets)  echo infra/cloudformation-assets.yml ;;
     aweborn-ci)      echo infra/cloudformation-ci.yml ;;
     aweborn-mail)    echo infra/cloudformation-mail.yml ;;
+    aweborn-staff)   echo infra/cloudformation-staff.yml ;;
     *) return 1 ;;
   esac
 }
-ORDER=(aweborn-website aweborn-vps aweborn-backups aweborn-ci aweborn-mail aweborn-assets)
+ORDER=(aweborn-website aweborn-vps aweborn-backups aweborn-ci aweborn-mail aweborn-staff aweborn-assets)
 
 DRIFT=0; STACKS=()
 for a in "$@"; do

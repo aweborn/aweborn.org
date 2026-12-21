@@ -1,0 +1,511 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Aweborn staff: one entry per agent role. Each role gets a mailbox at
+  <role>@aweborn.org and an IAM user that can send only as that address, only
+  to the recipients its role allows, and read only its own mail. Inbound mail
+  is accepted only from an allowlist of authenticated senders, stored in S3 and a copy is forwarded to Alex by the aweborn-mail stack's
+  forwarder. Roles are defined in ops/company/agents/; this file is the
+  infrastructure side of the same list. See docs/operations/staff-mail.md.
+
+  Deploy with infra/deploy-staff.sh (it looks up the mail stack's bucket and
+  forwarder and reads the directors' addresses from ~/keys, so they never land
+  in this public repo). Access keys are made out-of-band with
+  infra/set-staff-key.sh and are never a stack output.
+
+Parameters:
+  DomainName:
+    Type: String
+    Default: aweborn.org
+  ConfigurationSet:
+    Type: String
+    Default: aweborn-transactional
+    Description: The mail stack's configuration set (suppression list, bounce and complaint alarms).
+  RuleSetName:
+    Type: String
+    Default: aweborn-inbound
+    Description: The mail stack's active receipt rule set.
+  BoardRecipients:
+    Type: CommaDelimitedList
+    Description: The directors' email addresses, the only outside addresses the chief of staff may write to. Passed at deploy time.
+  InboundAllowlist:
+    Type: CommaDelimitedList
+    Description: The only senders whose mail a staff mailbox accepts. Starts as the directors. Passed at deploy time.
+  ForwardBucket:
+    Type: String
+    Description: The mail stack's inbound bucket (its forwarder reads from inbound/ there).
+  ForwarderFunction:
+    Type: String
+    Description: Name of the mail stack's forwarder Lambda, which sends Alex a copy of inbound mail.
+
+Resources:
+  # --- Where staff mail is kept ----------------------------------------------
+  # inbox/<role>/<message id>   raw inbound mail, written by SES
+  # sent/<role>/<file>          a copy of each message the role sent, written by ops/tools/staff-mail
+  # Board correspondence is a record, so nothing here expires.
+  StaffMailBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub "aweborn-staff-mail-${AWS::AccountId}"
+      VersioningConfiguration: { Status: Enabled }
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+
+  StaffMailBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref StaffMailBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AllowSesPut
+            Effect: Allow
+            Principal: { Service: ses.amazonaws.com }
+            Action: s3:PutObject
+            Resource: !Sub "${StaffMailBucket.Arn}/inbox/*"
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:receipt-rule-set/${RuleSetName}:receipt-rule/*"
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt StaffMailBucket.Arn, !Sub "${StaffMailBucket.Arn}/*"]
+            Condition:
+              Bool: { aws:SecureTransport: "false" }
+
+  # --- Inbound allowlist ------------------------------------------------------
+  # SES cannot filter by sender, so every staff rule runs this first and waits
+  # for its answer. Mail is accepted only when the From address is on the
+  # allowlist AND the message passes DMARC for that address's domain, because
+  # a From line alone is trivial to forge. (An allowlisted address at a domain
+  # that publishes no DMARC record cannot pass; gmail.com and most providers do.) Anything else is
+  # dropped for that mailbox: not stored, not forwarded, not bounced. The log
+  # records the sender's domain and the reason, never the address.
+  InboundGateRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  InboundGate:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Accepts staff mail only from allowlisted, authenticated senders
+      Runtime: nodejs22.x
+      Handler: index.handler
+      Timeout: 10
+      MemorySize: 128
+      Role: !GetAtt InboundGateRole.Arn
+      Environment:
+        Variables:
+          ALLOW: !Join [",", !Ref InboundAllowlist]
+      Code:
+        ZipFile: |
+          const allow = new Set(process.env.ALLOW.toLowerCase().split(",").map((a) => a.trim()).filter(Boolean));
+          const pass = (v) => v && v.status === "PASS";
+          exports.handler = async (event) => {
+            const { mail, receipt } = event.Records[0].ses;
+            const from = (mail.commonHeaders.from || []);
+            const m = from.length === 1 ? from[0].match(/<([^<>@\s]+@[^<>@\s]+)>\s*$|^\s*([^<>@\s]+@[^<>@\s]+)\s*$/) : null;
+            const addr = m ? (m[1] || m[2]).toLowerCase() : "";
+            const domain = addr.split("@")[1] || "unknown";
+            let why = "";
+            if (!addr) why = "no single From address";
+            else if (!allow.has(addr)) why = "sender not on the allowlist";
+            else if (!pass(receipt.dmarcVerdict)) why = "sender not authenticated (DMARC)";
+            else if ([receipt.spamVerdict, receipt.virusVerdict].some((v) => v && v.status === "FAIL")) why = "spam or virus";
+            if (why) {
+              console.log(JSON.stringify({ dropped: mail.messageId, domain, why }));
+              return { disposition: "STOP_RULE" };
+            }
+            console.log(JSON.stringify({ accepted: mail.messageId, domain }));
+            return { disposition: "CONTINUE" };
+          };
+
+  InboundGatePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref InboundGate
+      Action: lambda:InvokeFunction
+      Principal: ses.amazonaws.com
+      SourceAccount: !Ref AWS::AccountId
+
+  # --- Chief of Staff: chief-of-staff@aweborn.org ---
+  ChiefOfStaffUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: aweborn-staff-chief-of-staff
+      Path: /staff/
+      Tags:
+        - { Key: aweborn:role, Value: chief-of-staff }
+        - { Key: aweborn:email, Value: !Sub "chief-of-staff@${DomainName}" }
+        - { Key: aweborn:kind, Value: agent }
+      Policies:
+        - PolicyName: mailbox
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SendAsSelf
+                Effect: Allow
+                Action: [ses:SendEmail, ses:SendRawEmail]
+                Resource:
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSet}"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Sub "chief-of-staff@${DomainName}"
+                  # Directors (deploy-time parameter) and Aweborn's own addresses. Nobody else.
+                  ForAllValues:StringLike:
+                    ses:Recipients: !Split [",", !Join [",", [!Join [",", !Ref BoardRecipients], !Sub "*@${DomainName}"]]]
+              - Sid: ListOwnMail
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StaffMailBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ["inbox/chief-of-staff/*", "sent/chief-of-staff/*"]
+              - Sid: ReadOwnMail
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub "${StaffMailBucket.Arn}/inbox/chief-of-staff/*"
+                  - !Sub "${StaffMailBucket.Arn}/sent/chief-of-staff/*"
+              - Sid: KeepSentCopies
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${StaffMailBucket.Arn}/sent/chief-of-staff/*"
+
+  ChiefOfStaffInbound:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [StaffMailBucketPolicy, InboundGatePermission]
+    Properties:
+      RuleSetName: !Ref RuleSetName
+      Rule:
+        Name: staff-chief-of-staff
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Recipients: [!Sub "chief-of-staff@${DomainName}"]
+        Actions:
+          - LambdaAction:
+              FunctionArn: !GetAtt InboundGate.Arn
+              InvocationType: RequestResponse
+          - S3Action:
+              BucketName: !Ref StaffMailBucket
+              ObjectKeyPrefix: inbox/chief-of-staff/
+          # A second copy where the mail stack's forwarder expects it, then the
+          # forwarder sends it to Alex (plus-tagged aweborn-chief-of-staff).
+          - S3Action:
+              BucketName: !Ref ForwardBucket
+              ObjectKeyPrefix: inbound/
+          - LambdaAction:
+              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
+              InvocationType: Event
+
+  # --- Grants: grants@aweborn.org ---
+  GrantsUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: aweborn-staff-grants
+      Path: /staff/
+      Tags:
+        - { Key: aweborn:role, Value: grants }
+        - { Key: aweborn:email, Value: !Sub "grants@${DomainName}" }
+        - { Key: aweborn:kind, Value: agent }
+      Policies:
+        - PolicyName: mailbox
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SendAsSelf
+                Effect: Allow
+                Action: [ses:SendEmail, ses:SendRawEmail]
+                Resource:
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSet}"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Sub "grants@${DomainName}"
+                  # Aweborn's own addresses only, until this role's file says otherwise.
+                  ForAllValues:StringLike:
+                    ses:Recipients: [!Sub "*@${DomainName}"]
+              - Sid: ListOwnMail
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StaffMailBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ["inbox/grants/*", "sent/grants/*"]
+              - Sid: ReadOwnMail
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub "${StaffMailBucket.Arn}/inbox/grants/*"
+                  - !Sub "${StaffMailBucket.Arn}/sent/grants/*"
+              - Sid: KeepSentCopies
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${StaffMailBucket.Arn}/sent/grants/*"
+
+  GrantsInbound:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [StaffMailBucketPolicy, InboundGatePermission]
+    Properties:
+      RuleSetName: !Ref RuleSetName
+      Rule:
+        Name: staff-grants
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Recipients: [!Sub "grants@${DomainName}"]
+        Actions:
+          - LambdaAction:
+              FunctionArn: !GetAtt InboundGate.Arn
+              InvocationType: RequestResponse
+          - S3Action:
+              BucketName: !Ref StaffMailBucket
+              ObjectKeyPrefix: inbox/grants/
+          # A second copy where the mail stack's forwarder expects it, then the
+          # forwarder sends it to Alex (plus-tagged aweborn-grants).
+          - S3Action:
+              BucketName: !Ref ForwardBucket
+              ObjectKeyPrefix: inbound/
+          - LambdaAction:
+              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
+              InvocationType: Event
+
+  # --- Engineering: engineering@aweborn.org ---
+  EngineeringUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: aweborn-staff-engineering
+      Path: /staff/
+      Tags:
+        - { Key: aweborn:role, Value: engineering }
+        - { Key: aweborn:email, Value: !Sub "engineering@${DomainName}" }
+        - { Key: aweborn:kind, Value: agent }
+      Policies:
+        - PolicyName: mailbox
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SendAsSelf
+                Effect: Allow
+                Action: [ses:SendEmail, ses:SendRawEmail]
+                Resource:
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSet}"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Sub "engineering@${DomainName}"
+                  # Aweborn's own addresses only, until this role's file says otherwise.
+                  ForAllValues:StringLike:
+                    ses:Recipients: [!Sub "*@${DomainName}"]
+              - Sid: ListOwnMail
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StaffMailBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ["inbox/engineering/*", "sent/engineering/*"]
+              - Sid: ReadOwnMail
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub "${StaffMailBucket.Arn}/inbox/engineering/*"
+                  - !Sub "${StaffMailBucket.Arn}/sent/engineering/*"
+              - Sid: KeepSentCopies
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${StaffMailBucket.Arn}/sent/engineering/*"
+
+  EngineeringInbound:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [StaffMailBucketPolicy, InboundGatePermission]
+    Properties:
+      RuleSetName: !Ref RuleSetName
+      Rule:
+        Name: staff-engineering
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Recipients: [!Sub "engineering@${DomainName}"]
+        Actions:
+          - LambdaAction:
+              FunctionArn: !GetAtt InboundGate.Arn
+              InvocationType: RequestResponse
+          - S3Action:
+              BucketName: !Ref StaffMailBucket
+              ObjectKeyPrefix: inbox/engineering/
+          # A second copy where the mail stack's forwarder expects it, then the
+          # forwarder sends it to Alex (plus-tagged aweborn-engineering).
+          - S3Action:
+              BucketName: !Ref ForwardBucket
+              ObjectKeyPrefix: inbound/
+          - LambdaAction:
+              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
+              InvocationType: Event
+
+  # --- Treasurer agent: treasurer-agent@aweborn.org ---
+  TreasurerAgentUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: aweborn-staff-treasurer-agent
+      Path: /staff/
+      Tags:
+        - { Key: aweborn:role, Value: treasurer-agent }
+        - { Key: aweborn:email, Value: !Sub "treasurer-agent@${DomainName}" }
+        - { Key: aweborn:kind, Value: agent }
+      Policies:
+        - PolicyName: mailbox
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SendAsSelf
+                Effect: Allow
+                Action: [ses:SendEmail, ses:SendRawEmail]
+                Resource:
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSet}"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Sub "treasurer-agent@${DomainName}"
+                  # Aweborn's own addresses only, until this role's file says otherwise.
+                  ForAllValues:StringLike:
+                    ses:Recipients: [!Sub "*@${DomainName}"]
+              - Sid: ListOwnMail
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StaffMailBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ["inbox/treasurer-agent/*", "sent/treasurer-agent/*"]
+              - Sid: ReadOwnMail
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub "${StaffMailBucket.Arn}/inbox/treasurer-agent/*"
+                  - !Sub "${StaffMailBucket.Arn}/sent/treasurer-agent/*"
+              - Sid: KeepSentCopies
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${StaffMailBucket.Arn}/sent/treasurer-agent/*"
+
+  TreasurerAgentInbound:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [StaffMailBucketPolicy, InboundGatePermission]
+    Properties:
+      RuleSetName: !Ref RuleSetName
+      Rule:
+        Name: staff-treasurer-agent
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Recipients: [!Sub "treasurer-agent@${DomainName}"]
+        Actions:
+          - LambdaAction:
+              FunctionArn: !GetAtt InboundGate.Arn
+              InvocationType: RequestResponse
+          - S3Action:
+              BucketName: !Ref StaffMailBucket
+              ObjectKeyPrefix: inbox/treasurer-agent/
+          # A second copy where the mail stack's forwarder expects it, then the
+          # forwarder sends it to Alex (plus-tagged aweborn-treasurer-agent).
+          - S3Action:
+              BucketName: !Ref ForwardBucket
+              ObjectKeyPrefix: inbound/
+          - LambdaAction:
+              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
+              InvocationType: Event
+
+  # --- Counsel agent: counsel-agent@aweborn.org ---
+  CounselAgentUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: aweborn-staff-counsel-agent
+      Path: /staff/
+      Tags:
+        - { Key: aweborn:role, Value: counsel-agent }
+        - { Key: aweborn:email, Value: !Sub "counsel-agent@${DomainName}" }
+        - { Key: aweborn:kind, Value: agent }
+      Policies:
+        - PolicyName: mailbox
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: SendAsSelf
+                Effect: Allow
+                Action: [ses:SendEmail, ses:SendRawEmail]
+                Resource:
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:identity/${DomainName}"
+                  - !Sub "arn:aws:ses:${AWS::Region}:${AWS::AccountId}:configuration-set/${ConfigurationSet}"
+                Condition:
+                  StringEquals:
+                    ses:FromAddress: !Sub "counsel-agent@${DomainName}"
+                  # Aweborn's own addresses only, until this role's file says otherwise.
+                  ForAllValues:StringLike:
+                    ses:Recipients: [!Sub "*@${DomainName}"]
+              - Sid: ListOwnMail
+                Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt StaffMailBucket.Arn
+                Condition:
+                  StringLike:
+                    s3:prefix: ["inbox/counsel-agent/*", "sent/counsel-agent/*"]
+              - Sid: ReadOwnMail
+                Effect: Allow
+                Action: s3:GetObject
+                Resource:
+                  - !Sub "${StaffMailBucket.Arn}/inbox/counsel-agent/*"
+                  - !Sub "${StaffMailBucket.Arn}/sent/counsel-agent/*"
+              - Sid: KeepSentCopies
+                Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${StaffMailBucket.Arn}/sent/counsel-agent/*"
+
+  CounselAgentInbound:
+    Type: AWS::SES::ReceiptRule
+    DependsOn: [StaffMailBucketPolicy, InboundGatePermission]
+    Properties:
+      RuleSetName: !Ref RuleSetName
+      Rule:
+        Name: staff-counsel-agent
+        Enabled: true
+        ScanEnabled: true
+        TlsPolicy: Optional
+        Recipients: [!Sub "counsel-agent@${DomainName}"]
+        Actions:
+          - LambdaAction:
+              FunctionArn: !GetAtt InboundGate.Arn
+              InvocationType: RequestResponse
+          - S3Action:
+              BucketName: !Ref StaffMailBucket
+              ObjectKeyPrefix: inbox/counsel-agent/
+          # A second copy where the mail stack's forwarder expects it, then the
+          # forwarder sends it to Alex (plus-tagged aweborn-counsel-agent).
+          - S3Action:
+              BucketName: !Ref ForwardBucket
+              ObjectKeyPrefix: inbound/
+          - LambdaAction:
+              FunctionArn: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${ForwarderFunction}"
+              InvocationType: Event
+
+Outputs:
+  StaffMailBucket:
+    Value: !Ref StaffMailBucket

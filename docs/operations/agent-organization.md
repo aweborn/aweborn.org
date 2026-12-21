@@ -136,6 +136,9 @@ Updated 2026-12-18.
 | 2026-12-08 | The chief of staff emails the directors, schedules and records board meetings, and produces minutes in a form other agents read. Chief of staff and treasurer agent come first, for the January 2027 annual meeting | *"It's very important we have the treasurer agent and chief of staff agent because it's nearing the end of the year and we'll need to have the board's yearly meeting sometime in January."* |
 | 2026-12-18 | Paperclip runs on the mini Windows server, which is only where it executes; the dashboard is reached over the Tailnet (replaces the AWS server idea of 2026-12-08) | *"I want to run paperclip on the mini windows server I have. Although, that's just where it will execute."* |
 | 2026-12-18 | The repo holds the public personas, rules and memories; all private data stays in the `aweborn` Drive folder, in a patterned structure later agents can audit | *"The repo will hold publicly relevant personas, rules, memories while keeping all private data inside the aweborn folder"* |
+| 2026-12-20 | Every role runs on Fable or above | Alex: *"I want all the default models to be fable or above"* |
+| 2026-12-20 | Agent mail runs on Aweborn's own AWS, one mailbox and one IAM entry per role; not AgentMail ([staff-mail.md](./staff-mail.md)) | Alex: *"that way it'll be in the infra and everything which establishes each employee of the company and their email as entries in the infra"* |
+| 2026-12-20 | Staff mailboxes accept mail only from an allowlist, starting with the directors | Alex: *"initialized with all the board member emails and maybe keep it to that to start"* |
 
 ## Sources
 
