@@ -26,7 +26,7 @@ Parameters:
     Description: The mail stack's active receipt rule set.
   BoardRecipients:
     Type: CommaDelimitedList
-    Description: The directors' email addresses, the only outside addresses the chief of staff may write to. Passed at deploy time.
+    Description: The only outside addresses the chief of staff may write to. The directors, plus anyone Alex adds (infra/deploy-staff.sh). Passed at deploy time.
   InboundAllowlist:
     Type: CommaDelimitedList
     Description: The only senders whose mail a staff mailbox accepts. Starts as the directors. Passed at deploy time.
@@ -170,7 +170,7 @@ Resources:
                 Condition:
                   StringEquals:
                     ses:FromAddress: !Sub "chief-of-staff@${DomainName}"
-                  # Directors (deploy-time parameter) and Aweborn's own addresses. Nobody else.
+                  # The deploy-time list (directors, plus anyone Alex adds) and Aweborn's own addresses. Nobody else.
                   ForAllValues:StringLike:
                     ses:Recipients: !Split [",", !Join [",", [!Join [",", !Ref BoardRecipients], !Sub "*@${DomainName}"]]]
               - Sid: ListOwnMail

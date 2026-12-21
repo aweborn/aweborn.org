@@ -26,7 +26,7 @@ Paperclip's built-in choice, AgentMail, was turned down: it would put board mail
 | Limit | Enforced by |
 | --- | --- |
 | A role sends only as its own address | AWS (IAM condition on the From address) |
-| The chief of staff writes only to the directors and to `@aweborn.org` addresses | AWS (IAM condition on every recipient) |
+| The chief of staff writes only to the directors, anyone Alex has added, and `@aweborn.org` addresses | AWS (IAM condition on every recipient) |
 | Every other role writes only to `@aweborn.org` addresses, until its role file says otherwise | AWS, same way |
 | A mailbox accepts mail only from the allowlist, and only when the message passes DMARC for the sender's domain (so a forged From line is not enough) | AWS (a small Lambda that runs first in each rule) |
 | Mail from anyone else is dropped: not stored, not forwarded, not bounced | Same |
@@ -39,6 +39,7 @@ The allowlists are not in this public repository. They are deploy-time values re
 
 - `AWEBORN_BOARD_RECIPIENTS.txt`: the directors, comma-separated. Who the chief of staff may write to, and (unless the next file exists) who the mailboxes accept mail from.
 - `AWEBORN_STAFF_INBOUND_ALLOWLIST.txt`: optional. A different inbound list.
+- `AWEBORN_CHIEF_OF_STAFF_EXTRA_RECIPIENTS.txt`: optional. People besides the directors the chief of staff may write to.
 
 To change either list: edit the file, run `infra/deploy-staff.sh`. The agents' copy of who is on the inbound list, and how to treat each sender, is in Drive at `ops/facts/mail-allowlist.md`. Being able to write to a mailbox does not mean the agent may write back: that is the other list. The agents' copy of the directors' addresses is in Drive at `ops/facts/directors.md`.
 
@@ -69,6 +70,7 @@ Then, in Paperclip, give the chief of staff access to those two secrets (each se
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | The chief of staff may write back to the one non-director on the inbound list (Alex: *"He can write back!"*); what it may say to her is in its role file |
 | 2026-12-21 | Inbound list widened beyond the directors at Alex's request (one person whose ideas he wants to reach the company); names are in the private folder only |
 | 2026-12-21 | Chief of staff's key created by Alex; first message sent and delivered |
 | 2026-12-20 | Stack deployed by Alex (`infra/deploy-staff.sh`); server prepared |

@@ -9,6 +9,8 @@
 #   ~/keys/AWEBORN_BOARD_RECIPIENTS.txt    one line, comma-separated, no spaces
 # Who the staff mailboxes accept mail FROM is the same list, unless this file exists:
 #   ~/keys/AWEBORN_STAFF_INBOUND_ALLOWLIST.txt
+# Anyone else the chief of staff may write TO, on top of the directors (optional):
+#   ~/keys/AWEBORN_CHIEF_OF_STAFF_EXTRA_RECIPIENTS.txt
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,6 +29,9 @@ KEYS="${AWEBORN_KEYS_DIR:-$HOME/keys}"
 file="$KEYS/AWEBORN_BOARD_RECIPIENTS.txt"
 [[ -s "$file" ]] || { echo "Missing $file (the directors' addresses, comma-separated)" >&2; exit 1; }
 board="$(tr -d ' \n\r' < "$file")"
+# Others the chief of staff may write to, besides the directors (optional, same format).
+send="$board"
+[[ -s "$KEYS/AWEBORN_CHIEF_OF_STAFF_EXTRA_RECIPIENTS.txt" ]] && send="$board,$(tr -d ' \n\r' < "$KEYS/AWEBORN_CHIEF_OF_STAFF_EXTRA_RECIPIENTS.txt")"
 allow="$board"
 [[ -s "$KEYS/AWEBORN_STAFF_INBOUND_ALLOWLIST.txt" ]] && allow="$(tr -d ' \n\r' < "$KEYS/AWEBORN_STAFF_INBOUND_ALLOWLIST.txt")"
 out() { aws cloudformation describe-stacks --stack-name aweborn-mail \
@@ -36,7 +41,7 @@ bucket="$(out InboundBucket)"; fn="$(out ForwarderFunction)"
 
 aws cloudformation deploy --stack-name aweborn-staff \
   --template-file infra/cloudformation-staff.yml --capabilities CAPABILITY_NAMED_IAM \
-  --parameter-overrides BoardRecipients="$board" InboundAllowlist="$allow" ForwardBucket="$bucket" ForwarderFunction="$fn"
+  --parameter-overrides BoardRecipients="$send" InboundAllowlist="$allow" ForwardBucket="$bucket" ForwarderFunction="$fn"
 aws cloudformation update-termination-protection --enable-termination-protection --stack-name aweborn-staff >/dev/null
 echo "aweborn-staff is deployed. Mailboxes:"
 aws iam list-users --path-prefix /staff/ --query 'Users[].UserName' --output text | tr '\t' '\n' | sed 's/^aweborn-staff-/  /; s/$/@aweborn.org/'
