@@ -40,6 +40,19 @@ Still open: the `keys` folder question, and staying on this server or moving to 
 
 The two scripts below were not used as written; what was actually run is in "What was run" and the scripts should be brought in line with it.
 
+## Secrets in Paperclip, and how to get each one back
+
+None of these is backed up, on purpose: every one can be made again in a minute, and making a new one cancels the old one. What is worth keeping is this table.
+
+| Secret in Paperclip | What it is | Who has it | To make it again |
+| --- | --- | --- | --- |
+| `CLAUDE_CODE_OAUTH_TOKEN` | Alex's Claude subscription token, good for a year | All five agents | `claude setup-token` on any machine signed in as Alex; paste into the secret with "Replace value" |
+| `STAFF_MAIL_KEY_ID_CHIEF_OF_STAFF`, `STAFF_MAIL_SECRET_CHIEF_OF_STAFF` | Access key of IAM user `aweborn-staff-chief-of-staff` | Chief of Staff | `infra/set-staff-key.sh chief-of-staff` on Alex's Mac; it also deletes the old key |
+
+Also on the server and equally replaceable: the Drive service-account key and the Drive write token (see "Drive access"), and Paperclip's own secrets master key, which only matters for decrypting the secrets above.
+
+The rule for a new secret: if it can be reissued, add a row here and do not copy it anywhere. If it cannot (an encryption key for data we keep, a signing key others depend on), it belongs in `~/keys` under [CONFIG.md](../../CONFIG.md), and should not be given to an agent at all without a decision by Alex.
+
 ## Shape
 
 ```text
@@ -167,6 +180,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
 | 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-21 | Staff mail live for the Chief of Staff: key in Paperclip (Alex), first message sent to Alex alone and delivered to his inbox (task AWE-9). Inbound not yet tested |
 | 2026-12-20 | Paperclip telemetry off (drop-in [`paperclipai-env.conf`](./paperclipai-env.conf)); nightly copy of the database backup to Drive at 03:17 server time, which is Pacific ([`backup-to-drive.sh`](./backup-to-drive.sh), `aweborn-backup.timer`); first copy made. First-pass audit: [paperclip-audit.md](../../docs/operations/paperclip-audit.md) |
 | 2026-12-20 | Every agent's model set to `claude-fable-5-2` (Alex: "all the default models to be fable or above"); one Chief of Staff run confirmed it works on the subscription token. Alex turned on the Treasurer agent |
 | 2026-12-20 | Drive writing: second rclone remote `aweborn-write` (Alex's account, `drive.file`, own OAuth client), mounted at `/srv/aweborn/ops-write` |
