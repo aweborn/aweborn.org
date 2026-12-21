@@ -23,6 +23,10 @@ aweborn/                         Alex's existing folder. Nothing here is moved.
     │   ├── actions.md           who owes what by when
     │   └── corrections/YYYY.md  what turned out wrong, and what it corrects
     ├── facts/                   facts-and-terms and other things every role reads
+    ├── inbox/                   what comes in from outside Paperclip; the chief of staff routes it
+    │   ├── mail/                scans of paper mail (Alex's phone, or a session filing for him)
+    │   ├── requests/            work for an agent, written when nobody is at the dashboard
+    │   └── handled.md           what was routed, to whom, when (kept by the chief of staff)
     ├── backups/paperclip/       nightly copy of Paperclip's database; written by the server, not by a role
     └── roles/<role>/
         ├── notes/               what the role has learned (private memory)
