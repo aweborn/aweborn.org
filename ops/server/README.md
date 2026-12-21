@@ -51,7 +51,7 @@ None of these is backed up, on purpose: every one can be made again in a minute,
 
 Also on the server and equally replaceable: the Drive service-account key and the Drive write token (see "Drive access"), and Paperclip's own secrets master key, which only matters for decrypting the secrets above.
 
-The rule for a new secret: if it can be reissued, add a row here and do not copy it anywhere. If it cannot (an encryption key for data we keep, a signing key others depend on), it belongs in `~/keys` under [CONFIG.md](../../CONFIG.md), and should not be given to an agent at all without a decision by Alex.
+**Policy (Alex, 2026-12-21: *"a decent two way policy that balances safety and convenience"*).** If a secret can be reissued, add a row here and do not copy it anywhere. If it cannot (an encryption key for data we keep, a signing key others depend on), it belongs in `~/keys` under [CONFIG.md](../../CONFIG.md), and should not be given to an agent at all without a decision by Alex.
 
 ## Shape
 

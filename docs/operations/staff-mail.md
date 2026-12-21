@@ -40,7 +40,7 @@ The allowlists are not in this public repository. They are deploy-time values re
 - `AWEBORN_BOARD_RECIPIENTS.txt`: the directors, comma-separated. Who the chief of staff may write to, and (unless the next file exists) who the mailboxes accept mail from.
 - `AWEBORN_STAFF_INBOUND_ALLOWLIST.txt`: optional. A different inbound list.
 
-To change either list: edit the file, run `infra/deploy-staff.sh`. The agents' copy of the directors' addresses is in Drive at `ops/facts/directors.md`.
+To change either list: edit the file, run `infra/deploy-staff.sh`. The agents' copy of who is on the inbound list, and how to treat each sender, is in Drive at `ops/facts/mail-allowlist.md`. Being able to write to a mailbox does not mean the agent may write back: that is the other list. The agents' copy of the directors' addresses is in Drive at `ops/facts/directors.md`.
 
 ## To turn it on
 
@@ -69,6 +69,7 @@ Then, in Paperclip, give the chief of staff access to those two secrets (each se
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | Inbound list widened beyond the directors at Alex's request (one person whose ideas he wants to reach the company); names are in the private folder only |
 | 2026-12-21 | Chief of staff's key created by Alex; first message sent and delivered |
 | 2026-12-20 | Stack deployed by Alex (`infra/deploy-staff.sh`); server prepared |
 | 2026-12-20 | Designed and written: stack, tool, skill, deploy and key scripts. Inbound allowlist added the same evening at Alex's request |
