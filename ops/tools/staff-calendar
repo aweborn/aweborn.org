@@ -198,10 +198,11 @@ def cmd_transcript(a):
         records = all_pages(st, "/conferenceRecords", "conferenceRecords", {"filter": f'space.name = "{space}"'})
         if not records:
             sys.exit("No meeting has been held in this room yet.")
-        names, lines, found = {}, [], 0
+        names, lines, found, states = {}, [], 0, []
         for rec in sorted(records, key=lambda r: r.get("startTime", "")):
             for tr in all_pages(st, f"/{rec['name']}/transcripts", "transcripts"):
                 found += 1
+                states.append(tr.get("state", "?"))
                 lines.append(f"\n## Session started {rec.get('startTime', '?')} (transcript state: {tr.get('state', '?')})\n")
                 for en in all_pages(st, f"/{tr['name']}/entries", "transcriptEntries", {"pageSize": "100"}):
                     who = en.get("participant", "")
@@ -216,6 +217,10 @@ def cmd_transcript(a):
         sys.exit(f"Meet API error {e.code}: {e.detail}")
     if not found:
         sys.exit("The meeting was held, but Meet has no transcript for it (transcription was not on, or it is still being prepared).")
+    spoken = sum(1 for l in lines if l.startswith("["))
+    if not spoken and any(x != "FILE_GENERATED" for x in states):
+        # Seen 2026-12-21: for about five minutes after a meeting ends the transcript exists but is empty.
+        sys.exit("Meet is still preparing the transcript (it has no lines yet). Try again in about ten minutes.")
     head = (f"# Transcript: {ev.get('summary', '(no title)')}\n\nEvent: {a.id}\nRoom: {space}\n"
             "Source: Google Meet transcript entries, as spoken. Machine-made; names and words can be wrong. Times are UTC.\n")
     text = head + "\n".join(lines) + "\n"

@@ -1,6 +1,6 @@
 # The Aweborn calendar
 
-**Status (2026-12-21): working.** The "Aweborn" calendar exists in Alex's Google account and is shared, view only, with the other three directors. Stief can add events with a Meet room that records and transcribes automatically. Not yet seen: a real meeting's transcript coming back. Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md).
+**Status (2026-12-21): working, tested with a real meeting.** The "Aweborn" calendar exists in Alex's Google account and is shared, view only, with the other three directors. Stief can add events with a Meet room that records and transcribes automatically, and fetch the transcript afterwards. Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md).
 
 ## Why (Alex, 2026-12-21)
 
@@ -51,15 +51,22 @@ So Stief reads the transcript straight from Google Meet:
 - **30 days:** Meet keeps transcript entries for 30 days after a meeting ends. Stief fetches at her first check-in after the meeting.
 - The recording (video) and the Google Doc transcript still go to Alex's own Drive, where the agents cannot read them. The text Stief fetches can differ slightly from that Doc.
 
+## Tested with a real meeting (2026-12-21)
+
+Alex joined a room the tool had created, spoke for a minute, and left. Recording and transcription started without anyone pressing anything (Meet showed him a notice to confirm). Fetching the transcript returned his words with his name and the time of each line.
+
+- **It is not instant.** For about five minutes after the meeting ended the transcript existed but had no lines. The tool now says "still preparing" in that window.
+- **It is machine-made.** "Aweborn" came back as "all born", with music playing in the background. Minutes drafted from a transcript need a person's correction, which the rules already require.
+
 ## Not done
 
-- **A real transcript has not been fetched yet.** Checked against Google on 2026-12-21: a Meet room is created, Google accepts the automatic recording and transcription setting on Alex's account, and asking for the transcript of a room nobody has met in answers "No meeting has been held in this room yet." Still to see: an actual meeting's transcript coming back.
-- **Joining:** nobody is invited to the event, so depending on the room's defaults directors may have to be let in by Alex when they join.
+- **Joining:** nobody is invited to the event, so depending on the room's defaults directors may have to be let in by Alex when they join. Not tested with a second person.
 
 ## History
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | Real test passed: Alex's one-minute meeting came back as a transcript with his name and times |
 | 2026-12-21 | Calendar shared by Alex's instruction with the three other directors, view only ("See event details"). Google emailed each of them the share |
 | 2026-12-21 | Meet rooms and transcripts added to the tool (Meet API enabled); second sign-in approved by Alex; room creation with automatic recording confirmed |
 | 2026-12-21 | Designed and written; Calendar API enabled; sign-in approved by Alex; calendar created; test event with a Meet link made and cancelled |

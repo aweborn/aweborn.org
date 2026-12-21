@@ -14,7 +14,7 @@ One Google calendar, named "Aweborn", in Alex's Google account. People who shoul
 - **The tool does not invite anyone.** Nobody gets an email from the calendar. You tell people about a meeting by mail (`aweborn-mail`), with the date, the Meet link and the calendar's subscribe link, within what your role file lets you send.
 - **Who can see the calendar is Alex's setting.** If someone says they cannot open it, queue that for Alex.
 - **Recording and transcription:** when you add an event with `--meet`, the tool tells you whether they will start automatically. If it says they are NOT automatic, a person in the meeting, normally Alex, has to start them: say so in your queue item for him before the meeting. Either way your notice says a recording is planned and that anyone may object, as the role file's board-meeting section requires. If a director objects, queue it for Alex at once; you cannot turn the recording off yourself.
-- **You can read the transcript only of a meeting held in a room this tool made**, and only for 30 days after it ends. Fetch it at your first check-in after the meeting, not later.
+- **You can read the transcript only of a meeting held in a room this tool made**, and only for 30 days after it ends. Fetch it at your first check-in after the meeting, not later. Meet needs several minutes after a meeting ends before the lines are there; if the tool says it is still preparing, try at the next check-in. Background music and several people talking at once make it worse, so read it against what you know was on the agenda.
 
 ## Commands
 
