@@ -1,6 +1,6 @@
 # Moving Paperclip to AWS
 
-**Status: decided 2026-12-21, not started.** Parent: [Operations roadmap](./README.md).
+**Status: decided 2026-12-21; path and decisions recorded the same day; being built.** Parent: [Operations roadmap](./README.md).
 
 Alex, 2026-12-21: *"we will have to move this to AWS anyway because it will ensure stability. I have the paperclip service running on a random machine at home that could die at any time."* And: *"move the paperclip install to a lightsail instance and have it all wired up with the infra directory because paperclip is the infra and service that runs the ops of the company."*
 
@@ -24,12 +24,50 @@ This reverses the choice of 2026-12-18 to run on the mini Windows server at home
 | The Claude subscription token, mail, bank, Stripe and Drive keys | Paperclip's secrets | See the first row |
 | Version | `2026.1214.0`, updated only on purpose | Install the same version first; update afterwards as its own step |
 
-## Decisions to take when it starts
+## The path (worked out 2026-12-21)
 
-- **Who can reach it.** Today the dashboard is on the Tailnet only. On AWS it can stay that way (the existing VPS already joins the Tailnet by itself, see `phases/ops-tailscale-autojoin.md`), or get a public HTTPS address behind proper access control so that a Claude session in the cloud, a phone included, can call its API. See [working-without-the-dashboard.md](./working-without-the-dashboard.md).
-- **Its own instance, or the existing VPS.** The VPS runs the game's world server; the agents hold keys to the bank records. Separate machines keep a fault in one from reaching the other.
-- **Separate Linux users** for Paperclip and for the agents, which the [audit](./paperclip-audit.md) asked for and the home server never got.
-- **Size and cost**, and that the treasurer agent sees the line.
+Alex, 2026-12-21, later: *"Maybe we can knock that out sooner than later."* This puts the move ahead of turning on engineering, which then starts on the new machine ([engineering-setup.md](./engineering-setup.md), decision 3).
+
+**What Paperclip itself needs for a move** (from a hosting company's migration guide, read 2026-12-21; not yet tried by us): a database dump made with `paperclipai db:backup --dir <folder>`; the instance folder `~/.paperclip/instances/default` without `db`, `logs`, `data/backups`, `config.json`, `.env` and `runtime-info.json`, which leaves `secrets/master.key` and the stored files; the same Paperclip version or newer on the new machine; the old one stopped so no agent runs twice. `config.json` is not carried: the new machine keeps its own port, hostnames and database settings. With `master.key` carried, every secret in the table in [ops/server/README.md](../../ops/server/README.md) keeps working and none has to be made again.
+
+### Pieces in this repository
+
+| Piece | What |
+| --- | --- |
+| `infra/cloudformation-ops.yml`, stack `aweborn-ops` | A Lightsail instance of its own (Ubuntu 24.04, 4 GB), no public ports except the Lightsail browser console's SSH, the same IMDS hardening and hands-free Tailnet join as `aweborn-vps`, tagged `tag:ops`. Registered in `infra/cfn-preview.sh` so the weekly check covers it |
+| `ops/server/setup-lightsail.sh` | What the instance runs at first boot, replacing `bootstrap.ps1` and `setup-wsl.sh`: Node.js 24, Paperclip pinned at `2026.1214.0`, Claude Code, `rclone` and `fuse3`, `gh`, Chromium, the clone at `/srv/aweborn/aweborn.org`, the systemd units already in `ops/server/`, telemetry off |
+| `ops/server/move-to-aws.sh` | The cutover, run once: stop Paperclip at home, `db:backup`, pack the instance folder and the two token folders (`~/.config/rclone`, `~/.config/aweborn`), copy machine to machine over the Tailnet, restore, fix ownership, start, check |
+
+### Steps
+
+1. **Build and review** the pieces above. No effect on anything running.
+2. **Create the stack.** Applying is by hand, as for every stack (HANDOFF → Infrastructure stacks). The machine comes up empty, on the Tailnet as `aweborn-ops-aws` (`aweborn-ops` is the home machine until cutover).
+3. **Rehearse** with last night's dump from the private folder's `backups/paperclip/`: restore it on the new machine and open the dashboard. This proves the restore works on the built-in database before the home machine is touched. Secrets will not decrypt in the rehearsal, because the key has not moved yet; that is expected.
+4. **Cutover**, at a time when no run is in progress (check-ins are at 8:05, 10:05, 13:05 and 16:05 Eastern, plus the weekday roles): run `move-to-aws.sh`. About half an hour with the agents off.
+5. **Check on the new machine:** health endpoint; one on-demand Chief of Staff run; she reads the private folder and writes a file under `ops/`; `staff-mail`, `staff-calendar` and `staff-bank` each answer; the nightly backup timer is listed. Then turn the routines back on.
+6. **Retire the home machine:** stop and disable Paperclip there, give the name `aweborn-ops` to the new machine, remove the old device from the Tailnet, delete `~/.paperclip`, `~/.config/rclone` and `~/.config/aweborn` on it. Keep it stopped but intact for a few days first, as the way back.
+
+### What gets better by itself
+
+- The machine restarts and comes back without anyone signing in to Windows.
+- The KVM is no longer part of anything.
+- Engineering can be given its own Linux user from the first day.
+
+## Decisions (Alex, 2026-12-21)
+
+| Decision | Alex's words |
+| --- | --- |
+| The move comes before engineering is turned on | *"Maybe we can knock that out sooner than later"* |
+| Reached over the Tailnet only, to start | *"tailnet only to start"* |
+| The keys move with the machine; nothing is made again. `master.key` and the token files go from the old machine straight to the new one and are deleted at home, so one copy exists | *"please just move them, I would hate to remake everything I did this morning"* |
+| 4 GB instance (`medium_3_0`) | *"4GB memory to start"* |
+| Its own instance, with its own Tailnet tag, `tag:ops`, so the CI grant to `tag:server` does not reach it | *"a new tag would make sense. Something like aweborn-ops"* |
+
+## Still open
+
+- **Separate Linux users** for Paperclip and for the agents, which the [audit](./paperclip-audit.md) asked for and the home server never got. Whether Paperclip can start an agent as another user is not checked.
+- **A public address later**, so a Claude session in the cloud can call Paperclip's API without Alex's Mac. See [working-without-the-dashboard.md](./working-without-the-dashboard.md).
+- **That the treasurer agent sees the new line** in the AWS bill.
 
 ## Also wanted
 
