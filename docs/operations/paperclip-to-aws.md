@@ -9,7 +9,7 @@ This reverses the choice of 2026-12-18 to run on the mini Windows server at home
 ## Order (Alex, 2026-12-21)
 
 1. The counsel agent finishes correcting the compliance calendar (task AWE-16).
-2. The engineering agent is set up. It needs more access than it has: a way to push branches, and a decision on merging to `main`.
+2. The engineering agent is set up. It needs more access than it has: a way to push branches, and a decision on merging to `main`. What it needs and the decisions: [engineering-setup.md](./engineering-setup.md).
 3. Paperclip moves to a Lightsail instance, defined in `infra/` like every other stack.
 
 ## What the move has to carry

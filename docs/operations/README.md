@@ -66,3 +66,4 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-08 | Chief of staff runs board meeting logistics; [shared-record.md](./shared-record.md) drafted |
 | 2026-12-18 | Roles moved to [ops/company/](../../ops/company/README.md) as a Paperclip company; [ops/server/](../../ops/server/README.md) runbook; [private-folder.md](./private-folder.md) |
 | 2026-12-21 | Inbox (paper mail, requests) and "working without the dashboard" added; counsel agent on; treasurer agent given read access to bank, Stripe and costs |
+| 2026-12-21 | [engineering-setup.md](./engineering-setup.md): what turning on the engineering agent needs, and three decisions for Alex. Nothing built |

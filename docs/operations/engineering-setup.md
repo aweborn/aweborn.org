@@ -1,0 +1,83 @@
+# Turning on the engineering agent
+
+**Status (2026-12-21): what it needs is identified; nothing is built or turned on. Three decisions are Alex's (below).** Parent: [Operations roadmap](./README.md). The role: [ops/company/agents/engineering/AGENTS.md](../../ops/company/agents/engineering/AGENTS.md). This is step 2 of the order in [paperclip-to-aws.md](./paperclip-to-aws.md).
+
+Alex, 2026-12-21: *"Can we identify how to enable the engineering department? … I want to get the engineering stuff started now."*
+
+## Where it stands
+
+The engineering agent exists in Paperclip, paused. It has the model token, the "Claude CLI" engine and the working directory `/srv/aweborn/aweborn.org`, and it passed the connection test (2026-12-20). Its check-in routine (weekdays 9:20 and 15:20 Eastern) is off. Its role file already says where work comes from: PLAYTEST.md, then the NEXT UP lines, then every open phase.
+
+Read from the repository and from GitHub on 2026-12-21. The server was not reachable from the session that wrote this, so the rows marked "check on the server" are not checked.
+
+## What is missing
+
+| # | Gap | Why it matters | What closes it |
+| --- | --- | --- | --- |
+| 1 | **No way to push.** The server's clone is read-only; the `GH_TOKEN` secret named in `.paperclip.yaml` does not exist | The agent can write code and cannot hand it to anyone | A GitHub identity for the agent (see "Identity") |
+| 2 | **Nothing protects `main`.** GitHub reports no ruleset and no branch protection on this repository | Any credential that can push a branch can also push `main`, and a push to `main` is the deploy. "No push to `main`" in the role file is a sentence, not a lock | A ruleset on `main` (see "The lock") |
+| 3 | **The repository steers every agent.** Each agent reads its role, rules, skills and tools from `main` at every run ([working-without-the-dashboard.md](./working-without-the-dashboard.md), which says: if engineering can ever push to `main`, "this has to be rethought first") | An engineering change that reached `main` could rewrite the treasurer's rules or a tool that holds the bank token | Protected paths that only Alex can change (see "The lock") |
+| 4 | **No checks on a pull request.** The only workflows are deploy, infra and backup; none runs on a pull request | Neither Alex nor an auto-merge has a signal that a branch builds and passes tests | A `pr-check` workflow: `oxlint`, `tsc -b && vite build`, `shared/` tests, `server/sync-service` and `server/genai-service` tests |
+| 5 | **One clone shared by five agents.** Every agent runs `git pull` in `/srv/aweborn/aweborn.org` and reads its instructions there | The moment engineering checks out a branch in it, the other four read their rules from an unfinished branch, and their `git pull` fails on a dirty tree | Engineering gets its own checkout. Simplest: a second clone at `/srv/aweborn/engineering/aweborn.org` as its working directory. Paperclip also has per-task git worktrees ("Isolated Workspaces", marked experimental), but those are made per task and this role takes its work from the repository, not from tasks |
+| 6 | **Engineering runs other people's code next to the company's keys.** All agents run as the Linux user `aweborn`, which can read Paperclip's secrets key, the Drive tokens and the database ([audit](./paperclip-audit.md), risk 1). `npm ci` runs install scripts from about 1,300 packages as that user | The role that executes the most outside code would sit beside the bank, Stripe, mail and Drive credentials. All are read-only or narrow and can be reissued, so the harm is bounded, not zero | Its own Linux user with no read access to `~aweborn/.paperclip` and `~aweborn/.config`. Whether Paperclip can start one agent as a different user is **not checked**; on the Lightsail box it can be designed in from the start (see decision 3) |
+| 7 | **Tools on the server (check on the server).** `gh` must be on the PATH (Paperclip's Claude Code adapter does not bring it). The phone-first checks need Chrome or Chromium at `/usr/bin/google-chrome` or `/usr/bin/chromium`, or `CHROME` set (`scripts/verify/rig/browser.mjs`). `npm ci` at the root and in each `server/*` | Without them the agent cannot run the checks its role requires, and will say "not checked" on every change | `apt-get install gh chromium` and the installs, as part of setup |
+| 8 | **Budgets do not stop it.** On the subscription token a run counts as $0 against Paperclip's budget (audit, risk 5), and engineering is the heaviest user of the model. It shares Alex's own subscription limits | A long run could use up the allowance Alex's own sessions need | Limits in the role instead of in dollars: one piece per run, a cap on open pull requests, the twice-a-weekday schedule |
+| 9 | **Blanks in the role file.** The open pull request cap ("number to set"), the parts Alex keeps for himself ("list to write"), budget and schedule ("to set"), and the status line | The agent reads these at every run | Filled in when the decisions below are made |
+| 10 | **The switch.** Resume the agent and turn on `check-in-engineering` in the dashboard | Needs the Tailnet, so Alex's Mac | Last step |
+
+## Identity
+
+How the agent is known to GitHub. Paperclip's own guide lists a personal token and a GitHub App.
+
+| Option | For | Against |
+| --- | --- | --- |
+| **A GitHub App, "aweborn-engineering", installed on this repository only** (Contents and Pull requests: read and write; nothing else) | Its own name on every commit and pull request. A ruleset can treat it differently from Alex. It cannot change workflow files, because it is not given that permission. Fits "each employee as an entry in the infra" | Its tokens last about an hour, so a small helper on the server trades the App's private key for a fresh token at each run. One more reissuable secret |
+| A fine-grained personal token on Alex's account, limited to this repository | Ten minutes to set up | It *is* Alex to GitHub. Alex is an administrator, so any rule that lets Alex push to `main` lets the token push to `main`. The lock below cannot work with it |
+| A second GitHub user account for the agent | A plain long-lived token, its own name | Another account, password and two-factor device to look after |
+
+**Suggested: the App.** It is the only one of the three where "Alex can, the agent cannot" is enforced by GitHub.
+
+## The lock
+
+A ruleset on `main`, with the repository administrator role on its bypass list so that Alex and the sessions he runs keep pushing straight to `main` as [AGENTS.md](../../AGENTS.md) says:
+
+- changes arrive by pull request;
+- the `pr-check` workflow must pass;
+- a second required check, `paths`, fails when the pull request touches a protected path.
+
+Protected paths, only Alex changes these: `ops/`, `infra/`, `.github/`, `AGENTS.md`, `ROADMAP.md`, `CONFIG.md`, `docs/governance/`, `docs/operations/`, and the three public pages that carry promises (`public/terms.html`, `public/privacy.html`, `public/giving.html`). A pull request that touches one is still opened; it waits for Alex.
+
+Why a check and not a GitHub path rule: GitHub's own "restrict file paths" rule exists only for private and internal repositories, and this one is public. The check is written inside the workflow file itself, which the App cannot edit.
+
+Not checked: that a required check plus auto-merge behaves this way end to end on this repository. Try it with a throwaway pull request before the agent is turned on.
+
+## Decisions for Alex
+
+1. **Who merges engineering's pull requests** (open question 3 of the [plan](./agent-organization.md)).
+   - *Alex merges everything.* What the role file says today. Safest; work piles up while he is away, which is what he said he did not want on 2026-12-10 (*"Always merge your stuff"*, said to a session he was running).
+   - *Checks merge it, except protected paths.* A pull request that passes `pr-check` and touches no protected path merges itself and deploys. Anything touching rules, infrastructure, money, data or the public pages waits for Alex. Needs the App and the lock.
+   - *Everything merges itself.* Not suggested: it removes the last person from changes to the agents' own rules.
+2. **A GitHub App for the agent** (see "Identity"), or one of the other two.
+3. **Where it is first turned on.** The order of 2026-12-21 is engineering, then the move to Lightsail.
+   - *On the home server now, as it is.* Fastest. Accepts gap 6 until the move, and the setup (clone, tools, token helper) is done twice.
+   - *Build everything that lives in GitHub and this repository now; turn the agent on when it lands on Lightsail under its own Linux user.* The lock, `pr-check`, the App and the role file are most of the work and none of it depends on the server. The agent's first run waits for the move.
+
+## Order of work, once decided
+
+1. `pr-check` workflow with the `paths` check. Needed under every answer. (A session can do this now.)
+2. The GitHub App; its key goes straight into Paperclip's secrets with a row in the [runbook](../../ops/server/README.md)'s reissue table. (Alex approves the App; a session can drive the pages on his Mac.)
+3. The ruleset on `main`, then a throwaway pull request to prove it.
+4. Role file: the Access table, the merge row, the pull request cap, Alex's own parts, schedule. `.paperclip.yaml`: the App's secrets in place of `GH_TOKEN`.
+5. On the server: engineering's own checkout (and user, if decided), `gh`, Chromium, `npm ci`, the token helper.
+6. Resume the agent, turn on its routine, and watch the first pull request through. Its first work is already named: the open items of the 2026-12-21 round in [PLAYTEST.md](../../phases/PLAYTEST.md).
+
+## Sources
+
+- Paperclip, "Connect an agent to a GitHub repo and have it open PRs": [docs.paperclip.ing/how-to/connect-agent-to-github](https://docs.paperclip.ing/how-to/connect-agent-to-github) (read 2026-12-21).
+- GitHub, rulesets and which plans have them: [docs.github.com → Creating rulesets for a repository](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository), [Available rules for rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets).
+
+## History
+
+| Date | Change |
+| --- | --- |
+| 2026-12-21 | Written: gaps, options and the three decisions. Nothing built |
