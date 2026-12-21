@@ -1,6 +1,6 @@
 # Staff mail: a mailbox for each agent role, in our own AWS
 
-**Status (2026-12-20): built in the repo, not deployed.** Next: Alex runs two commands (below). Parent: [Operations roadmap](./README.md). Stack: [`infra/cloudformation-staff.yml`](../../infra/cloudformation-staff.yml).
+**Status (2026-12-20, 21:30): the stack is deployed and the five mailboxes exist.** The server has the tool and `python3-boto3`; the chief of staff's instructions in Paperclip point at the skill. Not done: the chief of staff's mail key (`infra/set-staff-key.sh chief-of-staff`), then a test message to Alex alone. Parent: [Operations roadmap](./README.md). Stack: [`infra/cloudformation-staff.yml`](../../infra/cloudformation-staff.yml).
 
 ## Why (Alex, 2026-12-20)
 
@@ -59,7 +59,7 @@ Then, in Paperclip, the chief of staff gets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_
 
 ## Not done, and known gaps
 
-- **Not deployed, so not tested against AWS.** The template passes `cfn-lint`; the tool's message building and the allowlist logic were tested offline. The first real send and the first real reply are the test.
+- **Deployed, but no message has been sent or received yet.** The template passes `cfn-lint`; the tool's message building and the allowlist logic were tested offline. The first real send and the first real reply are the test.
 - **The agents share one Linux user on the server** ([audit](./paperclip-audit.md), risk 1), so one agent could read another's mail key. The per-role limits above hold fully only once that is fixed.
 - **Dropped mail is silent.** A director writing from an address that is not on the list gets no bounce. The drop is logged (domain and reason only) in the Lambda's log.
 - **No attachments** in either direction through the tool yet.
@@ -69,4 +69,5 @@ Then, in Paperclip, the chief of staff gets `AWS_ACCESS_KEY_ID` and `AWS_SECRET_
 
 | Date | Change |
 | --- | --- |
+| 2026-12-20 | Stack deployed by Alex (`infra/deploy-staff.sh`); server prepared |
 | 2026-12-20 | Designed and written: stack, tool, skill, deploy and key scripts. Inbound allowlist added the same evening at Alex's request |

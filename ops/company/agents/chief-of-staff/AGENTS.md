@@ -71,7 +71,7 @@ Directors may take part by video (Bylaws 4.3). A quorum is a majority of the dir
 | This repository | Read; pull requests for the roadmap only |
 | Drive folder | Read all roles' output; write the digest and the queue |
 | Spend figures from the agent runner | Read |
-| A mailbox of its own, `chief-of-staff@aweborn.org` | Send to the directors and `@aweborn.org` only; accepts mail from the allowlisted directors only. Use the `aweborn-mail` skill. Built 2026-12-20, [not deployed yet](../../../../docs/operations/staff-mail.md) |
+| A mailbox of its own, `chief-of-staff@aweborn.org` | Send to the directors and `@aweborn.org` only; accepts mail from the allowlisted directors only. Use the `aweborn-mail` skill. Deployed 2026-12-20; [design and limits](../../../../docs/operations/staff-mail.md) |
 | Calendar and video meetings | Create and record; to set up. Whether the Google plan in use can record and transcribe is not checked |
 
 ## Budget and schedule
