@@ -139,6 +139,8 @@ Updated 2026-12-18.
 | 2026-12-20 | Every role runs on Fable or above | Alex: *"I want all the default models to be fable or above"* |
 | 2026-12-20 | Agent mail runs on Aweborn's own AWS, one mailbox and one IAM entry per role; not AgentMail ([staff-mail.md](./staff-mail.md)) | Alex: *"that way it'll be in the infra and everything which establishes each employee of the company and their email as entries in the infra"* |
 | 2026-12-20 | Staff mailboxes accept mail only from an allowlist, starting with the directors | Alex: *"initialized with all the board member emails and maybe keep it to that to start"* |
+| 2026-12-21 | Secrets: one that can be reissued is copied nowhere, only how to reissue it is recorded; one that cannot goes in `~/keys` | Alex: *"a decent two way policy that balances safety and convenience"* |
+| 2026-12-21 | The chief of staff is named Stief and is the only communicator between the company and the outside | Alex: *"We'll call her Stief, the only communicator. She will act as the tunnel between public and the internal company."* |
 
 ## Sources
 

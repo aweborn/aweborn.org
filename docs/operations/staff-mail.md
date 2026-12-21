@@ -70,6 +70,7 @@ Then, in Paperclip, give the chief of staff access to those two secrets (each se
 
 | Date | Change |
 | --- | --- |
+| 2026-12-21 | The chief of staff is named Stief and is the only role that communicates outside (Alex: *"the tunnel between public and the internal company"*). Her mail is signed "Stief, Chief of Staff, Aweborn" and still says she is an AI agent |
 | 2026-12-21 | The chief of staff may write back to the one non-director on the inbound list (Alex: *"He can write back!"*); what it may say to her is in its role file |
 | 2026-12-21 | Inbound list widened beyond the directors at Alex's request (one person whose ideas he wants to reach the company); names are in the private folder only |
 | 2026-12-21 | Chief of staff's key created by Alex; first message sent and delivered |

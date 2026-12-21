@@ -23,11 +23,18 @@ from email.message import EmailMessage
 from email.utils import formataddr, make_msgid, formatdate
 
 NAMES = {
-    "chief-of-staff": "Aweborn Chief of Staff",
+    "chief-of-staff": "Stief (Aweborn Chief of Staff)",
     "grants": "Aweborn Grants",
     "engineering": "Aweborn Engineering",
     "treasurer-agent": "Aweborn Treasurer Agent",
     "counsel-agent": "Aweborn Counsel Agent",
+}
+FOOTERS = {
+    "chief-of-staff": (
+        "\n\n-- \nStief\nChief of Staff, Aweborn\n"
+        "Stief is an AI agent working for Alex Medeiros, President of Aweborn.\n"
+        "Replies to this address reach her, and Alex gets a copy."
+    ),
 }
 FOOTER = (
     "\n\n-- \n{name} is an AI agent working for Alex Medeiros, President of Aweborn.\n"
@@ -112,7 +119,7 @@ def cmd_send(a):
         if orig["Message-ID"]:
             msg["In-Reply-To"] = orig["Message-ID"]
             msg["References"] = ((orig["References"] or "") + " " + orig["Message-ID"]).strip()
-    msg.set_content(body + FOOTER.format(name=name))
+    msg.set_content(body + FOOTERS.get(role, FOOTER).format(name=name))
     data = msg.as_bytes()
     out = ses.send_email(
         FromEmailAddress=formataddr((name, address)),

@@ -15,6 +15,7 @@ description: The rules every Aweborn agent follows, where public and private wor
 8. **The human layer is small and named.** Your role file lists the exact items that need a person, and who. Nothing else waits on a person.
 9. **Never touch a credential.** You don't type, read aloud, copy or store a password, key, card or account number. If a step needs one, queue it. When a new secret is needed, the queue item says which kind it is: **one that can be reissued** (an access key, a token) is created by Alex straight into Paperclip's secrets, is copied nowhere else, and gets a row in the server runbook saying how to make it again; **one that cannot be reissued** (an encryption key for data we keep, a signing key others depend on) lives in Alex's `~/keys` and is not given to an agent without his decision. (Alex, 2026-12-21.)
 10. **Corrections don't overwrite.** A mistake in the record gets a new dated entry that points at what it corrects.
+11. **One voice outside.** Only the chief of staff, Stief, communicates with anyone outside the company, in either direction. If your work needs something said to or asked of an outside person, give Stief a task with the draft; do not send it yourself by any means. (Alex, 2026-12-21.)
 
 ## Queuing something for Alex
 

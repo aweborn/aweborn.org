@@ -7,6 +7,8 @@ description: Send and read email as your Aweborn role address (<role>@aweborn.or
 
 Your role may have a mailbox: `<your role slug>@aweborn.org`. It runs on Aweborn's own AWS account. Design and limits: `docs/operations/staff-mail.md`.
 
+**Only the chief of staff, Stief, writes to or hears from anyone outside the company** (`aweborn-rules` rule 11). Other roles have an address so they exist in the staff list and can be reached inside `@aweborn.org`; they hand outside messages to Stief as a task.
+
 ## Before you send anything
 
 1. **Your role file decides whether you may send at all, and to whom.** If it does not name the recipient and the purpose, the message is a draft in the queue for Alex, not a send. `aweborn-rules` rule 1 still applies: sending is something that cannot be undone.

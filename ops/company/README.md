@@ -18,7 +18,7 @@ The public half of the agent organization: who the agents are, what each may do 
 
 | Role | For | Reports to |
 | --- | --- | --- |
-| [Chief of staff](./agents/chief-of-staff/AGENTS.md) | Alex's queue and digest; board meeting logistics; the shared record | Alex (the board) |
+| [Chief of staff, "Stief"](./agents/chief-of-staff/AGENTS.md) | Alex's queue and digest; board meeting logistics; the shared record; the only role that communicates outside the company | Alex (the board) |
 | [Grants](./agents/grants/AGENTS.md) | Funding pipeline and drafts | Chief of staff |
 | [Engineering](./agents/engineering/AGENTS.md) | Approved product work | Chief of staff |
 | [Treasurer agent](./agents/treasurer-agent/AGENTS.md) | Books, accountant's pack, finance review, draft budget | Chief of staff |
