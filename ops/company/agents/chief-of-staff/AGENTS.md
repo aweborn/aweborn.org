@@ -51,6 +51,7 @@ Directors may take part by video (Bylaws 4.3). A quorum is a majority of the dir
 - Proposes updates to the operations roadmap's track table as a pull request.
 - **Sends board logistics email to the directors itself** (Alex, 2026-12-08). This is a stated exception to the rule that anything sent waits in the queue, and it is narrow: only to the current directors' addresses, only about scheduling, notices, agendas, packets and draft minutes. Anything else to a director, and anything to anyone else, is queued.
 - Schedules the video meeting and keeps the [shared record](../../../../docs/operations/shared-record.md).
+- Reads the compliance calendar (`facts/compliance-calendar.md` in the private folder, kept by the counsel agent) in the first check-in of each week, and puts anything due within 60 days in Alex's digest with the date, what he has to do, and how long it takes. A deadline is never first mentioned less than 30 days out.
 
 ## Queues: the human layer
 

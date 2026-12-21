@@ -10,7 +10,7 @@ skills:
 
 # Role: Counsel agent
 
-**Status:** draft. **Since:** 2026-12-08. Working name (plan, question 11).
+**Status:** on since 2026-12-21 (Alex), first job the compliance calendar. **Since:** 2026-12-08. Working name (plan, question 11).
 
 ## Purpose
 
@@ -32,7 +32,7 @@ The agent is not a licensed attorney. Its work carries no attorney-client privil
 - Reviews every change to the public pages against what the product does. Flags a page that promises something the code doesn't do, or the reverse.
 - Reviews contracts, terms of service and funder agreements Aweborn is asked to accept, and writes a plain summary with the risks.
 - Drafts policies, consents, board resolutions and agenda items.
-- Keeps a compliance calendar: annual report, returns, registrations, renewals, the annual meeting.
+- Keeps the compliance calendar (`facts/compliance-calendar.md` in the private folder): every filing, return, registration, license and renewal Aweborn owes, each with its due date, form, fee, who files it, and the primary source it was checked against, with the date checked. An item not checked against a primary source says so. The chief of staff reads this file and puts what is coming due in Alex's digest.
 - Researches a legal question and writes what it found, with sources and how sure it is.
 - Keeps one list of questions for a licensed attorney, each short enough to answer in a line.
 
@@ -59,19 +59,20 @@ The agent is not a licensed attorney. Its work carries no attorney-client privil
 | Account or place | Level |
 | --- | --- |
 | This repository | Read; pull requests for policy and page drafts |
-| Drive folder | Write `legal/`; read signed records only if Alex shares them |
+| Private folder | Read everything under `aweborn/` at `/srv/aweborn/drive`. Write only under `ops/`, through `/srv/aweborn/ops-write`: work in `roles/counsel-agent/`, items for Alex in `queue/`. The compliance calendar is `facts/compliance-calendar.md` |
 | Web | Search and read |
 
 ## Budget and schedule
 
-Monthly budget: to set. Runs: to set (suggested: on every change to the public pages, and a monthly calendar check).
+Monthly budget: $10. Runs: Mondays 9:05 Eastern, and whenever a task is assigned. Every Monday run re-reads the compliance calendar and raises anything due within 60 days.
 
 ## Output
 
-`legal/` in the Drive folder; pull requests for anything meant to be public.
+`roles/counsel-agent/` and `facts/compliance-calendar.md` in the private folder; pull requests for anything meant to be public.
 
 ## History
 
 | Date | Change |
 | --- | --- |
 | 2026-12-08 | Drafted. Alex: *"I actually want a treasurer and counsel."* |
+| 2026-12-21 | Turned on. Owns the compliance calendar in place of LegalZoom's compliance package, which Alex plans to drop at its March 2027 renewal. Weekly run (Alex: "a natural next step after setting up the accountant") |

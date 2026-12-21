@@ -124,7 +124,7 @@ routines:
   check-in-counsel-agent:
     triggers:
       - kind: schedule
-        cronExpression: "5 9 * * 1-5"
+        cronExpression: "5 9 * * 1"
         timezone: America/New_York
   check-in-engineering:
     triggers:

@@ -184,6 +184,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
 | 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-21 | Counsel agent turned on (weekly, Mondays 9:05 ET); owns the compliance calendar |
 | 2026-12-21 | Treasurer: read-only tools for Stripe (`staff-stripe`) and AWS costs (`staff-aws-costs`); `costs-read` added to its AWS user |
 | 2026-12-21 | Treasurer's own Drive identity: service account `aweborn-treasurer`, Editor on `finance` only; Sheets API turned on in project `aweborn` (Alex) |
 | 2026-12-21 | Bank: read-only tool `ops/tools/staff-bank` and skill `aweborn-bank` for the treasurer agent; the Mercury token is Alex's to create and enter |
