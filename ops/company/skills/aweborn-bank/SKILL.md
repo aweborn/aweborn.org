@@ -1,6 +1,6 @@
 ---
 name: aweborn-bank
-description: Read Aweborn's bank records at Mercury (balances, transactions, statements) with ops/tools/staff-bank. Read only. Treasurer agent only.
+description: Read Aweborn's money records - Mercury bank, Stripe payments, AWS costs - and edit the finance workbook, with the tools in ops/tools. Treasurer agent only.
 ---
 
 # Aweborn's bank records
@@ -41,3 +41,30 @@ ops/tools/staff-sheets set <spreadsheet id> "Tab name!B7" 1250.00
 
 8. **Copy first.** Try every new kind of edit on the file whose name starts with "TEST COPY" before the real workbook.
 9. **Read before you write, and log it.** Read the cells you are about to change, and record old value, new value, cell and reason in a dated corrections file under your role's folder in `ops/`. Never overwrite a formula with a number.
+
+## Stripe (donations and payouts)
+
+`ops/tools/staff-stripe` reads Stripe with a restricted, read-only key (secret `STRIPE_READONLY_KEY`).
+
+```sh
+ops/tools/staff-stripe balance
+ops/tools/staff-stripe payouts --start 2026-01-01 --end 2026-12-31
+ops/tools/staff-stripe transactions --payout po_... --csv <file under your role's folder>
+ops/tools/staff-stripe charges --start 2026-12-01
+```
+
+10. **No donor details.** The tool leaves out names, emails, addresses and cards. Do not look for them another way. A donation is a date, an amount and an id.
+11. **Tie payouts to the bank.** `transactions --payout` gives the gross, fee and net behind one payout; the net is what Mercury shows.
+
+## AWS costs
+
+`ops/tools/staff-aws-costs` reads what Aweborn's own AWS account costs, with your own AWS key (the one your mailbox uses).
+
+```sh
+ops/tools/staff-aws-costs months --start 2026-01
+ops/tools/staff-aws-costs services --start 2026-12 --csv <file under your role's folder>
+ops/tools/staff-aws-costs forecast
+```
+
+12. **Each command costs a cent or two.** Run it for the close and when something looks off, not in a loop.
+13. **Aweborn's account only.** Charges on the earlier, personal account are not visible; use the export Alex puts in `finance/`, and say when a figure has no record.

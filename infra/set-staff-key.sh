@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Give one agent role its mail key, without the key ever being shown or stored on this Mac.
+# Give one agent role its AWS key (mailbox; for the treasurer agent also reading costs), without the key ever being shown or stored on this Mac.
 # Run from your Mac after `aws login`, with the Paperclip dashboard open.
 #
 #   infra/set-staff-key.sh chief-of-staff

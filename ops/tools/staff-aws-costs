@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Read what Aweborn's own AWS account costs. Read only.
+
+  staff-aws-costs months   [--start 2026-01] [--end 2026-12]      total per month
+  staff-aws-costs services [--start 2026-01] [--end 2026-12] [--csv out.csv]     per month and service
+  staff-aws-costs forecast                                         this month's expected total
+
+Covers Aweborn's account (285037497167) only. What the earlier, personal account was charged is not
+visible here; those figures come from the export Alex puts in the Drive folder finance/.
+
+Environment (the treasurer agent's own AWS key, the same one its mailbox uses):
+  STAFF_MAIL_KEY_ID_TREASURER_AGENT, STAFF_MAIL_SECRET_TREASURER_AGENT
+
+Each command is one or two Cost Explorer requests, which AWS bills at $0.01 each. Do not loop it.
+"""
+import argparse, csv, datetime, os, sys
+
+
+def client():
+    kid, sec = os.environ.get("STAFF_MAIL_KEY_ID_TREASURER_AGENT"), os.environ.get("STAFF_MAIL_SECRET_TREASURER_AGENT")
+    if not kid or not sec:
+        sys.exit("STAFF_MAIL_KEY_ID_TREASURER_AGENT / STAFF_MAIL_SECRET_TREASURER_AGENT are not set for this agent. Queue this for Alex.")
+    import boto3
+    return boto3.client("ce", region_name="us-east-1", aws_access_key_id=kid.strip(), aws_secret_access_key=sec.strip())
+
+
+def period(a):
+    today = datetime.date.today()
+    start = datetime.datetime.strptime(a.start, "%Y-%m").date() if a.start else datetime.date(today.year, 1, 1)
+    if a.end:
+        e = datetime.datetime.strptime(a.end, "%Y-%m").date()
+        end = datetime.date(e.year + (e.month == 12), e.month % 12 + 1, 1)
+    else:
+        end = today + datetime.timedelta(days=1)
+    return {"Start": start.isoformat(), "End": min(end, today + datetime.timedelta(days=1)).isoformat()}
+
+
+def fetch(a, group):
+    kw = dict(TimePeriod=period(a), Granularity="MONTHLY", Metrics=["UnblendedCost"])
+    if group:
+        kw["GroupBy"] = [{"Type": "DIMENSION", "Key": "SERVICE"}]
+    try:
+        out, tok = [], None
+        while True:
+            r = client().get_cost_and_usage(**kw, **({"NextPageToken": tok} if tok else {}))
+            out += r["ResultsByTime"]; tok = r.get("NextPageToken")
+            if not tok:
+                return out
+    except Exception as e:
+        sys.exit(f"AWS refused: {str(e)[:300]}\nIf this says AccessDenied, the billing permission is not deployed yet. Queue this for Alex.")
+
+
+def cmd_months(a):
+    for m in fetch(a, False):
+        est = "  (month not finished)" if m.get("Estimated") else ""
+        print(f"{m['TimePeriod']['Start'][:7]}  {float(m['Total']['UnblendedCost']['Amount']):>10,.2f} USD{est}")
+
+
+def cmd_services(a):
+    rows = []
+    for m in fetch(a, True):
+        for g in m["Groups"]:
+            v = float(g["Metrics"]["UnblendedCost"]["Amount"])
+            if abs(v) >= 0.005:
+                rows.append({"month": m["TimePeriod"]["Start"][:7], "service": g["Keys"][0], "usd": round(v, 2), "estimated": bool(m.get("Estimated"))})
+    if a.csv:
+        with open(a.csv, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=["month", "service", "usd", "estimated"]); w.writeheader(); w.writerows(rows)
+        print(f"wrote {a.csv}: {len(rows)} rows, total {sum(r['usd'] for r in rows):,.2f} USD")
+        return
+    for r in rows:
+        print(f"{r['month']}  {r['usd']:>10,.2f}  {r['service']}")
+
+
+def cmd_forecast(a):
+    t = datetime.date.today()
+    end = datetime.date(t.year + (t.month == 12), t.month % 12 + 1, 1)
+    start = t + datetime.timedelta(days=1)
+    if start >= end:
+        sys.exit("The month ends today; use `months`.")
+    try:
+        r = client().get_cost_forecast(TimePeriod={"Start": start.isoformat(), "End": end.isoformat()}, Metric="UNBLENDED_COST", Granularity="MONTHLY")
+    except Exception as e:
+        sys.exit(f"AWS gave no forecast: {str(e)[:300]}")
+    print(f"expected for the rest of {t:%Y-%m}: {float(r['Total']['Amount']):,.2f} USD (add the month so far from `months`)")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    for n, fn in (("months", cmd_months), ("services", cmd_services)):
+        s = sub.add_parser(n); s.add_argument("--start"); s.add_argument("--end"); s.set_defaults(fn=fn)
+        if n == "services":
+            s.add_argument("--csv")
+    sub.add_parser("forecast").set_defaults(fn=cmd_forecast)
+    a = p.parse_args(); a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

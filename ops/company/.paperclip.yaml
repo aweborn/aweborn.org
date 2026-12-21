@@ -77,6 +77,11 @@ agents:
         MERCURY_READONLY_TOKEN: { kind: secret, requirement: optional }
         # Drive: JSON key of the service account aweborn-treasurer, Editor on finance/ only
         TREASURER_DRIVE_KEY: { kind: secret, requirement: optional }
+        # Stripe, read only: a restricted key (rk_...) with Read on charges, payouts, balance, refunds, disputes
+        STRIPE_READONLY_KEY: { kind: secret, requirement: optional }
+        # The treasurer's own AWS key (infra/set-staff-key.sh treasurer-agent): mailbox and reading AWS costs
+        STAFF_MAIL_KEY_ID_TREASURER_AGENT: { kind: secret, requirement: optional }
+        STAFF_MAIL_SECRET_TREASURER_AGENT: { kind: secret, requirement: optional }
   counsel-agent:
     capabilities: Reviews public pages and agreements, drafts policies, keeps the compliance calendar
     adapter:

@@ -1,0 +1,113 @@
+#!/usr/bin/env python3
+"""Read Aweborn's Stripe records. Read only: every request this tool makes is a GET.
+
+  staff-stripe balance
+  staff-stripe payouts      [--start 2026-01-01] [--end 2026-12-31] [--csv out.csv]
+  staff-stripe charges      [--start ...] [--end ...] [--csv out.csv]
+  staff-stripe refunds      [--start ...] [--end ...] [--csv out.csv]
+  staff-stripe disputes     [--start ...] [--end ...] [--csv out.csv]
+  staff-stripe transactions [--start ...] [--end ...] [--payout po_...] [--csv out.csv]    gross, fee and net per line
+
+Environment (a Paperclip secret, given to the treasurer agent only):
+  STRIPE_READONLY_KEY     a Stripe restricted key (rk_live_...) with Read on Charges, Payouts, Balance,
+                          Balance transactions, Refunds and Disputes, and nothing set to Write
+
+Donor names, emails, addresses and card details are never printed or written: a payment shows its
+date, amounts, status, description and id only.
+"""
+import argparse, csv, datetime, json, os, sys, urllib.error, urllib.parse, urllib.request
+
+API = "https://api.stripe.com/v1"
+
+
+def get(path, query=None):
+    key = (os.environ.get("STRIPE_READONLY_KEY") or "").strip()
+    if not key:
+        sys.exit("STRIPE_READONLY_KEY is not set for this agent. Queue this for Alex.")
+    if key.startswith("sk_"):
+        sys.exit("STRIPE_READONLY_KEY is a full secret key (sk_...), which can move money. This tool refuses it. Queue this for Alex: it must be a restricted key (rk_...).")
+    url = API + path + ("?" + urllib.parse.urlencode(query) if query else "")
+    req = urllib.request.Request(url, headers={"Authorization": "Bearer " + key})
+    try:
+        return json.load(urllib.request.urlopen(req))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.load(e)["error"]["message"]
+        except Exception:
+            msg = ""
+        sys.exit(f"Stripe API error {e.code}: {msg[:300]}")
+
+
+def ts(day, end=False):
+    d = datetime.datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc)
+    return int((d + datetime.timedelta(days=1)).timestamp()) - 1 if end else int(d.timestamp())
+
+
+def day(t):
+    return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d") if t else ""
+
+
+def amt(v):
+    return round(v / 100, 2) if isinstance(v, int) else None
+
+
+def every(path, a, extra=None):
+    q = dict(extra or {}, limit=100)
+    if a.start:
+        q["created[gte]"] = ts(a.start)
+    if a.end:
+        q["created[lte]"] = ts(a.end, True)
+    while True:
+        page = get(path, q)
+        yield from page.get("data", [])
+        if not page.get("has_more") or not page.get("data"):
+            return
+        q["starting_after"] = page["data"][-1]["id"]
+
+
+SHAPES = {
+    "payouts": ("/payouts", lambda p: {"date": day(p.get("arrival_date") or p.get("created")), "amount": amt(p.get("amount")), "currency": p.get("currency"), "status": p.get("status"), "description": p.get("description"), "id": p.get("id")}),
+    "charges": ("/charges", lambda c: {"date": day(c.get("created")), "amount": amt(c.get("amount")), "refunded": amt(c.get("amount_refunded")), "currency": c.get("currency"), "status": c.get("status"), "paid": c.get("paid"), "disputed": c.get("disputed"), "description": c.get("description"), "id": c.get("id")}),
+    "refunds": ("/refunds", lambda r: {"date": day(r.get("created")), "amount": amt(r.get("amount")), "currency": r.get("currency"), "status": r.get("status"), "reason": r.get("reason"), "charge": r.get("charge"), "id": r.get("id")}),
+    "disputes": ("/disputes", lambda d: {"date": day(d.get("created")), "amount": amt(d.get("amount")), "currency": d.get("currency"), "status": d.get("status"), "reason": d.get("reason"), "charge": d.get("charge"), "id": d.get("id")}),
+    "transactions": ("/balance_transactions", lambda b: {"date": day(b.get("created")), "available": day(b.get("available_on")), "type": b.get("type"), "gross": amt(b.get("amount")), "fee": amt(b.get("fee")), "net": amt(b.get("net")), "currency": b.get("currency"), "source": b.get("source") if isinstance(b.get("source"), str) else None, "id": b.get("id")}),
+}
+
+
+def cmd_list(a):
+    path, shape = SHAPES[a.cmd]
+    extra = {"payout": a.payout} if getattr(a, "payout", None) else None
+    data = [shape(x) for x in every(path, a, extra)]
+    data.sort(key=lambda r: r["date"])
+    if a.csv:
+        with open(a.csv, "w", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=list(shape({}).keys())); w.writeheader(); w.writerows(data)
+        print(f"wrote {a.csv}: {len(data)} {a.cmd}")
+        return
+    if not data:
+        print(f"(no {a.cmd} in that range)")
+    for r in data:
+        print("  ".join(f"{k}={v}" for k, v in r.items() if v not in (None, "")))
+
+
+def cmd_balance(a):
+    b = get("/balance")
+    for kind in ("available", "pending"):
+        for x in b.get(kind, []):
+            print(f"{kind}: {amt(x.get('amount')):,.2f} {x.get('currency')}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("balance").set_defaults(fn=cmd_balance)
+    for name in SHAPES:
+        s = sub.add_parser(name); s.add_argument("--start"); s.add_argument("--end"); s.add_argument("--csv")
+        if name == "transactions":
+            s.add_argument("--payout")
+        s.set_defaults(fn=cmd_list)
+    a = p.parse_args(); a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

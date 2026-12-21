@@ -62,6 +62,8 @@ This is not the Treasurer named in the [Bylaws](../../../../docs/governance/byla
 | --- | --- |
 | Bank (Mercury) | **Read only**, through the `aweborn-bank` skill and `ops/tools/staff-bank`: balances, transactions, statements. Chosen by Alex 2026-12-21 ("read only for now"). Categorizing and attaching receipts would need write access and is not set up. No payment rights, ever |
 | Drive folder | Write `finance/`, as the service account `aweborn-treasurer` (secret `TREASURER_DRIVE_KEY`), which can edit files there but cannot create them. Test on the copy of the workbook before the real one |
+| Stripe | **Read only**, restricted key, `ops/tools/staff-stripe`. No donor names or emails |
+| AWS costs | **Read only**, Aweborn's own account, `ops/tools/staff-aws-costs` |
 | This repository | Read |
 
 ## Budget and schedule
@@ -79,3 +81,4 @@ Monthly budget: to set. Runs: to set (suggested: weekly categorizing, a monthly 
 | 2026-12-08 | Drafted. Alex: *"I actually want a treasurer and counsel."* |
 | 2026-12-21 | Bank access defined: read-only Mercury token, `aweborn-bank` skill (Alex) |
 | 2026-12-21 | Own Drive identity with Editor on `finance/` only (Alex) |
+| 2026-12-21 | Read-only Stripe and AWS cost access defined (Alex) |
