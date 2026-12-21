@@ -1,6 +1,8 @@
 # Paperclip-specific settings for this package. Paperclip imports every agent
 # with its heartbeat turned off; Alex turns each one on in the dashboard.
 # cwd is where ops/server/setup-wsl.sh clones this repository on the server.
+# Model: Fable or above for every role (Alex, 2026-12-20). engine: cli uses the Claude Code
+# installed on the server; Paperclip's bundled one is too old for current models.
 # Budgets are a first guess ($10 a month each) for Alex to change.
 schema: paperclip/v1
 company:
@@ -13,6 +15,8 @@ agents:
       type: claude_local
       config:
         cwd: /srv/aweborn/aweborn.org
+        model: claude-fable-5-2
+        engine: cli
     runtime:
       heartbeat:
         intervalSec: 21600
@@ -26,6 +30,8 @@ agents:
       type: claude_local
       config:
         cwd: /srv/aweborn/aweborn.org
+        model: claude-fable-5-2
+        engine: cli
     runtime:
       heartbeat:
         intervalSec: 86400
@@ -39,6 +45,8 @@ agents:
       type: claude_local
       config:
         cwd: /srv/aweborn/aweborn.org
+        model: claude-fable-5-2
+        engine: cli
     runtime:
       heartbeat:
         intervalSec: 86400
@@ -53,6 +61,8 @@ agents:
       type: claude_local
       config:
         cwd: /srv/aweborn/aweborn.org
+        model: claude-fable-5-2
+        engine: cli
     runtime:
       heartbeat:
         intervalSec: 86400
@@ -66,6 +76,8 @@ agents:
       type: claude_local
       config:
         cwd: /srv/aweborn/aweborn.org
+        model: claude-fable-5-2
+        engine: cli
     runtime:
       heartbeat:
         intervalSec: 86400

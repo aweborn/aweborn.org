@@ -160,6 +160,7 @@ cd /srv/aweborn/aweborn.org && git pull    # pick up role changes, then re-impor
 | 2026-12-18 | Runbook and scripts written. Not run |
 | 2026-12-18 | Server half installed by hand through the KVM (see "What was run"). Server restarted once for WSL |
 | 2026-12-20 | Other four agents given the secret and the CLI engine, all tested. Chief of Staff's check-in and digest routines on. First-run check passed except Drive writing |
+| 2026-12-20 | Every agent's model set to `claude-fable-5-2` (Alex: "all the default models to be fable or above"); one Chief of Staff run confirmed it works on the subscription token. Alex turned on the Treasurer agent |
 | 2026-12-20 | Drive writing: second rclone remote `aweborn-write` (Alex's account, `drive.file`, own OAuth client), mounted at `/srv/aweborn/ops-write` |
 | 2026-12-20 | Drive: service account `aweborn-ops`, Viewer on `aweborn`, Editor on `ops`; rclone mount at `/srv/aweborn/drive`, read-only. Creating files blocked by Google (no storage for service accounts) |
 | 2026-12-20 | Claude Code installed on the server; Chief of Staff given the subscription token and the CLI engine; first successful run |
