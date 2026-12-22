@@ -29,19 +29,20 @@ export type InputContext = 'universe' | 'world'
  * depending on the context.
  */
 export interface ActionState {
-  // ── Navigation (Left Hand) ──
+  // Key comments are the defaults (shared/keybindings.ts); players can remap them.
+  // ── Movement ──
   thrust: boolean        // W
-  brake: boolean         // Space
-  pitchUp: boolean       // (unmapped — available for rebind)
-  pitchDown: boolean     // (unmapped — available for rebind)
-  yawLeft: boolean       // Q
-  yawRight: boolean      // R
-  rollLeft: boolean      // A
-  rollRight: boolean     // F
   reverse: boolean       // S
-  strafe: boolean        // (unmapped — available for rebind)
-  moveUp: boolean        // E
-  moveDown: boolean      // D
+  yawLeft: boolean       // A (world: strafe left)
+  yawRight: boolean      // D (world: strafe right)
+  pitchUp: boolean       // ↑ (world: look up)
+  pitchDown: boolean     // ↓ (world: look down)
+  rollLeft: boolean      // ← (world: turn left)
+  rollRight: boolean     // → (world: turn right)
+  brake: boolean         // Space (world: jump)
+  strafe: boolean        // (no key: free for a rebind)
+  moveUp: boolean        // (no key)
+  moveDown: boolean      // (no key)
 
   // ── Camera ──
   cameraClose: boolean   // 1
@@ -54,11 +55,11 @@ export interface ActionState {
   gravityToggle: boolean // G
   autoOrient: boolean    // T
 
-  // ── Interaction (Right Hand) ──
-  interact: boolean      // N
-  lockOn: boolean        // J
-  warp: boolean          // K
-  scan: boolean          // L
+  // ── Interaction ──
+  interact: boolean      // E
+  lockOn: boolean        // F
+  warp: boolean          // Shift (world: sprint)
+  scan: boolean          // R
 
   // ── Star Mod Slots ──
   modTrail: boolean      // U
@@ -78,12 +79,12 @@ export interface ActionEvents {
 }
 
 /**
- * Analog steering and look axes, each in -1..1. Fed by sticks (touch, gamepad);
- * the keyboard stays digital. yaw/lookYaw: + = turn right. pitch/lookPitch: + = nose/look up.
+ * Analog steering and look axes, each in -1..1. Fed by sticks (touch, gamepad)
+ * and mouse drags; the keyboard stays digital. yaw/lookYaw: + = turn right. pitch/lookPitch: + = nose/look up.
  */
 export type AxisName = 'yaw' | 'pitch' | 'moveX' | 'moveY' | 'lookYaw' | 'lookPitch'
-/** Each analog source writes its own slot, so an idle gamepad can't zero a touch stick. */
-export type AxisSource = 'touch' | 'gamepad'
+/** Each analog source writes its own slot, so an idle gamepad can't zero a touch stick or a mouse drag. */
+export type AxisSource = 'touch' | 'gamepad' | 'mouse'
 
 /**
  * Deadzone + response curve for a raw stick value in -1..1.
@@ -180,11 +181,12 @@ class InputManager {
   private _axes: Record<AxisSource, Record<AxisName, number>> = {
     touch: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0 },
     gamepad: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0 },
+    mouse: { yaw: 0, pitch: 0, moveX: 0, moveY: 0, lookYaw: 0, lookPitch: 0 },
   }
 
   /** Combined analog value for an axis across all sources, clamped to -1..1. */
   getAxis(axis: AxisName): number {
-    const v = this._axes.touch[axis] + this._axes.gamepad[axis]
+    const v = this._axes.touch[axis] + this._axes.gamepad[axis] + this._axes.mouse[axis]
     return Math.max(-1, Math.min(1, v))
   }
 

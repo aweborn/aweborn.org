@@ -86,6 +86,17 @@ export function keyCapLabel(code: string | null, layout: ReadonlyMap<string, str
   return codeLabel(code)
 }
 
+/** Key cap text for an action's current key, for hints in copy ("Hold Shift to warp"). Not a hook. */
+export function keyLabel(id: string): string {
+  const { bindings, layout } = useKeybindingStore.getState()
+  return keyCapLabel(bindings[id] ?? null, layout)
+}
+
+/** The same, as a hook: the hint follows a remap. */
+export function useKeyLabel(id: string): string {
+  return useKeybindingStore((s) => keyCapLabel(s.bindings[id] ?? null, s.layout))
+}
+
 /** The code currently bound to an action (null if unbound). */
 export function bindingCode(id: string): string | null {
   return useKeybindingStore.getState().bindings[id] ?? null

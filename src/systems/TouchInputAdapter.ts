@@ -21,7 +21,7 @@
  *  - Space: THRUST (hold = fly, let go = stop thrusting; no brake on it since
  *    2026-12-21) · DRIVE / NEUTRAL (G) · and, only
  *    when they'd do something, WARP (hold, K; while locked on) and ENTER (N; near a world)
- *  - World: JUMP (big, right thumb; hold in the air = jetpack) · KICK (N); hold the
+ *  - World: JUMP (big, right thumb; hold in the air = jetpack) · KICK (E); hold the
  *    top-right place pill (0.6 s) to return to space
  *  The dock between the thumbs is React (TouchDock.tsx).
  *  Layout spec: docs/mobile-ui/SPEC.md (grill 2026-10-21).
@@ -381,7 +381,7 @@ export class TouchInputAdapter {
     inputManager.setAxis('lookPitch', 0, 'touch')
   }
 
-  /** World: sprint while the stick is pushed to its rim (never cancels a held K key). */
+  /** World: sprint while the stick is pushed to its rim (never cancels a held sprint key). */
   private _setStickSprint(on: boolean): void {
     if (on === this._stickSprint) return
     this._stickSprint = on

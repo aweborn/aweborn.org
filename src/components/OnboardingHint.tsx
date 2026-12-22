@@ -10,6 +10,7 @@
  */
 import { useEffect, useState } from 'react'
 import { inputManager } from '../systems/InputManager'
+import { keyLabel, useKeybindingStore } from '../stores/keybindingStore'
 import { flightController } from '../systems/FlightController'
 import { useUniverseStore } from '../stores/universeStore'
 import { useTeleportStore } from '../systems/TeleportSystem'
@@ -38,24 +39,25 @@ function markDone(): void {
 interface StepCopy {
   title: string
   touchBody: string
-  desktopBody: string
+  /** Desktop copy names the player's current keys (`k` = key cap text for an action). */
+  desktopBody: (k: (action: string) => string) => string
 }
 
 const STEPS: readonly StepCopy[] = [
   {
     title: 'Steer your star',
     touchBody: 'Drag the STEER stick, or drag anywhere on the screen, to turn and look around space.',
-    desktopBody: 'Use Q / E and W / S to steer and look around space.',
+    desktopBody: (k) => `Hold the mouse button and drag to look around space, or turn with ${k('yawLeft')} / ${k('yawRight')}.`,
   },
   {
     title: 'Fly through space',
     touchBody: 'Hold THRUST on the right to fly toward a world. Let go to stop.',
-    desktopBody: 'Hold W to thrust toward a world (Space to brake).',
+    desktopBody: (k) => `Hold ${k('thrust')} to fly toward a world (${k('brake')} to brake).`,
   },
   {
     title: 'Step inside a world',
     touchBody: 'Tap any world to lock on, then fly close and tap ENTER.',
-    desktopBody: 'Press T to lock onto a world, then fly close and press N to enter.',
+    desktopBody: (k) => `Click a world to lock on, then fly close and press ${k('interact')} to enter.`,
   },
 ]
 
@@ -67,6 +69,7 @@ export function OnboardingHint() {
   const sheet = useSheetStore((s) => s.sheet)
   const indexOpen = useWorldIndexStore((s) => s.open)
   const chatOpen = useChatStore((s) => s.open)
+  useKeybindingStore((s) => s.bindings) // the desktop copy names keys: follow a remap
   const openSheet = Boolean(sheet || indexOpen || chatOpen)
 
   const complete = () => {
@@ -131,7 +134,7 @@ export function OnboardingHint() {
           ×
         </button>
       </div>
-      <p className="onboarding-hint__body">{isTouch ? current.touchBody : current.desktopBody}</p>
+      <p className="onboarding-hint__body">{isTouch ? current.touchBody : current.desktopBody(keyLabel)}</p>
       <div className="onboarding-hint__actions">
         <div className="onboarding-hint__dots" aria-hidden="true">
           {STEPS.map((_, i) => (

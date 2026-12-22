@@ -13,6 +13,15 @@ test("defaults have no collisions within any context", () => {
   }
 });
 
+test("the defaults are the usual PC layout: WASD, Space, Shift, E, arrows", () => {
+  const d = DEFAULT_BINDINGS;
+  assert.deepEqual([d.thrust, d.yawLeft, d.reverse, d.yawRight], ["KeyW", "KeyA", "KeyS", "KeyD"]);
+  assert.deepEqual([d.pitchUp, d.rollLeft, d.pitchDown, d.rollRight], ["ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight"]);
+  assert.deepEqual([d.brake, d.warp, d.interact], ["Space", "ShiftLeft", "KeyE"]);
+  // Everything a first-time player needs sits under the left hand.
+  for (const id of ["lockOn", "scan", "gravityToggle", "autoOrient"]) assert.match(d[id]!, /^Key[QWERTASDFGZXCV]$/, id);
+});
+
 test("the same key may serve different contexts", () => {
   assert.equal(DEFAULT_BINDINGS.lockBehind, "KeyZ");
   assert.equal(DEFAULT_BINDINGS.heldRotateLeft, "KeyZ");
@@ -21,10 +30,10 @@ test("the same key may serve different contexts", () => {
 });
 
 test("rebinding to a free key just moves it", () => {
-  const r = rebind({}, "thrust", "ArrowUp");
-  assert.equal(resolveBindings(r.overrides).thrust, "ArrowUp");
+  const r = rebind({}, "thrust", "KeyQ");
+  assert.equal(resolveBindings(r.overrides).thrust, "KeyQ");
   assert.deepEqual(r.swapped, []);
-  assert.deepEqual(r.overrides, { thrust: "ArrowUp" });
+  assert.deepEqual(r.overrides, { thrust: "KeyQ" });
 });
 
 test("rebinding onto a used key swaps the two", () => {
@@ -36,13 +45,13 @@ test("rebinding onto a used key swaps the two", () => {
 });
 
 test("a key used only in another context is not a clash", () => {
-  const r = rebind({}, "carry", "KeyN"); // N is interact (both): clashes in world
+  const r = rebind({}, "carry", "KeyE"); // E is interact (both): clashes in world
   // interact would take G, but G is gravityToggle in the universe, so it ends up unbound
   assert.deepEqual(r.unbound, ["interact"]);
   assert.equal(resolveBindings(r.overrides).interact, null);
-  const r2 = rebind({}, "carry", "KeyL"); // L is scan (universe only): no clash
+  const r2 = rebind({}, "carry", "KeyR"); // R is scan (universe only): no clash
   assert.deepEqual(r2.swapped, []);
-  assert.equal(resolveBindings(r2.overrides).scan, "KeyL");
+  assert.equal(resolveBindings(r2.overrides).scan, "KeyR");
 });
 
 test("a displaced action that cannot take the old key is unbound, and reported", () => {
@@ -63,7 +72,7 @@ test("unbinding and resetting", () => {
 });
 
 test("overrides equal to the default are not stored", () => {
-  assert.deepEqual(rebind({ thrust: "ArrowUp" }, "thrust", "KeyW").overrides, {});
+  assert.deepEqual(rebind({ thrust: "KeyQ" }, "thrust", "KeyW").overrides, {});
 });
 
 test("reserved and browser keys cannot be bound", () => {
@@ -77,7 +86,7 @@ test("reserved and browser keys cannot be bound", () => {
 test("sanitize drops junk and repairs collisions from old or hand-edited storage", () => {
   const s = sanitizeOverrides({ nope: "KeyA", thrust: 42, scan: "F5", reverse: "KeyW", warp: "KeyJ" });
   const m = resolveBindings(s);
-  assert.equal(m.scan, "KeyL");
+  assert.equal(m.scan, "KeyR");
   // thrust and reverse both on W: exactly one keeps it
   assert.equal([m.thrust, m.reverse].filter((c) => c === "KeyW").length, 1);
   for (const d of BINDING_DEFS) if (m[d.id]) assert.deepEqual(conflictsFor({ ...m, [d.id]: null }, d.id, m[d.id]!), []);

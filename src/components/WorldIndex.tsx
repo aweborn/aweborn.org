@@ -16,7 +16,7 @@ import { inputManager } from '../systems/InputManager'
 import { warpSystem } from '../systems/WarpSystem'
 import { showNotice } from '../systems/TeleportSystem'
 import { WorldCard } from './WorldCard'
-import { matchesBinding } from '../stores/keybindingStore'
+import { matchesBinding, keyLabel, useKeyLabel } from '../stores/keybindingStore'
 import { useProgressStore } from '../stores/progressStore'
 import { CardCheckout } from './CardCheckout'
 import { CARD_CHECKOUT_ON } from '../lib/cardCheckout'
@@ -29,7 +29,7 @@ import { AskRow, WorldBuilders } from './BuildersPanel'
 /**
  * World Index (Phase 08B): every world you've found, as cards. Press M (or
  * the HUD chip). Sighted worlds are face-down; visited ones show their art.
- * Pick one to see details and warp there (free: lock on, then hold K).
+ * Pick one to see details and warp there (free: lock on, then hold the warp key).
  */
 
 type Filter = 'all' | 'visited' | 'sighted'
@@ -401,6 +401,7 @@ function WorldDetail({
     : null
   const here = distance !== null && distance < 8
 
+  const warpKey = useKeyLabel('warp')
   const warp = () => {
     if (!target || !warpUnlocked) return
     warpSystem.lockRemote(target)
@@ -408,7 +409,7 @@ function WorldDetail({
     showNotice({
       kind: 'arrived',
       title: `Locked on: ${target.name}`,
-      detail: 'Hold K to warp there. Press J or Esc to cancel.',
+      detail: `Hold ${keyLabel('warp')} to warp there. Press ${keyLabel('lockOn')} or Esc to cancel.`,
       color: target.color,
     })
   }
@@ -536,7 +537,7 @@ function WorldDetail({
           </div>
           {!warpUnlocked && !here && <p className="wi-hint">Warp opens at chapter 7. Your journey shows what&rsquo;s left.</p>}
           {warpUnlocked && inWorld && <p className="wi-hint">Exit this world first (Esc), then warp.</p>}
-          {warpUnlocked && !inWorld && !here && target && <p className="wi-hint">Free. Locks on, then hold K to leap.</p>}
+          {warpUnlocked && !inWorld && !here && target && <p className="wi-hint">Free. Locks on, then hold {warpKey} to leap.</p>}
           {w && (
             <WorldBuilders
               worldId={entry.worldId}

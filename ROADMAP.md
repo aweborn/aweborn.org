@@ -383,7 +383,9 @@ The universe has two spatial zones — the **Living Frontier** (funded, lit, sol
 
 ## Navigation & Interaction
 
-The game is **keyboard-first, no mouse**. All other input methods (controller, touch, eye tracking) translate to the keyboard layout. The philosophy: **left hand navigates, right hand acts.**
+> **Changed 2026-12-22 (Alex: "Nobody can use it. It needs to be wasd based and use something akin to games like fortnite or minecraft").** The default PC layout is now WASD plus the mouse, and the key tables in this section describe the original split-hand cockpit, kept as history. The layout in use is in [Phase 04 → Default PC controls](./phases/04-navigation-controls.md#default-pc-controls-2026-12-22); the code's list is `shared/keybindings.ts`. Still true: every other input (touch, gamepad) feeds the same actions, and every key can be remapped.
+
+The original design was **keyboard-first, no mouse**. All other input methods (controller, touch, eye tracking) translate to the keyboard layout. The philosophy: **left hand navigates, right hand acts.**
 
 #### Hand Position
 

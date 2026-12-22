@@ -22,6 +22,7 @@ import type { BlueprintSky } from '@aweborn/shared/blueprint'
 import { RETURN_PORTAL_XZ, type WorldEntry } from '@aweborn/shared/crdt-schema'
 import { useHeldItemStore, computePlacementTarget, computeTerrainTarget } from '../stores/heldItemStore'
 import { interiorController } from '../systems/InteriorController'
+import { useKeyLabel } from '../stores/keybindingStore'
 import { PictureObject, SoundObject, SignObject, ORB_GEO, RING_GEO } from './MediaObjects'
 import { SOUND_COLORS } from '../lib/soundKinds'
 import { LivingModel } from './LivingModel'
@@ -419,6 +420,11 @@ function HeldItemPreview() {
 
 // ── Child World Portals (Worlds within Worlds — Recursive CRDTs) ─────
 
+/** The key that goes through a portal right now (follows a remap). */
+function PortalKey() {
+  return <>{useKeyLabel('interact')}</>
+}
+
 function ChildWorldPortal({ world }: { world: WorldEntry }) {
   const groupRef = useRef<THREE.Group>(null!)
   const ringRef = useRef<THREE.Mesh>(null!)
@@ -490,7 +496,7 @@ function ChildWorldPortal({ world }: { world: WorldEntry }) {
       >
         <div className="child-world-portal-label">
           <div className="child-world-portal-label__name">🌀 {world.name}</div>
-          <div className="child-world-portal-label__hint">Step close &amp; press N / Enter</div>
+          <div className="child-world-portal-label__hint">Step close &amp; press <PortalKey /> / Enter</div>
         </div>
       </Html>
     </group>
@@ -588,7 +594,7 @@ function ParentWorldPortal({ parentName, parentColor }: { parentName: string; pa
       >
         <div className="child-world-portal-label child-world-portal-label--return">
           <div className="child-world-portal-label__name">↑ Return to {parentName}</div>
-          <div className="child-world-portal-label__hint">Step close &amp; press N / Enter</div>
+          <div className="child-world-portal-label__hint">Step close &amp; press <PortalKey /> / Enter</div>
         </div>
       </Html>
     </group>

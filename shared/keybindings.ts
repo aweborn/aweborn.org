@@ -45,17 +45,18 @@ const UNI: readonly KeyContext[] = ['universe']
 const WORLD: readonly KeyContext[] = ['world']
 
 export const BINDING_DEFS: readonly BindingDef[] = [
-  // Movement
-  { id: 'thrust', group: 'move', label: 'Thrust', worldLabel: 'Walk forward', contexts: BOTH, default: 'KeyW' },
-  { id: 'reverse', group: 'move', label: 'Reverse', worldLabel: 'Walk back', contexts: BOTH, default: 'KeyS' },
-  { id: 'rollRight', group: 'move', label: 'Roll right', worldLabel: 'Strafe left', contexts: BOTH, default: 'KeyA' },
-  { id: 'pitchDown', group: 'move', label: 'Pitch down', worldLabel: 'Strafe right', contexts: BOTH, default: 'KeyD' },
-  { id: 'yawLeft', group: 'move', label: 'Yaw left', worldLabel: 'Turn left', contexts: BOTH, default: 'KeyQ' },
-  { id: 'pitchUp', group: 'move', label: 'Pitch up', worldLabel: 'Turn right', contexts: BOTH, default: 'KeyE' },
-  { id: 'yawRight', group: 'move', label: 'Yaw right', worldLabel: 'Look up', contexts: BOTH, default: 'KeyR' },
-  { id: 'rollLeft', group: 'move', label: 'Roll left', worldLabel: 'Look down', contexts: BOTH, default: 'KeyF' },
+  // Movement: WASD, the way most PC games do it (Alex, 2026-12-22). The mouse steers
+  // and looks (src/systems/MouseInputAdapter.ts); the arrow keys do the same from the keyboard.
+  { id: 'thrust', group: 'move', label: 'Fly forward', worldLabel: 'Walk forward', contexts: BOTH, default: 'KeyW' },
+  { id: 'reverse', group: 'move', label: 'Fly backward', worldLabel: 'Walk back', contexts: BOTH, default: 'KeyS' },
+  { id: 'yawLeft', group: 'move', label: 'Turn left', worldLabel: 'Strafe left', contexts: BOTH, default: 'KeyA' },
+  { id: 'yawRight', group: 'move', label: 'Turn right', worldLabel: 'Strafe right', contexts: BOTH, default: 'KeyD' },
+  { id: 'pitchUp', group: 'move', label: 'Nose up', worldLabel: 'Look up', contexts: BOTH, default: 'ArrowUp' },
+  { id: 'pitchDown', group: 'move', label: 'Nose down', worldLabel: 'Look down', contexts: BOTH, default: 'ArrowDown' },
+  { id: 'rollLeft', group: 'move', label: 'Roll left', worldLabel: 'Turn left', contexts: BOTH, default: 'ArrowLeft' },
+  { id: 'rollRight', group: 'move', label: 'Roll right', worldLabel: 'Turn right', contexts: BOTH, default: 'ArrowRight' },
   { id: 'brake', group: 'move', label: 'Brake', worldLabel: 'Jump', contexts: BOTH, default: 'Space' },
-  { id: 'warp', group: 'move', label: 'Warp (hold to charge)', worldLabel: 'Sprint', contexts: BOTH, default: 'KeyK' },
+  { id: 'warp', group: 'move', label: 'Warp (hold to charge)', worldLabel: 'Sprint', contexts: BOTH, default: 'ShiftLeft' },
   { id: 'gravityToggle', group: 'move', label: 'Neutral / drive mode', contexts: UNI, default: 'KeyG' },
   { id: 'autoOrient', group: 'move', label: 'Auto-orient', contexts: UNI, default: 'KeyT' },
 
@@ -70,9 +71,9 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   { id: 'lookBehind', group: 'camera', label: 'Look behind', contexts: UNI, default: 'KeyC' },
 
   // Interact
-  { id: 'interact', group: 'interact', label: 'Interact', worldLabel: 'Kick', contexts: BOTH, default: 'KeyN' },
-  { id: 'lockOn', group: 'interact', label: 'Lock on to a target', contexts: UNI, default: 'KeyJ' },
-  { id: 'scan', group: 'interact', label: 'Scan', contexts: UNI, default: 'KeyL' },
+  { id: 'interact', group: 'interact', label: 'Enter a world', worldLabel: 'Kick', contexts: BOTH, default: 'KeyE' },
+  { id: 'lockOn', group: 'interact', label: 'Lock on to a target', contexts: UNI, default: 'KeyF' },
+  { id: 'scan', group: 'interact', label: 'Scan', contexts: UNI, default: 'KeyR' },
   { id: 'chat', group: 'interact', label: 'Chat', contexts: BOTH, default: 'Enter' },
 
   // Star mods

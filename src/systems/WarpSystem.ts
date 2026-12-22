@@ -2,12 +2,12 @@
  * Aweborn — Warp System
  *
  * Lock-on targeting + warp charge/leap mechanics. The player can
- * lock onto a distant world with J, then hold K to charge a warp
+ * lock onto a distant world (F, or click it), then hold Shift to charge a warp
  * and release to leap across the universe.
  *
  * Per ROADMAP:
- *  1. Lock on (J) → target indicator on a distant world
- *  2. Hold K → charge meter fills (1-3 sec)
+ *  1. Lock on (F / click) → target indicator on a distant world
+ *  2. Hold Shift → charge meter fills (1-3 sec)
  *  3. Release K → SNAP. Warp-leap toward target
  *  4. Arrive near target in gravity well with residual velocity
  *
@@ -341,7 +341,7 @@ class WarpSystem {
 
   /**
    * Lock onto a world anywhere in the universe (World Index "Warp"). Then the
-   * usual hold-K charge and leap; free, no cooldown. J or Esc drops it.
+   * usual hold-Shift charge and leap; free, no cooldown. F or Esc drops it.
    */
   lockRemote(world: WorldEntry): void {
     if (this._phase === 'leaping' || this._phase === 'arriving') return
