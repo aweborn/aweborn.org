@@ -1,6 +1,6 @@
 # Aweborn Research: why the game exists
 
-> **Status:** draft v0.2 (2026-11-23: matches added, see "Matches" below; not yet reviewed by a lawyer or an IRB). v0.1 (2026-10-13) was written with Alex in the Phase 05 design session. ROADMAP is the design bible for the *game*; this file is the *why*.
+> **Status:** draft v0.2 (2026-11-23: matches added, see "Matches" below; not yet reviewed by a lawyer or an IRB). v0.1 (2026-10-13) was written with Alex in the Phase 05 design session. ROADMAP is the design bible for the *game*; this file is the *why*. The mission itself is being re-examined with Alex in [docs/mission](docs/mission/README.md) (grill opened 2026-12-22).
 
 ## Origin: MatchRank (2023)
 
