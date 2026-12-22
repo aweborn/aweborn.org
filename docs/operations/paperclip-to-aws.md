@@ -59,7 +59,9 @@ Alex, 2026-12-21, later: *"Maybe we can knock that out sooner than later."* This
 | --- | --- |
 | 2026-12-21 | Stack template, first-boot script and cutover script written and pushed. Not run on a real machine |
 | 2026-12-21 | Tailnet: `tag:ops`, its SSH rule and tests saved; OAuth client for `tag:ops` created (HANDOFF → Tailscale). Its secret was copied to Alex's clipboard for `~/keys`, not read by the session |
-| | Next: Alex saves the secret and runs `infra/create-ops.sh`; then `move-to-aws.sh check`, then `send` between check-ins |
+| 2026-12-21 | Stack `aweborn-ops` created by Alex. The machine joined the Tailnet as `aweborn-ops-aws` (`tag:ops`), but its first boot stopped in step 5 with no error shown |
+| 2026-12-22 | Cause found: Ubuntu gives a new user umask 002, and Paperclip's server package then rejects its bundled Copilot binary as group-writable ("Copilot executable has unsafe permissions"), which fails the whole install; under `npx` nothing is printed. Fixed with `umask 022` in `setup-lightsail.sh`. Rerun by hand: all six steps passed, the empty Paperclip is active and healthy. A 4 GB swap file was also added (not the cause; kept as headroom) |
+| | Next: on the home machine, `move-to-aws.sh check`, then `send` between check-ins |
 
 ## Decisions (Alex, 2026-12-21)
 

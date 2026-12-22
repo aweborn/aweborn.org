@@ -40,7 +40,7 @@ check|send)
   [[ -n "$target" ]] || die "usage: $0 $mode user@new-machine"
   [[ -d "$HOME/$INST" ]] || die "no Paperclip instance at ~/$INST"
   say "this machine: $(fingerprint)"
-  theirs="$(ssh -o BatchMode=yes "$target" "bash $REPO/ops/server/move-to-aws.sh fingerprint")" \
+  theirs="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$target" "bash $REPO/ops/server/move-to-aws.sh fingerprint")" \
     || die "cannot reach $target over SSH, or the repository is not at $REPO there"
   say "new machine:  $theirs"
   [[ "$(fingerprint)" == "$theirs" ]] || die "versions or processors differ; the database files would not be readable"
@@ -59,7 +59,7 @@ check|send)
   old_ip="$(tailscale ip -4 2>/dev/null | head -1 || true)"
   tar -C "$HOME" -cz --exclude="$INST/logs" --exclude="$INST/runtime-info.json" \
       "$INST" .config/rclone .config/aweborn \
-    | ssh -o BatchMode=yes "$target" "bash $REPO/ops/server/move-to-aws.sh receive '$old_ip'" \
+    | ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$target" "bash $REPO/ops/server/move-to-aws.sh receive '$old_ip'" \
     || die "the new machine did not finish. Paperclip is stopped on BOTH. To go back: paperclipai service start (here)"
 
   say "3/3 done"
