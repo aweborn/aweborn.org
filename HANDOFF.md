@@ -341,7 +341,8 @@ The repo is the source of truth for AWS. Everything runs in Aweborn's own accoun
 - Mondays (and on demand), it also detects **drift**: edits made in the console or CLI behind CloudFormation's back.
 - For `aweborn-vps` it also checks the live IMDS setting is `required` / hop limit 1 (🛑 otherwise; fix by bumping `ImdsHardening.Revision` and applying).
 - ✅ in sync → pass. 🟡 undeployed in-place changes → pass with a warning. 🛑 a pending **replacement/removal**, or drift → **fail** (GitHub emails you). ❌ invalid → fail.
-- Its role is explicitly denied `ExecuteChangeSet` / `UpdateStack` / `DeleteStack`, object reads, and Lambda config reads. So drift on the Lambdas (Stripe, IMDS hardener) is not checked. NoEcho values are never printed (CloudFormation shows them as `****`, verified in stack events and drift records 2026-10-11).
+- Its role is explicitly denied `ExecuteChangeSet` / `UpdateStack` / `DeleteStack`, object reads, and Lambda config reads. So drift on the Lambdas (Stripe, IMDS hardener) is not checked.
+- **What drift detection can and cannot see (2026-12-22).** The role sees all eight stacks and reads the settings of every `aweborn-` bucket. It cannot read IAM users, SES, SNS, CloudWatch alarms or the assets CORS policy, so drift on those is not checked either; that covers most of `aweborn-mail` and `aweborn-staff`. The report says "Partial check" and names the resources. A bucket whose settings the role cannot read shows up as drift with every setting "removed": that is a missing permission in `infra/cloudformation-ci.yml`, not a change to the bucket (seen on mail, staff and assets that day; first clean run with drift detection: 51193622357). NoEcho values are never printed (CloudFormation shows them as `****`, verified in stack events and drift records 2026-10-11).
 
 **Applying is manual and deliberate:**
 ```bash
