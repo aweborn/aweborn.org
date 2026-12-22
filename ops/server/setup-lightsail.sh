@@ -175,7 +175,7 @@ install -o root -g root -m 644 "$SRC/aweborn-agent-fence.service" /etc/systemd/s
 systemctl daemon-reload
 systemctl enable -q aweborn-agent-fence.service
 systemctl restart aweborn-agent-fence.service
-echo "  fence: $(iptables -S AWEBORN-AGENTS | grep -c -- '--uid-owner') users kept off port 54329; socket $(stat -c %a /tmp/.s.PGSQL.54329 2>/dev/null || echo 'not there yet')"
+echo "  fence: $(nft list table inet aweborn_agents 2>/dev/null | grep -o 'skuid {[^}]*}' || echo 'NO RULE'); socket mode $(stat -c %a /tmp/.s.PGSQL.54329 2>/dev/null || echo 'not there yet')"
 
 # Paperclip's services were started before a new agent user existed, so they are
 # not in its group yet and the switch cannot write that agent's folders.
