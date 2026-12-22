@@ -172,8 +172,9 @@ case "${CLAUDE_CONFIG_DIR:-}" in
       done
       # Paperclip also gives each run a private scratch folder in /tmp and points
       # the temporary-file variables at it. Share it with the agent's group.
+      keep=()
       for v in TMPDIR TMP TEMP PAPERCLIP_TMPDIR PAPERCLIP_SCRATCH_DIR PAPERCLIP_RUN_SCRATCH_DIR PAPERCLIP_TASK_SCRATCH_DIR; do
-        d="${!v:-}"
+        d="${!v:-}"; [[ -n "$d" ]] && keep+=("$v=$d")   # sudo may drop these; hand them over by name
         for t in "${d%/*}" "$d"; do                  # the folder Paperclip made, then the one named
           if [[ "$t" == /tmp/pc-* && -d "$t" && -O "$t" ]]; then
             /bin/chgrp -R "$user" "$t" && /bin/chmod -R g+rwX "$t" && /usr/bin/find "$t" -type d -exec /bin/chmod g+s {} + \
@@ -181,7 +182,7 @@ case "${CLAUDE_CONFIG_DIR:-}" in
           fi
         done
       done
-      exec /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env HOME="/srv/aweborn/agents/$role" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec "$0" "$@"' "$real" "${args[@]}"
+      exec /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env HOME="/srv/aweborn/agents/$role" USER="$user" LOGNAME="$user" "${keep[@]}" /bin/bash -c 'umask 007; exec "$0" "$@"' "$real" "${args[@]}"
     fi ;;
 esac
 exec "$real" "$@"
