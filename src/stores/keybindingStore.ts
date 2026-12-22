@@ -18,8 +18,8 @@ import {
  * and C did nothing: that happened to Alex). Bump the version whenever the default movement
  * keys change; remaps made on an older layout are dropped and the player starts from the new one.
  */
-const STORAGE_KEY = 'aweborn.keybindings.v2'
-const OLD_STORAGE_KEYS = ['aweborn.keybindings']
+const STORAGE_KEY = 'aweborn.keybindings.v3'
+const OLD_STORAGE_KEYS = ['aweborn.keybindings', 'aweborn.keybindings.v2']
 
 function dropOldLayouts(): void {
   try {

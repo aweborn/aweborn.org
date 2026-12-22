@@ -422,7 +422,7 @@ function HeldItemPreview() {
 
 /** The key that goes through a portal right now (follows a remap). */
 function PortalKey() {
-  return <>{useKeyLabel('interact')}</>
+  return <>{useKeyLabel('kick')}</>
 }
 
 function ChildWorldPortal({ world }: { world: WorldEntry }) {

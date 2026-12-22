@@ -21,6 +21,19 @@ test("the defaults are Alex's layout (2026-12-22)", () => {
   for (const id of ["brake", "interact", "lockOn", "scan", "gravityToggle", "autoOrient"]) assert.match(d[id]!, /^Key[QWERTASDFGZXCVB]$/, id);
 });
 
+test("inside a world Space jumps and R / F look up / down; in space Space / C turn up / down", () => {
+  const key = (code: string, ctx: "universe" | "world") =>
+    actionsForCode(DEFAULT_BINDINGS, code, ctx).map((id) => BINDING_DEFS.find((d) => d.id === id)!).map((d) => d.action ?? d.id);
+  assert.deepEqual(key("Space", "world"), ["brake"]); // brake is jump inside a world
+  assert.deepEqual(key("KeyR", "world"), ["pitchUp"]);
+  assert.deepEqual(key("KeyF", "world"), ["pitchDown"]);
+  assert.deepEqual(key("KeyC", "world"), ["interact"]); // kick / portal
+  assert.deepEqual(key("Space", "universe"), ["pitchUp"]);
+  assert.deepEqual(key("KeyC", "universe"), ["pitchDown"]);
+  assert.deepEqual(key("KeyR", "universe"), ["brake"]);
+  assert.deepEqual(key("KeyF", "universe"), ["interact"]);
+});
+
 test("the same key may serve different contexts", () => {
   assert.equal(DEFAULT_BINDINGS.lockBehind, "KeyZ");
   assert.equal(DEFAULT_BINDINGS.heldRotateLeft, "KeyZ");
@@ -44,10 +57,10 @@ test("rebinding onto a used key swaps the two", () => {
 });
 
 test("a key used only in another context is not a clash", () => {
-  const r = rebind({}, "carry", "KeyF"); // F is interact (both): clashes in world
-  // interact would take G, but G is gravityToggle in the universe, so it ends up unbound
-  assert.deepEqual(r.unbound, ["interact"]);
-  assert.equal(resolveBindings(r.overrides).interact, null);
+  const r = rebind({}, "carry", "KeyM"); // M is worldIndex (both): clashes in world
+  // worldIndex would take G, but G is gravityToggle in the universe, so it ends up unbound
+  assert.deepEqual(r.unbound, ["worldIndex"]);
+  assert.equal(resolveBindings(r.overrides).worldIndex, null);
   const r2 = rebind({}, "carry", "KeyL"); // L is look behind (universe only): no clash
   assert.deepEqual(r2.swapped, []);
   assert.equal(resolveBindings(r2.overrides).lookBehind, "KeyL");

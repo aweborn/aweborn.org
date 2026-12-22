@@ -8,9 +8,10 @@
  *   W / S        move forward / back
  *   A / D        turn left / right
  *   Q / E        strafe left / right
- *   Space / C    look up / down
+ *   R / F        look up / down
  *   Mouse drag   turn and look (src/systems/MouseInputAdapter.ts)
- *   R            jump; hold in the air = jetpack; in water = swim up
+ *   Space        jump; hold in the air = jetpack; in water = swim up
+ *   C            kick / go through a portal
  *   Shift        sprint
  *
  * Touch: left stick walks (rim = sprint), right-side drag looks, JUMP button.

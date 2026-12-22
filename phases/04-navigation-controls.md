@@ -11,20 +11,21 @@ Implement the keyboard-first cockpit control scheme where **left hand navigates,
 
 ## Default PC controls (2026-12-22)
 
-Alex, 2026-12-22: *"I need you to change the default controls on PC/keyboard layout. Nobody can use it. It needs to be wasd based and use something akin to games like fortnite or minecraft."* A first version that day (A / D strafe in a world, arrows to look, E enter) he called "CRAZY AWFUL" and gave the layout himself: *"w forward s backward a turn left d turn right q strafe left e strafe right c turn down space turn up"*. That list is the default now, the same in space and inside a world. The single list is `shared/keybindings.ts`; players remap in Keys & controls (H).
+Alex, 2026-12-22: *"I need you to change the default controls on PC/keyboard layout. Nobody can use it. It needs to be wasd based and use something akin to games like fortnite or minecraft."* A first version that day (A / D strafe in a world, arrows to look, E enter) he called "CRAZY AWFUL" and gave the layout himself: *"w forward s backward a turn left d turn right q strafe left e strafe right c turn down space turn up"*. That list is the default now. Later that evening, on jumping: *"space for jump is so universal it has to be that way though, so do the swap and let some keys to the right, like r/f do the up down turn"*, *"only for interior of course"*. So inside a world Space jumps and R / F look up / down; in space Space / C still turn up / down. The single list is `shared/keybindings.ts`; players remap in Keys & controls (H).
 
 | Input | In space | Inside a world |
 |-------|----------|----------------|
 | **W / S** | Fly forward / backward | Walk forward / back |
 | **A / D** | Turn left / right | Turn left / right |
 | **Q / E** | Strafe left / right | Strafe left / right |
-| **Space / C** | Turn up / down | Look up / down |
+| **Space** | Turn up | **Jump** (hold in the air = jetpack) |
+| **C** | Turn down | Kick / go through a portal |
+| **R** | Brake | Look up |
+| **F** | Enter a world | Look down |
 | **Mouse drag** (either button, on the scene) | Steer | Turn and look |
 | **Mouse click** on a world | Lock on | n/a |
 | **Mouse wheel** | Zoom | Zoom |
-| **R** | Brake | Jump (hold in the air = jetpack) |
 | **Shift** | Warp (hold to charge, when locked on) | Sprint |
-| **F** | Enter a world | Kick / go through a portal |
 | **V** | Lock on (tap again to cycle) | Place item in hand (unchanged) |
 | **B** | Scan | Library (unchanged) |
 | **L** | Look behind | n/a |
@@ -34,10 +35,11 @@ Alex, 2026-12-22: *"I need you to change the default controls on PC/keyboard lay
 Unchanged: G drive/neutral (world: pick up), T auto-orient, 1–5 camera and photo, Z/X camera (world: rotate held), U/I/O/P mods, M World Index, P Plan, Y plant, H keys, Enter chat, Esc leave.
 
 Alex gave the eight movement keys. These were chosen without asking, because his keys took theirs (change them if they feel wrong):
-- **Brake / jump moved from Space to R**, enter / kick to **F**, lock on to **V**, scan to **B**, look behind to **L**, Create to **N**.
+- In space: **brake on R**, enter a world on **F**, lock on **V**, scan **B**, look behind **L**. In a world: **kick / portal on C** (F became look down), Create on **N**.
+- A key can now differ by place: a binding may name the action it drives (`action` in `shared/keybindings.ts`: `jump` → brake, `lookUp` / `lookDown` → pitch, `kick` → interact), so each shows up as its own row in Keys & controls.
 - **The mouse is a drag, not a captured pointer.** Minecraft and Fortnite hide the cursor and Esc gives it back, but here Esc already leaves a world and closes panels, and the HUD is full of things to click. Code: `src/systems/MouseInputAdapter.ts`. Sensitivity is `MOUSE_RAD_PER_PX` (0.004 rad per px), a first setting nobody has felt yet.
 - **Strafing left in space is new in the sim** (`IN.strafeLeft`, bit 14 of the input frame; `strafe` was right only and had no key).
-- **Remaps made on the old layout are dropped** (storage key `aweborn.keybindings.v2`). The first two deploys kept them, and Alex's own old remaps (pitch up on D, pitch down on E, roll on Q, enter on K) sat on top of the new defaults: D turned the star up and Space and C did nothing. Bump the version in `src/stores/keybindingStore.ts` whenever the default movement keys change.
+- **Remaps made on the old layout are dropped** (storage key `aweborn.keybindings.v3`). The first two deploys kept them, and Alex's own old remaps (pitch up on D, pitch down on E, roll on Q, enter on K) sat on top of the new defaults: D turned the star up and Space and C did nothing. Bump the version in `src/stores/keybindingStore.ts` whenever the default movement keys change.
 - Touch and gamepad are untouched.
 
 ## Architecture Decisions
@@ -226,3 +228,4 @@ Also: the Touch Input checklist above marks tap-on-world → N, long-press → K
 | 2026-12-22 | **Default PC controls changed to WASD + mouse** (Alex: "Nobody can use it. It needs to be wasd based and use something akin to games like fortnite or minecraft"). New defaults in `shared/keybindings.ts` (table: Default PC controls above); `InteriorController` / `GhostCamera` read the new slots (A/D strafe, arrows turn and look); new `MouseInputAdapter.ts` (drag to steer / look, click a world to lock on, wheel to zoom; new `mouse` axis source in `InputManager`); HUD key map redrawn around WASD; the first-minute hints and the warp / portal hints now name the player's real keys (the old hint said "Press T to lock", which was never true). Checked: `tsc -b`, oxlint, `keybindings.test.ts`; headless Chrome at 1440 × 900 against the Vite dev server: each new key sets its action, A/D turn the star, W/S move it, Shift charges a warp, a mouse drag turns it and stops on release, the wheel zooms. **Not checked:** inside a world (the sandbox had no server to enter one; the mapping there is typechecked only), a real mouse's feel, and phone sizes (touch code and layout were not changed). | Alex plays it on a PC: tune `MOUSE_RAD_PER_PX`; say whether a captured pointer (Minecraft-style) is wanted; the ROADMAP's old cockpit tables are marked as history, not rewritten |
 | 2026-12-22 (evening) | **Second pass, to Alex's own list** (he called the first version "CRAZY AWFUL"): A / D turn everywhere, Q / E strafe, Space / C turn up / down; brake/jump → R, enter/kick → F, lock on → V, scan → B, look behind → L, Create → N; arrows ↑ / ↓ no longer bound. `IN.strafeLeft` added to the shared flight sim (append-only bit 14; the replay fixture's hash is unchanged). HUD key map redrawn; the Create button's key hint follows the binding. Checked: `tsc -b`, oxlint, keybindings + sim tests; headless Chrome at 1440 × 900: in space Q / E give ∓12 u/s sideways, W / S ∓12 forward, A / D yaw, Space / C pitch up / down; with the context forced to a world `readInput()` gives A / D turn, Q / E strafe, Space / C look, R jump, Shift sprint. **Not checked:** walking in a real world, a real mouse's feel, phone sizes (touch untouched). | Alex plays it; tune the mouse; decide whether jump on R and enter on F feel right |
 | 2026-12-22 (18:25) | **Fix: old saved remaps broke the new layout** (Alex: "d is rotating up", "space bar isn't doing anything", "the c key isn't doing anything"). Cause, read from his browser's storage: remaps he had made on the original layout (`pitchUp: KeyD`, `pitchDown: KeyE`, `rollRight: KeyQ`, `interact: KeyK`) were kept, and the collision repair unbound the new defaults on those keys. The storage key is now versioned (`aweborn.keybindings.v2`) and the old one is deleted on load. Checked in headless Chrome with his exact stored remaps preloaded: D turns right, Space / C turn up / down, Q / E strafe. | Alex reloads and plays |
+| 2026-12-22 (18:45) | **Inside a world: Space jumps, R / F look up / down** (Alex: "space for jump is so universal it has to be that way", "only for interior"). Kick / portal moved to C there. Bindings can name the action they drive, so one action has a different key in a world than in space. Storage key bumped to v3. Checked: `tsc -b`, keybindings tests, headless Chrome (context forced to a world: Space jump, R look up, F look down, C interact; in space Space / C still turn, R brakes, F interacts). **Not checked:** in a real world. | Alex plays it |

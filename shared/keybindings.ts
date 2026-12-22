@@ -29,6 +29,11 @@ export const GROUP_LABEL: Record<BindingGroup, string> = {
 export interface BindingDef {
   /** InputManager action name for game actions; a plain id for UI shortcuts. */
   id: string
+  /**
+   * The InputManager action this key drives, when it isn't `id`. Lets one action have a
+   * different key inside a world than in space (Space jumps in a world, turns up in space).
+   */
+  action?: string
   group: BindingGroup
   /** Shown in the universe (and the fallback everywhere). */
   label: string
@@ -54,11 +59,16 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   { id: 'yawRight', group: 'move', label: 'Turn right', contexts: BOTH, default: 'KeyD' },
   { id: 'strafeLeft', group: 'move', label: 'Strafe left', contexts: BOTH, default: 'KeyQ' },
   { id: 'strafeRight', group: 'move', label: 'Strafe right', contexts: BOTH, default: 'KeyE' },
-  { id: 'pitchUp', group: 'move', label: 'Turn up', worldLabel: 'Look up', contexts: BOTH, default: 'Space' },
-  { id: 'pitchDown', group: 'move', label: 'Turn down', worldLabel: 'Look down', contexts: BOTH, default: 'KeyC' },
+  { id: 'pitchUp', group: 'move', label: 'Turn up', contexts: UNI, default: 'Space' },
+  { id: 'pitchDown', group: 'move', label: 'Turn down', contexts: UNI, default: 'KeyC' },
   { id: 'rollLeft', group: 'move', label: 'Roll left', contexts: UNI, default: 'ArrowLeft' },
   { id: 'rollRight', group: 'move', label: 'Roll right', contexts: UNI, default: 'ArrowRight' },
-  { id: 'brake', group: 'move', label: 'Brake', worldLabel: 'Jump', contexts: BOTH, default: 'KeyR' },
+  { id: 'brake', group: 'move', label: 'Brake', contexts: UNI, default: 'KeyR' },
+  // Inside a world (Alex, 2026-12-22: "space for jump is so universal it has to be that way";
+  // "let some keys to the right, like r/f do the up down turn"; "only for interior")
+  { id: 'jump', action: 'brake', group: 'move', label: 'Jump', contexts: WORLD, default: 'Space' },
+  { id: 'lookUp', action: 'pitchUp', group: 'move', label: 'Look up', contexts: WORLD, default: 'KeyR' },
+  { id: 'lookDown', action: 'pitchDown', group: 'move', label: 'Look down', contexts: WORLD, default: 'KeyF' },
   { id: 'warp', group: 'move', label: 'Warp (hold to charge)', worldLabel: 'Sprint', contexts: BOTH, default: 'ShiftLeft' },
   { id: 'gravityToggle', group: 'move', label: 'Neutral / drive mode', contexts: UNI, default: 'KeyG' },
   { id: 'autoOrient', group: 'move', label: 'Auto-orient', contexts: UNI, default: 'KeyT' },
@@ -74,7 +84,8 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   { id: 'lookBehind', group: 'camera', label: 'Look behind', contexts: UNI, default: 'KeyL' },
 
   // Interact
-  { id: 'interact', group: 'interact', label: 'Enter a world', worldLabel: 'Kick', contexts: BOTH, default: 'KeyF' },
+  { id: 'interact', group: 'interact', label: 'Enter a world', contexts: UNI, default: 'KeyF' },
+  { id: 'kick', action: 'interact', group: 'interact', label: 'Kick / go through a portal', contexts: WORLD, default: 'KeyC' },
   { id: 'lockOn', group: 'interact', label: 'Lock on to a target', contexts: UNI, default: 'KeyV' },
   { id: 'scan', group: 'interact', label: 'Scan', contexts: UNI, default: 'KeyB' },
   { id: 'chat', group: 'interact', label: 'Chat', contexts: BOTH, default: 'Enter' },

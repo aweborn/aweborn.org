@@ -702,7 +702,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
     // Presence: interior coordinates + facing, tagged with the world
     updatePosition({ x, y, z }, { x: s.vx, y: s.vy, z: s.vz }, activeWorldId, { x: s.fx, z: s.fz })
 
-    // Kick (F): the object in front of you; 2 CRDT writes per kick
+    // Kick (C): the object in front of you; 2 CRDT writes per kick
     const doc = useUniverseStore.getState().activeWorldDoc
     const nonKicked = Array.from(objects.values()).filter((o) => !o.kick && o.id !== held.current?.id)
     const targetObj = kickTarget(s, nonKicked, aimAt)

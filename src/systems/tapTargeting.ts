@@ -18,7 +18,7 @@ const _v = new THREE.Vector3()
 export const sceneHints = {
   /** Space: a world is close enough that ENTER (F) would go in. */
   canEnter: false,
-  /** World: an object is in front of the player within reach of KICK (F) / GRAB (G). */
+  /** World: an object is in front of the player within reach of KICK (C) / GRAB (G). */
   hasTargetObject: false,
   /** World: the player is currently carrying a grabbed object (GRAB becomes DROP). */
   isCarryingObject: false,

@@ -37,11 +37,11 @@ export interface ActionState {
   yawRight: boolean      // D
   strafeLeft: boolean    // Q
   strafeRight: boolean   // E
-  pitchUp: boolean       // Space (nose up; world: look up)
-  pitchDown: boolean     // C
+  pitchUp: boolean       // Space (nose up); world: R (look up)
+  pitchDown: boolean     // C; world: F (look down)
   rollLeft: boolean      // ← (space only)
   rollRight: boolean     // →
-  brake: boolean         // R (world: jump)
+  brake: boolean         // R; world: Space (jump)
   moveUp: boolean        // (no key)
   moveDown: boolean      // (no key)
 
@@ -57,7 +57,7 @@ export interface ActionState {
   autoOrient: boolean    // T
 
   // ── Interaction ──
-  interact: boolean      // F
+  interact: boolean      // F (enter a world); world: C (kick / portal)
   lockOn: boolean        // V
   warp: boolean          // Shift (world: sprint)
   scan: boolean          // B
@@ -115,9 +115,10 @@ function buildKeyMap(ctx: InputContext): Map<string, keyof ActionState> {
   const bindings = useKeybindingStore.getState().bindings
   for (const def of BINDING_DEFS) {
     // UI-only shortcuts (panels, carry, chat) have no ActionState slot: their components listen themselves.
-    if (!ACTION_IDS.has(def.id) || !def.contexts.includes(ctx)) continue
+    const action = def.action ?? def.id
+    if (!ACTION_IDS.has(action) || !def.contexts.includes(ctx)) continue
     const code = bindings[def.id]
-    if (code) map.set(code, def.id as keyof ActionState)
+    if (code) map.set(code, action as keyof ActionState)
   }
   map.set('Escape', 'escape') // fixed, never remappable
   return map
