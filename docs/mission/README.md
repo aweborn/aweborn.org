@@ -1,6 +1,6 @@
 # Aweborn's mission: the grill
 
-**Status (2026-12-22): grill open, Q1 asked. Nothing here is decided until it is in the Decisions table.**
+**Status (2026-12-22): grill open, Q1 answered, Q2 asked. Nothing here is decided until it is in the Decisions table.**
 
 Alex, 2026-12-22: *"Perhaps we can grill me about the mission of the company because there are a lot of ideas in my head that I probably haven't fully written out."*
 
@@ -33,32 +33,41 @@ When the grill closes, the agreed wording replaces the mission lines in the file
 
 ## Grill queue
 
-### Q1 ⏳ Is the mission about work, or about cooperation everywhere? (asked 2026-12-22)
+### Q1 ✅ Is the mission about work, or about cooperation everywhere? (answered 2026-12-22, see Decisions)
 
 **Recommended:** the mission is cooperation, and work is the first place it is applied. One sentence, to edit: *"Aweborn studies how people cooperate, and teaches what it finds, so that people build connection and trust wherever they work together."* Workplaces are the first application and the first source of earned income; schools, families and elders are later applications of the same findings.
 
 **Tradeoff:** the broad version matches what Alex said on Dec 22 and the Educational purpose, and leaves room for schools. It is harder to measure and easier for a funder to find vague. The narrow version ("making work humane") is concrete and fundable, and is what every public file says today, but it leaves out children, elders and peace.
 
+### Q2 ⏳ Does the mission end on a screen? (asked 2026-12-22)
+
+Raised by Alex's own words while answering Q1: people are *"always behind a screen"*. The instrument is a game on a phone, and he has said before that he dislikes excessive phone use.
+
+**Recommended:** the screen is the instrument, not the destination. The research counts as working only when what it finds helps people cooperate and trust each other face to face, so the mission's results are measured off the screen. Cards handed over in person and play in a shared room are then part of the method, not only outreach.
+
+**Tradeoff:** this is the honest version and it fits the cards. It sets a harder bar: findings that only improve play inside the game would not count as success, and off-screen outcomes are far harder to measure than telemetry.
+
 ### Queued
 
-- **Q2 Who is the mission for?** Workers, the organizations that pay, players, or the public that reads the findings.
-- **Q3 Matching people or reshaping organizations?** Is MatchRank (mentor, mentee, peer) still the method, one method among several, or history? What does "graph based" mean in an organization someone could see?
-- **Q4 What is sold, to whom, and what stays free?** Findings published openly with paid help applying them, or findings sold. Where the line with "no selling data, ever" sits.
-- **Q5 The bridge from play to work.** What would convince a sceptical employer that a pattern seen in a game holds in an office? Which partner tests it first?
-- **Q6 Children and elders.** In the mission now (and so in the game and the research), or a later application once the adult research stands?
-- **Q7 Schools.** A program Aweborn runs, grants it gives, or a hope for later? From which share of a gift?
-- **Q8 What success looks like in five years,** and what result would make Alex say the hypothesis was wrong.
-- **Q9 The open company.** Is "anyone can point their bots at this repo and start their own company" part of the mission or a way of working?
-- **Q10 The game's place.** If a better instrument than the game appeared, does the mission keep the game?
-- **Q11 The words.** One mission sentence, one paragraph, and where each lives.
+- **Q3 Who is the mission for?** Workers, the organizations that pay, players, or the public that reads the findings.
+- **Q4 Matching people or reshaping organizations?** Is MatchRank (mentor, mentee, peer) still the method, one method among several, or history? What does "graph based" mean in an organization someone could see?
+- **Q5 What is sold, to whom, and what stays free?** Findings published openly with paid help applying them, or findings sold. Where the line with "no selling data, ever" sits.
+- **Q6 The bridge from play to work.** What would convince a sceptical employer that a pattern seen in a game holds in an office? Which partner tests it first?
+- **Q7 Children and elders.** In the mission now (and so in the game and the research), or a later application once the adult research stands?
+- **Q8 Schools.** A program Aweborn runs, grants it gives, or a hope for later? From which share of a gift?
+- **Q9 What success looks like in five years,** and what result would make Alex say the hypothesis was wrong.
+- **Q10 The open company.** Is "anyone can point their bots at this repo and start their own company" part of the mission or a way of working?
+- **Q11 The game's place.** If a better instrument than the game appeared, does the mission keep the game?
+- **Q12 The words.** One mission sentence, one paragraph, and where each lives. Alex on the Q1 draft sentence: *"This is true. However, I wouldn't word it this way."* Draft in his terms, to edit: *"Aweborn applies scientific methods to study how people cooperate and come to trust each other, so that we are better able to help each other. Its first application is working adults."*
 
 ## Decisions
 
 | Date | Decision | Alex's words |
 | --- | --- | --- |
+| 2026-12-22 | **Q1: the mission is cooperation and trust, studied scientifically; working adults are the application, not the limit.** The wider implications are intended, not a side effect. The wording is still open (Q12) | *"The application is working adults, but the implications of the research are far wider and that's the intent. By applying scientific methods to study how we cooperate and efficiently trust each other, we might be better suited to help each other."* |
 
 ## Session log
 
 | Date | What |
 | --- | --- |
-| 2026-12-22 | Grill opened in a chat in the aweborn project. Existing statements gathered, tensions listed, Q1 asked |
+| 2026-12-22 | Grill opened in a chat in the aweborn project. Existing statements gathered, tensions listed, Q1 answered, Q2 (screens) added from Alex's answer and asked |
