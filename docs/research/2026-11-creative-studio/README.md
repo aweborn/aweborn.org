@@ -66,4 +66,7 @@ Everything below the next heading is the agent's suggestion for the grill. The t
 7. **Formats and limits.** File types, size and polygon caps, and what a portrait phone can handle (AGENTS.md → design standard).
 8. **What gets published.** A clip, a replay, a card picture, a link into the world? 18+ worlds are veiled: can anything from one be published? A replay shows other players (Phase 10 → Social Publication).
 9. **One Studio or two?** See "How it fits what exists".
-10. **The beta gate.** Alex, 2026-12-10: no beta until he can build a world with a mini game. Is that the Game tab alone, or also this studio? (Open in [phases/README.md](../../../phases/README.md).)
+
+## Answered
+
+- **The beta gate (Alex, 2026-12-22):** *"It just meant the game studio we have now."* The beta waits on the Game tab (Phase 10) only, not on this studio.
