@@ -6,7 +6,7 @@
 #   sudo mkdir -p /srv/aweborn && sudo chown "$USER" /srv/aweborn
 #   sudo apt-get update && sudo apt-get install -y git
 #   git clone https://github.com/aweborn/aweborn.org /srv/aweborn/aweborn.org
-#   bash /srv/aweborn/aweborn.org/ops/server/setup-wsl.sh
+#   bash /srv/aweborn/aweborn.org/ops/server/history/setup-wsl.sh   (history: the home server is retired)
 #
 # Safe to run again: each step checks whether it is already done.
 # It never asks for, reads or stores a password or key. Where a person has to

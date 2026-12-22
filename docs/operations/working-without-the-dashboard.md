@@ -2,6 +2,8 @@
 
 Alex, 2026-12-21: *"let's remove this dependence on the KVM, browser tab, etc. to control paperclip."*
 
+**Since 2026-12-22 the server is a Lightsail instance, not the mini server, and the KVM is out of the picture** ([ops/server/README.md](../../ops/server/README.md)). The rest of this page still holds: the Tailnet is the only way in, and a cloud session still needs Alex's Mac for the dashboard.
+
 Paperclip's dashboard and API live on the Tailnet, on the mini server. A Claude session in the cloud cannot reach the Tailnet, so until now anything done to Paperclip went through Alex's Mac: its browser for the dashboard, and a KVM for the server's own keyboard. Both stop working when the Mac is closed.
 
 What replaces them is the two places every agent already reads, and a session can already write to from anywhere, a phone included.
@@ -13,7 +15,7 @@ What replaces them is the two places every agent already reads, and a session ca
 | Change what a role does, its rules, a skill or a tool | Edit the role file, skill or tool in this repository and push. Every agent runs `git pull` and reads its role file and skills from the repository at the start of each run; where Paperclip's copy differs, the repository wins | No |
 | Read what an agent did | Its files under `roles/<role>/`, `queue/`, `digest/` and `facts/` in the private folder | No |
 | Read a task's thread, pause or resume an agent, change a schedule or budget, add or replace a secret | The dashboard, on the Tailnet | **Yes** |
-| Change the server itself (packages, services, mounts) | The server's shell, by KVM or at its keyboard | **Yes** |
+| Change the server itself (packages, services, mounts) | The server's shell: `ssh ubuntu@aweborn-ops` from one of Alex's devices (Tailscale SSH). Until 2026-12-22 this was a KVM | **Yes** |
 
 ## What this costs
 

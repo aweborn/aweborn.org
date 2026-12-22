@@ -7,7 +7,7 @@
 # for none: the company, its secrets and the Drive and calendar sign-ins arrive
 # from the old machine with ops/server/move-to-aws.sh.
 #
-# Replaces bootstrap.ps1 and setup-wsl.sh, which were for the home server.
+# Replaces history/bootstrap.ps1 and history/setup-wsl.sh, which were for the home server.
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 

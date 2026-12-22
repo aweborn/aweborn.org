@@ -30,12 +30,14 @@ Parameters:
 
   TailnetHostname:
     Type: String
-    Default: aweborn-ops-aws
+    Default: aweborn-ops
     AllowedPattern: '^[a-z0-9][a-z0-9-]{0,62}$'
     Description: >
-      Name the server takes on the Tailnet. aweborn-ops-aws while the home
-      machine still holds aweborn-ops; renamed on the box at cutover
-      (tailscale set --hostname), not here: UserData does not run again.
+      Name the server asks for on the Tailnet at first boot. The live stack was
+      created with aweborn-ops-aws (the home machine held aweborn-ops then) and
+      the device was renamed to aweborn-ops in the Tailscale admin console on
+      2026-12-22. Never pass a new value to the live stack: it changes the
+      UserData, which would replace the instance. The default is for a rebuild.
 
   TailscaleOAuthSecret:
     Type: String
