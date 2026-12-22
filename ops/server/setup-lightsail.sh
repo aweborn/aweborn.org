@@ -47,7 +47,7 @@ fi
 node --version
 
 say "3/7 Claude Code (the program each agent runs as)"
-command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code
+command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code   # after any later npm update of it, run this script again: step 7 puts the switch back
 claude --version || true
 
 say "4/7 the agents' user, its folders and its systemd session"
@@ -99,9 +99,10 @@ fi
 as_ops 'paperclipai service status' || true
 
 say "7/7 a Linux user for each agent role (ops/server/README.md -> Separate users)"
-# Each role gets its own user, home and copy of the repository, and a small
-# command that starts Claude Code as that user. Nothing changes for an agent
-# until its command in Paperclip is pointed at /usr/local/lib/aweborn-agents/<role>/claude.
+# Each role gets its own user, home and copy of the repository. One root-owned
+# switch, installed where the command "claude" already is, starts Claude Code as
+# that user when the run's CLAUDE_CONFIG_DIR is /srv/aweborn/agents/<role>/claude.
+# Nothing changes for an agent until that variable is set on it in Paperclip.
 groupadd -f aweborn-agents
 cat > /etc/sudoers.d/aweborn-agents <<'SUDO'
 # Paperclip (user aweborn) may start programs as an agent user. Not the reverse.
@@ -118,24 +119,55 @@ for dir in "$REPO"/ops/company/agents/*/; do
   chown -R "$user:$user" "$home"
   chmod 2770 "$home" "$home/claude"                 # the agent and Paperclip; nobody else
   [[ -d "$home/aweborn.org/.git" ]] || sudo -u "$user" -H git clone -q https://github.com/aweborn/aweborn.org "$home/aweborn.org"
-  # The launcher must be a file NAMED "claude": Paperclip only runs its start-up
-  # probe, and only lets an agent resume, when the command's file name is exactly
-  # that (found 2026-12-22). It lives in a root-owned folder, never in the
-  # agent's home: Paperclip runs it before the switch of user, so a launcher the
-  # agent could edit would let the agent run programs as Paperclip.
-  launcher="/usr/local/lib/aweborn-agents/$role/claude"
-  mkdir -p "$(dirname "$launcher")"
-  cat > "$launcher" <<WRAP
-#!/bin/bash
-# Starts Claude Code as the Linux user $user. Made by ops/server/setup-lightsail.sh.
-# Paperclip's environment for the run (its secrets for this agent) is passed through;
-# files are created so that Paperclip (group $user) can read them.
-exec sudo -n --preserve-env -u "$user" -- env HOME="$home" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec /usr/bin/claude "\$@"' claude "\$@"
-WRAP
-  chown -R root:root "/usr/local/lib/aweborn-agents/$role"; chmod 755 "/usr/local/lib/aweborn-agents/$role" "$launcher"
-  rm -f "/usr/local/bin/claude-agent-$role"          # the first, wrongly named launcher
-  echo "  $user  home $home  command $launcher"
+  rm -rf "/usr/local/lib/aweborn-agents/$role" "/usr/local/bin/claude-agent-$role"   # the two earlier per-role launchers
+  echo "  $user  home $home  switch on with CLAUDE_CONFIG_DIR=$home/claude"
 done
+
+# The switch. Paperclip refuses to resume an agent unless its start-up test
+# passes, and that test only ever runs the "claude" it finds on its own PATH,
+# never a command set on the agent (found 2026-12-22). So the switch has to BE
+# that "claude". It is root-owned: Paperclip runs it before the change of user,
+# so a switch an agent could edit would let the agent run programs as Paperclip.
+AG=/usr/local/lib/aweborn-agents
+cur="$(command -v claude)"
+mkdir -p "$AG/real"
+if [[ -L "$cur" ]]; then                             # npm's own link: keep where it points, take its place
+  ln -sfn "$(readlink -f "$cur")" "$AG/real/claude"
+elif ! grep -q 'aweborn-agents switch' "$cur"; then
+  echo "setup: $cur is neither npm's link nor our switch; leaving it alone" >&2; cur=""
+fi
+if [[ -n "$cur" ]]; then
+  cat > "$AG/switch.new" <<'WRAP'
+#!/bin/bash
+# aweborn-agents switch. Made by ops/server/setup-lightsail.sh; edit it there.
+# Starts Claude Code. When Paperclip (user aweborn) starts it with
+# CLAUDE_CONFIG_DIR=/srv/aweborn/agents/<role>/claude, it runs as the Linux user
+# agent-<role> instead; the run's environment (its secrets for this agent) is
+# passed through, and files are created so that Paperclip can read them.
+real=/usr/local/lib/aweborn-agents/real/claude
+case "${CLAUDE_CONFIG_DIR:-}" in
+  /srv/aweborn/agents/*/claude)
+    if [[ "$(/usr/bin/id -un)" == "aweborn" ]]; then
+      role="${CLAUDE_CONFIG_DIR#/srv/aweborn/agents/}"; role="${role%/claude}"; user="agent-$role"
+      if [[ ! "$role" =~ ^[a-z0-9-]+$ ]] || ! /usr/bin/id "$user" >/dev/null 2>&1; then
+        echo "claude switch: no Linux user for CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR; not starting as aweborn instead" >&2
+        exit 78
+      fi
+      exec /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env HOME="/srv/aweborn/agents/$role" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec "$0" "$@"' "$real" "$@"
+    fi ;;
+esac
+exec "$real" "$@"
+WRAP
+  chown root:root "$AG/switch.new"; chmod 755 "$AG/switch.new"
+  mv -f "$AG/switch.new" "$cur"                      # in one step: no moment without a "claude"
+  if ! claude --version >/dev/null 2>&1; then        # never leave the machine without a working claude
+    ln -sfn "$(readlink -f "$AG/real/claude")" "$cur"
+    echo "setup: the switch did not start Claude Code; put npm's link back at $cur" >&2
+  else
+    echo "  switch at $cur -> $(readlink -f "$AG/real/claude")  ($(claude --version))"
+  fi
+fi
+chown -R root:root "$AG"
 
 echo
 echo "Done. Paperclip is on port 3100 of this machine's Tailnet name (Tailnet only)."
