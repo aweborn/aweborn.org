@@ -52,8 +52,15 @@ claude --version || true
 
 say "4/7 the agents' user, its folders and its systemd session"
 id "$OPS_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$OPS_USER"
-mkdir -p /srv/aweborn/drive /srv/aweborn/ops-write
-chown "$OPS_USER:$OPS_USER" /srv/aweborn /srv/aweborn/drive /srv/aweborn/ops-write
+mkdir -p /srv/aweborn
+chown "$OPS_USER:$OPS_USER" /srv/aweborn
+# The two Drive mount points. Once mounted they belong to the user aweborn
+# alone and even root may not look at them, so leave a mounted one untouched
+# (found on the first run on the live machine, 2026-12-22).
+for d in /srv/aweborn/drive /srv/aweborn/ops-write; do
+  findmnt -n "$d" >/dev/null 2>&1 && continue
+  mkdir -p "$d"; chown "$OPS_USER:$OPS_USER" "$d"
+done
 loginctl enable-linger "$OPS_USER"          # its services run with nobody signed in
 OPS_UID="$(id -u "$OPS_USER")"
 systemctl start "user@$OPS_UID.service"
