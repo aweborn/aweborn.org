@@ -55,7 +55,13 @@ Alex's evidence rule (Decisions, 2026-12-22) rests on this: a corporate leader a
 
 **Tradeoff:** stage two needs a willing partner and is slow. Claiming workplace conclusions from stage one alone is faster and will be dismissed as "it's a game".
 
-**Also to confirm:** "no psychology" is recorded as *the results are behavioural numbers, not surveys, personality types or theory*. RESEARCH.md still uses the psychological-safety and collective-intelligence literature to choose what to measure, and the 2023 mission line names personality research. If Alex means the literature goes too, RESEARCH.md changes.
+**Why a leader, or a reviewer, would doubt a game** (Claude's list for Alex, 2026-12-22; each is a design or evidence problem, not a reason games can't work):
+
+1. **Stakes.** Nothing is at risk in a match. People act differently when pay, a job or a reputation is.
+2. **Who plays.** Players choose to play. They are not a sample of a workforce.
+3. **Skill with the game.** Alex's own playtests showed non-gamers floundering at the controls. Telemetry would partly measure comfort with games.
+4. **The relationships.** Matches put near-strangers together for minutes. Work is the same people for years, with a boss. Hierarchy and burnout, the things the mission is aimed at, don't exist in a match unless the game is built to contain them.
+5. **Time.** Burnout builds over months. A match can't show it.
 
 ### Queued
 
@@ -74,7 +80,7 @@ Alex's evidence rule (Decisions, 2026-12-22) rests on this: a corporate leader a
 | Date | Decision | Alex's words |
 | --- | --- | --- |
 | 2026-12-22 | **Q1: the mission is cooperation and trust, studied scientifically; working adults are the application, not the limit.** The wider implications are intended, not a side effect. The wording is still open (Q12) | *"The application is working adults, but the implications of the research are far wider and that's the intent. By applying scientific methods to study how we cooperate and efficiently trust each other, we might be better suited to help each other."* |
-| 2026-12-22 | **The evidence is telemetry, and the results are numbers.** What Aweborn offers leaders is quantitative findings about how people work well together and how to run teams and companies, in a form they accept. Whether the existing psychology literature still guides what is measured is to confirm (Q6) | *"I really believe we will find answers in the telemetry. Answers that represent our humanity and in a way that corporate leaders will accept. No psychology, no liberal arts, just numbers about how people work well together and how to run teams and companies."* |
+| 2026-12-22 | **The evidence is telemetry, and the results are numbers.** What Aweborn offers leaders is quantitative findings about how people work well together and how to run teams and companies, in a form they accept. Clarified the same day: psychology is not excluded; the point is the language used with leaders | *"I really believe we will find answers in the telemetry. Answers that represent our humanity and in a way that corporate leaders will accept. No psychology, no liberal arts, just numbers about how people work well together and how to run teams and companies."* Then: *"Not literally no psychology, just that leaders in my space seem to have weird ideas about productivity and have scarcity mindsets and I think we need to use proper language to convince them that burning people out is not a way to run an organization."* |
 
 ## Session log
 
