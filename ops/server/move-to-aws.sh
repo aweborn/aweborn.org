@@ -42,6 +42,9 @@ check|send)
   [[ -n "$target" ]] || die "usage: $0 $mode user@new-machine"
   [[ -d "$HOME/$INST" ]] || die "no Paperclip instance at ~/$INST"
   say "this machine: $(fingerprint)"
+  # Both machines must run the same copy of this script.
+  ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$target" "git -C $REPO pull -q" \
+    || die "cannot reach $target over SSH, or cannot update the repository at $REPO there"
   theirs="$(ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$target" "bash $REPO/ops/server/move-to-aws.sh fingerprint")" \
     || die "cannot reach $target over SSH, or the repository is not at $REPO there"
   say "new machine:  $theirs"
