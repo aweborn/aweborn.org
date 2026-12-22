@@ -170,6 +170,17 @@ case "${CLAUDE_CONFIG_DIR:-}" in
         esac
         args+=("$1"); shift
       done
+      # Paperclip also gives each run a private scratch folder in /tmp and points
+      # the temporary-file variables at it. Share it with the agent's group.
+      for v in TMPDIR TMP TEMP PAPERCLIP_TMPDIR PAPERCLIP_SCRATCH_DIR PAPERCLIP_RUN_SCRATCH_DIR PAPERCLIP_TASK_SCRATCH_DIR; do
+        d="${!v:-}"
+        for t in "${d%/*}" "$d"; do                  # the folder Paperclip made, then the one named
+          if [[ "$t" == /tmp/pc-* && -d "$t" && -O "$t" ]]; then
+            /bin/chgrp -R "$user" "$t" && /bin/chmod -R g+rwX "$t" && /usr/bin/find "$t" -type d -exec /bin/chmod g+s {} + \
+              || { echo "claude switch: could not share $t with $user" >&2; exit 78; }
+          fi
+        done
+      done
       exec /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env HOME="/srv/aweborn/agents/$role" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec "$0" "$@"' "$real" "${args[@]}"
     fi ;;
 esac
