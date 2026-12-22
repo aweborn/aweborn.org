@@ -98,7 +98,7 @@ else
 fi
 as_ops 'paperclipai service status' || true
 
-say "7/7 a Linux user for each agent role (ops/server/README.md -> Separate users)"
+say "7/7 a Linux user for each agent role (ops/server/README.md -> Separate users; not in use yet)"
 # Each role gets its own user, home and copy of the repository. One root-owned
 # switch, installed where the command "claude" already is, starts Claude Code as
 # that user when the run's CLAUDE_CONFIG_DIR is /srv/aweborn/agents/<role>/claude.

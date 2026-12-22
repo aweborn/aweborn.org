@@ -132,9 +132,29 @@ Agents run `git pull` in the repository at the start of every run, so role, rule
 - **A move between machines** on the same Paperclip version and processor type can copy the instance folder as files, database included, with Paperclip stopped on both. [move-to-aws.sh](./move-to-aws.sh) did this on 2026-12-22 and is kept as the record; it would need its names changed to be used again.
 - **Renaming a device in the Tailscale console** moves the MagicDNS name at once, and a browser's dashboard sign-in follows the name.
 
+## Separate users
+
+**Status 2026-12-22: tried on Engineering, not working. Every agent still runs as `aweborn`.**
+
+What exists on the machine (step 7 of `setup-lightsail.sh`):
+
+- A Linux user `agent-<role>` for each role, with a home at `/srv/aweborn/agents/<role>` holding its own copy of the repository, a `claude` settings folder and a `run` folder. The user `aweborn` is in each agent's group and may `sudo` to an agent user; not the reverse.
+- **The switch**: `/usr/bin/claude` is a root-owned script, and the real Claude Code is at `/usr/local/lib/aweborn-agents/real/claude`. With no special setting the switch starts Claude Code exactly as before. When a run has `CLAUDE_CONFIG_DIR=/srv/aweborn/agents/<role>/claude`, it starts Claude Code as `agent-<role>`. No agent has that setting now, so the switch does nothing. After an npm update of Claude Code, run the setup script again to put it back.
+
+What was learned, in the order it was hit:
+
+1. **A command set on the agent cannot be used.** Paperclip lets an agent resume only when its start-up test passes, and the test runs the `claude` on Paperclip's own PATH. Hence the switch in place of `claude`.
+2. **The instructions file.** Paperclip hands Claude Code three paths inside its own home (instructions, tool settings, skills). The switch copies them into the agent's `run` folder.
+3. **The scratch folder.** Paperclip gives each run a private folder in `/tmp`. The switch shares it with the agent's group.
+4. **Not solved: the shell and Paperclip's tools.** With 1 to 3 in place Claude Code starts as `agent-engineering` and the model answers, but every shell command exits 1 with no output and Paperclip's own task tools do not load (run `8e5a486b`, task AWE-33). The cause was not found.
+
+To try again on one agent: set its Working directory to `/srv/aweborn/agents/<role>/aweborn.org` and add the variable above (Harness / Runtime), run the test, resume. To undo: remove the variable and set the folder back to `/srv/aweborn/aweborn.org`.
+
+Each step so far was a patch around something Paperclip assumes: that the agent is the same user as Paperclip. An upgrade of Paperclip can break any of them. Before spending more on this, look at what Paperclip itself offers for running an agent apart from the server (its "environments" and sandbox runners), or give Engineering its own machine.
+
 ## Not solved yet
 
-- **Separate Linux users** for Paperclip and for each agent.
+- **Separate Linux users** for each agent: tried 2026-12-22, not working. See "Separate users" below.
 - **Controlling Paperclip from a cloud session** without Alex's Mac ([working-without-the-dashboard.md](../../docs/operations/working-without-the-dashboard.md)).
 - **What the engineering agent needs here:** [engineering-setup.md](../../docs/operations/engineering-setup.md). `gh` is installed; Chromium is not.
 
