@@ -101,7 +101,7 @@ as_ops 'paperclipai service status' || true
 say "7/7 a Linux user for each agent role (ops/server/README.md -> Separate users)"
 # Each role gets its own user, home and copy of the repository, and a small
 # command that starts Claude Code as that user. Nothing changes for an agent
-# until its command in Paperclip is pointed at /usr/local/bin/claude-agent-<role>.
+# until its command in Paperclip is pointed at /usr/local/lib/aweborn-agents/<role>/claude.
 groupadd -f aweborn-agents
 cat > /etc/sudoers.d/aweborn-agents <<'SUDO'
 # Paperclip (user aweborn) may start programs as an agent user. Not the reverse.
@@ -118,15 +118,23 @@ for dir in "$REPO"/ops/company/agents/*/; do
   chown -R "$user:$user" "$home"
   chmod 2770 "$home" "$home/claude"                 # the agent and Paperclip; nobody else
   [[ -d "$home/aweborn.org/.git" ]] || sudo -u "$user" -H git clone -q https://github.com/aweborn/aweborn.org "$home/aweborn.org"
-  cat > "/usr/local/bin/claude-agent-$role" <<WRAP
+  # The launcher must be a file NAMED "claude": Paperclip only runs its start-up
+  # probe, and only lets an agent resume, when the command's file name is exactly
+  # that (found 2026-12-22). It lives in a root-owned folder, never in the
+  # agent's home: Paperclip runs it before the switch of user, so a launcher the
+  # agent could edit would let the agent run programs as Paperclip.
+  launcher="/usr/local/lib/aweborn-agents/$role/claude"
+  mkdir -p "$(dirname "$launcher")"
+  cat > "$launcher" <<WRAP
 #!/bin/bash
 # Starts Claude Code as the Linux user $user. Made by ops/server/setup-lightsail.sh.
 # Paperclip's environment for the run (its secrets for this agent) is passed through;
 # files are created so that Paperclip (group $user) can read them.
 exec sudo -n --preserve-env -u "$user" -- env HOME="$home" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec /usr/bin/claude "\$@"' claude "\$@"
 WRAP
-  chmod 755 "/usr/local/bin/claude-agent-$role"
-  echo "  $user  home $home  command /usr/local/bin/claude-agent-$role"
+  chown -R root:root "/usr/local/lib/aweborn-agents/$role"; chmod 755 "/usr/local/lib/aweborn-agents/$role" "$launcher"
+  rm -f "/usr/local/bin/claude-agent-$role"          # the first, wrongly named launcher
+  echo "  $user  home $home  command $launcher"
 done
 
 echo
