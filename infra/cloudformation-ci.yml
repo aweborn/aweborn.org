@@ -132,7 +132,11 @@ Resources:
                   - s3:GetInventoryConfiguration
                 Resource:
                   - !Sub "arn:aws:s3:::${SiteBucketName}"
-                  - !Sub "arn:aws:s3:::aweborn-backups-${AWS::AccountId}"
+                  # Every other Aweborn bucket (backups, staff mail, assets, and the
+                  # mail stack's generated aweborn-mail-inboundbucket-...). Without
+                  # this the check cannot read a bucket's settings and reports them
+                  # as removed: false drift on mail, staff and assets (2026-12-22).
+                  - "arn:aws:s3:::aweborn-*"
               - Sid: DriftReadIam
                 Effect: Allow
                 Action:

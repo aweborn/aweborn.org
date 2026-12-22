@@ -6,7 +6,8 @@
 #      ones (mail, staff, ops, assets) as "not deployed yet".
 # This shows what will change, asks once, then: turns termination protection
 # on for every Aweborn stack that exists, and applies infra/cloudformation-ci.yml
-# (the role gains the same read-and-preview actions on the four newer stacks).
+# (the role gains the same read-and-preview actions on the four newer stacks,
+# and may read the settings, never the contents, of every aweborn- bucket).
 # Nothing else is touched. Safe to run again.
 #   AWS_PROFILE=aweborn infra/fix-infra-check.sh
 set -euo pipefail
