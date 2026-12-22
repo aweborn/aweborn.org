@@ -1,6 +1,6 @@
 # Moving Paperclip to AWS
 
-**Status: Paperclip runs on AWS since 2026-12-22 (`aweborn-ops-aws`, http://aweborn-ops-aws:3100). The home machine is stopped and kept as the way back; retiring it is still to do.** Parent: [Operations roadmap](./README.md).
+**Status: Paperclip runs on AWS since 2026-12-22 (Tailnet name `aweborn-ops`, http://aweborn-ops:3100). The home machine is stopped and kept as the way back; retiring it is still to do.** Parent: [Operations roadmap](./README.md).
 
 Alex, 2026-12-21: *"we will have to move this to AWS anyway because it will ensure stability. I have the paperclip service running on a random machine at home that could die at any time."* And: *"move the paperclip install to a lightsail instance and have it all wired up with the infra directory because paperclip is the infra and service that runs the ops of the company."*
 
@@ -62,8 +62,9 @@ Alex, 2026-12-21, later: *"Maybe we can knock that out sooner than later."* This
 | 2026-12-21 | Stack `aweborn-ops` created by Alex. The machine joined the Tailnet as `aweborn-ops-aws` (`tag:ops`), but its first boot stopped in step 5 with no error shown |
 | 2026-12-22 | Cause found: Ubuntu gives a new user umask 002, and Paperclip's server package then rejects its bundled Copilot binary as group-writable ("Copilot executable has unsafe permissions"), which fails the whole install; under `npx` nothing is printed. Fixed with `umask 022` in `setup-lightsail.sh`. Rerun by hand: all six steps passed, the empty Paperclip is active and healthy. A 4 GB swap file was also added (not the cause; kept as headroom) |
 | 2026-12-22 | **Cutover done, about 11:57 Eastern**, with every agent idle or paused. `move-to-aws.sh check` passed (2026.1214.0 on x86_64 both sides; instance folder 232 MB), then `send`: final dump taken, Paperclip stopped at home, folders streamed over the Tailnet. On the new machine: service active, health `ok` with `bootstrapStatus: ready`, both Drive mounts answer, backup timer listed for 03:17. At home the service and backup timer are stopped and **disabled**, so a restart there cannot start a second copy. Run through the KVM's web page from a session |
-| | Not yet checked: the dashboard signed in at the new address, a real agent run (the 13:05 Chief of Staff check-in is the first), and the mail, calendar and bank tools from a run |
-| | Still to do (step 6): after a few quiet days, give the new machine the name `aweborn-ops`, remove the home device from the Tailnet, delete the three folders at home. Then rewrite [ops/server/README.md](../../ops/server/README.md) for the new machine |
+| 2026-12-22 | **Names swapped in the Tailscale admin console (about 12:05):** the AWS machine is now `aweborn-ops`, so the dashboard is http://aweborn-ops:3100 again and existing sign-ins carry on; the home machine is `aweborn-ops-home`. The names are set in the console, not on the machines ("auto-generate from OS hostname" is off for both). The stack's `TailnetHostname` parameter still says `aweborn-ops-aws`; it only matters at a rebuild |
+| 2026-12-22 | **Checked by real runs (AWE-26, AWE-27), all seven OK:** `git pull`; private folder read, incoming mail listed; a file written under `ops/` and read back; `staff-mail` inbox list; `staff-calendar` list; Treasurer Agent's `staff-bank` and `staff-stripe`. Not checked: `staff-sheets`, `staff-aws-costs` |
+| | Still to do (step 6): remove the home device (`aweborn-ops-home`) from the Tailnet, delete the three folders at home. Then rewrite [ops/server/README.md](../../ops/server/README.md) for the new machine |
 
 ## Decisions (Alex, 2026-12-21)
 
