@@ -73,7 +73,8 @@ Alex, 2026-12-22, choosing this over a database-only backup: *"Perform the secon
 - **Encrypted before it leaves the machine,** with `age`, to a public key. The private half is `~/keys/AWEBORN_OPS_BACKUP_KEY` on Alex's Mac and nowhere else ([CONFIG.md](../../CONFIG.md)). The server can make backups and cannot read them. **Lose that key and every backup is unreadable.**
 - **The server's AWS key can only add objects** under `ops/` in that bucket: no read, list or delete. It belongs to the IAM user `aweborn-ops-backup` in the `aweborn-backups` stack and lives in `~/.config/aweborn-backup/env` on the server. The bucket keeps versions and drops objects after 90 days.
 - **Set up or rotate:** `infra/set-ops-backup-key.sh` on Alex's Mac. It makes a new key, hands it to the server over SSH, deletes the old one, and runs one backup.
-- **The older copy to Drive** (`backup-to-drive.sh`, database dump only) still runs after the S3 upload. Remove it once the rebuild drill has passed a few times.
+- **When it stops working,** an alarm says so. After each upload to S3, `backup.sh` reports one number to CloudWatch (`Aweborn/Ops`, `BackupSucceeded`); the server's key may write that and nothing else there. The alarm `aweborn-ops-backup-missing` in the `aweborn-backups` stack emails Alex through `aweborn-mail-alerts` when 26 hours pass with no report, which is about three hours after a missed 03:17 run, and again when backups resume. Then look at `journalctl --user -u aweborn-backup.service` on the server. If the report itself is refused, the backup still counts and says so in that log.
+- **The older copy to Drive** (`backup-to-drive.sh`, database dump only) still runs after the S3 upload. Remove it once the rebuild drill has passed a few times. Its failure does not fail the backup and does not raise the alarm.
 
 ## If the machine is lost
 

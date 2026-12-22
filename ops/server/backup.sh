@@ -46,6 +46,11 @@ else
   tar -C "$work" -cz db meta instance config | age -R "$CONF/recipient.pub" \
     | aws s3 cp - "s3://$BACKUP_BUCKET/$key" --only-show-errors
   echo "backup: s3://$BACKUP_BUCKET/$key"
+  # Report it. The alarm aweborn-ops-backup-missing (infra/cloudformation-backups.yml)
+  # emails Alex when 26 hours pass without this. Not being able to report is not a
+  # failed backup.
+  aws cloudwatch put-metric-data --namespace Aweborn/Ops --metric-name BackupSucceeded --value 1 \
+    || echo "backup: could not report this backup to CloudWatch (the backup itself is in S3)" >&2
 fi
 
 # 4. The older copy to Drive stays until the S3 one has been restored from in a test.

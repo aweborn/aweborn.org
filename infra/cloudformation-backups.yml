@@ -5,6 +5,8 @@ Description: >
   OIDC, so the VPS holds no AWS credentials. Also a put-only IAM user for the
   operations server, which CI cannot reach: its key lives on that server only
   and can add objects under ops/ and nothing else (infra/set-ops-backup-key.sh).
+  And an alarm that emails Alex when the operations server has reported no
+  successful backup for 26 hours.
 
   Deploy (separate stack; does not touch aweborn-website or aweborn-vps):
     aws cloudformation deploy --stack-name aweborn-backups \
@@ -115,6 +117,39 @@ Resources:
               - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub "${BackupBucket.Arn}/ops/*"
+              # One number after each good backup, for the alarm below. It can
+              # write to this one namespace and read nothing.
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: Aweborn/Ops
+
+  # A failed backup used to tell nobody (Alex, 2026-12-22: "2. yes").
+  # ops/server/backup.sh reports each backup that reached S3. This alarm watches
+  # for the absence of that report: 26 hourly periods in a row with none, so one
+  # missed night raises it about three hours after the 03:17 run. It emails
+  # through the mail stack's alert topic, whose policy already lets this
+  # account's alarms publish, and emails again when backups resume.
+  OpsBackupMissingAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: aweborn-ops-backup-missing
+      AlarmDescription: The operations server has reported no successful backup for 26 hours. Runbook - ops/server/README.md, Backups.
+      Namespace: Aweborn/Ops
+      MetricName: BackupSucceeded
+      Statistic: Sum
+      Period: 3600
+      EvaluationPeriods: 26
+      DatapointsToAlarm: 26
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      AlarmActions:
+        - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:aweborn-mail-alerts"
+      OKActions:
+        - !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:aweborn-mail-alerts"
 
 Outputs:
   BucketName:

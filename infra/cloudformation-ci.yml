@@ -146,6 +146,46 @@ Resources:
                   - iam:ListAttachedRolePolicies
                   - iam:ListRoleTags
                 Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-*"
+              # Added 2026-12-22 (Alex: "1. yes"). Until now the check could not read
+              # IAM users, SES, SNS, the alarms or the assets CORS policy, so drift on
+              # them went unchecked: most of aweborn-mail and aweborn-staff. Each list
+              # is exactly what CloudFormation's own reader of that resource type
+              # needs (the type's registry schema, handlers.read.permissions).
+              # What this lets the role see: the staff users' send policies (which
+              # hold the BoardRecipients addresses), the receipt rules, and the address
+              # the alert topic emails. The check prints property paths, never values.
+              - Sid: DriftReadIamUsers
+                Effect: Allow
+                Action:
+                  - iam:GetUser
+                  - iam:GetUserPolicy
+                  - iam:ListUserPolicies
+                  - iam:ListAttachedUserPolicies
+                  - iam:ListGroupsForUser
+                  - iam:GetLoginProfile
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:user/aweborn-*"
+              - Sid: DriftReadAlertTopics
+                Effect: Allow
+                Action:
+                  - sns:GetTopicAttributes
+                  - sns:ListTagsForResource
+                  - sns:ListSubscriptionsByTopic
+                  - sns:GetDataProtectionPolicy
+                Resource: !Sub "arn:aws:sns:${AWS::Region}:${AWS::AccountId}:aweborn-*"
+              - Sid: DriftReadMailAlarmsAndCors
+                Effect: Allow
+                Action:
+                  - ses:GetEmailIdentity
+                  - ses:ListTagsForResource
+                  - ses:GetConfigurationSet
+                  - ses:DescribeConfigurationSet
+                  - ses:GetConfigurationSetEventDestinations
+                  - ses:DescribeReceiptRuleSet
+                  - ses:DescribeReceiptRule
+                  - cloudwatch:DescribeAlarms
+                  - cloudwatch:ListTagsForResource
+                  - cloudfront:GetResponseHeadersPolicy
+                Resource: "*"
               - Sid: DriftReadEdgeAndDns
                 Effect: Allow
                 Action:
