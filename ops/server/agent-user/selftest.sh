@@ -24,6 +24,12 @@ echo "== $user: what it can and cannot reach"
 sudo -u aweborn ROLE="$role" API="${PAPERCLIP_API_URL:-}" bash -c "$fixture"'
   AWEBORN_SWITCH_CHECK=1 claude "$@" < /dev/null; rc=$?; cleanup; exit $rc'
 rc1=$?
+sleep 3     # the watcher notices the end of the run within a second
+if pgrep -u "$user" -f /usr/local/lib/aweborn-agents/watch.sh >/dev/null; then
+  echo "  note  a watcher of $user is still running: a real run in progress, or this test's did not end"
+else
+  echo "  ok    nothing of the test is left running after a normal end"
+fi
 
 rc2=0
 if [[ "$quick" != --quick ]]; then

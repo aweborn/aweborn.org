@@ -146,7 +146,7 @@ done
 # passes, and that test only ever runs the "claude" it finds on its own PATH,
 # never a command set on the agent (found 2026-12-22). So the switch has to BE
 # that "claude".
-install -o root -g root -m 755 "$SRC/as-agent.sh" "$SRC/check.sh" "$SRC/fence.sh" "$AG/"
+install -o root -g root -m 755 "$SRC/as-agent.sh" "$SRC/watch.sh" "$SRC/check.sh" "$SRC/fence.sh" "$AG/"
 cur="$(command -v claude)"
 if [[ -L "$cur" ]]; then                             # npm's own link: keep where it points, take its place
   ln -sfn "$(readlink -f "$cur")" "$AG/real/claude"

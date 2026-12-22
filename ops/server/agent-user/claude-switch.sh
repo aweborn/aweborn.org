@@ -100,19 +100,18 @@ fi
 # 5. Paperclip's own GitHub settings are not the agent's.
 [[ "${GH_CONFIG_DIR:-}" == "$ops_home"/* ]] && keep+=("GH_CONFIG_DIR=$home/.config/gh")
 
-# The life line: a pipe only this process holds open. The agent's side waits on it
-# and stops everything of this run when it closes, that is, when this process ends,
-# however it ends. Paperclip stops a run by signalling the process it started (this
-# one); it is not allowed to signal another user's processes itself.
-/usr/bin/mkfifo "$stage/life" && exec 9<>"$stage/life" || fail "cannot make the life line"
-keep+=("AWEBORN_SWITCH_LIFE=$stage/life")
+# Stopping. Paperclip stops a run by signalling the process it started, which is
+# this one; it is not allowed to signal another user's processes. So this process
+# stays as the parent, and the agent's side watches for its end (watch.sh) and then
+# stops everything of this run, known by AWEBORN_SWITCH_RUN in its environment.
+keep+=("AWEBORN_SWITCH_PID=$$" "AWEBORN_SWITCH_RUN=$stage")
 
 target=("$real" "${args[@]}")
 [[ -n "${AWEBORN_SWITCH_CHECK:-}" ]] && target=("$lib/check.sh" "${args[@]}")    # ops/server/agent-user/selftest.sh
 
 /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env --default-signal=INT --default-signal=QUIT \
   -u XDG_RUNTIME_DIR -u DBUS_SESSION_BUS_ADDRESS -u NOTIFY_SOCKET \
-  HOME="$home" USER="$user" LOGNAME="$user" "${keep[@]}" "$lib/as-agent.sh" "${target[@]}" <&0 9>&- &
+  HOME="$home" USER="$user" LOGNAME="$user" "${keep[@]}" "$lib/as-agent.sh" "${target[@]}" <&0 &
 child=$!
 trap 'exit 143' TERM INT HUP QUIT
 wait "$child"
