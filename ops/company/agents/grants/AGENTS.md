@@ -51,7 +51,7 @@ Builds and works the funding pipeline. Grants are the main path to paying people
 | Account or place | Level |
 | --- | --- |
 | This repository | Read |
-| Drive folder | Read records; write `grants/` |
+| Drive folder | Read records, including `grants/` (the grant kit) and `claude-handoffs/`; write under `ops/roles/grants/` and `ops/queue/` |
 | Web | Search and read |
 | Funder portals | None. Alex submits |
 | Alex's mailbox | None. Funder mail reaches Alex's own inbox; a session Alex runs copies what matters into a task (first batch: 2026-12-22) |
@@ -62,7 +62,7 @@ Monthly budget: $10 in Paperclip (a first guess; on the subscription token a run
 
 ## Output
 
-The tracker and drafts in `grants/` in the Drive folder. Deadlines go to the chief of staff for the digest.
+The tracker and drafts in `ops/roles/grants/work/YYYY/` in the Drive folder; what waits on Alex in `ops/queue/YYYY/`. Deadlines go to the chief of staff for the digest.
 
 ## History
 

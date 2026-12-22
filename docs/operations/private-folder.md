@@ -13,6 +13,8 @@ Public: this repository ([ops/company/](../../ops/company/README.md)). Private: 
 ```text
 aweborn/                         Alex's existing folder. Nothing here is moved.
 ├── finance/  governance/  irs/  cards/  …      existing records, kept as they are
+├── grants/                      the Aweborn Grant Kit of 2026-11-17, copied from the Claude project on 2026-12-22. Read-only to agents
+├── claude-handoffs/             session handoff notes of 2026-11-20 to 2026-11-24, copied the same day. Read-only to agents
 └── ops/                         everything the agents write
     ├── README.md                this layout, in short
     ├── queue/YYYY/              one file per thing waiting on Alex
@@ -63,6 +65,12 @@ How an agent on `aweborn-ops` reaches this folder. Two paths, one folder:
 - **By command instead of the paths:** `rclone lsf aweborn:ops` (read), `rclone copy <file> aweborn-write:<folder>` (write).
 - **As whom:** reading is the service account `aweborn-ops@aweborn.iam.gserviceaccount.com` (Viewer on `aweborn`, Editor on `ops`). Writing is Alex's own account through the app client "aweborn-ops rclone" with Google's `drive.file` permission, which reaches only files that client created. Files the agents write are owned by Alex.
 - Google Docs, Sheets and Slides show up on the read path as exported Office files.
+
+## Not a store: the Claude project (Alex, 2026-12-22)
+
+> *"copy them into drive and stop using claude as an artifact repo."*
+
+Nothing the company needs lives only in a Claude project, Claude Doc or artifact. Private material goes in this folder; everything else goes in the repository. The grant kit and the handoff notes were moved here for that reason, after the grants agent could not find them on its first run.
 
 ## Open
 

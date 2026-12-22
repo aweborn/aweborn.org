@@ -199,6 +199,7 @@ Paperclip assumes an agent is the same Linux user as itself. Each row was found 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | **One run at a time for every agent** (`maxConcurrentRuns` 20 → 1, set in Paperclip at Alex's word). On its first evening Grants ran three times at once and two runs wrote the same tracker file. Grants turned on the same evening: tasks AWE-5, AWE-36, AWE-37 |
 | 2026-12-22 | **Engineering runs as its own Linux user** (`agent-engineering`): switch, fence and self-test in [agent-user/](./agent-user/); proved in task AWE-35. The agent is paused again. The rules every agent reads now say to pull in `$AWEBORN_REPO` |
 | 2026-12-22 | A Claude session gets a shell here through Tailscale's browser SSH console ("Getting in"). Used for everything in the row above |
 | 2026-12-22 | **Rebuild drill passed** (`infra/test-ops-rebuild.sh`, about 14:40 to 15:15 Eastern). A throwaway `aweborn-ops-test` was built from the template, the backup `paperclip-20261222-193557` was restored onto it as a quiet copy, and it matched the live server: 5 agents, 31 tasks, 6 routines, 8 secrets, same secrets key; Paperclip answered `ok`. The test stack and its Tailnet device are gone. Not covered: running an agent on the copy, the Drive mounts |
