@@ -1,6 +1,6 @@
 # Aweborn's mission: the grill
 
-**Status (2026-12-22): grill open, Q1 answered, Q2 asked. Nothing here is decided until it is in the Decisions table.**
+**Status (2026-12-22): grill open, Q1 answered, evidence rule recorded, Q6 asked (moved up). Q2 is parked unanswered. Nothing here is decided until it is in the Decisions table.**
 
 Alex, 2026-12-22: *"Perhaps we can grill me about the mission of the company because there are a lot of ideas in my head that I probably haven't fully written out."*
 
@@ -39,7 +39,7 @@ When the grill closes, the agreed wording replaces the mission lines in the file
 
 **Tradeoff:** the broad version matches what Alex said on Dec 22 and the Educational purpose, and leaves room for schools. It is harder to measure and easier for a funder to find vague. The narrow version ("making work humane") is concrete and fundable, and is what every public file says today, but it leaves out children, elders and peace.
 
-### Q2 ⏳ Does the mission end on a screen? (asked 2026-12-22)
+### Q2 ⏸ Does the mission end on a screen? (asked 2026-12-22, parked: Alex answered about evidence instead)
 
 Raised by Alex's own words while answering Q1: people are *"always behind a screen"*. The instrument is a game on a phone, and he has said before that he dislikes excessive phone use.
 
@@ -47,12 +47,21 @@ Raised by Alex's own words while answering Q1: people are *"always behind a scre
 
 **Tradeoff:** this is the honest version and it fits the cards. It sets a harder bar: findings that only improve play inside the game would not count as success, and off-screen outcomes are far harder to measure than telemetry.
 
+### Q6 ⏳ The bridge from play to work (asked 2026-12-22, moved up)
+
+Alex's evidence rule (Decisions, 2026-12-22) rests on this: a corporate leader accepts a number when it is tied to an outcome they already track (people leaving, work delivered, burnout). The game's own outcomes are match results and who returns to whom.
+
+**Recommended:** two stages. First, inside the game: show that measurable team behaviours predict team success across many different player-made goals, and that re-matching on them improves it. Second, with one partner organization whose real teams play: compare their telemetry with outcomes the partner already records. Only the second stage produces numbers a leader will accept.
+
+**Tradeoff:** stage two needs a willing partner and is slow. Claiming workplace conclusions from stage one alone is faster and will be dismissed as "it's a game".
+
+**Also to confirm:** "no psychology" is recorded as *the results are behavioural numbers, not surveys, personality types or theory*. RESEARCH.md still uses the psychological-safety and collective-intelligence literature to choose what to measure, and the 2023 mission line names personality research. If Alex means the literature goes too, RESEARCH.md changes.
+
 ### Queued
 
 - **Q3 Who is the mission for?** Workers, the organizations that pay, players, or the public that reads the findings.
 - **Q4 Matching people or reshaping organizations?** Is MatchRank (mentor, mentee, peer) still the method, one method among several, or history? What does "graph based" mean in an organization someone could see?
 - **Q5 What is sold, to whom, and what stays free?** Findings published openly with paid help applying them, or findings sold. Where the line with "no selling data, ever" sits.
-- **Q6 The bridge from play to work.** What would convince a sceptical employer that a pattern seen in a game holds in an office? Which partner tests it first?
 - **Q7 Children and elders.** In the mission now (and so in the game and the research), or a later application once the adult research stands?
 - **Q8 Schools.** A program Aweborn runs, grants it gives, or a hope for later? From which share of a gift?
 - **Q9 What success looks like in five years,** and what result would make Alex say the hypothesis was wrong.
@@ -65,9 +74,10 @@ Raised by Alex's own words while answering Q1: people are *"always behind a scre
 | Date | Decision | Alex's words |
 | --- | --- | --- |
 | 2026-12-22 | **Q1: the mission is cooperation and trust, studied scientifically; working adults are the application, not the limit.** The wider implications are intended, not a side effect. The wording is still open (Q12) | *"The application is working adults, but the implications of the research are far wider and that's the intent. By applying scientific methods to study how we cooperate and efficiently trust each other, we might be better suited to help each other."* |
+| 2026-12-22 | **The evidence is telemetry, and the results are numbers.** What Aweborn offers leaders is quantitative findings about how people work well together and how to run teams and companies, in a form they accept. Whether the existing psychology literature still guides what is measured is to confirm (Q6) | *"I really believe we will find answers in the telemetry. Answers that represent our humanity and in a way that corporate leaders will accept. No psychology, no liberal arts, just numbers about how people work well together and how to run teams and companies."* |
 
 ## Session log
 
 | Date | What |
 | --- | --- |
-| 2026-12-22 | Grill opened in a chat in the aweborn project. Existing statements gathered, tensions listed, Q1 answered, Q2 (screens) added from Alex's answer and asked |
+| 2026-12-22 | Grill opened in a chat in the aweborn project. Existing statements gathered, tensions listed, Q1 answered, Q2 (screens) added from Alex's answer and asked, then parked; evidence rule recorded; Q6 moved up and asked |
