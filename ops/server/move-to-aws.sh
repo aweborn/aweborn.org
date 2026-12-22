@@ -22,7 +22,7 @@
 #
 # The way back, any time before the old machine is wiped:
 #   new machine:  paperclipai service stop
-#   old machine:  paperclipai service start
+#   old machine:  systemctl --user enable paperclipai.service && paperclipai service start
 # Retiring the old machine is a separate, later step: docs/operations/paperclip-to-aws.md.
 set -euo pipefail
 INST=".paperclip/instances/default"
@@ -66,6 +66,10 @@ check|send)
       "$INST" .config/rclone .config/aweborn \
     | ssh -o BatchMode=yes -o StrictHostKeyChecking=accept-new "$target" "bash $REPO/ops/server/move-to-aws.sh receive '$old_ip'" \
     || die "the new machine did not finish. Paperclip is stopped on BOTH. To go back: paperclipai service start (here)"
+
+  # Not just stopped: a restart of this machine must not bring Paperclip back
+  # while it also runs on the new one. To go back: enable and start it again.
+  systemctl --user disable paperclipai.service aweborn-backup.timer 2>/dev/null || true
 
   say "3/3 done"
   echo "Paperclip is now running on $target and is stopped here."

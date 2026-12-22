@@ -1,6 +1,6 @@
 # The operations server
 
-> **Moving to AWS (2026-12-21).** The new machine is the stack `aweborn-ops` ([infra/cloudformation-ops.yml](../../infra/cloudformation-ops.yml)), set up at first boot by [setup-lightsail.sh](./setup-lightsail.sh) and filled by [move-to-aws.sh](./move-to-aws.sh), run once on the home server. Plan and decisions: [docs/operations/paperclip-to-aws.md](../../docs/operations/paperclip-to-aws.md). Until the cutover is recorded in History below, everything on this page still describes the home server.
+> **Moving to AWS (2026-12-21).** The new machine is the stack `aweborn-ops` ([infra/cloudformation-ops.yml](../../infra/cloudformation-ops.yml)), set up at first boot by [setup-lightsail.sh](./setup-lightsail.sh) and filled by [move-to-aws.sh](./move-to-aws.sh), run once on the home server. Plan and decisions: [docs/operations/paperclip-to-aws.md](../../docs/operations/paperclip-to-aws.md). **Cutover done 2026-12-22:** Paperclip now runs on `aweborn-ops-aws` (dashboard http://aweborn-ops-aws:3100) and is stopped and disabled on the home server. Paths, users, units and secrets are the same on the new machine; the Windows, WSL and KVM parts of this page are history and the page is due a rewrite.
 
 Where Aweborn's agents run: the always-on mini Windows machine, reachable only over the Tailnet. Paperclip is the service that runs them. Parent: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md).
 
