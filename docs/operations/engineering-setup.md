@@ -51,6 +51,8 @@ Why a check and not a GitHub path rule: GitHub's own "restrict file paths" rule 
 
 Not checked: that a required check plus auto-merge behaves this way end to end on this repository. Try it with a throwaway pull request before the agent is turned on.
 
+> **2026-12-22:** decision 3 is settled by events: Paperclip moved to AWS that day ([paperclip-to-aws.md](./paperclip-to-aws.md)), so the engineering agent is first turned on there. Gap 6 (its own Linux user) is still open on the new machine; gap 7 now reads: `gh` is installed, Chromium is not.
+
 ## Decisions for Alex
 
 1. **Who merges engineering's pull requests** (open question 3 of the [plan](./agent-organization.md)).
