@@ -17,7 +17,7 @@ REPO=/srv/aweborn/aweborn.org
 say() { printf '\n== %s\n' "$*"; }
 export DEBIAN_FRONTEND=noninteractive
 
-say "0/6 swap (Paperclip's install needs more memory than 4 GB leaves free; found on the first boot, 2026-12-21)"
+say "0/6 swap (headroom for installs and for agent runs on 4 GB)"
 if ! swapon --show | grep -q /swapfile; then
   [[ -f /swapfile ]] || { fallocate -l 4G /swapfile; chmod 600 /swapfile; mkswap /swapfile; }
   swapon /swapfile
@@ -48,7 +48,10 @@ loginctl enable-linger "$OPS_USER"          # its services run with nobody signe
 OPS_UID="$(id -u "$OPS_USER")"
 systemctl start "user@$OPS_UID.service"
 # Run a command as the agents' user with its systemd session reachable.
-as_ops() { sudo -u "$OPS_USER" -H env XDG_RUNTIME_DIR="/run/user/$OPS_UID" PATH="/home/$OPS_USER/.local/bin:/usr/bin:/bin" bash -lc "$*" < /dev/null; }   # no terminal: a prompt fails at once instead of waiting forever
+# umask 022: Ubuntu gives a new user 002 (group-writable files), and Paperclip's
+# installer then refuses its own bundled binary with "Copilot executable has
+# unsafe permissions", exiting 1 with no message under npx (first boot, 2026-12-21).
+as_ops() { sudo -u "$OPS_USER" -H env XDG_RUNTIME_DIR="/run/user/$OPS_UID" PATH="/home/$OPS_USER/.local/bin:/usr/bin:/bin" bash -lc "umask 022; $*" < /dev/null; }   # no terminal: a prompt fails at once instead of waiting forever
 
 say "5/6 Paperclip $PAPERCLIP_VERSION, bound to the Tailnet address only, sign-in on"
 if ! as_ops 'command -v paperclipai' >/dev/null 2>&1; then
