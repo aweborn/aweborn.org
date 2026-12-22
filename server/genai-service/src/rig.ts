@@ -4,12 +4,15 @@
  * One job turns a still model into an animated one, all on Meshy:
  *
  *   1. remesh   to ~30k triangles (rigging refuses > 380k; Meshy refines are ~1.5M)
- *   2. rig      humanoid / biped skeleton (24 bones, Mixamo-style names); 422 = not a biped
+ *   2. rig      humanoid / biped skeleton (`meshyrig`: the bone names v1 gave, which the client
+ *               reads: Hips, LeftFoot, RightFoot). Not a biped = the task fails with
+ *               `model_not_riggable` (v1 refused the request with a 422)
  *   3. animate  `action_ids` from the animation library → ONE GLB: mesh + skeleton + one
  *               clip per action, in the order asked (measured 2026-11-01 on the Lost colossus)
  *   4. rename   the clips to their roles (idle, walk, talk, emote) so the client and the
  *               library never need Meshy's action names; the original name stays in extras
  *
+ * On Meshy API v2 since 2026-12-22 (meshy.ts).
  * Resumable like text-to-3D: the provider task is stored as `remesh:<id>`, `rig:<id>` or
  * `anim:<id>`. Meshy deletes task files after 3 days, so the result is downloaded and
  * kept (content-addressed) the moment it's ready. Cost = the credits Meshy reports
@@ -23,11 +26,8 @@ import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import type { Provider, ProviderJob } from "./providers.js";
 import { CDN_URL } from "./library.js";
 import { streamToFile } from "./download.js";
+import { MESHY_KEY, POLL_MS, USD_PER_CREDIT, meshyCreate, meshyTask, reasonOf, sleep, type MeshyTask } from "./meshy.js";
 
-const MESHY_KEY = process.env.MESHY_API_KEY ?? "";
-const API = "https://api.meshy.ai/openapi/v1";
-const USD_PER_CREDIT = 0.02;
-const POLL_MS = 4000;
 const STEP_TIMEOUT_MS = 10 * 60 * 1000;
 
 /** Clip roles in the order the gait lists its actions (shared/life.ts ANIM_ROLES). */
@@ -52,41 +52,19 @@ export function cleanAnimateParams(p: unknown): AnimateParams | null {
   return { source: r.source, actions, heightM: Math.round(h * 10) / 10 };
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
-interface MeshyTask {
-  status: string; progress?: number; consumed_credits?: number;
-  task_error?: { message?: string } | null;
-  result?: { rigged_character_glb_url?: string; animation_glb_url?: string };
-  model_urls?: { glb?: string };
-}
-
-/** A Meshy API error, with the HTTP status (422 from rigging = not a humanoid). */
-export class MeshyError extends Error {
-  constructor(message: string, readonly status: number) { super(message); }
-}
-
-async function create(job: ProviderJob, path: string, body: Record<string, unknown>): Promise<string> {
-  job.archive({ call: `meshy.${path}`, request: { ...body, model_url: typeof body.model_url === "string" ? body.model_url.slice(0, 120) : undefined } });
-  const res = await fetch(`${API}/${path}`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${MESHY_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  const json = (await res.json().catch(() => ({}))) as { result?: string; message?: string };
-  job.archive({ call: `meshy.${path}`, status: res.status, response: json });
-  if (!res.ok || !json.result) throw new MeshyError(`meshy ${path} ${res.status}: ${json.message ?? ""}`.trim(), res.status);
-  return json.result;
-}
+const create = (job: ProviderJob, path: string, body: Record<string, unknown>): Promise<string> =>
+  meshyCreate(job, `meshy.${path}`, path, body, (status, why) => `meshy ${path} ${status}: ${why}`);
 
 async function waitFor(job: ProviderJob, path: string, id: string, from: number, to: number): Promise<MeshyTask> {
   const started = Date.now();
+  let waitMs = POLL_MS;
   for (;;) {
     if (Date.now() - started > STEP_TIMEOUT_MS) throw new Error(`meshy ${path} timed out`);
-    await sleep(POLL_MS);
-    const res = await fetch(`${API}/${path}/${id}`, { headers: { Authorization: `Bearer ${MESHY_KEY}` } });
-    if (!res.ok) continue; // transient; keep polling until the timeout
-    const t = (await res.json()) as MeshyTask;
+    await sleep(waitMs);
+    const got = await meshyTask(id);
+    waitMs = got.waitMs;
+    const t = got.task;
+    if (!t) continue; // transient; keep polling until the timeout
     job.onProgress(from + ((to - from) * (t.progress ?? 0)) / 100);
     if (t.status === "SUCCEEDED") {
       job.archive({ call: `meshy.${path}.result`, task: id, credits: t.consumed_credits ?? null });
@@ -94,7 +72,7 @@ async function waitFor(job: ProviderJob, path: string, id: string, from: number,
     }
     if (t.status === "FAILED" || t.status === "CANCELED") {
       job.archive({ call: `meshy.${path}.result`, task: id, response: t });
-      throw new Error(`meshy ${path} ${t.status.toLowerCase()}: ${t.task_error?.message ?? ""}`.trim());
+      throw new Error(`meshy ${path} ${t.status.toLowerCase()}: ${reasonOf(t.task_error)}`.trim());
     }
   }
 }
@@ -143,7 +121,7 @@ export const meshyAnimate: Provider = {
     if (stage === "remesh") {
       const t = await waitFor(job, "remesh", id, 2, 40);
       credits += t.consumed_credits ?? 5;
-      id = await create(job, "rigging", { input_task_id: id, height_meters: p.heightM });
+      id = await create(job, "rigging", { input_task_id: id, height_meters: p.heightM, skeleton_template: "meshyrig" });
       stage = "rig";
       job.onTask(`rig:${id}`);
     }
@@ -156,7 +134,7 @@ export const meshyAnimate: Provider = {
     }
     const t = await waitFor(job, "animations", id, 60, 95);
     credits += t.consumed_credits ?? 3 * p.actions.length;
-    const url = t.result?.animation_glb_url;
+    const url = t.output?.animation_glb_url;
     if (!url) throw new Error("meshy returned no animated glb");
     // Streamed to disk first (download.ts), then read: rigged models are remeshed to ~30k tris (~10 MB)
     const got = await streamToFile(url, job.assetDir, "glb", 200 * 1024 * 1024);

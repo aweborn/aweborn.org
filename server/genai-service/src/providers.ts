@@ -2,7 +2,7 @@
  * Generation providers (Phase 07). Swappable: the mana cost comes from the
  * cost table (MANA_COSTS.md), not from which provider ran.
  *
- * - meshy: Meshy text-to-3D, preview mode (untextured mesh, fastest/cheapest)
+ * - meshy: Meshy text-to-3D on API v2 (meshy.ts): one task makes the shape and its textures
  * - stub:  no key configured; returns a sample GLB after a short fake wait,
  *          so the whole loop (mana, jobs, client) can be built and tested
  */
@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { isMediaKind, mediaProvider } from "./media.js";
 import { animateProvider } from "./rig.js";
 import { streamToFile } from "./download.js";
+import { MESHY_KEY, POLL_MS, USD_PER_CREDIT, meshyCreate, meshyTask, reasonOf, sleep, type MeshyTask } from "./meshy.js";
 
 export interface ProviderJob {
   id: string;
@@ -38,25 +39,23 @@ export interface Provider {
 
 /**
  * Which Meshy model makes the shape. Default meshy-6-lite (Alex, 2026-11-11: the full model
- * burned the monthly credits in ~27 models). Set MESHY_AI_MODEL=latest for Meshy 7.1.
+ * burned the monthly credits in ~27 models). Set MESHY_AI_MODEL=latest for Meshy's best.
  */
 const MESHY_AI_MODEL = process.env.MESHY_AI_MODEL || "meshy-6-lite";
-/** Meshy preview: Lite ≈ 5 credits, full ≈ 20, × $0.02 (MANA_COSTS.md prices credits at $0.02). */
-export const MESHY_PREVIEW_USD = MESHY_AI_MODEL === "meshy-6-lite" ? 0.1 : 0.4;
-/** Texture refine: 10 credits × $0.02. */
-const MESHY_REFINE_USD = 0.2;
-
-const MESHY_KEY = process.env.MESHY_API_KEY ?? "";
-const MESHY_BASE = "https://api.meshy.ai/openapi/v2/text-to-3d";
-const POLL_MS = 4000;
 /**
- * Per stage (preview, then refine each get their own clock). Meshy's refine
- * alone took ~12 min on prod (haze tree, 2026-11-01) and an overall 10 min
- * budget failed a model Meshy then finished and billed.
+ * Which model paints it. v2 asks for this by name (`texture_model`) where v1's refine step
+ * took its preview's model: Lite textures Lite, `meshy-7` everything else (Meshy's own mapping).
+ */
+const MESHY_TEXTURE_MODEL = MESHY_AI_MODEL === "meshy-6-lite" ? "meshy-6-lite" : "meshy-7";
+/** Shape + 2K texture when Meshy doesn't report credits: Lite 15, full 30 (MANA_COSTS.md). */
+const MESHY_MODEL_CREDITS = MESHY_AI_MODEL === "meshy-6-lite" ? 15 : 30;
+
+const TEXT_TO_3D = "text-to-3d";
+/**
+ * Per task. Meshy's texture pass alone took ~12 min on prod (haze tree, 2026-11-01)
+ * and an overall 10 min budget failed a model Meshy then finished and billed.
  */
 const TIMEOUT_MS = 20 * 60 * 1000;
-
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Download a GLB and store it under its sha256 (dedupes identical files), streamed to disk (download.ts). */
 async function storeGlb(url: string, assetDir: string): Promise<{ file: string; bytes: number }> {
@@ -79,30 +78,28 @@ const WEB_POLYCOUNT = 120_000;
  * it as the source of the web copy (`websrc/<original>.glb`). The original is kept too.
  * Best effort: on any failure the original stays the only copy (as before).
  */
-async function webSourceFromMeshy(job: ProviderJob, refineTask: string, original: string): Promise<number> {
-  const headers = { Authorization: `Bearer ${MESHY_KEY}`, "Content-Type": "application/json" };
+async function webSourceFromMeshy(job: ProviderJob, modelTask: string, original: string): Promise<number> {
   try {
-    const body = { input_task_id: refineTask, target_formats: ["glb"], topology: "triangle", target_polycount: WEB_POLYCOUNT };
-    job.archive({ call: "meshy.remesh-web", request: body });
-    const r = await fetch("https://api.meshy.ai/openapi/v1/remesh", { method: "POST", headers, body: JSON.stringify(body) });
-    const rj = (await r.json().catch(() => ({}))) as { result?: string; message?: string };
-    job.archive({ call: "meshy.remesh-web", status: r.status, response: rj });
-    if (!r.ok || !rj.result) return 0;
+    const body = { input_task_id: modelTask, target_formats: ["glb"], topology: "triangle", target_polycount: WEB_POLYCOUNT };
+    const id = await meshyCreate(job, "meshy.remesh-web", "remesh", body, (status, why) => `meshy remesh-web ${status}: ${why}`);
     const started = Date.now();
+    let waitMs = POLL_MS;
     for (;;) {
       if (Date.now() - started > TIMEOUT_MS) return 0;
-      await sleep(POLL_MS);
-      const res = await fetch(`https://api.meshy.ai/openapi/v1/remesh/${rj.result}`, { headers });
-      if (!res.ok) continue;
-      const t = (await res.json()) as { status: string; model_urls?: { glb?: string }; consumed_credits?: number };
+      await sleep(waitMs);
+      const { task: t, waitMs: next } = await meshyTask(id);
+      waitMs = next;
+      if (!t) continue;
       if (t.status === "FAILED" || t.status === "CANCELED") return 0;
-      if (t.status !== "SUCCEEDED" || !t.model_urls?.glb) continue;
+      const url = t.output?.model_urls?.glb;
+      if (t.status !== "SUCCEEDED") continue;
+      if (!url) return 0;
       mkdirSync(join(job.assetDir, "websrc"), { recursive: true });
-      const got = await streamToFile(t.model_urls.glb, join(job.assetDir, "websrc"), "glb", 200 * 1024 * 1024);
+      const got = await streamToFile(url, join(job.assetDir, "websrc"), "glb", 200 * 1024 * 1024);
       // Named after the original so the optimizer finds it (optimize.ts webSourcePath)
       renameSync(join(job.assetDir, "websrc", got.file), join(job.assetDir, "websrc", original));
       job.archive({ call: "meshy.remesh-web.stored", original, bytes: got.bytes, credits: t.consumed_credits ?? null });
-      return (t.consumed_credits ?? 5) * 0.02;
+      return (t.consumed_credits ?? 5) * USD_PER_CREDIT;
     }
   } catch (err) {
     job.archive({ call: "meshy.remesh-web", error: (err as Error).message });
@@ -111,7 +108,7 @@ async function webSourceFromMeshy(job: ProviderJob, refineTask: string, original
 }
 
 /** Best-effort preview image, stored beside the model as <sha>.png (library thumbnail). */
-async function storeThumb(url: string | undefined, glbName: string, assetDir: string): Promise<void> {
+async function storeThumb(url: string | null | undefined, glbName: string, assetDir: string): Promise<void> {
   if (!url) return;
   try {
     const res = await fetch(url);
@@ -123,76 +120,88 @@ async function storeThumb(url: string | undefined, glbName: string, assetDir: st
   }
 }
 
+/** The request for one textured model. v2 refuses fields it doesn't know, so only documented ones. */
+export function modelRequest(prompt: string, params?: Record<string, unknown>): Record<string, unknown> {
+  // A creature meant to come alive is made in an A-pose: arms clear of the body rig cleanly
+  // (arms-down models rig, but raised-arm clips stretch the skin; Lost colossus, 2026-11-01)
+  const pose = params?.pose === "a-pose" ? { pose_mode: "a-pose" } : {};
+  return {
+    prompt,
+    ai_model: MESHY_AI_MODEL,
+    texture_model: MESHY_TEXTURE_MODEL,
+    enable_pbr: true, // colour + metallic / roughness / normal maps
+    target_formats: ["glb"], // the only file we keep (the default is five formats)
+    ...pose,
+  };
+}
+
+/** A model started before v2 as two tasks (preview, then refine). Read its type; null = made the v2 way. */
+function legacyStage(t: MeshyTask): "preview" | "refine" | null {
+  if (t.type === "text-to-3d-preview") return "preview";
+  if (t.type === "text-to-3d-refine") return "refine";
+  return null;
+}
+
 const meshy: Provider = {
   name: "meshy",
   async generate(job) {
-    const headers = { Authorization: `Bearer ${MESHY_KEY}`, "Content-Type": "application/json" };
     let task = job.providerTask;
-    let refining = false;
-    /** The finished preview a refine came from (`refine:<refine>:<preview>`; older rows have none). */
+    /**
+     * Jobs that were mid-flight when v2 shipped (2026-12-22) carry v1's two-step ids: a bare
+     * preview id, or `refine:<refine>:<preview>`. They finish the old way, which Meshy accepts
+     * until 2027-03-15. Nothing new takes this path; delete it (and `legacyStage`) after that date.
+     */
     let preview: string | null = null;
     if (task?.startsWith("refine:")) {
-      refining = true;
       const [refine, from] = task.slice(7).split(":");
       task = refine;
       preview = from || null;
     }
     if (!task) {
-      // A creature meant to come alive is made in an A-pose: arms clear of the body rig cleanly
-      // (arms-down models rig, but raised-arm clips stretch the skin; Lost colossus, 2026-11-01)
-      const pose = job.params?.pose === "a-pose" ? { pose_mode: "a-pose" } : {};
-      const body = { mode: "preview", prompt: job.prompt, ai_model: MESHY_AI_MODEL, ...pose };
-      job.archive({ call: "meshy.create", request: body });
-      const res = await fetch(MESHY_BASE, { method: "POST", headers, body: JSON.stringify(body) });
-      const json = (await res.json().catch(() => ({}))) as { result?: string; message?: string };
-      job.archive({ call: "meshy.create", status: res.status, response: json });
-      if (!res.ok || !json.result) throw new Error(`meshy create failed: ${res.status} ${json.message ?? ""}`.trim());
-      task = json.result;
+      task = await meshyCreate(job, "meshy.create", TEXT_TO_3D, modelRequest(job.prompt, job.params),
+        (status, why) => `meshy create failed: ${status} ${why}`);
       job.onTask(task);
     }
     let started = Date.now();
+    let waitMs = POLL_MS;
     for (;;) {
-      if (Date.now() - started > TIMEOUT_MS) throw new Error(`meshy ${refining ? "refine" : "preview"} timed out`);
-      await sleep(POLL_MS);
-      const res = await fetch(`${MESHY_BASE}/${task}`, { headers });
-      if (!res.ok) continue; // transient; keep polling until timeout
-      const t = (await res.json()) as {
-        status: string; progress?: number; model_urls?: { glb?: string }; thumbnail_url?: string;
-        task_error?: { message?: string };
-      };
-      // Preview is the first half of the bar, texturing the second
-      job.onProgress(refining ? 50 + (t.progress ?? 0) / 2 : (t.progress ?? 0) / 2);
-      if (t.status === "SUCCEEDED" && !refining) {
-        // Shape done; now texture it (colour + PBR materials)
+      if (Date.now() - started > TIMEOUT_MS) throw new Error(`meshy ${preview ? "refine" : "model"} timed out`);
+      await sleep(waitMs);
+      const got = await meshyTask(task);
+      waitMs = got.waitMs;
+      const t = got.task;
+      if (!t) continue; // transient; keep polling until timeout
+      const stage = legacyStage(t);
+      const pct = t.progress ?? 0;
+      job.onProgress(stage === "preview" ? pct / 2 : stage === "refine" ? 50 + pct / 2 : pct);
+      if (t.status === "SUCCEEDED" && stage === "preview") {
         job.archive({ call: "meshy.result", task, response: t });
-        const body = { mode: "refine", preview_task_id: task, enable_pbr: true };
-        job.archive({ call: "meshy.refine", request: body });
-        const r = await fetch(MESHY_BASE, { method: "POST", headers, body: JSON.stringify(body) });
-        const rj = (await r.json().catch(() => ({}))) as { result?: string; message?: string };
-        job.archive({ call: "meshy.refine", status: r.status, response: rj });
-        if (!r.ok || !rj.result) throw new Error(`meshy refine failed: ${r.status} ${rj.message ?? ""}`.trim());
+        const refine = await meshyCreate(job, "meshy.refine", TEXT_TO_3D, { mode: "refine", preview_task_id: task, enable_pbr: true },
+          (status, why) => `meshy refine failed: ${status} ${why}`);
         preview = task;
-        task = rj.result;
-        refining = true;
+        task = refine;
         started = Date.now(); // the texture pass gets its own clock
         job.onTask(`refine:${task}:${preview}`);
         continue;
       }
       if (t.status === "SUCCEEDED") {
         job.archive({ call: "meshy.result", task, response: t });
-        if (!t.model_urls?.glb) throw new Error("meshy returned no glb");
-        const { file: asset, bytes } = await storeGlb(t.model_urls.glb, job.assetDir);
+        const url = t.output?.model_urls?.glb;
+        if (!url) throw new Error("meshy returned no glb");
+        const { file: asset, bytes } = await storeGlb(url, job.assetDir);
         job.archive({ call: "meshy.stored", asset, bytes });
-        await storeThumb(t.thumbnail_url, asset, job.assetDir);
+        await storeThumb(t.output?.thumbnail_url, asset, job.assetDir);
         // A huge original gets its (small) web copy remeshed by Meshy, not by our box
         const extra = bytes > WEB_SOURCE_OVER_BYTES && MESHY_KEY ? await webSourceFromMeshy(job, task, asset) : 0;
-        return { asset, costUsd: MESHY_PREVIEW_USD + MESHY_REFINE_USD + (extra || 0) };
+        // One v2 task reports the whole model; a pre-v2 refine reports only its texture pass
+        const credits = stage === "refine" ? MESHY_MODEL_CREDITS : t.consumed_credits ?? MESHY_MODEL_CREDITS;
+        return { asset, costUsd: Math.round((credits * USD_PER_CREDIT + (extra || 0)) * 100) / 100 };
       }
       if (t.status === "FAILED" || t.status === "CANCELED") {
         job.archive({ call: "meshy.result", task, response: t });
-        // A failed texture pass retries from the finished shape (retry.ts), not from scratch
-        throw Object.assign(new Error(`meshy ${t.status.toLowerCase()}: ${t.task_error?.message ?? ""}`.trim()), {
-          resumeTask: refining ? preview : null,
+        // Start over on the next try (retry.ts); a pre-v2 texture pass retries from its finished shape
+        throw Object.assign(new Error(`meshy ${t.status.toLowerCase()}: ${reasonOf(t.task_error)}`.trim()), {
+          resumeTask: stage === "refine" ? preview : null,
         });
       }
     }

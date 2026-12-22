@@ -208,7 +208,7 @@ function reconcile(rooms: RoomManager, jobId: string, c: Creation, j: JobView): 
 /** What to tell the maker when a job fails (rigging refuses shapes it can't find a body in). */
 export function failureMessage(error: string | null): string {
   if (error === "unsafe_output") return "That came out as something we can't show here. Try describing it another way.";
-  if (error && /rigging 422|pose estimation|not.*humanoid/i.test(error)) {
+  if (error && /rigging 422|not_riggable|pose estimation|not.*humanoid/i.test(error)) {
     return "That shape couldn't be given a skeleton (it needs two legs and two arms). It can still breathe and roam: try Alive. Nothing was drawn.";
   }
   // A short reason the maker can act on (playtest 2026-11-08: two of three models failed

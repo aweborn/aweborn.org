@@ -14,7 +14,7 @@ export const MAX_ATTEMPTS = 4;
 const BACKOFF_MS = [15_000, 60_000, 180_000];
 
 /** Errors that would fail the same way again. */
-const PERMANENT = /bad animate params|unsupported kind|too large|needs the meshy key|no skeleton|pose estimation|humanoid|moderat|violat|inappropriate|content policy|guardrail|zdr/i;
+const PERMANENT = /bad animate params|unsupported kind|too large|needs the meshy key|no skeleton|pose estimation|humanoid|not_riggable|moderat|violat|inappropriate|content policy|guardrail|zdr/i;
 
 /** First HTTP status in a provider error ("meshy create failed: 429 ...", "elevenlabs 401 ..."). */
 function statusOf(msg: string): number | null {
