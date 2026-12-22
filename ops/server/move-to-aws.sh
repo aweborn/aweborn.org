@@ -31,7 +31,9 @@ export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 export PATH="$HOME/.local/bin:$PATH"
 say() { printf '\n== %s\n' "$*"; }
 die() { echo "STOP: $*" >&2; exit 1; }
-fingerprint() { echo "$(paperclipai --version 2>/dev/null | tail -1) $(uname -m)"; }
+# Version number and processor only: the rest of the version line says which
+# channel installed it ("latest" at home, "pinned" on AWS), which does not matter.
+fingerprint() { echo "$(paperclipai --version 2>/dev/null | tail -1 | awk '{print $1}') $(uname -m)"; }
 
 mode="${1:-}"; target="${2:-}"
 
