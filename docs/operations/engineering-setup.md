@@ -25,7 +25,7 @@ Read from the repository and from GitHub on 2026-12-21. The server was not reach
 | 9 | **Blanks in the role file.** The open pull request cap ("number to set"), the parts Alex keeps for himself ("list to write"), budget and schedule ("to set"), and the status line | The agent reads these at every run | Filled in when the decisions below are made |
 | 10 | **The switch.** Resume the agent and turn on `check-in-engineering` in the dashboard | Needs the Tailnet, so Alex's Mac | Last step |
 
-**Gaps 5 and 6, tried 2026-12-22: not closed.** A Linux user and a repository copy for each agent now exist on the server, but Engineering does not run as its own user yet: Claude Code starts, and then every shell command fails. Details and what to try next: [ops/server/README.md, "Separate users"](../../ops/server/README.md#separate-users). Until this works, or Engineering runs somewhere else, gap 6 stands: do not resume Engineering for real work on the shared user.
+**Gaps 5 and 6, 2026-12-22: closed for the server's side.** Engineering runs as the Linux user `agent-engineering` in its own copy of the repository, and cannot read Paperclip's secrets key, the Drive sign-ins, the other agents' files or Paperclip's database (task AWE-35 and `ops/server/agent-user/selftest.sh`). How it works and its limits: [ops/server/README.md, "Separate users"](../../ops/server/README.md#separate-users). Two things remain for gap 6. Outside code that Engineering runs (an `npm ci` install script, say) still sees Engineering's own environment: the Claude sign-in token and its Paperclip key. And a process that hides on purpose can outlive its run. The agent is paused; the other gaps are unchanged.
 
 ## Identity
 

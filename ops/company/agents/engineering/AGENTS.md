@@ -56,6 +56,7 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 | Account or place | Level |
 | --- | --- |
 | This repository | Branches and pull requests. No push to `main`. **Not set up yet:** the server's clone can only read; pushing a branch needs a GitHub credential that Alex creates, limited to this repository |
+| The operations server | Runs as its own Linux user, `agent-engineering`, in its own copy of the repository (`$AWEBORN_REPO`, which is `/srv/aweborn/agents/engineering/aweborn.org`). It cannot read the other agents' files, the private folder, Paperclip's secrets or its database ([ops/server/README.md](../../../server/README.md), "Separate users"; checked in AWE-35, 2026-12-22) |
 | AWS, the VPS, the Tailnet's servers | None |
 | Secrets | None |
 

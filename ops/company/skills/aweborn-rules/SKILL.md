@@ -5,7 +5,7 @@ description: The rules every Aweborn agent follows, where public and private wor
 
 # Rules every Aweborn agent follows
 
-**Start every run with `git pull` in `/srv/aweborn/aweborn.org`, then read your role file (`ops/company/agents/<your role>/AGENTS.md`) and the skills it lists from the repository.** The repository is the current version of your instructions; where the copy Paperclip gave you differs, the repository wins. Only Alex changes it.
+**Start every run with `git pull` in your copy of the repository (the folder named in `$AWEBORN_REPO` when that is set, otherwise `/srv/aweborn/aweborn.org`), then read your role file (`ops/company/agents/<your role>/AGENTS.md`) and the skills it lists from the repository.** The repository is the current version of your instructions; where the copy Paperclip gave you differs, the repository wins. Only Alex changes it.
 
 1. **The one rule.** Act alone on what can be undone. Queue what can't: money moving, anything sent, published, filed or submitted in Aweborn's name, anything a person signs or attests to, a merge to `main`, deleting data. Your role file lists your exact queue and any stated exception.
 2. **Read first.** Before any work: this file, your own `AGENTS.md`, the repository's [AGENTS.md](../../../../AGENTS.md), the decisions log in the [shared record](../../../../docs/operations/shared-record.md), and your role's notes. Recorded decisions are not re-decided.

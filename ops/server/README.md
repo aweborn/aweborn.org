@@ -10,8 +10,9 @@ Where Aweborn's agents run: a Lightsail instance in Aweborn's AWS account, reach
 Lightsail instance "aweborn-ops" (Ubuntu 24.04, 4 GB, us-east-1a), stack aweborn-ops
 ├── tailscaled        Tailnet device aweborn-ops, tag:ops, Tailscale SSH on
 ├── paperclip         systemd user service of the user aweborn; Tailnet address only, port 3100
-├── claude (CLI)      what each agent runs as (/usr/bin/claude)
-├── /srv/aweborn/aweborn.org      a clone of this repository; every agent's working directory
+├── claude (CLI)      what each agent runs; /usr/bin/claude is the switch (see "Separate users")
+├── /srv/aweborn/aweborn.org      a clone of this repository; the working directory of the agents that share the user aweborn
+├── /srv/aweborn/agents/<role>    the home of the Linux user agent-<role>; in use for Engineering
 ├── /srv/aweborn/drive            the private Drive folder, read-only
 └── /srv/aweborn/ops-write        the private folder's ops/, writable
 ```
@@ -31,7 +32,18 @@ Lightsail instance "aweborn-ops" (Ubuntu 24.04, 4 GB, us-east-1a), stack aweborn
 | The agents' user (no `sudo`) | `ssh aweborn@aweborn-ops` |
 | If the Tailnet is down | AWS console → Lightsail → `aweborn-ops` → Connect |
 
-SSH is Tailscale SSH: no key files. The Tailnet policy lets Alex's own devices in as `ubuntu` or `aweborn`, and lets nothing tagged reach this machine (HANDOFF → Tailscale). A Claude session in the cloud cannot reach the Tailnet; it works through Alex's Chrome for the dashboard, and asks Alex to paste a command for the shell.
+SSH is Tailscale SSH: no key files. The Tailnet policy lets Alex's own devices in as `ubuntu` or `aweborn`, and lets nothing tagged reach this machine (HANDOFF → Tailscale). A Claude session in the cloud cannot reach the Tailnet itself; it works through Alex's Chrome, for the dashboard and for a shell (next section).
+
+### A shell for a Claude session
+
+Since 2026-12-22 a Claude chat session that can drive Alex's Chrome has a shell here without Alex pasting commands. It is Tailscale's own browser SSH console, so nothing extra runs on this machine and the same SSH rule applies.
+
+1. In a tab of the session's own group, open `https://console.tailscale.com/admin/machines`.
+2. The console normally opens in a pop-up window, which the session cannot reach. First make the page open it as a tab: wrap `window.open` so it calls the original with the address and the name only, without the window features.
+3. `aweborn-ops` → `…` → SSH to machine → user `ubuntu` → Start SSH Session. Tailscale re-checks Alex's sign-in on the way, without a prompt while he is signed in. The new tab is the terminal.
+4. Type with the browser's keyboard. Read the screen from the page, not from a picture: the rows are `.xterm-rows > div`, read with `textContent` (`innerText` drops the spaces). Making the terminal's box very large (about 2300 by 3400 pixels, then a `resize` event) gives about 190 rows of 260 columns, so most output fits on one screen.
+
+For whoever uses it: this is `ubuntu`, which has `sudo`. Print no secret to the screen (no `cat` of the key, a token or `.env`). Changes to the machine still go through the repository and `setup-lightsail.sh`. Close the tab when done; the console's own Tailnet machine is temporary and disappears. It needs Alex's Chrome open and signed in to Tailscale. Alex's Mac, with AWS and `~/keys`, stays his.
 
 Commands for the user `aweborn` need its systemd session:
 
@@ -106,7 +118,7 @@ Also on the server and equally replaceable: the calendar token (`ops/server/cale
 
 - **The `keys` folder is not shared with the server.** Under the policy above, a key a role needs goes into Paperclip's secrets one at a time.
 
-Every agent's working directory is `/srv/aweborn/aweborn.org`. The Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time. All agents run as the one Linux user `aweborn`, which can read Paperclip's secrets; giving agents separate users is open ([audit](../../docs/operations/paperclip-audit.md), risk 1).
+The working directory of an agent on the shared user is `/srv/aweborn/aweborn.org`. The Claude Code harness has "Skip permissions" on by default, so an agent runs commands without asking each time. Four agents run as the one Linux user `aweborn`, which can read Paperclip's secrets ([audit](../../docs/operations/paperclip-audit.md), risk 1); Engineering has a user of its own ("Separate users" below).
 
 ## Day to day
 
@@ -134,34 +146,60 @@ Agents run `git pull` in the repository at the start of every run, so role, rule
 
 ## Separate users
 
-**Status 2026-12-22: tried on Engineering, not working. Every agent still runs as `aweborn`.**
+**Status 2026-12-22: working for Engineering, which is paused. The other four agents still run as `aweborn`.**
 
-What exists on the machine (step 7 of `setup-lightsail.sh`):
+Engineering ran a task of two turns as the Linux user `agent-engineering` (AWE-35). It reported its own user and home, could not read Paperclip's secrets key or the Drive sign-in, could not list the private folder or write the shared copy of the repository, posted its comment and closed the task.
 
-- A Linux user `agent-<role>` for each role, with a home at `/srv/aweborn/agents/<role>` holding its own copy of the repository, a `claude` settings folder and a `run` folder. The user `aweborn` is in each agent's group and may `sudo` to an agent user; not the reverse.
-- **The switch**: `/usr/bin/claude` is a root-owned script, and the real Claude Code is at `/usr/local/lib/aweborn-agents/real/claude`. With no special setting the switch starts Claude Code exactly as before. When a run has `CLAUDE_CONFIG_DIR=/srv/aweborn/agents/<role>/claude`, it starts Claude Code as `agent-<role>`. No agent has that setting now, so the switch does nothing. After an npm update of Claude Code, run the setup script again to put it back.
+### What is on the machine
 
-What was learned, in the order it was hit:
+Step 7 of `setup-lightsail.sh` makes all of it, from the files in [agent-user/](./agent-user/).
 
-1. **A command set on the agent cannot be used.** Paperclip lets an agent resume only when its start-up test passes, and the test runs the `claude` on Paperclip's own PATH. Hence the switch in place of `claude`.
-2. **The instructions file.** Paperclip hands Claude Code three paths inside its own home (instructions, tool settings, skills). The switch copies them into the agent's `run` folder.
-3. **The scratch folder.** Paperclip gives each run a private folder in `/tmp`. The switch shares it with the agent's group.
-4. **Not solved: the shell and Paperclip's tools.** With 1 to 3 in place Claude Code starts as `agent-engineering` and the model answers, but every shell command exits 1 with no output and Paperclip's own task tools do not load (run `8e5a486b`, task AWE-33). The cause was not found.
+- **A Linux user `agent-<role>` for each role.** Its home is `/srv/aweborn/agents/<role>`: `aweborn.org` (its own copy of the repository), `claude` (its Claude Code settings and sessions), `run` (each run's copies of what Paperclip hands it) and `tasks` (a working folder per task). The home is root-owned and sticky and the last three belong to root or Paperclip, so the agent cannot swap one for a link to somewhere else. `aweborn` is in each agent's group and may `sudo` to an agent user; not the reverse.
+- **The switch** ([claude-switch.sh](./agent-user/claude-switch.sh)), installed as the machine's `claude` command. The real Claude Code is at `/usr/local/lib/aweborn-agents/real/claude`. With nothing special set it starts Claude Code as before. When a run has `CLAUDE_CONFIG_DIR=/srv/aweborn/agents/<role>/claude` it starts Claude Code as `agent-<role>`. After an npm update of Claude Code, run the setup script again to put the switch back.
+- **The fence** ([fence.sh](./agent-user/fence.sh), unit `aweborn-agent-fence.service`). Paperclip's database answers on this machine to anyone who knows its standard password. An nftables rule keeps the agents' users off its port, and the database's socket in `/tmp` is closed to other users (`unix_socket_permissions = 0700` in its `postgresql.conf`).
+- **The self-test** ([selftest.sh](./agent-user/selftest.sh)): `sudo ops/server/agent-user/selftest.sh engineering`. Without Paperclip and without calling the model, it runs a list of checks as the agent's user (what it can write, what it must not reach, the database, `sudo`) and tests that stopping a run stops the agent's processes. The setup script runs the short form for every role.
 
-To try again on one agent: set its Working directory to `/srv/aweborn/agents/<role>/aweborn.org` and add the variable above (Harness / Runtime), run the test, resume. To undo: remove the variable and set the folder back to `/srv/aweborn/aweborn.org`.
+### Turning it on for one agent
 
-Each step so far was a patch around something Paperclip assumes: that the agent is the same user as Paperclip. An upgrade of Paperclip can break any of them. Before spending more on this, look at what Paperclip itself offers for running an agent apart from the server (its "environments" and sandbox runners), or give Engineering its own machine.
+Dashboard → the agent → Harness / Runtime: set Working directory to `/srv/aweborn/agents/<role>/aweborn.org`, add the variable `CLAUDE_CONFIG_DIR` = `/srv/aweborn/agents/<role>/claude`, save, Run test. Then the agent's menu → Reset sessions (its old sessions are in `aweborn`'s settings and cannot be continued). To undo: remove the variable and set the folder back to `/srv/aweborn/aweborn.org`.
+
+### What Paperclip assumes, and what the switch does about it
+
+Paperclip assumes an agent is the same Linux user as itself. Each row was found by a run that failed, or by reading Paperclip's code.
+
+| Paperclip | As another user | The switch |
+| --- | --- | --- |
+| Lets an agent resume only when its start-up test passes; the test runs the `claude` on its own PATH, never a command set on the agent | A launcher set as the agent's command is refused | It is that `claude` |
+| Hands Claude Code three paths in its own home: instructions, tool settings, skills | "Permission denied" at start | Copies them to `run/<id>/`, read-only |
+| Gives each run a private scratch folder in `/tmp` | Claude Code cannot make its temporary folder | Shares the folder with the agent's group, once, before the agent can write to it |
+| Starts a task without a repository in a private folder in its own home | Claude Code cannot enter its own working directory: every command exits 1 with no output | Works in `tasks/<task>/<attempt>` in the agent's home |
+| Points `AGENT_HOME` at a copy of the agent's own files in its home | Unreadable | Copies it. **Changes there are not sent back** |
+| Points `GH_CONFIG_DIR` at its own GitHub settings | Unreadable, and not the agent's | Points it at the agent's home. Also sets `AWEBORN_REPO` to the agent's copy of the repository |
+| Stops a run by signalling the process group it started | It may not signal another user's processes | Stays as the parent; a watcher on the agent's side ([watch.sh](./agent-user/watch.sh)) stops everything of the run when the switch ends |
+| Holds a task's next message until that process group is empty | A watcher left in the group would hold every task for seconds | The watcher runs in a session of its own |
+
+### Limits
+
+- **An agent's notes in `AGENT_HOME` do not survive the run.** Notes belong in the repository or the private folder anyway.
+- **The watcher is for accidents, not for a process that hides.** A program that clears its environment and detaches can outlive its run. Nothing here uses a control group.
+- **Outside code an agent runs sees that agent's own environment**, which holds the Claude sign-in token and the agent's Paperclip key. Separate users protect the other agents and Paperclip, not the agent from what it runs.
+- **An upgrade of Paperclip or Claude Code can break any row of the table.** After one: the self-test, then one small task for an agent that uses the switch.
+- **A task whose earlier run could not be shown to have stopped stays held** ("Retry is waiting for Paperclip to verify that the previous execution stopped"). AWE-33, the first trial's task, ended that way after its queued retry was cancelled by a pause. Start a new task instead.
+- **The other four agents are not moved.** Their tools read sign-ins from `aweborn`'s home (`~/.config/aweborn`, the rclone settings), and the two Drive folders are mounted for `aweborn` alone. Each needs its own answer before that agent can leave the shared user.
+- **The setup script runs as root from the shared copy of the repository, which `aweborn` can write.** An agent running as `aweborn` could change what root runs next time. Older than this work; not fixed.
 
 ## Not solved yet
 
-- **Separate Linux users** for each agent: tried 2026-12-22, not working. See "Separate users" below.
-- **Controlling Paperclip from a cloud session** without Alex's Mac ([working-without-the-dashboard.md](../../docs/operations/working-without-the-dashboard.md)).
+- **Separate Linux users for the other four agents**, and the limits listed under "Separate users" above. Engineering has its own user.
+- **Controlling Paperclip or this machine from a cloud session** without Alex's Chrome ([working-without-the-dashboard.md](../../docs/operations/working-without-the-dashboard.md)).
 - **What the engineering agent needs here:** [engineering-setup.md](../../docs/operations/engineering-setup.md). `gh` is installed; Chromium is not.
 
 ## History
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | **Engineering runs as its own Linux user** (`agent-engineering`): switch, fence and self-test in [agent-user/](./agent-user/); proved in task AWE-35. The agent is paused again. The rules every agent reads now say to pull in `$AWEBORN_REPO` |
+| 2026-12-22 | A Claude session gets a shell here through Tailscale's browser SSH console ("Getting in"). Used for everything in the row above |
 | 2026-12-22 | **Rebuild drill passed** (`infra/test-ops-rebuild.sh`, about 14:40 to 15:15 Eastern). A throwaway `aweborn-ops-test` was built from the template, the backup `paperclip-20261222-193557` was restored onto it as a quiet copy, and it matched the live server: 5 agents, 31 tasks, 6 routines, 8 secrets, same secrets key; Paperclip answered `ok`. The test stack and its Tailnet device are gone. Not covered: running an agent on the copy, the Drive mounts |
 | 2026-12-22 | Backups to S3 turned on with `infra/set-ops-backup-key.sh`: put-only IAM user, encryption key made in `~/keys`, first archive uploaded (2.6 MB). The per-role Linux users were created on the live machine in the same run. **The older Drive copy failed in that run** with no message; cause not yet known |
 | 2026-12-22 | First-boot script creates a Linux user, home, repository copy and launcher for each agent role. Not yet used by any agent |

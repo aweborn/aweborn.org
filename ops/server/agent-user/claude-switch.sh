@@ -12,7 +12,8 @@
 #   2. the run's scratch folder in /tmp: shared with the agent's group
 #   3. the working directory, a private folder per task: one in the agent's home instead
 #   4. AGENT_HOME, the agent's own files for this run: copied; changes are NOT sent back
-#   5. GH_CONFIG_DIR and the login-session variables of Paperclip's user: pointed away
+#   5. GH_CONFIG_DIR and the login-session variables of Paperclip's user: pointed away;
+#      AWEBORN_REPO names the agent's own copy of the repository
 # The agent's user can never enter /home/aweborn. This file is root-owned because
 # it runs as aweborn before the change of user: an agent able to edit it could run
 # programs as Paperclip. Why each step exists: ops/server/README.md, "Separate users".
@@ -97,8 +98,10 @@ if [[ "${AGENT_HOME:-}" == "$ops_home"/* && -d "$AGENT_HOME" ]]; then
   keep+=("AGENT_HOME=$d")
 fi
 
-# 5. Paperclip's own GitHub settings are not the agent's.
+# 5. Paperclip's own GitHub settings are not the agent's. And the agent's copy of
+# the repository is its own (the rules every agent reads say: pull in $AWEBORN_REPO).
 [[ "${GH_CONFIG_DIR:-}" == "$ops_home"/* ]] && keep+=("GH_CONFIG_DIR=$home/.config/gh")
+keep+=("AWEBORN_REPO=$home/aweborn.org")
 
 # Stopping. Paperclip stops a run by signalling the process it started, which is
 # this one; it is not allowed to signal another user's processes. So this process
