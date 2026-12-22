@@ -11,7 +11,23 @@ import {
  * Systems read the resolved map; the Keys & controls panel edits it.
  */
 
-const STORAGE_KEY = 'aweborn.keybindings'
+/**
+ * Versioned: stored overrides only mean something against the defaults they were made on.
+ * When the default layout changed (2026-12-22) a player's old remaps (say "pitch up on D")
+ * landed on top of the new defaults and knocked the new keys out (D no longer turned, Space
+ * and C did nothing: that happened to Alex). Bump the version whenever the default movement
+ * keys change; remaps made on an older layout are dropped and the player starts from the new one.
+ */
+const STORAGE_KEY = 'aweborn.keybindings.v2'
+const OLD_STORAGE_KEYS = ['aweborn.keybindings']
+
+function dropOldLayouts(): void {
+  try {
+    for (const k of OLD_STORAGE_KEYS) localStorage.removeItem(k)
+  } catch {
+    // Private mode: nothing was stored anyway.
+  }
+}
 
 function read(): BindingOverrides {
   try {
@@ -44,6 +60,7 @@ interface KeybindingState {
   resetAll: () => void
 }
 
+dropOldLayouts()
 const initial = read()
 
 export const useKeybindingStore = create<KeybindingState>((set, get) => {
