@@ -716,6 +716,10 @@ Alex, while the game layer was being built:
 
 **Not to lose:** with matches running, the ground inside an arena is protected during a match (Phase 10); terraforming by chat must respect the same rule.
 
+## The creative studio, imports and publishing (Alex, 2026-11-24: an idea, not yet grilled or built)
+
+Fine editing of music, sounds, voices, models, skyboxes and images; files and recordings (singing, humming) as prompt items; direct import of models; tiers by skill; exporting and posting to social platforms. Alex's words, how it fits the M5 Studio and Social Publication, the research to do and the grill questions: [docs/research/2026-11-creative-studio](../docs/research/2026-11-creative-studio/README.md).
+
 ## Rules, goals & constraints (design, 2026-11-01)
 
 > Alex: *"Eventually we'll implement ways for players to create rules and goals and constraints."* **Not built.** **Continued in [Phase 10: the game layer](./10-game-layer.md) (2026-11-23):** boundaries, teams, a physical lobby, NPC players, research records. Design from the [harness & rules research](../docs/research/2026-11-life-and-minds/harness-and-rules.md), so the pieces built now fit.
