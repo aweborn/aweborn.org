@@ -39,6 +39,14 @@ Parameters:
       2026-12-22. Never pass a new value to the live stack: it changes the
       UserData, which would replace the instance. The default is for a rebuild.
 
+  TailnetEphemeral:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['false', 'true']
+    Description: >
+      true only for a throwaway test machine (infra/test-ops-rebuild.sh): the
+      Tailnet forgets the device by itself once it goes offline.
+
   TailscaleOAuthSecret:
     Type: String
     NoEcho: true
@@ -70,8 +78,8 @@ Resources:
             CidrListAliases:
               - lightsail-connect
             AccessType: public
-      # UserData is a !Sub string: only ${TailnetHostname} and
-      # ${TailscaleOAuthSecret} are filled in. Write any other ${...} as ${!...}.
+      # UserData is a !Sub string: only ${TailnetHostname}, ${TailnetEphemeral}
+      # and ${TailscaleOAuthSecret} are filled in. Write any other ${...} as ${!...}.
       # The rendered user-data holds the secret and IMDS serves it, so the
       # instance is made IMDSv2-only with hop limit 1 by ImdsHardening below.
       UserData: !Sub |
@@ -99,7 +107,7 @@ Resources:
           echo "!!! TailscaleOAuthSecret is empty or not a tskey-client-... secret. Aborting."
           exit 1
         fi
-        sed -i 's/$/?ephemeral=false\&preauthorized=true/' "$TS_KEY_FILE"
+        sed -i 's/$/?ephemeral=${TailnetEphemeral}\&preauthorized=true/' "$TS_KEY_FILE"
         curl -fsSL https://tailscale.com/install.sh | sh
         tailscale up --auth-key="file:$TS_KEY_FILE" \
           --advertise-tags=tag:ops --hostname="$TS_HOSTNAME" --ssh --timeout=180s
@@ -123,7 +131,7 @@ Resources:
   ImdsHardenerRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: aweborn-ops-imds-hardener
+      RoleName: !Sub '${InstanceName}-imds-hardener'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -146,7 +154,7 @@ Resources:
   ImdsHardenerFunction:
     Type: AWS::Lambda::Function
     Properties:
-      FunctionName: aweborn-ops-imds-hardener
+      FunctionName: !Sub '${InstanceName}-imds-hardener'
       Description: Makes the ops server IMDS v2-only with hop limit 1 (custom resource)
       Runtime: python3.12
       Handler: index.handler

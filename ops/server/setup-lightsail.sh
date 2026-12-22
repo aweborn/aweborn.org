@@ -5,7 +5,8 @@
 #
 # It installs the programs and an EMPTY Paperclip. It holds no secret and asks
 # for none: the company, its secrets and the Drive and calendar sign-ins arrive
-# from the old machine with ops/server/move-to-aws.sh.
+# with a restore (infra/restore-ops.sh). It is also run again by hand on the
+# live machine to bring it in line with this file.
 #
 # Replaces history/bootstrap.ps1 and history/setup-wsl.sh, which were for the home server.
 set -euo pipefail
@@ -17,7 +18,7 @@ REPO=/srv/aweborn/aweborn.org
 say() { printf '\n== %s\n' "$*"; }
 export DEBIAN_FRONTEND=noninteractive
 
-say "0/6 swap (headroom for installs and for agent runs on 4 GB)"
+say "0/7 swap (headroom for installs and for agent runs on 4 GB)"
 if ! swapon --show | grep -q /swapfile; then
   [[ -f /swapfile ]] || { fallocate -l 4G /swapfile; chmod 600 /swapfile; mkswap /swapfile; }
   swapon /swapfile
@@ -25,22 +26,31 @@ if ! swapon --show | grep -q /swapfile; then
 fi
 free -m | head -3
 
-say "1/6 packages"
-apt-get install -y git curl ca-certificates jq rclone fuse3 gh
+say "1/7 packages"
+apt-get install -y git curl ca-certificates jq rclone fuse3 gh age unzip
+# The AWS command line, for the nightly upload to S3 (ops/server/backup.sh).
+# Ubuntu 24.04 has no package for it; this is Amazon's own installer.
+if ! command -v aws >/dev/null; then
+  tmp="$(mktemp -d)"
+  curl -fsSL "https://awscli.amazonaws.com/awscli-exe-linux-$(uname -m).zip" -o "$tmp/awscli.zip"
+  unzip -q "$tmp/awscli.zip" -d "$tmp" && "$tmp/aws/install" >/dev/null
+  rm -rf "$tmp"
+fi
+aws --version
 timedatectl set-timezone America/New_York   # timers and logs read in Alex's time
 
-say "2/6 Node.js 24 (Paperclip needs 24.11 or newer)"
+say "2/7 Node.js 24 (Paperclip needs 24.11 or newer)"
 if ! node --version 2>/dev/null | grep -q '^v24\.'; then
   curl -fsSL https://deb.nodesource.com/setup_24.x | bash -
   apt-get install -y nodejs
 fi
 node --version
 
-say "3/6 Claude Code (the program each agent runs as)"
+say "3/7 Claude Code (the program each agent runs as)"
 command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code
 claude --version || true
 
-say "4/6 the agents' user, its folders and its systemd session"
+say "4/7 the agents' user, its folders and its systemd session"
 id "$OPS_USER" >/dev/null 2>&1 || useradd -m -s /bin/bash "$OPS_USER"
 mkdir -p /srv/aweborn/drive /srv/aweborn/ops-write
 chown "$OPS_USER:$OPS_USER" /srv/aweborn /srv/aweborn/drive /srv/aweborn/ops-write
@@ -53,7 +63,7 @@ systemctl start "user@$OPS_UID.service"
 # unsafe permissions", exiting 1 with no message under npx (first boot, 2026-12-21).
 as_ops() { sudo -u "$OPS_USER" -H env XDG_RUNTIME_DIR="/run/user/$OPS_UID" PATH="/home/$OPS_USER/.local/bin:/usr/bin:/bin" bash -lc "umask 022; $*" < /dev/null; }   # no terminal: a prompt fails at once instead of waiting forever
 
-say "5/6 Paperclip $PAPERCLIP_VERSION, bound to the Tailnet address only, sign-in on"
+say "5/7 Paperclip $PAPERCLIP_VERSION, bound to the Tailnet address only, sign-in on"
 if ! as_ops 'command -v paperclipai' >/dev/null 2>&1; then
   as_ops "npx --yes --registry https://registry.npmjs.org paperclipai@$PAPERCLIP_VERSION install --version $PAPERCLIP_VERSION --yes"
 fi
@@ -67,15 +77,50 @@ for h in "$SELF" "$FQDN" aweborn-ops "${FQDN/#$SELF/aweborn-ops}"; do
   as_ops "paperclipai allowed-hostname '$h'" || true
 done
 
-say "6/6 units from the repository (installed, NOT started: they need the sign-ins that arrive with the move)"
+say "6/7 units from the repository (installed, NOT started: they need the sign-ins that arrive with a move or a restore)"
 UNITS="/home/$OPS_USER/.config/systemd/user"
 as_ops "mkdir -p '$UNITS/paperclipai.service.d'"
 as_ops "cp $REPO/ops/server/aweborn-drive.service $REPO/ops/server/aweborn-ops-write.service $REPO/ops/server/aweborn-backup.service $REPO/ops/server/aweborn-backup.timer '$UNITS/'"
-as_ops "cp $REPO/ops/server/paperclipai-env.conf '$UNITS/paperclipai.service.d/'"
-as_ops 'systemctl --user daemon-reload'
-as_ops 'paperclipai service restart' || true     # picks up the telemetry-off drop-in
+# Restart Paperclip only when its drop-in is new or changed: a restart ends any run in progress.
+if ! as_ops "cmp -s $REPO/ops/server/paperclipai-env.conf '$UNITS/paperclipai.service.d/paperclipai-env.conf'"; then
+  as_ops "cp $REPO/ops/server/paperclipai-env.conf '$UNITS/paperclipai.service.d/'"
+  as_ops 'systemctl --user daemon-reload'
+  as_ops 'paperclipai service restart' || true     # picks up the telemetry-off drop-in
+else
+  as_ops 'systemctl --user daemon-reload'
+fi
 as_ops 'paperclipai service status' || true
 
+say "7/7 a Linux user for each agent role (ops/server/README.md -> Separate users)"
+# Each role gets its own user, home and copy of the repository, and a small
+# command that starts Claude Code as that user. Nothing changes for an agent
+# until its command in Paperclip is pointed at /usr/local/bin/claude-agent-<role>.
+groupadd -f aweborn-agents
+cat > /etc/sudoers.d/aweborn-agents <<'SUDO'
+# Paperclip (user aweborn) may start programs as an agent user. Not the reverse.
+aweborn ALL=(%aweborn-agents) NOPASSWD:SETENV: ALL
+SUDO
+chmod 440 /etc/sudoers.d/aweborn-agents
+visudo -cf /etc/sudoers.d/aweborn-agents
+mkdir -p /srv/aweborn/agents
+for dir in "$REPO"/ops/company/agents/*/; do
+  role="$(basename "$dir")"; user="agent-$role"; home="/srv/aweborn/agents/$role"
+  id "$user" >/dev/null 2>&1 || useradd -d "$home" -M -s /bin/bash -G aweborn-agents "$user"
+  usermod -a -G "$user" "$OPS_USER"                 # Paperclip can read and write the agent's files
+  mkdir -p "$home/claude"
+  chown -R "$user:$user" "$home"
+  chmod 2770 "$home" "$home/claude"                 # the agent and Paperclip; nobody else
+  [[ -d "$home/aweborn.org/.git" ]] || sudo -u "$user" -H git clone -q https://github.com/aweborn/aweborn.org "$home/aweborn.org"
+  cat > "/usr/local/bin/claude-agent-$role" <<WRAP
+#!/bin/bash
+# Starts Claude Code as the Linux user $user. Made by ops/server/setup-lightsail.sh.
+# Paperclip's environment for the run (its secrets for this agent) is passed through;
+# files are created so that Paperclip (group $user) can read them.
+exec sudo -n --preserve-env -u "$user" -- env HOME="$home" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec /usr/bin/claude "\$@"' claude "\$@"
+WRAP
+  chmod 755 "/usr/local/bin/claude-agent-$role"
+  echo "  $user  home $home  command /usr/local/bin/claude-agent-$role"
+done
+
 echo
-echo "Done. Empty Paperclip at http://$SELF:3100 (Tailnet only)."
-echo "Next: ops/server/move-to-aws.sh, run on the old machine."
+echo "Done. Paperclip at http://$SELF:3100 (Tailnet only)."

@@ -48,14 +48,31 @@ export XDG_RUNTIME_DIR=/run/user/$(id -u)     # then systemctl --user ... and pa
 - **First boot:** the UserData joins the Tailnet, clones this repository and runs [setup-lightsail.sh](./setup-lightsail.sh), which is safe to run again. Its log is `/var/log/aweborn-ops-bootstrap.log`.
 - **The Tailnet name is set in the Tailscale admin console,** not on the machine: it joined as `aweborn-ops-aws` and was renamed to `aweborn-ops` on 2026-12-22. The deployed stack's `TailnetHostname` value is still `aweborn-ops-aws`, and so are its Outputs; the template's default is now `aweborn-ops` for a future rebuild. Do not pass a new value to the live stack: it would replace the instance.
 
+## Backups
+
+Every night at 03:17 Eastern, [backup.sh](./backup.sh) makes one archive and sends it to `s3://aweborn-backups-<account>/ops/paperclip/<year>/`:
+
+- a fresh database dump, made by Paperclip;
+- Paperclip's `secrets/` folder (the master key), `config.json` and `.env`;
+- the Drive and calendar sign-ins (`~/.config/rclone`, `~/.config/aweborn`).
+
+Alex, 2026-12-22, choosing this over a database-only backup: *"Perform the second."* It is an exception to "a reissuable secret is copied nowhere", made so that a rebuilt machine needs nothing re-entered.
+
+- **Encrypted before it leaves the machine,** with `age`, to a public key. The private half is `~/keys/AWEBORN_OPS_BACKUP_KEY` on Alex's Mac and nowhere else ([CONFIG.md](../../CONFIG.md)). The server can make backups and cannot read them. **Lose that key and every backup is unreadable.**
+- **The server's AWS key can only add objects** under `ops/` in that bucket: no read, list or delete. It belongs to the IAM user `aweborn-ops-backup` in the `aweborn-backups` stack and lives in `~/.config/aweborn-backup/env` on the server. The bucket keeps versions and drops objects after 90 days.
+- **Set up or rotate:** `infra/set-ops-backup-key.sh` on Alex's Mac. It makes a new key, hands it to the server over SSH, deletes the old one, and runs one backup.
+- **The older copy to Drive** (`backup-to-drive.sh`, database dump only) still runs after the S3 upload. Remove it once the rebuild drill has passed a few times.
+
 ## If the machine is lost
 
-Not rehearsed. What would be needed, in order:
-
 1. In the Tailscale admin console, remove the dead `aweborn-ops` device, or the new one joins under another name.
-2. Delete the stack and run `infra/create-ops.sh` again. First boot leaves an empty Paperclip.
-3. Bring the database back from the newest dump in the private folder's `ops/backups/paperclip/`. **This Paperclip version has no restore command**; its database package has a restore function the CLI does not expose. Working this out and rehearsing it is open.
-4. The secrets do not come back with the database, because `master.key` is gone. Make each one again from the table below, and sign the two Drive connections and the calendar in again ("Drive access"; `calendar-auth.py`).
+2. Delete the stack and run `infra/create-ops.sh`. First boot leaves an empty Paperclip (about fifteen minutes).
+3. `infra/restore-ops.sh aweborn-ops` on Alex's Mac. It streams the newest backup to the new machine, where [restore.sh](./restore.sh) puts back the secrets key and the sign-ins, empties the database, loads the dump with Paperclip's own restore function ([pgtool.mjs](./pgtool.mjs); this version has no restore command), and starts everything.
+4. `infra/set-ops-backup-key.sh`, because the new machine has no backup key yet.
+
+**The drill:** `infra/test-ops-rebuild.sh` does steps 2 and 3 on a throwaway machine (`aweborn-ops-test`) as a quiet test copy, compares it with the live server, and deletes it. Run it after anything that changes the template, the first-boot script or the backup. Results go in History.
+
+**How the database comes back,** worked out in a sandbox on 2026-12-22: stop Paperclip; start its built-in database alone (`pg_ctl`, with a larger lock table); drop and recreate the `paperclip` database; load the dump; stop the database; start Paperclip. Loading over a database that already has tables fails with "out of shared memory", which is why it is emptied first.
 
 ## Secrets in Paperclip, and how to get each one back
 
@@ -117,7 +134,6 @@ Agents run `git pull` in the repository at the start of every run, so role, rule
 
 ## Not solved yet
 
-- **Restoring the database from a dump** ("If the machine is lost").
 - **Separate Linux users** for Paperclip and for each agent.
 - **Controlling Paperclip from a cloud session** without Alex's Mac ([working-without-the-dashboard.md](../../docs/operations/working-without-the-dashboard.md)).
 - **What the engineering agent needs here:** [engineering-setup.md](../../docs/operations/engineering-setup.md). `gh` is installed; Chromium is not.
@@ -126,6 +142,8 @@ Agents run `git pull` in the repository at the start of every run, so role, rule
 
 | Date | Change |
 | --- | --- |
+| 2026-12-22 | Nightly backup now an encrypted archive to S3 (database, secrets key, sign-ins); restore and rebuild-drill scripts written. Backup and restore tried end to end in a sandbox; **not yet run against AWS** |
+| 2026-12-22 | First-boot script creates a Linux user, home, repository copy and launcher for each agent role. Not yet used by any agent |
 | 2026-12-22 | This page rewritten for the AWS machine. The home server's runbook and its two setup scripts moved to [history/](./history/home-server-2026-12.md) |
 | 2026-12-22 | Home server retired: its Paperclip data and tokens deleted, its device removed from the Tailnet |
 | 2026-12-22 | Tailnet names swapped: this machine is `aweborn-ops` |

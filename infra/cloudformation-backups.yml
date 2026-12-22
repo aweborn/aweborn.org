@@ -2,7 +2,9 @@ AWSTemplateFormatVersion: "2010-09-09"
 Description: >
   Aweborn off-box backups. Versioned, private S3 bucket + a put-only IAM role
   that the scheduled GitHub Action (.github/workflows/backup.yml) assumes via
-  OIDC. No long-lived AWS keys anywhere; the VPS holds no AWS credentials.
+  OIDC, so the VPS holds no AWS credentials. Also a put-only IAM user for the
+  operations server, which CI cannot reach: its key lives on that server only
+  and can add objects under ops/ and nothing else (infra/set-ops-backup-key.sh).
 
   Deploy (separate stack; does not touch aweborn-website or aweborn-vps):
     aws cloudformation deploy --stack-name aweborn-backups \
@@ -96,6 +98,23 @@ Resources:
               - Effect: Allow
                 Action: s3:PutObject
                 Resource: !Sub "${BackupBucket.Arn}/sync/*"
+
+  # The operations server (stack aweborn-ops) backs itself up nightly:
+  # ops/server/backup.sh encrypts with age and uploads here. Lightsail instances
+  # cannot take an IAM role, so this is a user with one access key, made and
+  # rotated by infra/set-ops-backup-key.sh. Write-only, one prefix.
+  OpsBackupUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: aweborn-ops-backup
+      Policies:
+        - PolicyName: put-ops-backups
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: !Sub "${BackupBucket.Arn}/ops/*"
 
 Outputs:
   BucketName:
