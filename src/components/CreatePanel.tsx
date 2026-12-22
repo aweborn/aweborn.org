@@ -145,8 +145,11 @@ export function CreatePanel() {
             const doc = useUniverseStore.getState().activeWorldDoc
             if (doc) {
               if (m.kind === 'model') {
-                const s = interiorController.state
-                const id = placeModel(doc, j.asset, m.prompt, { x: s.x + s.fx * 2.5, y: 0.5, z: s.z + s.fz * 2.5 }, playerId)
+                // On the ground in front of the maker (a model is a unit box about its centre). A fixed
+                // y of 0.5 buried it wherever the ground was higher: a 1 m creature made on ground at
+                // y = 1 sat wholly under it and was never seen (2026-12-22)
+                const { pos } = spotAhead(2.5)
+                const id = placeModel(doc, j.asset, m.prompt, { x: pos.x, y: pos.y + 0.5, z: pos.z }, playerId)
                 if (m.alive) {
                   setObjectLife(doc, id, { mode: 'alive', pace: 1, roam: 0 })
                   openLife(id)
