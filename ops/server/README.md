@@ -2,7 +2,7 @@
 
 Where Aweborn's agents run: a Lightsail instance in Aweborn's AWS account, reachable only over the Tailnet. Paperclip is the service that runs them. Parent: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md). How it got here: [docs/operations/paperclip-to-aws.md](../../docs/operations/paperclip-to-aws.md). The first server, a mini Windows machine at Alex's home, is retired; its runbook is kept in [history/](./history/home-server-2026-12.md).
 
-**Status (2026-12-22): running on AWS.** Paperclip `2026.1214.0` runs as a systemd user service for the Linux user `aweborn`, bound to the Tailnet address only, with sign-in on. The dashboard is `http://aweborn-ops:3100` from Alex's devices. Five agents; Stief (Chief of Staff), the Treasurer Agent and the Counsel Agent are on, Grants and Engineering are paused. After the move, a real run confirmed the repository, both Drive mounts, mail, calendar, bank and Stripe (tasks AWE-26 and AWE-27). Not confirmed since the move: `staff-sheets` and `staff-aws-costs`.
+**Status (2026-12-22): running on AWS.** Paperclip `2026.1214.0` runs as a systemd user service for the Linux user `aweborn`, bound to the Tailnet address only, with sign-in on. The dashboard is `http://aweborn-ops:3100` from Alex's devices. Five agents; Stief (Chief of Staff), the Treasurer Agent and the Counsel Agent are on; Grants was turned on 2026-12-22 in the evening; Engineering is paused. After the move, a real run confirmed the repository, both Drive mounts, mail, calendar, bank and Stripe (tasks AWE-26 and AWE-27). Not confirmed since the move: `staff-sheets` and `staff-aws-costs`.
 
 ## Shape
 

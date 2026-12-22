@@ -10,7 +10,7 @@ skills:
 
 # Role: Grants
 
-**Status:** draft. **Since:** 2026-12-08.
+**Status:** on since 2026-12-22 (Alex: *"start the grant agent"*). Drafted 2026-12-08.
 
 ## Purpose
 
@@ -54,10 +54,11 @@ Builds and works the funding pipeline. Grants are the main path to paying people
 | Drive folder | Read records; write `grants/` |
 | Web | Search and read |
 | Funder portals | None. Alex submits |
+| Alex's mailbox | None. Funder mail reaches Alex's own inbox; a session Alex runs copies what matters into a task (first batch: 2026-12-22) |
 
 ## Budget and schedule
 
-Monthly budget: to set. Runs: to set (suggested: a weekly search, and drafting as deadlines require).
+Monthly budget: $10 in Paperclip (a first guess; on the subscription token a run counts as $0, so the real limit is one piece of work per run). Runs: weekdays 8:35 and 13:35 Eastern (`check-in-grants`), and when a task is assigned.
 
 ## Output
 
@@ -68,3 +69,4 @@ The tracker and drafts in `grants/` in the Drive folder. Deadlines go to the chi
 | Date | Change |
 | --- | --- |
 | 2026-12-08 | Drafted |
+| 2026-12-22 | Turned on in Paperclip: agent resumed, `check-in-grants` active, "Build the funding tracker" moved to to-do, and a first task carrying the funder mail waiting in Alex's inbox. Runs as the shared `aweborn` user like the chief of staff, treasurer and counsel; its own Linux user (`agent-grants`) exists and is not switched on |
