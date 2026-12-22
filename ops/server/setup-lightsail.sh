@@ -77,6 +77,7 @@ fi
 as_ops 'paperclipai --version'
 if [[ ! -d "/home/$OPS_USER/.paperclip/instances" ]]; then
   as_ops 'paperclipai onboard --yes --bind tailnet --install-service'
+  FRESH_PAPERCLIP=1                                  # nothing can be running yet: step 7 may restart it
 fi
 SELF="$(tailscale status --json | jq -r '.Self.HostName')"
 FQDN="$(tailscale status --json | jq -r '.Self.DNSName' | sed 's/\.$//')"
@@ -98,11 +99,14 @@ else
 fi
 as_ops 'paperclipai service status' || true
 
-say "7/7 a Linux user for each agent role (ops/server/README.md -> Separate users; not in use yet)"
+say "7/7 a Linux user for each agent role, the switch, and the fence (ops/server/README.md -> Separate users)"
 # Each role gets its own user, home and copy of the repository. One root-owned
-# switch, installed where the command "claude" already is, starts Claude Code as
-# that user when the run's CLAUDE_CONFIG_DIR is /srv/aweborn/agents/<role>/claude.
-# Nothing changes for an agent until that variable is set on it in Paperclip.
+# switch (agent-user/claude-switch.sh), installed where the command "claude"
+# already is, starts Claude Code as that user when the run's CLAUDE_CONFIG_DIR is
+# /srv/aweborn/agents/<role>/claude. Nothing changes for an agent until that
+# variable is set on it in Paperclip.
+SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/agent-user"
+AG=/usr/local/lib/aweborn-agents
 groupadd -f aweborn-agents
 cat > /etc/sudoers.d/aweborn-agents <<'SUDO'
 # Paperclip (user aweborn) may start programs as an agent user. Not the reverse.
@@ -110,84 +114,47 @@ aweborn ALL=(%aweborn-agents) NOPASSWD:SETENV: ALL
 SUDO
 chmod 440 /etc/sudoers.d/aweborn-agents
 visudo -cf /etc/sudoers.d/aweborn-agents
-mkdir -p /srv/aweborn/agents
+install -d -o root -g root -m 755 /srv/aweborn/agents "$AG" "$AG/real"
+new_users=""
 for dir in "$REPO"/ops/company/agents/*/; do
   role="$(basename "$dir")"; user="agent-$role"; home="/srv/aweborn/agents/$role"
-  id "$user" >/dev/null 2>&1 || useradd -d "$home" -M -s /bin/bash -G aweborn-agents "$user"
+  id "$user" >/dev/null 2>&1 || { useradd -d "$home" -M -s /bin/bash -G aweborn-agents "$user"; new_users+=" $user"; }
   usermod -a -G "$user" "$OPS_USER"                 # Paperclip can read and write the agent's files
-  mkdir -p "$home/claude" "$home/run"                # run: each run's copies of what Paperclip hands it
-  chown -R "$user:$user" "$home"
-  chmod 2770 "$home" "$home/claude" "$home/run"     # the agent and Paperclip; nobody else
+  # The home belongs to root and is sticky: the agent may add to it but cannot
+  # rename or replace the three folders below, which the switch and this script
+  # walk into. Each is taken over BEFORE it is looked at, without following a
+  # link, so an agent cannot swap one for a link to somewhere else in between.
+  #   claude  its Claude Code settings and sessions (the agent writes, Paperclip reads)
+  #   run     each run's copies of what Paperclip hands it (Paperclip writes, the agent reads)
+  #   tasks   one working folder per task (Paperclip makes them, the agent works in them)
+  [[ -L "$home" ]] && { echo "setup: $home is a link; refusing" >&2; exit 1; }
+  mkdir -p "$home"; chown root:"$user" "$home"; chmod 3770 "$home"
+  for spec in "claude root 2770" "run $OPS_USER 2750" "tasks $OPS_USER 2750"; do
+    read -r name owner mode <<< "$spec"; p="$home/$name"
+    [[ -e "$p" || -L "$p" ]] || mkdir "$p"
+    chown -h "$owner:$user" "$p"
+    [[ -d "$p" && ! -L "$p" ]] || { echo "setup: $p is not a plain folder; refusing" >&2; exit 1; }
+    chmod "$mode" "$p"
+  done
+  find "$home/run" -mindepth 1 -maxdepth 1 ! -user "$OPS_USER" -exec rm -rf {} +    # copies left by the first trials
   [[ -d "$home/aweborn.org/.git" ]] || sudo -u "$user" -H git clone -q https://github.com/aweborn/aweborn.org "$home/aweborn.org"
-  rm -rf "/usr/local/lib/aweborn-agents/$role" "/usr/local/bin/claude-agent-$role"   # the two earlier per-role launchers
+  rm -rf "$AG/$role" "/usr/local/bin/claude-agent-$role"   # the two earlier per-role launchers
   echo "  $user  home $home  switch on with CLAUDE_CONFIG_DIR=$home/claude"
 done
 
 # The switch. Paperclip refuses to resume an agent unless its start-up test
 # passes, and that test only ever runs the "claude" it finds on its own PATH,
 # never a command set on the agent (found 2026-12-22). So the switch has to BE
-# that "claude". It is root-owned: Paperclip runs it before the change of user,
-# so a switch an agent could edit would let the agent run programs as Paperclip.
-AG=/usr/local/lib/aweborn-agents
+# that "claude".
+install -o root -g root -m 755 "$SRC/as-agent.sh" "$SRC/check.sh" "$SRC/fence.sh" "$AG/"
 cur="$(command -v claude)"
-mkdir -p "$AG/real"
 if [[ -L "$cur" ]]; then                             # npm's own link: keep where it points, take its place
   ln -sfn "$(readlink -f "$cur")" "$AG/real/claude"
 elif ! grep -q 'aweborn-agents switch' "$cur"; then
   echo "setup: $cur is neither npm's link nor our switch; leaving it alone" >&2; cur=""
 fi
 if [[ -n "$cur" ]]; then
-  cat > "$AG/switch.new" <<'WRAP'
-#!/bin/bash
-# aweborn-agents switch. Made by ops/server/setup-lightsail.sh; edit it there.
-# Starts Claude Code. When Paperclip (user aweborn) starts it with
-# CLAUDE_CONFIG_DIR=/srv/aweborn/agents/<role>/claude, it runs as the Linux user
-# agent-<role> instead; the run's environment (its secrets for this agent) is
-# passed through, and files are created so that Paperclip can read them.
-real=/usr/local/lib/aweborn-agents/real/claude
-case "${CLAUDE_CONFIG_DIR:-}" in
-  /srv/aweborn/agents/*/claude)
-    if [[ "$(/usr/bin/id -un)" == "aweborn" ]]; then
-      role="${CLAUDE_CONFIG_DIR#/srv/aweborn/agents/}"; role="${role%/claude}"; user="agent-$role"
-      if [[ ! "$role" =~ ^[a-z0-9-]+$ ]] || ! /usr/bin/id "$user" >/dev/null 2>&1; then
-        echo "claude switch: no Linux user for CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR; not starting as aweborn instead" >&2
-        exit 78
-      fi
-      # Paperclip hands Claude Code three paths inside its own home, which the
-      # agent's user cannot read: the instructions file, the tool settings and
-      # the skills folder. Copy each into the agent's run folder and pass that.
-      runs="/srv/aweborn/agents/$role/run"; stage="$runs/$$"; args=(); umask 027
-      /usr/bin/find "$runs" -mindepth 1 -maxdepth 1 -mmin +1440 -exec /bin/rm -rf {} + 2>/dev/null
-      while (($#)); do
-        case "$1" in
-          --append-system-prompt-file|--mcp-config|--add-dir)
-            if (($# >= 2)) && [[ "$2" == /home/aweborn/* && -e "$2" ]]; then
-              dst="$stage/${1#--}/$(/usr/bin/basename "$2")"
-              /bin/mkdir -p "$stage/${1#--}" && /bin/cp -rL "$2" "$dst" && /bin/chmod -R g+rX "$stage" \
-                || { echo "claude switch: could not copy $2 for $user" >&2; exit 78; }
-              args+=("$1" "$dst"); shift 2; continue
-            fi ;;
-        esac
-        args+=("$1"); shift
-      done
-      # Paperclip also gives each run a private scratch folder in /tmp and points
-      # the temporary-file variables at it. Share it with the agent's group.
-      keep=()
-      for v in TMPDIR TMP TEMP PAPERCLIP_TMPDIR PAPERCLIP_SCRATCH_DIR PAPERCLIP_RUN_SCRATCH_DIR PAPERCLIP_TASK_SCRATCH_DIR; do
-        d="${!v:-}"; [[ -n "$d" ]] && keep+=("$v=$d")   # sudo may drop these; hand them over by name
-        for t in "${d%/*}" "$d"; do                  # the folder Paperclip made, then the one named
-          if [[ "$t" == /tmp/pc-* && -d "$t" && -O "$t" ]]; then
-            /bin/chgrp -R "$user" "$t" && /bin/chmod -R g+rwX "$t" && /usr/bin/find "$t" -type d -exec /bin/chmod g+s {} + \
-              || { echo "claude switch: could not share $t with $user" >&2; exit 78; }
-          fi
-        done
-      done
-      exec /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env HOME="/srv/aweborn/agents/$role" USER="$user" LOGNAME="$user" "${keep[@]}" /bin/bash -c 'umask 007; exec "$0" "$@"' "$real" "${args[@]}"
-    fi ;;
-esac
-exec "$real" "$@"
-WRAP
-  chown root:root "$AG/switch.new"; chmod 755 "$AG/switch.new"
+  install -o root -g root -m 755 "$SRC/claude-switch.sh" "$AG/switch.new"
   mv -f "$AG/switch.new" "$cur"                      # in one step: no moment without a "claude"
   if ! claude --version >/dev/null 2>&1; then        # never leave the machine without a working claude
     ln -sfn "$(readlink -f "$AG/real/claude")" "$cur"
@@ -196,7 +163,32 @@ WRAP
     echo "  switch at $cur -> $(readlink -f "$AG/real/claude")  ($(claude --version))"
   fi
 fi
-chown -R root:root "$AG"
+
+# The fence. Paperclip's database answers on this machine, on a port and on a
+# socket in /tmp, to anyone who knows its standard password. An agent's user that
+# could reach it could read every task and rewrite the other agents' settings.
+conf="/home/$OPS_USER/.paperclip/instances/default/db/postgresql.conf"
+if [[ -f "$conf" ]] && ! grep -q '^unix_socket_permissions' "$conf"; then
+  echo "unix_socket_permissions = 0700    # ops/server/setup-lightsail.sh: only Paperclip's own user may connect" | sudo -u "$OPS_USER" tee -a "$conf" >/dev/null
+fi
+install -o root -g root -m 644 "$SRC/aweborn-agent-fence.service" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable -q aweborn-agent-fence.service
+systemctl restart aweborn-agent-fence.service
+echo "  fence: $(iptables -S AWEBORN-AGENTS | grep -c -- '--uid-owner') users kept off port 54329; socket $(stat -c %a /tmp/.s.PGSQL.54329 2>/dev/null || echo 'not there yet')"
+
+# Paperclip's services were started before a new agent user existed, so they are
+# not in its group yet and the switch cannot write that agent's folders.
+if [[ -n "$new_users" ]]; then
+  if [[ -n "${FRESH_PAPERCLIP:-}" ]]; then
+    systemctl restart "user@$OPS_UID.service"; echo "  restarted Paperclip's session to join the new groups"
+  else
+    echo "  NEW USERS:$new_users. When no agent is running, once:  sudo systemctl restart user@$OPS_UID.service"
+  fi
+fi
+for dir in "$REPO"/ops/company/agents/*/; do
+  "$SRC/selftest.sh" "$(basename "$dir")" --quick 2>&1 | tail -1
+done
 
 echo
 echo "Done. Paperclip is on port 3100 of this machine's Tailnet name (Tailnet only)."

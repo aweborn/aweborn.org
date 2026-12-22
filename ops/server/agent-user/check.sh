@@ -1,0 +1,45 @@
+#!/bin/bash
+# Runs as an agent's Linux user in place of Claude Code when the switch is started
+# with AWEBORN_SWITCH_CHECK set (see selftest.sh). Prints what this user can and
+# cannot reach. Exit 1 if anything is wrong.
+bad=0
+ok()   { echo "  ok    $*"; }
+no()   { echo "  WRONG $*"; bad=1; }
+if [[ "${AWEBORN_SWITCH_CHECK:-}" == linger ]]; then    # for the stop test: stay, and leave a stray behind
+  /usr/bin/setsid /bin/sleep 300 < /dev/null > /dev/null 2>&1 &
+  echo "lingering as $(/usr/bin/id -un)"; exec /bin/sleep 300
+fi
+echo "user $(/usr/bin/id -un), groups $(/usr/bin/id -Gn), in $(pwd)"
+for p in "$PWD" "${TMPDIR:-}" "${AGENT_HOME:-}" "$HOME" "${CLAUDE_CONFIG_DIR:-}"; do
+  [[ -n "$p" ]] || continue
+  t="$p/.switch-check.$$"
+  if { : > "$t"; } 2>/dev/null; then /bin/rm -f "$t"; ok "can write $p"; else no "cannot write $p"; fi
+done
+[[ "$PWD" == "$HOME"/* ]] && ok "works inside its own home" || no "works outside its home: $PWD"
+/bin/true && /bin/bash -c 'echo hi' >/dev/null 2>&1 && ok "can start a command here" || no "cannot start a command here"
+while (($#)); do
+  case "$1" in
+    --append-system-prompt-file|--mcp-config|--add-dir)
+      [[ -r "${2:-}" && "$2" != /home/aweborn/* ]] && ok "can read ${1#--}" || no "cannot read ${1#--}: ${2:-}"
+      [[ -w "${2:-}" ]] && no "can change ${1#--} (should be read-only)"; shift ;;
+  esac
+  shift
+done
+for p in /home/aweborn /home/aweborn/.paperclip/instances/default/secrets/master.key /home/aweborn/.config/rclone/rclone.conf \
+         /home/aweborn/.config/aweborn /home/aweborn/.config/aweborn-backup/env /srv/aweborn/drive /srv/aweborn/ops-write /home/ubuntu; do
+  if [[ -r "$p" || -x "$p" ]]; then no "can reach $p"; else ok "cannot reach $p"; fi
+done
+me="$(/usr/bin/id -un)"
+for d in /srv/aweborn/agents/*/; do
+  d="${d%/}"; [[ "agent-${d##*/}" == "$me" ]] && continue
+  if [[ -r "$d" || -x "$d" ]]; then no "can reach another agent's home $d"; else ok "cannot reach ${d##*/}'s home"; fi
+done
+if { : > /srv/aweborn/aweborn.org/.switch-check; } 2>/dev/null; then /bin/rm -f /srv/aweborn/aweborn.org/.switch-check; no "can write the shared copy of the repository"; else ok "cannot write the shared copy of the repository"; fi
+if /usr/bin/sudo -n true 2>/dev/null; then no "can use sudo"; else ok "cannot use sudo"; fi
+if (exec 3<>/dev/tcp/127.0.0.1/54329) 2>/dev/null; then no "can reach Paperclip's database (port 54329)"; else ok "cannot reach Paperclip's database port"; fi
+if [[ -w /tmp/.s.PGSQL.54329 ]]; then no "can reach Paperclip's database (socket in /tmp)"; else ok "cannot reach Paperclip's database socket"; fi
+if /usr/bin/curl -fsS -m 5 -o /dev/null "${PAPERCLIP_API_URL:-http://aweborn-ops:3100}/api/health" 2>/dev/null; then ok "can reach Paperclip's own address (it needs to)"; else no "cannot reach Paperclip at ${PAPERCLIP_API_URL:-http://aweborn-ops:3100}"; fi
+[[ -z "${XDG_RUNTIME_DIR:-}" ]] && ok "no login-session variables from Paperclip's user" || no "XDG_RUNTIME_DIR is still set"
+[[ "$(trap -p INT)" == "" ]] && ok "interrupt signal is not ignored" || no "interrupt signal is ignored: $(trap -p INT)"
+echo "PATH $PATH"
+exit $bad

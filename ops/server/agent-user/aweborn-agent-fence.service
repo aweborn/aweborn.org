@@ -1,0 +1,12 @@
+# Installed to /etc/systemd/system by ops/server/setup-lightsail.sh.
+[Unit]
+Description=Keep the agents' Linux users away from Paperclip's database
+After=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/aweborn-agents/fence.sh
+
+[Install]
+WantedBy=multi-user.target
