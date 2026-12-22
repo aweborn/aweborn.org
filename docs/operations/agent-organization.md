@@ -98,7 +98,7 @@ The always-on Windows machine stays useful for work that needs a screen: browser
 
 1. **Which roles start?** Suggested: grants and engineering for three weeks. Grants is the backlog; engineering is the growth.
 2. **Where does it run?** One of the three options above, or another.
-3. **What may engineering merge by itself, if anything?** AGENTS.md says to ship working things to `main`. Does that standing rule cover an unattended agent, or only a session Alex started?
+3. **What may engineering merge by itself, if anything?** AGENTS.md says to ship working things to `main`. Does that standing rule cover an unattended agent, or only a session Alex started? **Answered 2026-12-22:** a pull request that passes the checks and touches no protected path merges itself; the rest wait for Alex ([engineering-setup.md](./engineering-setup.md), "The lock").
 4. **Where does the queue live?** GitHub issues and pull requests, a Paperclip board, a file in Drive, or the digest alone.
 5. **How does the digest reach Alex?** Email, a page, a message on his phone.
 6. **What is the monthly budget,** in total and per role?
@@ -116,7 +116,7 @@ Updated 2026-12-18.
 - [x] Write the company package and the server scripts (2026-12-18).
 - [ ] Run [ops/server/](../../ops/server/README.md) on the server.
 - [ ] Decide how the agents reach the Drive folder, and as whom.
-- [ ] Decide what engineering may merge by itself (question 3). Alex's rule of 2026-12-10 (*"Always merge your stuff"*) was said to a session he was running; whether it covers an unattended agent is his call, and the role file still queues every merge.
+- [x] Decide what engineering may merge by itself (question 3). Decided 2026-12-22: the checks merge it unless it touches a protected path or is labelled `needs-alex`. Not in force until the GitHub App and the ruleset exist ([engineering-setup.md](./engineering-setup.md)).
 - [ ] Answer questions 1, 2 and 6 above. Record the answers in the Decisions table below.
 - [ ] Write the facts-and-terms file (one page).
 - [ ] Read the five draft [role files](../../ops/company/README.md) and correct them. Fill in each budget, schedule and access row.

@@ -42,6 +42,9 @@ agents:
     inputs:
       env:
         ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
+  # On the server this agent runs as its own Linux user. Its working directory and
+  # CLAUDE_CONFIG_DIR are set in the dashboard, not here (ops/server/README.md ->
+  # "Turning it on for one agent"). Budget: $20 (Alex, 2026-12-22).
   engineering:
     capabilities: Builds approved product work in small, tested pieces
     adapter:
@@ -53,7 +56,7 @@ agents:
     runtime:
       heartbeat:
         intervalSec: 86400
-    budgetMonthlyCents: 1000
+    budgetMonthlyCents: 2000
     inputs:
       env:
         ANTHROPIC_API_KEY: { kind: secret, requirement: optional }

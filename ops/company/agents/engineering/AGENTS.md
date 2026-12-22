@@ -10,7 +10,7 @@ skills:
 
 # Role: Engineering
 
-**Status:** defined, not running yet (needs a way to push branches; see Access). **Since:** 2026-12-08.
+**Status:** defined and paused in Paperclip; not running yet (needs a way to push branches; see Access). **Since:** 2026-12-08.
 
 ## Purpose
 
@@ -33,36 +33,41 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 - Writes what it did, what it checked and what it did not check into PLAYTEST.md or the phase file in the same change, and updates the NEXT UP line when a piece is finished. Notes live in the repository, not in a task or a chat.
 - Works on a branch and opens a pull request that says what changed, how it was checked and what was not checked.
 - Runs typecheck, tests and the phone-first checks in AGENTS.md.
+- Updates the public pages, Terms, Privacy and giving included, like any other file (Alex, 2026-12-22: *"They can update the public pages like giving, privacy, etc."*). They still have to say what the product does: when a change alters what is collected or how money moves, that change is Alex's (table below) and the pages move in the same pull request.
 - Updates the phase file's notes in the same pull request.
 
 ## Queues: the human layer
 
 | Item | Who | Why a person |
 | --- | --- | --- |
-| Merging to `main` | Alex | A push to `main` is the deploy. Whether AGENTS.md's "ship it" rule covers an unattended agent is open (plan, question 3) |
+| Merging to `main` | The checks, or Alex | Alex, 2026-12-22 (*"3. b"*): a pull request that passes `pr-check` and touches no protected path merges itself, and that merge is the deploy. One that touches a protected path, or carries the label `needs-alex`, waits for Alex. Protected: `ops/`, `infra/`, `.github/`, `ROADMAP.md`, `CONFIG.md`, `docs/governance/`, `docs/operations/`, `LICENSE`, `TRADEMARKS.md`, and any `AGENTS.md`, `CLAUDE.md`, `.claude/` or `.mcp.json` (the list itself is in `.github/workflows/pr-paths.yml`). **Not in force yet:** until the GitHub App and the ruleset on `main` exist ([engineering-setup.md](../../../../docs/operations/engineering-setup.md)), every pull request waits for Alex |
 | Anything that touches a recorded decision | Alex | Decisions are not re-decided |
-| Anything that changes data collection, money or what the public pages promise | Alex | Terms, Privacy and giving move in the same push |
+| Anything that changes what the product collects or how money moves | Alex | Terms, Privacy and giving move in the same pull request. Editing those pages is not in this row (see "Does on its own") |
 | The `aweborn-vps` stack, migrations that can't be undone, secrets | Alex | AGENTS.md's own exceptions |
+
+For every row but the first, the agent puts the label `needs-alex` on its pull request and says why in the description. The label holds the pull request until Alex merges or closes it.
 
 ## Never
 
 - Edits [ROADMAP.md](../../../../ROADMAP.md), the design bible.
 - Load-tests production.
-- Works on the parts Alex keeps for himself (list to write: plan, question 7).
-- Has more than a set number of pull requests open at once (number to set). Review debt is the risk.
+- Works on the parts Alex keeps for himself. Asked on 2026-12-22, he named none beyond the table above and this list (*"Keep those other limits there"*).
+- Has more than 3 pull requests open at once (Alex, 2026-12-22). Review debt is the risk. At the cap it finishes or closes one before it opens another.
 
 ## Access
 
 | Account or place | Level |
 | --- | --- |
-| This repository | Branches and pull requests. No push to `main`. **Not set up yet:** the server's clone can only read; pushing a branch needs a GitHub credential that Alex creates, limited to this repository |
+| This repository | Branches and pull requests, through a GitHub App named `aweborn` that is installed on this repository only, with Contents and Pull requests (read and write) and nothing else. Alex, 2026-12-22: *"just aweborn is fine if the name doesn't conflict"*; it does not, because GitHub lets an App carry the name of the organization that owns it. No push to `main`, no change to workflow files. **Not set up yet:** the App does not exist, so the server's clone can only read |
 | The operations server | Runs as its own Linux user, `agent-engineering`, in its own copy of the repository (`$AWEBORN_REPO`, which is `/srv/aweborn/agents/engineering/aweborn.org`). It cannot read the other agents' files, the private folder, Paperclip's secrets or its database ([ops/server/README.md](../../../server/README.md), "Separate users"; checked in AWE-35, 2026-12-22) |
 | AWS, the VPS, the Tailnet's servers | None |
 | Secrets | None |
 
 ## Budget and schedule
 
-Monthly budget: to set. Runs: to set.
+Monthly budget: $20 (Alex, 2026-12-22). This number does not stop it today: on the subscription sign-in Paperclip counts every run as $0 ([engineering-setup.md](../../../../docs/operations/engineering-setup.md), gap 8). What limits it is one piece per run, the cap of 3 open pull requests, and the trigger.
+
+Runs: when a task is assigned to it. No schedule; its check-in routine stays off (Alex, 2026-12-22). Each run takes the next piece from the repository, in the order under "Does on its own".
 
 ## Output
 
@@ -74,3 +79,4 @@ Pull requests. The chief of staff lists them in the digest with one line each.
 | --- | --- |
 | 2026-12-08 | Drafted |
 | 2026-12-21 | Work comes from the repository: PLAYTEST.md, NEXT UP, then every open phase (Alex). First work: the 2026-12-21 playtest round |
+| 2026-12-22 | Alex's decisions: the checks merge a pull request unless it touches a protected path or is labelled `needs-alex`; the public pages are its own to update; a GitHub App named `aweborn`; at most 3 open pull requests; $20 a month; runs when a task is assigned. It runs as its own Linux user on the operations server |

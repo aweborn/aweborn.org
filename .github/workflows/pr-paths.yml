@@ -1,0 +1,126 @@
+name: PR paths
+
+# Decides whether a pull request may merge by itself once its checks pass, or
+# waits for Alex. The ruleset on main requires the job "paths" to pass
+# (docs/operations/engineering-setup.md -> The lock). A pull request that fails
+# here is not wrong. It waits: Alex merges it, or closes it.
+#
+# It waits for Alex when it
+#   - touches a protected path (the list below), or an instruction file that
+#     agents and sessions read in any folder (AGENTS.md, CLAUDE.md, .claude/,
+#     .mcp.json), or
+#   - carries the label "needs-alex", which the engineering agent adds to a
+#     change that its role file gives to Alex (a recorded decision, what the
+#     product collects, how money moves, the VPS stack, a migration that cannot
+#     be undone, secrets), or
+#   - is too large for GitHub to list in full.
+#
+# The public pages (public/terms.html, privacy.html, giving.html) are NOT
+# protected. Alex, 2026-12-22: "They can update the public pages like giving,
+# privacy, etc."
+#
+# How it stays honest:
+#   - This job never checks out or runs the pull request's code. It asks
+#     GitHub which files changed.
+#   - The list lives in this file. The engineering agent's GitHub App has no
+#     Workflows permission, so GitHub refuses any push of its that changes a
+#     file in .github/workflows/, this one included.
+#   - The label is a courtesy between the agent and Alex, not a lock: whoever
+#     can add it can remove it. The paths are the lock.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-paths-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  paths:
+    name: paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Does this pull request wait for Alex?
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          # Only Alex changes these. A folder ends in "/"; anything else is one file.
+          protected=(
+            ops/                # the agents' roles, rules, skills, tools and server
+            infra/              # AWS, the VPS, deploy scripts
+            .github/            # workflows, this file
+            ROADMAP.md          # the design bible
+            CONFIG.md           # where every key and setting lives
+            docs/governance/    # the board's documents
+            docs/operations/    # how the company is run
+            LICENSE
+            docs/LICENSE
+            TRADEMARKS.md
+          )
+
+          pr="$(gh api "repos/$REPO/pulls/$PR")"
+          count="$(jq -r .changed_files <<<"$pr")"
+          wait_for_alex=()
+
+          if (( count >= 3000 )); then
+            wait_for_alex+=("it changes $count files, more than GitHub lists")
+          fi
+
+          # Every changed file, and for a renamed file its old name too:
+          # moving a file out of a protected folder is a change to that folder.
+          files="$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)')"
+          listed="$(grep -c . <<<"$files" || true)"
+          if (( count > 0 && listed == 0 )); then
+            echo "::error::GitHub reports $count changed files and listed none. Not deciding on a guess."
+            exit 1
+          fi
+
+          while IFS= read -r f; do
+            [[ -n "$f" ]] || continue
+            for p in "${protected[@]}"; do
+              if [[ "$p" == */ && "$f" == "$p"* ]] || [[ "$f" == "$p" ]]; then
+                wait_for_alex+=("it touches $f (protected: $p)")
+                break
+              fi
+            done
+            # Instructions that agents and Claude sessions read wherever they sit:
+            # the rules file, a rules file placed in any folder, and settings
+            # that can start programs on the machine of whoever opens the repository.
+            case "$f" in
+              AGENTS.md|*/AGENTS.md|CLAUDE.md|*/CLAUDE.md|.claude/*|*/.claude/*|.mcp.json|*/.mcp.json)
+                wait_for_alex+=("it touches $f (instructions or settings that agents and sessions read)") ;;
+            esac
+          done <<<"$files"
+
+          if jq -e '.labels | map(.name) | index("needs-alex")' <<<"$pr" >/dev/null; then
+            wait_for_alex+=("it carries the label needs-alex")
+          fi
+
+          {
+            echo "## paths"
+            echo
+            if (( ${#wait_for_alex[@]} )); then
+              echo "**This pull request waits for Alex.** It will not merge by itself."
+              echo
+              printf -- '- %s\n' "${wait_for_alex[@]}" | sort -u | head -50
+            else
+              echo "Nothing here needs Alex: $count files changed, none under a protected path, no \`needs-alex\` label. It may merge when \`pr-check\` passes."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if (( ${#wait_for_alex[@]} )); then
+            printf '%s\n' "${wait_for_alex[@]}" | sort -u | head -50
+            echo "::error title=Waits for Alex::This pull request touches something only Alex changes, or is labelled needs-alex. It is not wrong; it will not merge by itself."
+            exit 1
+          fi
+          echo "OK: $count files changed, none protected, no needs-alex label."

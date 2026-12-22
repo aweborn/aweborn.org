@@ -1,0 +1,64 @@
+name: PR check
+
+# Runs on every pull request to main: does the change lint, build and pass
+# every test suite? The ruleset on main requires the job "pr-check" to pass
+# before a pull request can merge (docs/operations/engineering-setup.md -> The lock).
+# Whether a passing pull request may merge BY ITSELF is the other workflow,
+# pr-paths.yml.
+#
+# Kept apart from pr-paths.yml on purpose. That one also runs when a label is
+# added or removed. If this one did too, and skipped its work on a label change,
+# GitHub would record the skip as the newest "pr-check" result for the same
+# commit, and a skip counts as passed: adding a label would turn a red check green.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-check-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-check:
+    name: pr-check
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            server/*/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint (oxlint)
+        run: npm run lint
+
+      - name: Typecheck and build the site (tsc -b && vite build)
+        run: npm run build
+
+      # The same three steps deploy.yml runs for a changed service, here for all
+      # of them: a change in shared/ can break a service it did not touch.
+      - name: "Each service: install, typecheck, test"
+        run: |
+          for s in sync-service genai-service agent-runner; do
+            echo "::group::$s"
+            (cd "server/$s" && npm ci && npx tsc --noEmit && if npm run | grep -q '^  test$'; then npm test; fi)
+            echo "::endgroup::"
+          done
+
+      # shared/ has no package of its own; its tests run with the TypeScript
+      # loader that sync-service installs (as deploy.yml does for the sim).
+      - name: Shared tests
+        run: node --import ./server/sync-service/node_modules/tsx/dist/esm/index.mjs --test $(find shared -name '*.test.ts' | sort)
