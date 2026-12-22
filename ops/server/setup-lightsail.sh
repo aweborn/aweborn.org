@@ -115,9 +115,9 @@ for dir in "$REPO"/ops/company/agents/*/; do
   role="$(basename "$dir")"; user="agent-$role"; home="/srv/aweborn/agents/$role"
   id "$user" >/dev/null 2>&1 || useradd -d "$home" -M -s /bin/bash -G aweborn-agents "$user"
   usermod -a -G "$user" "$OPS_USER"                 # Paperclip can read and write the agent's files
-  mkdir -p "$home/claude"
+  mkdir -p "$home/claude" "$home/run"                # run: each run's copies of what Paperclip hands it
   chown -R "$user:$user" "$home"
-  chmod 2770 "$home" "$home/claude"                 # the agent and Paperclip; nobody else
+  chmod 2770 "$home" "$home/claude" "$home/run"     # the agent and Paperclip; nobody else
   [[ -d "$home/aweborn.org/.git" ]] || sudo -u "$user" -H git clone -q https://github.com/aweborn/aweborn.org "$home/aweborn.org"
   rm -rf "/usr/local/lib/aweborn-agents/$role" "/usr/local/bin/claude-agent-$role"   # the two earlier per-role launchers
   echo "  $user  home $home  switch on with CLAUDE_CONFIG_DIR=$home/claude"
@@ -153,7 +153,24 @@ case "${CLAUDE_CONFIG_DIR:-}" in
         echo "claude switch: no Linux user for CLAUDE_CONFIG_DIR=$CLAUDE_CONFIG_DIR; not starting as aweborn instead" >&2
         exit 78
       fi
-      exec /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env HOME="/srv/aweborn/agents/$role" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec "$0" "$@"' "$real" "$@"
+      # Paperclip hands Claude Code three paths inside its own home, which the
+      # agent's user cannot read: the instructions file, the tool settings and
+      # the skills folder. Copy each into the agent's run folder and pass that.
+      runs="/srv/aweborn/agents/$role/run"; stage="$runs/$$"; args=(); umask 027
+      /usr/bin/find "$runs" -mindepth 1 -maxdepth 1 -mmin +1440 -exec /bin/rm -rf {} + 2>/dev/null
+      while (($#)); do
+        case "$1" in
+          --append-system-prompt-file|--mcp-config|--add-dir)
+            if (($# >= 2)) && [[ "$2" == /home/aweborn/* && -e "$2" ]]; then
+              dst="$stage/${1#--}/$(/usr/bin/basename "$2")"
+              /bin/mkdir -p "$stage/${1#--}" && /bin/cp -rL "$2" "$dst" && /bin/chmod -R g+rX "$stage" \
+                || { echo "claude switch: could not copy $2 for $user" >&2; exit 78; }
+              args+=("$1" "$dst"); shift 2; continue
+            fi ;;
+        esac
+        args+=("$1"); shift
+      done
+      exec /usr/bin/sudo -n --preserve-env -u "$user" -- /usr/bin/env HOME="/srv/aweborn/agents/$role" USER="$user" LOGNAME="$user" /bin/bash -c 'umask 007; exec "$0" "$@"' "$real" "${args[@]}"
     fi ;;
 esac
 exec "$real" "$@"
