@@ -47,7 +47,7 @@ const STEPS: readonly StepCopy[] = [
   {
     title: 'Steer your star',
     touchBody: 'Drag the STEER stick, or drag anywhere on the screen, to turn and look around space.',
-    desktopBody: (k) => `Hold the mouse button and drag to look around space, or turn with ${k('yawLeft')} / ${k('yawRight')}.`,
+    desktopBody: (k) => `Hold the mouse button and drag to look around space, or turn with ${k('yawLeft')} / ${k('yawRight')} and ${k('pitchUp')} / ${k('pitchDown')}.`,
   },
   {
     title: 'Fly through space',

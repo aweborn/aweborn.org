@@ -23,7 +23,7 @@ const { trail: TRAIL_LABELS, aura: AURA_LABELS, shape: SHAPE_LABELS } = MOD_LABE
 type ActionKey = keyof ReturnType<typeof inputManager.getActions>
 
 /** Actions that have a key cap or key hint on screen; polled each frame for the pressed highlight. */
-const HUD_ACTIONS: readonly ActionKey[] = ['yawLeft', 'thrust', 'pitchUp', 'yawRight', 'rollRight', 'reverse', 'pitchDown', 'rollLeft', 'autoOrient', 'lockBehind', 'freeLook', 'lookBehind', 'gravityToggle', 'modTrail', 'modAura', 'modShape', 'modEmote', 'lockOn', 'warp', 'scan', 'interact', 'worldIndex', 'cameraClose', 'cameraMedium', 'cameraFar', 'cameraCinematic', 'brake', 'escape']
+const HUD_ACTIONS: readonly ActionKey[] = ['yawLeft', 'thrust', 'pitchUp', 'yawRight', 'rollRight', 'reverse', 'pitchDown', 'rollLeft', 'strafeLeft', 'strafeRight', 'autoOrient', 'lockBehind', 'freeLook', 'lookBehind', 'gravityToggle', 'modTrail', 'modAura', 'modShape', 'modEmote', 'lockOn', 'warp', 'scan', 'interact', 'worldIndex', 'cameraClose', 'cameraMedium', 'cameraFar', 'cameraCinematic', 'brake', 'escape']
 
 /** What a cap shows for an action: its current key (follows the player's remaps), or a dash if unbound. */
 function useKeyText(action: string): string {
@@ -239,7 +239,7 @@ export function HUD() {
       {/* Bottom — Live keyboard layout */}
       {!isInWorld && (
         <div className="hud-keyboard">
-          {/* Left cluster: the left hand (WASD and its neighbours) */}
+          {/* Left cluster: the left hand, laid out like the keyboard */}
           <div className="hud-keyboard-cluster hud-keyboard-left">
             <div className="hud-cluster-label">Fly</div>
             {/* Number row (camera) */}
@@ -249,11 +249,12 @@ export function HUD() {
               <KeyCap action="cameraFar" pressed={isPressed('cameraFar')} />
               <KeyCap action="cameraCinematic" pressed={isPressed('cameraCinematic')} />
             </div>
-            {/* W E R T row (the offset leaves the Q slot empty, so W sits over S) */}
-            <div className="hud-key-row hud-key-row--offset-w">
+            {/* Q W E R T row */}
+            <div className="hud-key-row">
+              <KeyCap action="strafeLeft" pressed={isPressed('strafeLeft')} />
               <KeyCap action="thrust" pressed={isPressed('thrust')} />
-              <KeyCap action="interact" pressed={isPressed('interact')} />
-              <KeyCap action="scan" pressed={isPressed('scan')} />
+              <KeyCap action="strafeRight" pressed={isPressed('strafeRight')} />
+              <KeyCap action="brake" pressed={isPressed('brake')} />
               <KeyCap action="autoOrient" pressed={isPressed('autoOrient')} />
             </div>
             {/* A S D F G row */}
@@ -261,25 +262,27 @@ export function HUD() {
               <KeyCap action="yawLeft" pressed={isPressed('yawLeft')} />
               <KeyCap action="reverse" pressed={isPressed('reverse')} />
               <KeyCap action="yawRight" pressed={isPressed('yawRight')} />
-              <KeyCap action="lockOn" pressed={isPressed('lockOn')} />
+              <KeyCap action="interact" pressed={isPressed('interact')} />
               <KeyCap action="gravityToggle" pressed={isPressed('gravityToggle')} />
             </div>
-            {/* Z X C row */}
+            {/* Z X C V B row */}
             <div className="hud-key-row hud-key-row--offset-2">
               <KeyCap action="lockBehind" pressed={isPressed('lockBehind')} />
               <KeyCap action="freeLook" pressed={isPressed('freeLook')} />
-              <KeyCap action="lookBehind" pressed={isPressed('lookBehind')} />
+              <KeyCap action="pitchDown" pressed={isPressed('pitchDown')} />
+              <KeyCap action="lockOn" pressed={isPressed('lockOn')} />
+              <KeyCap action="scan" pressed={isPressed('scan')} />
             </div>
             {/* Shift + Space */}
             <div className="hud-key-row hud-key-row--space">
               <KeyCap action="warp" pressed={isPressed('warp')} />
-              <KeyCap action="brake" pressed={isPressed('brake')} wide />
+              <KeyCap action="pitchUp" pressed={isPressed('pitchUp')} wide />
             </div>
           </div>
 
-          {/* Right cluster: arrows (the keyboard's way to steer; the mouse does it by dragging) + mods */}
+          {/* Right cluster: mods, map, look behind, roll */}
           <div className="hud-keyboard-cluster hud-keyboard-right">
-            <div className="hud-cluster-label">Steer / Mods</div>
+            <div className="hud-cluster-label">Mods / More</div>
             {/* UIOP row (mods) */}
             <div className="hud-key-row">
               <KeyCap action="modTrail" pressed={isPressed('modTrail')} />
@@ -287,14 +290,12 @@ export function HUD() {
               <KeyCap action="modShape" pressed={isPressed('modShape')} />
               <KeyCap action="modEmote" pressed={isPressed('modEmote')} />
             </div>
-            {/* Arrow keys */}
-            <div className="hud-key-row hud-key-row--arrow-up">
-              <KeyCap action="pitchUp" pressed={isPressed('pitchUp')} />
+            <div className="hud-key-row hud-key-row--offset-1">
+              <KeyCap action="lookBehind" pressed={isPressed('lookBehind')} />
               <KeyCap action="worldIndex" pressed={isPressed('worldIndex')} />
             </div>
             <div className="hud-key-row">
               <KeyCap action="rollLeft" pressed={isPressed('rollLeft')} />
-              <KeyCap action="pitchDown" pressed={isPressed('pitchDown')} />
               <KeyCap action="rollRight" pressed={isPressed('rollRight')} />
             </div>
           </div>

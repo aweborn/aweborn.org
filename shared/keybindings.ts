@@ -45,17 +45,20 @@ const UNI: readonly KeyContext[] = ['universe']
 const WORLD: readonly KeyContext[] = ['world']
 
 export const BINDING_DEFS: readonly BindingDef[] = [
-  // Movement: WASD, the way most PC games do it (Alex, 2026-12-22). The mouse steers
-  // and looks (src/systems/MouseInputAdapter.ts); the arrow keys do the same from the keyboard.
+  // Movement (Alex, 2026-12-22, his list: "w forward s backward a turn left d turn right
+  // q strafe left e strafe right c turn down space turn up"). The mouse steers and looks too
+  // (src/systems/MouseInputAdapter.ts).
   { id: 'thrust', group: 'move', label: 'Fly forward', worldLabel: 'Walk forward', contexts: BOTH, default: 'KeyW' },
   { id: 'reverse', group: 'move', label: 'Fly backward', worldLabel: 'Walk back', contexts: BOTH, default: 'KeyS' },
-  { id: 'yawLeft', group: 'move', label: 'Turn left', worldLabel: 'Strafe left', contexts: BOTH, default: 'KeyA' },
-  { id: 'yawRight', group: 'move', label: 'Turn right', worldLabel: 'Strafe right', contexts: BOTH, default: 'KeyD' },
-  { id: 'pitchUp', group: 'move', label: 'Nose up', worldLabel: 'Look up', contexts: BOTH, default: 'ArrowUp' },
-  { id: 'pitchDown', group: 'move', label: 'Nose down', worldLabel: 'Look down', contexts: BOTH, default: 'ArrowDown' },
-  { id: 'rollLeft', group: 'move', label: 'Roll left', worldLabel: 'Turn left', contexts: BOTH, default: 'ArrowLeft' },
-  { id: 'rollRight', group: 'move', label: 'Roll right', worldLabel: 'Turn right', contexts: BOTH, default: 'ArrowRight' },
-  { id: 'brake', group: 'move', label: 'Brake', worldLabel: 'Jump', contexts: BOTH, default: 'Space' },
+  { id: 'yawLeft', group: 'move', label: 'Turn left', contexts: BOTH, default: 'KeyA' },
+  { id: 'yawRight', group: 'move', label: 'Turn right', contexts: BOTH, default: 'KeyD' },
+  { id: 'strafeLeft', group: 'move', label: 'Strafe left', contexts: BOTH, default: 'KeyQ' },
+  { id: 'strafeRight', group: 'move', label: 'Strafe right', contexts: BOTH, default: 'KeyE' },
+  { id: 'pitchUp', group: 'move', label: 'Turn up', worldLabel: 'Look up', contexts: BOTH, default: 'Space' },
+  { id: 'pitchDown', group: 'move', label: 'Turn down', worldLabel: 'Look down', contexts: BOTH, default: 'KeyC' },
+  { id: 'rollLeft', group: 'move', label: 'Roll left', contexts: UNI, default: 'ArrowLeft' },
+  { id: 'rollRight', group: 'move', label: 'Roll right', contexts: UNI, default: 'ArrowRight' },
+  { id: 'brake', group: 'move', label: 'Brake', worldLabel: 'Jump', contexts: BOTH, default: 'KeyR' },
   { id: 'warp', group: 'move', label: 'Warp (hold to charge)', worldLabel: 'Sprint', contexts: BOTH, default: 'ShiftLeft' },
   { id: 'gravityToggle', group: 'move', label: 'Neutral / drive mode', contexts: UNI, default: 'KeyG' },
   { id: 'autoOrient', group: 'move', label: 'Auto-orient', contexts: UNI, default: 'KeyT' },
@@ -68,12 +71,12 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   { id: 'photoMode', group: 'camera', label: 'Photo mode', contexts: BOTH, default: 'Digit5' },
   { id: 'lockBehind', group: 'camera', label: 'Lock camera behind', contexts: UNI, default: 'KeyZ' },
   { id: 'freeLook', group: 'camera', label: 'Free look', contexts: UNI, default: 'KeyX' },
-  { id: 'lookBehind', group: 'camera', label: 'Look behind', contexts: UNI, default: 'KeyC' },
+  { id: 'lookBehind', group: 'camera', label: 'Look behind', contexts: UNI, default: 'KeyL' },
 
   // Interact
-  { id: 'interact', group: 'interact', label: 'Enter a world', worldLabel: 'Kick', contexts: BOTH, default: 'KeyE' },
-  { id: 'lockOn', group: 'interact', label: 'Lock on to a target', contexts: UNI, default: 'KeyF' },
-  { id: 'scan', group: 'interact', label: 'Scan', contexts: UNI, default: 'KeyR' },
+  { id: 'interact', group: 'interact', label: 'Enter a world', worldLabel: 'Kick', contexts: BOTH, default: 'KeyF' },
+  { id: 'lockOn', group: 'interact', label: 'Lock on to a target', contexts: UNI, default: 'KeyV' },
+  { id: 'scan', group: 'interact', label: 'Scan', contexts: UNI, default: 'KeyB' },
   { id: 'chat', group: 'interact', label: 'Chat', contexts: BOTH, default: 'Enter' },
 
   // Star mods
@@ -93,7 +96,7 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   // Panels
   { id: 'worldIndex', group: 'panels', label: 'World Index', contexts: BOTH, default: 'KeyM' },
   { id: 'library', group: 'panels', label: 'Library', contexts: WORLD, default: 'KeyB' },
-  { id: 'createPanel', group: 'panels', label: 'Create (text to 3D)', contexts: WORLD, default: 'KeyC' },
+  { id: 'createPanel', group: 'panels', label: 'Create (text to 3D)', contexts: WORLD, default: 'KeyN' },
   { id: 'plannerPanel', group: 'panels', label: 'World Planner', contexts: WORLD, default: 'KeyP' },
   { id: 'plantWorld', group: 'panels', label: 'Plant a world', contexts: UNI, default: 'KeyY' },
   { id: 'keybindings', group: 'panels', label: 'Keys & controls', contexts: BOTH, default: 'KeyH' },

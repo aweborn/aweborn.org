@@ -11,28 +11,32 @@ Implement the keyboard-first cockpit control scheme where **left hand navigates,
 
 ## Default PC controls (2026-12-22)
 
-Alex, 2026-12-22: *"I need you to change the default controls on PC/keyboard layout. Nobody can use it. It needs to be wasd based and use something akin to games like fortnite or minecraft."* This replaces the split-hand cockpit layout below (V/W/E/Q/R, right hand J/K/L/N) as the default. The single list is `shared/keybindings.ts`; players remap in Keys & controls (H).
+Alex, 2026-12-22: *"I need you to change the default controls on PC/keyboard layout. Nobody can use it. It needs to be wasd based and use something akin to games like fortnite or minecraft."* A first version that day (A / D strafe in a world, arrows to look, E enter) he called "CRAZY AWFUL" and gave the layout himself: *"w forward s backward a turn left d turn right q strafe left e strafe right c turn down space turn up"*. That list is the default now, the same in space and inside a world. The single list is `shared/keybindings.ts`; players remap in Keys & controls (H).
 
 | Input | In space | Inside a world |
 |-------|----------|----------------|
 | **W / S** | Fly forward / backward | Walk forward / back |
-| **A / D** | Turn left / right | Strafe left / right |
+| **A / D** | Turn left / right | Turn left / right |
+| **Q / E** | Strafe left / right | Strafe left / right |
+| **Space / C** | Turn up / down | Look up / down |
 | **Mouse drag** (either button, on the scene) | Steer | Turn and look |
 | **Mouse click** on a world | Lock on | n/a |
 | **Mouse wheel** | Zoom | Zoom |
-| **↑ / ↓** | Nose up / down | Look up / down |
-| **← / →** | Roll | Turn left / right |
-| **Space** | Brake | Jump (hold in the air = jetpack) |
+| **R** | Brake | Jump (hold in the air = jetpack) |
 | **Shift** | Warp (hold to charge, when locked on) | Sprint |
-| **E** | Enter a world | Kick / go through a portal |
-| **F** | Lock on (tap again to cycle) | n/a |
-| **R** | Scan | n/a |
+| **F** | Enter a world | Kick / go through a portal |
+| **V** | Lock on (tap again to cycle) | Place item in hand (unchanged) |
+| **B** | Scan | Library (unchanged) |
+| **L** | Look behind | n/a |
+| **N** | n/a | Create |
+| **← / →** | Roll | n/a |
 
-Unchanged: G drive/neutral (world: pick up), T auto-orient, 1–5 camera and photo, Z/X/C camera (world: Z/X rotate held, C Create), U/I/O/P mods, V place, M World Index, B Library, Y plant, H keys, Enter chat, Esc leave.
+Unchanged: G drive/neutral (world: pick up), T auto-orient, 1–5 camera and photo, Z/X camera (world: rotate held), U/I/O/P mods, M World Index, P Plan, Y plant, H keys, Enter chat, Esc leave.
 
-Choices made without asking (change them if they feel wrong):
+Alex gave the eight movement keys. These were chosen without asking, because his keys took theirs (change them if they feel wrong):
+- **Brake / jump moved from Space to R**, enter / kick to **F**, lock on to **V**, scan to **B**, look behind to **L**, Create to **N**.
 - **The mouse is a drag, not a captured pointer.** Minecraft and Fortnite hide the cursor and Esc gives it back, but here Esc already leaves a world and closes panels, and the HUD is full of things to click. Code: `src/systems/MouseInputAdapter.ts`. Sensitivity is `MOUSE_RAD_PER_PX` (0.004 rad per px), a first setting nobody has felt yet.
-- **A / D turn the star in space** (there is no sideways flight to map them to) and strafe in a world, as in those games.
+- **Strafing left in space is new in the sim** (`IN.strafeLeft`, bit 14 of the input frame; `strafe` was right only and had no key).
 - **Players who had remapped keys keep their changes**; only keys they never touched moved (storage holds overrides only).
 - Touch and gamepad are untouched.
 
@@ -41,7 +45,7 @@ Choices made without asking (change them if they feel wrong):
 | Decision | Choice | Rationale |
 |----------|--------|-----------|
 | Input source of truth | Keyboard layout | All other inputs translate to keyboard actions |
-| Default PC layout (2026-12-22) | WASD + mouse drag, Space, Shift, E | Alex: "Nobody can use it"; what PC players already know. See Default PC controls above |
+| Default PC layout (2026-12-22) | Alex's list: W/S move, A/D turn, Q/E strafe, Space/C turn up/down; plus mouse drag | Alex: "Nobody can use it"; what PC players already know. See Default PC controls above |
 | Flight model | 6DOF with inertia/drift | Space feels like space — no instant stop |
 | Physics approach | Client-side (no server physics for movement) | Latency-free, server validates at low freq |
 | Camera | Third-person follow with adjustable distance | 4 zoom levels (1-4 keys) |
@@ -220,3 +224,4 @@ Also: the Touch Input checklist above marks tap-on-world → N, long-press → K
 | 2026-10-22 (early afternoon) | **Top-right Place · Mana pill + 0.6 s hold-to-leave** (`ManaTracker.tsx`, `sheetStore.ts`, `TouchInputAdapter.ts`, `MoreSheet.tsx`, `index.css`; finishes the [`docs/mobile-ui/SPEC.md`](../docs/mobile-ui/SPEC.md) core touch layout). On touch (`html.touch-ui`), `.hud-mode` (`UNIVERSE` / world name) and `#mana-pill` merge into a single ≥44 px top-right pill (`✦ Universe · ✦ Sign in` / `✦ Universe · ✦ 240`, or `🌍 <World> · ✦ 240` + `hold to leave`); the top-centre `✕ EXIT` button is gone. Tapping opens the account dialog (guest) or the mana sheet (`useSheet('mana')`, with a `✕` close button and a `Player & account ›` row); holding for 0.6 s (`HOLD_LEAVE_MS = 600`) inside a world fills `--hold-p` across the pill and exits back to space (releasing after 220–600 ms aborts without opening a sheet). In portrait, `.hud-top-center` sits under the top-right pill to the right of the 96 px radar so even long target names (`Moss Garden Test`) never touch the radar at 360×740; in landscape it sits in the open top-centre. Test: `scripts/loadtest/place-pill-touch.mjs` (zero overlaps across brand/radar/target/pill, guest tap → account dialog, signed-in tap → mana panel, 320 ms hold aborts cleanly, 720 ms hold exits world). Checked 390×844, 360×740, 844×390 touch and 1440×900 desktop. `tsc -b` + oxlint clean, 39/39 server tests pass. | Alex playtests the finished touch layout on his phone; next Card Event priority: lower Meshy model triangle budget (~25–30k) + distance LOD, or cold-start offline (Step 4) / onboarding hints (Step 5) |
 | 2026-10-22 (afternoon) | **Interior-only fixed right joystick (`LOOK`) + surrounding action arc + 2-finger pinch-to-zoom** (`InputManager.ts`, `CameraController.ts`, `InteriorController.ts`, `Scene.tsx`, `TouchInputAdapter.ts`, `MoreSheet.tsx`, `index.css`). Added `#touch-stick-right` (`.touch-joystick-base--right`, label `LOOK`) mirroring `#touch-stick-left` (`MOVE`) at bottom-right **inside world interiors only** (outer space keeps its single left `STEER` stick + right-thumb `THRUST` cluster). Added `lookYaw` / `lookPitch` axes to `InputManager`, fed into `InteriorController.readInput()` (`turn` / `look`). Inside worlds, `.touch-overlay--in-world .touch-actions` arranges `JUMP` (1 o'clock) and `KICK` (11 o'clock) in an arc above `#touch-stick-right` with zero overlap against either stick, the dock, or sheets (`#more-sheet`, `#library-panel`, `.planner`, `.chat-panel`). Added **two-finger pinch-to-zoom** on the open canvas (`_canvasTouches` in `TouchInputAdapter.ts`): spreading fingers zooms in and pinching zooms out smoothly across `[3.5, 25]` in space (`cameraController.zoomBy`, with height interpolated along the preset curve) and `[3, 20]` inside worlds (`interiorController.zoomBy`), cancelling any pending single-finger tap or drag-to-look. Test: `scripts/loadtest/right-stick-touch.mjs`, `more-touch.mjs`, `dock-touch.mjs` across 390×844, 360×740, 844×390 touch and 1440×900 desktop. `tsc -b` + oxlint clean, 39/39 server tests pass. | Alex playtests interior dual-stick + pinch-to-zoom on his phone; next Card Event priority: lower Meshy model triangle budget (~25–30k) + distance LOD, or cold-start offline (Step 4) / onboarding hints (Step 5) |
 | 2026-12-22 | **Default PC controls changed to WASD + mouse** (Alex: "Nobody can use it. It needs to be wasd based and use something akin to games like fortnite or minecraft"). New defaults in `shared/keybindings.ts` (table: Default PC controls above); `InteriorController` / `GhostCamera` read the new slots (A/D strafe, arrows turn and look); new `MouseInputAdapter.ts` (drag to steer / look, click a world to lock on, wheel to zoom; new `mouse` axis source in `InputManager`); HUD key map redrawn around WASD; the first-minute hints and the warp / portal hints now name the player's real keys (the old hint said "Press T to lock", which was never true). Checked: `tsc -b`, oxlint, `keybindings.test.ts`; headless Chrome at 1440 × 900 against the Vite dev server: each new key sets its action, A/D turn the star, W/S move it, Shift charges a warp, a mouse drag turns it and stops on release, the wheel zooms. **Not checked:** inside a world (the sandbox had no server to enter one; the mapping there is typechecked only), a real mouse's feel, and phone sizes (touch code and layout were not changed). | Alex plays it on a PC: tune `MOUSE_RAD_PER_PX`; say whether a captured pointer (Minecraft-style) is wanted; the ROADMAP's old cockpit tables are marked as history, not rewritten |
+| 2026-12-22 (evening) | **Second pass, to Alex's own list** (he called the first version "CRAZY AWFUL"): A / D turn everywhere, Q / E strafe, Space / C turn up / down; brake/jump → R, enter/kick → F, lock on → V, scan → B, look behind → L, Create → N; arrows ↑ / ↓ no longer bound. `IN.strafeLeft` added to the shared flight sim (append-only bit 14; the replay fixture's hash is unchanged). HUD key map redrawn; the Create button's key hint follows the binding. Checked: `tsc -b`, oxlint, keybindings + sim tests; headless Chrome at 1440 × 900: in space Q / E give ∓12 u/s sideways, W / S ∓12 forward, A / D yaw, Space / C pitch up / down; with the context forced to a world `readInput()` gives A / D turn, Q / E strafe, Space / C look, R jump, Shift sprint. **Not checked:** walking in a real world, a real mouse's feel, phone sizes (touch untouched). | Alex plays it; tune the mouse; decide whether jump on R and enter on F feel right |

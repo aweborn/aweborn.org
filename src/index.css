@@ -383,11 +383,6 @@ html, body, #root {
   margin-left: 12px;
 }
 
-.hud-key-row--offset-w,
-.hud-key-row--arrow-up {
-  margin-left: 25px; /* one key cap + gap: the empty Q slot, and ↑ over ↓ */
-}
-
 .hud-key-row--space {
   margin-left: 0;
   margin-top: 1px;

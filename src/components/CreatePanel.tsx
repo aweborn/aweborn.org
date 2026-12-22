@@ -8,7 +8,7 @@ import { interiorController } from '../systems/InteriorController'
 import { AUTH_URL, getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { focusForKeyboard } from '../lib/touchUi'
 import { usePresence } from '../hooks/usePresence'
-import { matchesBinding } from '../stores/keybindingStore'
+import { matchesBinding, useKeyLabel } from '../stores/keybindingStore'
 import { ManaSeal, useCanChannel } from './ManaSeal'
 import { useSheet } from '../stores/sheetStore'
 import { MakeTabs } from './MakeTabs'
@@ -78,6 +78,7 @@ function spotAhead(dist = 3.5, side = 0) {
 }
 
 export function CreatePanel() {
+  const createKey = useKeyLabel('createPanel')
   const activeWorldId = useUniverseStore((s) => s.activeWorldId)
   const meta = useWorldStore((s) => s.meta)
   const { playerId } = usePresence()
@@ -415,7 +416,7 @@ export function CreatePanel() {
           type="button"
           onClick={() => setOpen(true)}
         >
-          ✦ Create <kbd>C</kbd>
+          ✦ Create <kbd>{createKey}</kbd>
         </button>
       )}
     </div>

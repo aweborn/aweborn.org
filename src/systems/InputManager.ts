@@ -33,14 +33,15 @@ export interface ActionState {
   // ── Movement ──
   thrust: boolean        // W
   reverse: boolean       // S
-  yawLeft: boolean       // A (world: strafe left)
-  yawRight: boolean      // D (world: strafe right)
-  pitchUp: boolean       // ↑ (world: look up)
-  pitchDown: boolean     // ↓ (world: look down)
-  rollLeft: boolean      // ← (world: turn left)
-  rollRight: boolean     // → (world: turn right)
-  brake: boolean         // Space (world: jump)
-  strafe: boolean        // (no key: free for a rebind)
+  yawLeft: boolean       // A (turn left, in space and in a world)
+  yawRight: boolean      // D
+  strafeLeft: boolean    // Q
+  strafeRight: boolean   // E
+  pitchUp: boolean       // Space (nose up; world: look up)
+  pitchDown: boolean     // C
+  rollLeft: boolean      // ← (space only)
+  rollRight: boolean     // →
+  brake: boolean         // R (world: jump)
   moveUp: boolean        // (no key)
   moveDown: boolean      // (no key)
 
@@ -51,15 +52,15 @@ export interface ActionState {
   cameraCinematic: boolean // 4
   lockBehind: boolean    // Z
   freeLook: boolean      // X
-  lookBehind: boolean    // C
+  lookBehind: boolean    // L
   gravityToggle: boolean // G
   autoOrient: boolean    // T
 
   // ── Interaction ──
-  interact: boolean      // E
-  lockOn: boolean        // F
+  interact: boolean      // F
+  lockOn: boolean        // V
   warp: boolean          // Shift (world: sprint)
-  scan: boolean          // R
+  scan: boolean          // B
 
   // ── Star Mod Slots ──
   modTrail: boolean      // U
@@ -140,7 +141,8 @@ function createEmptyState(): ActionState {
     rollLeft: false,
     rollRight: false,
     reverse: false,
-    strafe: false,
+    strafeLeft: false,
+    strafeRight: false,
     moveUp: false,
     moveDown: false,
     cameraClose: false,

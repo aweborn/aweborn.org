@@ -21,7 +21,7 @@
  *  - Space: THRUST (hold = fly, let go = stop thrusting; no brake on it since
  *    2026-12-21) · DRIVE / NEUTRAL (G) · and, only
  *    when they'd do something, WARP (hold, K; while locked on) and ENTER (N; near a world)
- *  - World: JUMP (big, right thumb; hold in the air = jetpack) · KICK (E); hold the
+ *  - World: JUMP (big, right thumb; hold in the air = jetpack) · KICK (F); hold the
  *    top-right place pill (0.6 s) to return to space
  *  The dock between the thumbs is React (TouchDock.tsx).
  *  Layout spec: docs/mobile-ui/SPEC.md (grill 2026-10-21).

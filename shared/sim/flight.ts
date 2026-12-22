@@ -76,6 +76,8 @@ export const IN = {
   autoOrient: 1 << 12,
   /** NEUTRAL (gravity on). A level, not a toggle, so a lost frame can't flip modes. */
   neutral: 1 << 13,
+  /** Strafe the other way (`strafe` goes right). Added 2026-12-22 for Q / E. */
+  strafeLeft: 1 << 14,
 } as const;
 
 /** One tick of player input. `yaw` / `pitch` are analog sticks quantized to int8 (−127..127). */
@@ -229,7 +231,7 @@ export function stepFlight(s: FlightSimState, input: InputFrame, world: SimWorld
   s.dampen += (dampenTarget - s.dampen) * Math.min(DAMPEN_RATE * dt, 1.0);
 
   info.activelyControlling =
-    (b & (IN.thrust | IN.brake | IN.reverse | IN.strafe | IN.moveUp | IN.moveDown |
+    (b & (IN.thrust | IN.brake | IN.reverse | IN.strafe | IN.strafeLeft | IN.moveUp | IN.moveDown |
       IN.pitchUp | IN.pitchDown | IN.yawLeft | IN.yawRight | IN.rollLeft | IN.rollRight)) !== 0 ||
     input.yaw !== 0 || input.pitch !== 0;
 
@@ -270,6 +272,7 @@ export function stepFlight(s: FlightSimState, input: InputFrame, world: SimWorld
     if (has(IN.thrust)) { const k = NEUTRAL_THRUST_ACCEL * dt; s.vx += fx * k; s.vy += fy * k; s.vz += fz * k; }
     if (has(IN.reverse)) { const k = -NEUTRAL_REVERSE_ACCEL * dt; s.vx += fx * k; s.vy += fy * k; s.vz += fz * k; }
     if (has(IN.strafe)) { const k = NEUTRAL_STRAFE_ACCEL * dt; s.vx += rx * k; s.vy += ry * k; s.vz += rz * k; }
+    if (has(IN.strafeLeft)) { const k = -NEUTRAL_STRAFE_ACCEL * dt; s.vx += rx * k; s.vy += ry * k; s.vz += rz * k; }
     if (has(IN.moveUp)) { const k = NEUTRAL_THRUST_ACCEL * dt; s.vx += ux * k; s.vy += uy * k; s.vz += uz * k; }
     if (has(IN.moveDown)) { const k = -NEUTRAL_THRUST_ACCEL * dt; s.vx += ux * k; s.vy += uy * k; s.vz += uz * k; }
     if (has(IN.brake)) {
@@ -293,6 +296,7 @@ export function stepFlight(s: FlightSimState, input: InputFrame, world: SimWorld
     if (has(IN.thrust)) { s.vx = fx * DRIVE_THRUST_SPEED; s.vy = fy * DRIVE_THRUST_SPEED; s.vz = fz * DRIVE_THRUST_SPEED; }
     if (has(IN.reverse)) { s.vx = fx * -DRIVE_REVERSE_SPEED; s.vy = fy * -DRIVE_REVERSE_SPEED; s.vz = fz * -DRIVE_REVERSE_SPEED; }
     if (has(IN.strafe)) { s.vx += rx * DRIVE_STRAFE_SPEED; s.vy += ry * DRIVE_STRAFE_SPEED; s.vz += rz * DRIVE_STRAFE_SPEED; }
+    if (has(IN.strafeLeft)) { s.vx -= rx * DRIVE_STRAFE_SPEED; s.vy -= ry * DRIVE_STRAFE_SPEED; s.vz -= rz * DRIVE_STRAFE_SPEED; }
     if (has(IN.moveUp)) { s.vx += ux * DRIVE_THRUST_SPEED; s.vy += uy * DRIVE_THRUST_SPEED; s.vz += uz * DRIVE_THRUST_SPEED; }
     if (has(IN.moveDown)) { s.vx += ux * -DRIVE_THRUST_SPEED; s.vy += uy * -DRIVE_THRUST_SPEED; s.vz += uz * -DRIVE_THRUST_SPEED; }
     if (has(IN.brake)) { s.vx = 0; s.vy = 0; s.vz = 0; }

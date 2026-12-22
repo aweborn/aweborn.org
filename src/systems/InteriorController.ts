@@ -3,15 +3,14 @@
  *
  * Runs the shared deterministic step (`shared/sim/interior.ts`) at a fixed
  * 60 Hz from the render loop, and maps the action state to its input.
- * Standard WASD inside a world (Alex, 2026-10-17); since 2026-12-22 flight is WASD
- * too and the mouse looks. Default keys (players can remap them):
+ * Default keys since 2026-12-22 (Alex's list; the same in flight; players can remap them):
  *
  *   W / S        move forward / back
- *   A / D        strafe left / right
+ *   A / D        turn left / right
+ *   Q / E        strafe left / right
+ *   Space / C    look up / down
  *   Mouse drag   turn and look (src/systems/MouseInputAdapter.ts)
- *   ← / →        turn left / right
- *   ↑ / ↓        look up / down
- *   Space        jump; hold in the air = jetpack; in water = swim up
+ *   R            jump; hold in the air = jetpack; in water = swim up
  *   Shift        sprint
  *
  * Touch: left stick walks (rim = sprint), right-side drag looks, JUMP button.
@@ -117,12 +116,11 @@ class InteriorController {
     const a = inputManager.getActions()
     const b = (v: boolean) => (v ? 1 : 0)
     const go = this.hold ? 0 : 1
-    // Action names come from the flight map: A/D = yawLeft/yawRight (strafe here),
-    // ←/→ = rollLeft/rollRight (turn here), ↑/↓ = pitchUp/pitchDown (look here)
+    // Action names come from the flight map and mean the same here (brake = jump, warp = sprint)
     return {
       move: go * Math.max(-1, Math.min(1, b(a.thrust) - b(a.reverse) + inputManager.getAxis('moveY'))),
-      strafe: go * Math.max(-1, Math.min(1, b(a.yawRight) - b(a.yawLeft) + inputManager.getAxis('moveX'))),
-      turn: Math.max(-1, Math.min(1, b(a.rollRight) - b(a.rollLeft) + inputManager.getAxis('yaw') + inputManager.getAxis('lookYaw'))),
+      strafe: go * Math.max(-1, Math.min(1, b(a.strafeRight) - b(a.strafeLeft) + inputManager.getAxis('moveX'))),
+      turn: Math.max(-1, Math.min(1, b(a.yawRight) - b(a.yawLeft) + inputManager.getAxis('yaw') + inputManager.getAxis('lookYaw'))),
       look: Math.max(-1, Math.min(1, b(a.pitchUp) - b(a.pitchDown) + inputManager.getAxis('pitch') + inputManager.getAxis('lookPitch'))),
       jump: a.brake && !this.hold,
       sprint: a.warp,

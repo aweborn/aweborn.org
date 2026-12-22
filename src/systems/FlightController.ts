@@ -90,7 +90,8 @@ class FlightController {
     if (a.thrust) bits |= IN.thrust
     if (a.brake) bits |= IN.brake
     if (a.reverse) bits |= IN.reverse
-    if (a.strafe) bits |= IN.strafe
+    if (a.strafeRight) bits |= IN.strafe
+    if (a.strafeLeft) bits |= IN.strafeLeft
     if (a.moveUp) bits |= IN.moveUp
     if (a.moveDown) bits |= IN.moveDown
     if (a.pitchUp) bits |= IN.pitchUp

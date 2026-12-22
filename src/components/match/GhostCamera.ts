@@ -62,8 +62,8 @@ class GhostCam {
     const b = (v: boolean) => (v ? 1 : 0)
     // Same keys and sticks as walking (InteriorController.readInput)
     const move = clamp(b(a.thrust) - b(a.reverse) + inputManager.getAxis('moveY'), -1, 1)
-    const strafe = clamp(b(a.yawRight) - b(a.yawLeft) + inputManager.getAxis('moveX'), -1, 1)
-    const turn = clamp(b(a.rollRight) - b(a.rollLeft) + inputManager.getAxis('yaw') + inputManager.getAxis('lookYaw'), -1, 1)
+    const strafe = clamp(b(a.strafeRight) - b(a.strafeLeft) + inputManager.getAxis('moveX'), -1, 1)
+    const turn = clamp(b(a.yawRight) - b(a.yawLeft) + inputManager.getAxis('yaw') + inputManager.getAxis('lookYaw'), -1, 1)
     const look = clamp(b(a.pitchUp) - b(a.pitchDown) + inputManager.getAxis('pitch') + inputManager.getAxis('lookPitch'), -1, 1)
     this.yaw -= turn * TURN * dt
     this.pitch = clamp(this.pitch + look * LOOK * dt, -PITCH_MAX, PITCH_MAX)
