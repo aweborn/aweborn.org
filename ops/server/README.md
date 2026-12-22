@@ -142,7 +142,8 @@ Agents run `git pull` in the repository at the start of every run, so role, rule
 
 | Date | Change |
 | --- | --- |
-| 2026-12-22 | Nightly backup now an encrypted archive to S3 (database, secrets key, sign-ins); restore and rebuild-drill scripts written. Backup and restore tried end to end in a sandbox; **not yet run against AWS** |
+| 2026-12-22 | **Rebuild drill passed** (`infra/test-ops-rebuild.sh`, about 14:40 to 15:15 Eastern). A throwaway `aweborn-ops-test` was built from the template, the backup `paperclip-20261222-193557` was restored onto it as a quiet copy, and it matched the live server: 5 agents, 31 tasks, 6 routines, 8 secrets, same secrets key; Paperclip answered `ok`. The test stack and its Tailnet device are gone. Not covered: running an agent on the copy, the Drive mounts |
+| 2026-12-22 | Backups to S3 turned on with `infra/set-ops-backup-key.sh`: put-only IAM user, encryption key made in `~/keys`, first archive uploaded (2.6 MB). The per-role Linux users were created on the live machine in the same run. **The older Drive copy failed in that run** with no message; cause not yet known |
 | 2026-12-22 | First-boot script creates a Linux user, home, repository copy and launcher for each agent role. Not yet used by any agent |
 | 2026-12-22 | This page rewritten for the AWS machine. The home server's runbook and its two setup scripts moved to [history/](./history/home-server-2026-12.md) |
 | 2026-12-22 | Home server retired: its Paperclip data and tokens deleted, its device removed from the Tailnet |

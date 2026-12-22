@@ -130,4 +130,4 @@ WRAP
 done
 
 echo
-echo "Done. Paperclip at http://$SELF:3100 (Tailnet only)."
+echo "Done. Paperclip is on port 3100 of this machine's Tailnet name (Tailnet only)."
