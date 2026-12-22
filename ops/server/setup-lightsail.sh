@@ -27,7 +27,7 @@ fi
 free -m | head -3
 
 say "1/7 packages"
-apt-get install -y git curl ca-certificates jq rclone fuse3 gh age unzip
+apt-get install -y git curl ca-certificates jq rclone fuse3 gh age unzip nftables
 # The AWS command line, for the nightly upload to S3 (ops/server/backup.sh).
 # Ubuntu 24.04 has no package for it; this is Amazon's own installer.
 if ! command -v aws >/dev/null; then
@@ -168,9 +168,7 @@ fi
 # socket in /tmp, to anyone who knows its standard password. An agent's user that
 # could reach it could read every task and rewrite the other agents' settings.
 conf="/home/$OPS_USER/.paperclip/instances/default/db/postgresql.conf"
-if [[ -f "$conf" ]] && ! grep -q '^unix_socket_permissions' "$conf"; then
-  echo "unix_socket_permissions = 0700    # ops/server/setup-lightsail.sh: only Paperclip's own user may connect" | sudo -u "$OPS_USER" tee -a "$conf" >/dev/null
-fi
+for _ in $(seq 30); do sudo -u "$OPS_USER" test -f "$conf" && break; sleep 2; done   # a first start takes a moment to make its database
 install -o root -g root -m 644 "$SRC/aweborn-agent-fence.service" /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable -q aweborn-agent-fence.service
@@ -186,8 +184,10 @@ if [[ -n "$new_users" ]]; then
     echo "  NEW USERS:$new_users. When no agent is running, once:  sudo systemctl restart user@$OPS_UID.service"
   fi
 fi
+# The short self-test for every role. It reports; it does not stop a first boot.
+for _ in $(seq 30); do curl -fsS -m 2 -o /dev/null "http://$FQDN:3100/api/health" 2>/dev/null && break; sleep 2; done
 for dir in "$REPO"/ops/company/agents/*/; do
-  "$SRC/selftest.sh" "$(basename "$dir")" --quick 2>&1 | tail -1
+  PAPERCLIP_API_URL="http://$FQDN:3100" "$SRC/selftest.sh" "$(basename "$dir")" --quick 2>&1 | tail -1 || true
 done
 
 echo
