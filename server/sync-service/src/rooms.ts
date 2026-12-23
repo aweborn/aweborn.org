@@ -321,6 +321,9 @@ export class RoomManager {
    */
   adultContentOk: (worldId: string, accountId: string | null | undefined, ip: string | null) => boolean = () => true;
 
+  /** Does this 18+ world hold adult content (adult-gate.ts)? Set by index.ts. Until then, none does. */
+  holdsAdultContent: (worldId: string) => boolean = () => false;
+
   /** The address a character is connected from in this world (for the adult gate), if they are in it. */
   ipInWorld(worldId: string, playerId: string): string | null {
     const room = this.worldRooms.get(worldId);
@@ -402,7 +405,7 @@ export class RoomManager {
         doc,
         clients: new Set(),
         lastFlush: Date.now(),
-        authority: new WorldAuthority(doc, this.isAdultWorld(worldId)),
+        authority: new WorldAuthority(doc, () => this.isAdultWorld(worldId) && this.holdsAdultContent(worldId)),
       };
       this.worldRooms.set(worldId, room);
 
@@ -666,7 +669,8 @@ export class RoomManager {
               fresh.destroy();
             }
             if (!touchesChat(doc, message.data)) {
-              const authority = new WorldAuthority(doc, this.isAdultWorld(message.worldId));
+              const replayWorld = message.worldId;
+              const authority = new WorldAuthority(doc, () => this.isAdultWorld(replayWorld) && this.holdsAdultContent(replayWorld));
               this.applyWorldUpdate(authority, message.data, ws, message.worldId);
               authority.destroy();
               this.mirrorWorldSound(message.worldId, doc);

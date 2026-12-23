@@ -103,6 +103,7 @@ rooms.doorOpen = (accountId) => ageDoor.open(accountId);
 const adultGate = new AdultGate(getDb() as unknown as SqlDb, (accountId) => ageDoor.open(accountId));
 setAdultGate(adultGate);
 rooms.adultContentOk = (worldId, accountId, ip) => !adultGate.worldHolds(worldId) || adultGate.allows(accountId, ip);
+rooms.holdsAdultContent = (worldId) => adultGate.worldHolds(worldId);
 const matchStore = new MatchStore(getDb() as unknown as SqlDb, (worldId) => rooms.lookupWorld(worldId)?.name ?? "");
 const matchHost = new MatchHost({
   game: (worldId) => worldGames.get(worldId),

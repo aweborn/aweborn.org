@@ -71,7 +71,12 @@ export class WorldAuthority {
   private edits = new Map<string, unknown>();
   private dirtyEdits = new Set<string>();
 
-  constructor(private readonly doc: Y.Doc, private readonly adultWorld = false) {
+  /**
+   * `holdsAdult`: is this an 18+ world that holds adult content (adult-gate.ts)? Asked each time, because a
+   * world comes to hold adult content while it is open. Only such a world may show words approved as 18+:
+   * an 18+ world with nothing adult in it is open to everyone behind the door, so it gets none.
+   */
+  constructor(private readonly doc: Y.Doc, private readonly holdsAdult: () => boolean = () => false) {
     this.objectsType = doc.getMap("objects");
     for (const name of GUARDED_WORLD_MAPS) this.mapTypes.set(doc.getMap(name), name);
     this.objectsType.forEach((v, id) => {
@@ -80,7 +85,7 @@ export class WorldAuthority {
         this.objects.set(id, rec as Rec);
         // Signs already in the world are grandfathered (see approved-text.ts)
         const text = (rec as Rec).text;
-        if (typeof text === "string") approveText(text, { persist: false, adult: this.adultWorld });
+        if (typeof text === "string") approveText(text, { persist: false, adult: this.holdsAdult() });
       }
     });
     for (const name of GUARDED_WORLD_MAPS) this.maps.set(name, doc.getMap(name).toJSON() as Rec);
@@ -177,7 +182,7 @@ export class WorldAuthority {
       let verdict = playing ? "revert" : judgeObjectChange(actor, before, after, stage);
       if (playing) inMatch++;
       // Words on a placed object must be ones the server checked (signs come from /api/player/lore)
-      if (verdict === "ok" && after && typeof after.text === "string" && after.text !== before?.text && !isApprovedText(after.text, this.adultWorld)) verdict = "revert";
+      if (verdict === "ok" && after && typeof after.text === "string" && after.text !== before?.text && !isApprovedText(after.text, this.holdsAdult())) verdict = "revert";
       if (verdict === "ok" && before === undefined && !allowCreate()) verdict = "revert";
       if (verdict === "ok" && before === undefined && after) created.push({ id, rec: after });
       if (verdict === "revert") {

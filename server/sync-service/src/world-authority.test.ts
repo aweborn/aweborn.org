@@ -21,14 +21,14 @@ function addObject(doc: Y.Doc, id: string, placedBy: string, extra: Record<strin
 }
 
 /** A server doc + authority and one client doc kept in sync (client → server via the authority, server → client always). */
-function setup() {
+function setup(holdsAdult?: () => boolean) {
   const server = new Y.Doc();
   server.getMap("meta").set("creator", ALICE);
   server.getMap("meta").set("name", "Garden");
   server.getMap("terrain").set("seed", 7);
   addObject(server, "a1", ALICE);
   addObject(server, "b1", BOB);
-  const authority = new WorldAuthority(server);
+  const authority = new WorldAuthority(server, holdsAdult);
   const client = new Y.Doc();
   Y.applyUpdate(client, Y.encodeStateAsUpdate(server));
   // Server → client relay (everything the server applies, including reverts)
@@ -384,17 +384,23 @@ test("words approved as 18+ may be placed in an 18+ world and nowhere else", asy
   const { server, act, obj } = setup();
   assert.equal(act(bob, (d) => addObject(d, "x1", BOB, { type: "sign", text: words, prompt: "x" })), 1);
   assert.equal(obj(server, "x1"), undefined);
-  // An 18+ world's authority accepts it, and an everyone text still works there
-  const adultDoc = new Y.Doc();
-  const adultAuthority = new WorldAuthority(adultDoc, true);
+  // An 18+ world with nothing adult in it is open to everyone behind the door, so it gets none either;
+  // the moment the world is marked as holding adult content, the same sign is accepted
+  let marked = false;
+  const adult = setup(() => marked);
+  assert.equal(adult.act(bob, (d) => addObject(d, "x2", BOB, { type: "sign", text: words, prompt: "x" })), 1);
+  assert.equal(adult.obj(adult.server, "x2"), undefined);
+  marked = true;
+  assert.equal(adult.act(bob, (d) => addObject(d, "x3", BOB, { type: "sign", text: words, prompt: "x" })), 0);
+  assert.equal(adult.obj(adult.server, "x3")?.text, words);
+  // Words for everyone still work in a world that holds adult content
   approveText("A plain sign.", { persist: false });
   assert.equal(isApprovedText("A plain sign.", true), true);
-  adultAuthority.destroy();
-  // Signs already standing in an 18+ world are grandfathered there only, without changing checked words
+  // Signs already standing in a world that holds adult content are grandfathered there only, without changing checked words
   const old = new Y.Doc();
   addObject(old, "o1", ALICE, { type: "sign", text: "Words from before, in an 18+ world." });
   addObject(old, "o2", ALICE, { type: "sign", text: "A plain sign." });
-  new WorldAuthority(old, true).destroy();
+  new WorldAuthority(old, () => true).destroy();
   assert.equal(isApprovedText("Words from before, in an 18+ world."), false);
   assert.equal(isApprovedText("Words from before, in an 18+ world.", true), true);
   assert.equal(isApprovedText("A plain sign."), true);
