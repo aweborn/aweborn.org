@@ -39,7 +39,15 @@ By the session, to fill gaps (each is a choice Alex can overrule):
 
 Found on the way: Stripe's script loaded on every opening (a third of the code download). The first fix, one line, waited for Alex as [pull request #16](https://github.com/aweborn/aweborn.org/pull/16) (`needs-alex`): the session's own push of it was held back by its safety check as a change nobody had asked for. Alex answered on the pull request: *"This makes sense to block, I definitely want it separated from the initial load. Can it load when the player sights the origin?"* So `src/lib/stripe.ts` now loads it when the player is in sight of Origin, once the loading screen is gone, or when the donation sheet needs it (`scripts/verify/rig/check-stripe-load.mjs`).
 
-**Merged and deployed later the same day**, on Alex's word in the chat (*"Please merge and continue"*): pull request #17 at 16:48, then checked on the live site: for six Library models the hash the server names is the hash of the bytes the CDN serves, a sound answers with its own name, a missing file gets 404, and the game opens with the new build.
+**Merged and deployed later the same day**, on Alex's word in the chat (*"Please merge and continue"*):
+
+- **Pull request #17 at 16:48.** Checked on the live site: for nine Library models the hash the server names is the hash of the bytes the CDN serves, a sound answers with its own name, a missing file gets 404, and the game opens with the new build.
+- **Pull request #16 at 17:00**, with the `needs-alex` label taken off once his comment was answered on the branch. Checked on the live site, on a desktop with everything cached: the game's code loads at 0.1 to 0.3 s and Stripe's script is asked for at 0.9 s, together with the requests the HUD makes when the loading screen goes (before the change it loaded with the game's code); `window.Stripe` is there afterwards; the donation sheet opens to its first step. **Not checked: the card form itself.** Going on to it makes a payment record in Stripe, so the session stopped at the first step.
+- Between the two, another session pushed its own merge to `main` (16:52, the 18+ first pass), which restarted the sync service once more. A page open across that restart logged socket errors; they were that deploy, and the hash check above was repeated after it.
+
+The branches `peer-assets` and `first-load-stripe-on-demand` are merged and can be deleted (a session can't delete branches).
+
+
 
 ## How it was checked
 

@@ -148,6 +148,8 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 
 **Checked:** 18 protocol tests, 3 server tests; `scripts/verify/rig/check-peer-files.mjs` (two browsers in one world, the second on a network that delivers 300 bytes a second: the model arrives from the first in under a second after they link, the slow request is dropped; an older web copy is refused; a model with no hash is never asked for; a request that fails outright is still filled); the two server routes against a local genai service with real files; a browser on this build with one on the build before it, both ways round, still link and share edits.
 
+**On the live site (2026-12-23, after the merge):** for nine Library models the hash the server names is the SHA-256 of the bytes the CDN serves (all nine are web copies, 1 to 2 MB); a sound answers with its own name; a missing file gets 404; the game opens on the new build with the loader in place. Phones trading a file on the live site: not tried.
+
 **Not checked, and limits:**
 - **No phone, no real Wi-Fi.** Chrome and Safari hide local addresses behind mDNS names and some Wi-Fi blocks phone-to-phone traffic (the same open question as A2).
 - **It only helps once the game code is loaded and both are in the world,** because that is when the server introduces them. Origin's card downloads no models, so the card demo is not faster for this.
