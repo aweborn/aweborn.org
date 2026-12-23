@@ -77,7 +77,7 @@ for i in $(seq 1 90); do
 done
 [[ -n "${ok:-}" ]] || { tssh "ubuntu@$TEST" 'sudo tail -30 /var/log/aweborn-ops-bootstrap.log' || true; die "first boot did not finish in 30 minutes"; }
 echo "first boot finished. What it said about the agents' own users:"
-tssh "ubuntu@$TEST" 'sudo grep -E "switch at|fence:|restarted Paperclip|NEW USERS|selftest|SELFTEST" /var/log/aweborn-ops-bootstrap.log' < /dev/null \
+tssh "ubuntu@$TEST" 'sudo grep -E "switch at|fence:|restarted Paperclip|NEW USERS|selftest|SELFTEST|browser:" /var/log/aweborn-ops-bootstrap.log' < /dev/null \
   || echo "  (nothing: step 7 of the setup did not report)"
 
 say "3/6 restoring the newest backup as a test copy"

@@ -58,6 +58,28 @@ if ! command -v aws >/dev/null; then
   rm -rf "$tmp"
 fi
 aws --version
+# A browser, for the checks that look at the running app: scripts/verify/rig/browser.mjs
+# starts /usr/bin/google-chrome headless. Ubuntu 24.04 has Chromium only as a snap,
+# and a snap does not run for a user whose home is outside /home, which is every
+# agent's. So this is Google's own package from Google's apt repository, with its
+# signing key tied to that one source.
+# Not fatal: a rebuild must not stop because that repository cannot be reached. Without
+# it the agents lose only the browser checks, and running this script again tries again.
+# A source that did not work is taken away again, so it cannot disturb later apt runs.
+if ! command -v google-chrome >/dev/null; then
+  {
+    install -d -m 755 /etc/apt/keyrings &&
+    curl -fsSL --max-time 60 https://dl.google.com/linux/linux_signing_key.pub -o /etc/apt/keyrings/google-chrome.asc &&
+    grep -q 'BEGIN PGP PUBLIC KEY BLOCK' /etc/apt/keyrings/google-chrome.asc &&
+    echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.asc] https://dl.google.com/linux/chrome/deb/ stable main' > /etc/apt/sources.list.d/google-chrome.list &&
+    timeout 300 apt-get update -o DPkg::Lock::Timeout=120 &&
+    timeout 900 apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=120 google-chrome-stable
+  } || {
+    command -v google-chrome >/dev/null || rm -f /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/google-chrome.asc
+    echo "  browser: NOT installed (the lines above say why); the browser checks will not run until this script gets it"
+  }
+fi
+echo "  browser: $(google-chrome --version 2>/dev/null || echo none)"
 timedatectl set-timezone America/New_York   # timers and logs read in Alex's time
 
 say "2/7 Node.js 24 (Paperclip needs 24.11 or newer)"
