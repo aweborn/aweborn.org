@@ -42,11 +42,13 @@ fi
 
 echo "Repository: $REPO"
 echo "Rulesets there now:"
-gh api "repos/$REPO/rulesets" --jq '.[] | "  \(.name)  (\(.enforcement), id \(.id))"' | sed 's/^$/  (none)/'
-[[ -n "$(gh api "repos/$REPO/rulesets" --jq '.[].id')" ]] || echo "  (none)"
+have="$(gh api "repos/$REPO/rulesets" --jq '.[] | "  \(.name)  (\(.enforcement), id \(.id))"')"
+echo "${have:-  (none)}"
 echo "Auto-merge allowed: $(gh api "repos/$REPO" --jq .allow_auto_merge)"
 echo
-echo "This would $( [[ -n "$(id_of "$name")" ]] && echo update || echo create ) the ruleset \"$name\" on $(jq -r '.conditions.ref_name.include | join(", ")' "$body"):"
+verb=create; [[ -z "$(id_of "$name")" ]] || verb=update
+where="$(jq -r '.conditions.ref_name.include | join(", ")' "$body")"
+echo "This would $verb the ruleset \"$name\" on $where:"
 jq -r '.rules[] | "  - " + .type + (if .type == "required_status_checks" then ": " + ([.parameters.required_status_checks[].context] | join(", ")) else "" end)' "$body"
 echo "  exempt: $(jq -r '[.bypass_actors[].actor_type] | join(", ")' "$body")"
 [[ "$MODE" == main ]] && echo "and allow auto-merge in the repository, deleting a branch once its pull request is merged."
