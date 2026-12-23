@@ -19,6 +19,8 @@
  * Pure and shared: the match host makes the copy, the client draws from it.
  */
 import { boundsOf, inBounds, stageOf, type Bounds, type Game } from "./game.js";
+import { SHAPES, SHAPE_SIZE, cleanColor } from "./library.js";
+import type { MatchFrame } from "./match.js";
 
 /** Most objects one match copies. Past it the ones farthest from the arena's middle are left out of the match (and counted in `cut`). */
 export const ARENA_OBJECTS_MAX = 500;
@@ -92,6 +94,99 @@ export function arenaView<T extends { id: string; x: number; y: number; z: numbe
     out.set(id, o);
   }
   for (const o of copy) out.set(o.id, make(o));
+  return out;
+}
+
+// ── Building inside a match (Alex, 2026-12-23) ─────────────────────────
+//
+// "Build together" needs players to build during the match. What they build goes into the
+// match's own copy of the arena, never into the live world: the server takes a `build`
+// intent, checks it, records it as a control input on that tick and tells everyone in the
+// match and everyone watching. Nothing is saved back when the match ends (Q1b); the record
+// keeps every piece, so a replay shows the build grow (the hard rule).
+//
+// Rough-draft choices, all changeable: only the build-together template; only blocks and
+// basic shapes (nothing generated, no sounds, signs or living things); a piece is placed
+// or removed, not moved; anyone in the match may remove a piece built in it; the referee
+// does not score what is built.
+
+/** Most built pieces standing in one match at a time. */
+export const MATCH_BUILD_MAX = 300;
+/** How far from where the server last saw the player a piece may be placed (metres). */
+export const MATCH_BUILD_REACH_M = 16;
+/** Most build actions one player may make in any ten seconds. */
+export const MATCH_BUILD_PER_10S = 40;
+export const MATCH_BUILD_KIND_NOTICE = "Only blocks and shapes can be built in a match for now.";
+export const MATCH_BUILD_OUTSIDE_NOTICE = "Build inside the arena.";
+export const MATCH_BUILD_FULL_NOTICE = "This match's build is full.";
+
+/** Does this game let its players build during a match? Today: the build-together template. */
+export function canBuildInMatch(game: Game | null | undefined): boolean {
+  return game?.template === "build-together";
+}
+
+/** Ids of pieces built in a match: `built:<slot>:<n>`, given by the server. Never an id from the live world. */
+export const isBuiltId = (id: string): boolean => id.startsWith("built:");
+export const builtId = (slot: number, n: number): string => `built:${slot}:${n}`;
+
+export type BuildOp = { op: "add"; obj: ArenaObject } | { op: "remove"; id: string };
+
+/**
+ * A piece a player asks to build, as the match keeps it: a block or a basic shape inside
+ * the arena, with nothing but its place, turn, size, material and colour. Null when it is
+ * not one of those (the caller says why). `id` is the server's.
+ */
+export function cleanBuild(raw: unknown, game: Game, id: string): ArenaObject | null {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return null;
+  const o = raw as Rec;
+  const stage = stageOf(game);
+  const { type, x, y, z } = o;
+  if (!stage || typeof type !== "string" || !finite(x) || !finite(y) || !finite(z)) return null;
+  if (type !== "block" && !SHAPES.some((s) => s.id === type)) return null;
+  if (!inBounds(stage, x, y, z)) return null;
+  const size = (v: unknown): number => (type === "block" ? 1 : finite(v) ? Math.min(SHAPE_SIZE.max, Math.max(SHAPE_SIZE.min, v)) : SHAPE_SIZE.start);
+  const cm = (v: number): number => Math.round(v * 100) / 100;
+  return {
+    id, type, x: cm(x), y: cm(y), z: cm(z),
+    rotX: 0, rotY: finite(o.rotY) ? cm(o.rotY) : 0, rotZ: 0,
+    scaleX: size(o.scaleX), scaleY: size(o.scaleY), scaleZ: size(o.scaleZ),
+    material: typeof o.material === "string" ? o.material.slice(0, 40) : "default",
+    color: cleanColor(o.color),
+  };
+}
+
+/** Is the place a player asked to build at outside the arena (so the refusal can say so)? */
+export function buildOutside(raw: Record<string, unknown>, game: Game): boolean {
+  const stage = stageOf(game);
+  const { x, y, z } = raw;
+  return stage !== null && finite(x) && finite(y) && finite(z) && !inBounds(stage, x, y, z);
+}
+
+/** The arena after one build action (a new list; an add with a known id replaces that piece). */
+export function applyBuild(objects: readonly ArenaObject[], b: BuildOp): ArenaObject[] {
+  if (b.op === "remove") return objects.filter((o) => o.id !== b.id);
+  return [...objects.filter((o) => o.id !== b.obj.id), b.obj];
+}
+
+/** How many build actions a record holds up to and including `tick`. */
+export function buildCount(frames: readonly MatchFrame[], tick = Infinity): number {
+  let n = 0;
+  for (const f of frames) {
+    if (f.t > tick) break;
+    for (const c of f.c ?? []) if (c.type === "build") n++;
+  }
+  return n;
+}
+
+/** A match's arena at `tick`: the copy it started with plus everything built (and removed) since. */
+export function arenaAt(start: readonly ArenaObject[], frames: readonly MatchFrame[], tick = Infinity): ArenaObject[] {
+  let out = [...start];
+  for (const f of frames) {
+    if (f.t > tick) break;
+    for (const c of f.c ?? []) {
+      if (c.type === "build") out = applyBuild(out, c.op === "add" ? { op: "add", obj: c.obj } : { op: "remove", id: c.id });
+    }
+  }
   return out;
 }
 

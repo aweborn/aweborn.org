@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type { LobbyState, MatchIntent, MatchMessage } from '@aweborn/shared/match-protocol'
 import type { MatchResult, MatchSlot } from '@aweborn/shared/match'
 import type { Game } from '@aweborn/shared/game'
-import type { ArenaObject } from '@aweborn/shared/arena'
+import { applyBuild, type ArenaObject } from '@aweborn/shared/arena'
 import { useWorldStore } from '../stores/worldStore'
 import { notePresenceLinkAlive, setPresenceInstance } from '../hooks/usePresence'
 
@@ -106,6 +106,12 @@ export function onMatchMessage(worldId: string | null, data: Uint8Array): void {
       break
     case 'arena':
       useMatchStore.setState({ arena: { matchId: msg.matchId, objects: Array.isArray(msg.objects) ? msg.objects : [] } })
+      break
+    case 'built':
+      // A piece built (or removed) in the match being played: a new list, so the view is rebuilt (lib/arenaCopy). Watchers: lib/matchView
+      if (s.arena?.matchId === msg.matchId) {
+        useMatchStore.setState({ arena: { matchId: msg.matchId, objects: applyBuild(s.arena.objects, msg.op === 'add' ? { op: 'add', obj: msg.obj } : { op: 'remove', id: msg.id }) } })
+      }
       break
     case 'start':
       // Into the instance's presence group: nobody from the lobby is there

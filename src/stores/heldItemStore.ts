@@ -21,10 +21,10 @@ import { interiorController } from '../systems/InteriorController'
 import type { SoundMedia } from '../lib/soundKinds'
 import { adoptWhenPlaced } from '../lib/minds'
 import { useChatStore } from './chatStore'
-import { inBounds, stageOf } from '@aweborn/shared/game'
-import { MATCH_BUILD_NOTICE, TERRAIN_LOCK_NOTICE } from '@aweborn/shared/arena'
+import { inBounds, stageOf, type Game } from '@aweborn/shared/game'
+import { MATCH_BUILD_KIND_NOTICE, MATCH_BUILD_NOTICE, MATCH_BUILD_OUTSIDE_NOTICE, TERRAIN_LOCK_NOTICE, canBuildInMatch } from '@aweborn/shared/arena'
 import { matchLocksCell } from '../lib/arenaCopy'
-import { useMatchStore } from '../lib/match'
+import { matchGame, sendMatch, useMatchStore } from '../lib/match'
 import { ownsCurrentWorld } from '../lib/worldActor'
 
 export type HeldItem =
@@ -191,6 +191,27 @@ export function computePlacementTarget(
 }
 
 /**
+ * Build the equipped item into the match being played (Phase 10, shared/arena.ts): ask the
+ * server, which checks it, records it and tells everyone in the match. Blocks and shapes
+ * only, inside the arena. The piece appears when the server's `built` arrives.
+ */
+function buildInMatch(item: HeldItem, game: Game | null, worldId: string | null): void {
+  const say = (text: string) => useChatStore.getState().showNotice(text)
+  if (!canBuildInMatch(game)) return say(MATCH_BUILD_NOTICE)
+  if (item.kind !== 'block' && item.kind !== 'shape') return say(MATCH_BUILD_KIND_NOTICE)
+  const pos = computePlacementTarget(item, interiorController.state)
+  const stage = stageOf(game)
+  if (!worldId || !stage || !inBounds(stage, pos.x, pos.y, pos.z)) return say(MATCH_BUILD_OUTSIDE_NOTICE)
+  const at = { x: pos.x, y: pos.y, z: pos.z }
+  sendMatch(worldId, {
+    t: 'build', op: 'add',
+    obj: item.kind === 'block'
+      ? { type: 'block', ...at, material: item.block.id, color: item.block.color }
+      : { type: item.shape.id, ...at, rotY: item.rotY, scaleX: item.size, scaleY: item.size, scaleZ: item.size, material: 'default', color: item.color },
+  })
+}
+
+/**
  * Place the currently equipped item in front of the player.
  * Keeps the item in hand for repeat placement (Minecraft-style).
  * Returns the new object ID, or null if nothing was placed.
@@ -199,9 +220,11 @@ export function placeEquippedItem(playerId: string): string | null {
   const item = useHeldItemStore.getState().item
   const doc = useUniverseStore.getState().activeWorldDoc
   if (!item || !doc) return null
-  // A match changes only its own copy of the arena: nothing is built in the live world from inside one (the server refuses it too)
-  if (useMatchStore.getState().playing) {
-    useChatStore.getState().showNotice(MATCH_BUILD_NOTICE)
+  // A match changes only its own copy of the arena: nothing is built in the live world from inside one (the server refuses it too).
+  // Where the game lets its players build (build together), the piece goes into the match's copy instead.
+  const match = useMatchStore.getState()
+  if (match.playing) {
+    buildInMatch(item, matchGame(), match.worldId ?? useUniverseStore.getState().activeWorldId)
     return null
   }
   if (item.kind === 'terrain') {

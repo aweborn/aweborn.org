@@ -50,6 +50,13 @@ export type MatchIntent =
   | { t: "unlink"; with: string }
   /** Tune into a running match (or null to stop). One at a time. */
   | { t: "watch"; matchId: string | null }
+  /**
+   * Build inside the match you are playing (shared/arena.ts): add a block or a shape to the
+   * match's own copy of the arena, or remove a piece that was built in this match. The
+   * server gives a new piece its id and answers everyone with `built`.
+   */
+  | { t: "build"; op: "add"; obj: { type: string; x: number; y: number; z: number; rotY?: number; scaleX?: number; scaleY?: number; scaleZ?: number; material?: string; color?: string } }
+  | { t: "build"; op: "remove"; id: string }
   /** Leave the match you are playing: back to the lobby. */
   | { t: "leave" }
   /** Take your slot back in a match that is still running. */
@@ -104,6 +111,9 @@ export type MatchMessage =
    * objects, not from the live world. Its own message so `start` stays small.
    */
   | { t: "arena"; matchId: string; objects: ArenaObject[] }
+  /** A player built or removed a piece in the match you play or watch: apply it to the arena you were sent (`applyBuild`). */
+  | { t: "built"; matchId: string; slot: number; op: "add"; obj: ArenaObject }
+  | { t: "built"; matchId: string; slot: number; op: "remove"; id: string }
   /** The roster is locked: you are being placed. `game` is the match's own game (the version it started with): its traits, wall and zones are the ones that count, whatever the world's game is now. */
   | { t: "start"; matchId: string; you: { slot: number; team: number }; roster: MatchSlot[]; gameVersion: number; spawn: Vec3; face: Vec3; game?: Game }
   /** Ten times a second while you play or watch a match. `events` are the ones since the last snap. */
