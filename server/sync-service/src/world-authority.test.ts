@@ -370,3 +370,33 @@ test("in a match: whatever the player sends for the live world is reverted, owne
   assert.deepEqual(act((d) => addObject(d, "after", ALICE, { x: 3 }), false), { reverted: 0, inMatch: 0 });
   assert.equal(obj(server, "after")?.x, 3);
 });
+
+test("words approved as 18+ may be placed in an 18+ world and nowhere else", async () => {
+  const { approveText, isApprovedText } = await import("./approved-text.js");
+  const words = "An inscription the rater passed for adults only.";
+  approveText(words, { adult: true });
+  assert.equal(isApprovedText(words), false);
+  assert.equal(isApprovedText(words, true), true);
+  // A later pass for everyone never lowers it: the tag is only ever added
+  approveText(words);
+  assert.equal(isApprovedText(words), false);
+  // In a world for everyone the sign is reverted
+  const { server, act, obj } = setup();
+  assert.equal(act(bob, (d) => addObject(d, "x1", BOB, { type: "sign", text: words, prompt: "x" })), 1);
+  assert.equal(obj(server, "x1"), undefined);
+  // An 18+ world's authority accepts it, and an everyone text still works there
+  const adultDoc = new Y.Doc();
+  const adultAuthority = new WorldAuthority(adultDoc, true);
+  approveText("A plain sign.", { persist: false });
+  assert.equal(isApprovedText("A plain sign.", true), true);
+  adultAuthority.destroy();
+  // Signs already standing in an 18+ world are grandfathered there only, without changing checked words
+  const old = new Y.Doc();
+  addObject(old, "o1", ALICE, { type: "sign", text: "Words from before, in an 18+ world." });
+  addObject(old, "o2", ALICE, { type: "sign", text: "A plain sign." });
+  new WorldAuthority(old, true).destroy();
+  assert.equal(isApprovedText("Words from before, in an 18+ world."), false);
+  assert.equal(isApprovedText("Words from before, in an 18+ world.", true), true);
+  assert.equal(isApprovedText("A plain sign."), true);
+});
+

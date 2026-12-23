@@ -206,7 +206,7 @@ export function CreatePanel() {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ prompt: text, subject: meta?.name }),
+            body: JSON.stringify({ prompt: text, subject: meta?.name, worldId: activeWorldId }),
           })
           const j = (await res.json().catch(() => ({}))) as { text?: string; message?: string; suggestion?: string }
           if (!res.ok || !j.text) return fail(j, res.status)

@@ -253,3 +253,33 @@
 31. Is "our research uses only what players behind the switch do, say and make" accurate enough while everyone's chat and creation history is kept with no end date and marked as a research copy?
 32. Minds in everyone worlds and players known to be minors: California SB 243 and New York's companion law.
 
+## Addendum 6: what 18+ worlds can hold; the adult gate (2026-12-23)
+
+**Status: not reviewed by a lawyer.** Alex, 2026-12-23: follow the documented 18+ order and use the day. Record: [Phase 07 → Built 2026-12-23](../../phases/07-genai-creation.md#built-2026-12-23-the-rater-the-adult-gate-and-adult-text).
+
+**What changed in the product:** in an 18+ world, for a player the adult gate allows, requests and results are rated (18+ or everyone) instead of refused, with the hard lines refused everywhere. Lore rated 18+ is written by an open-weight model on verified hosts. Words rated 18+ can only be placed in 18+ worlds. An 18+ world that holds 18+ content needs the adult gate to enter, not only the switch. The gate allows an account that passed an age check; the only method today is an operator marking the account. No place lookup exists, so nobody else is allowed yet.
+
+### Every sentence added or changed
+
+| # | Page | Section | Before → after |
+|---|------|---------|----------------|
+| T4 | Terms | Making things | "Don’t ask for anything sexual, hateful or gory, real people…" → sexual or gory only barred in worlds for everyone; hateful, real people, others' characters barred in every world |
+| T5 | Terms | New item "What 18+ worlds can hold" (`#adult-content`) | rated not refused; 18+ words stay in 18+ worlds; the list refused everywhere; the switch alone no longer opens a world holding 18+ content; for now only people Aweborn has confirmed as adults |
+| P5 | Privacy | 18+ worlds | New: we record that a world holds 18+ content |
+| P6 | Privacy | New item "Age check" (`#age-check`) | passed, when, method; operator confirmation is the only method; no photo, ID or date of birth |
+| P7 | Privacy | AI providers | New: rating in 18+ worlds by the same safety model; 18+ lore by DeepSeek on DeepInfra or Parasail with no retention; OpenRouter screens everything for CSAM and may keep what it flags |
+| P8 | Privacy | How long we keep it; what is deleted | adds "any age check you passed" to both |
+
+### Where the pages and the product disagree
+
+- **"Somewhere the switch is enough by law" is not built.** Terms say it; the code has the list (`shared/age-check-places.ts`) but no way to tell where a player is, so in practice only operator-checked accounts pass.
+- **The rating model is Anthropic's Claude Haiku** (the same safety model). Whether classifying adult text fits Anthropic's terms is still "confirm in writing" from the Nov research; `ADULT_RATER_MODEL` switches it to another model without a code change.
+- **"Parasail"** as an OpenRouter host name in the routing is unverified (DeepInfra's is confirmed); if it is wrong, requests go to DeepInfra only.
+- **No rules page yet.** Decision 12 says the hard-line list and the exact rating prompts are published; they are in the open code (`server/sync-service/src/safety.ts`) but not on a page.
+
+### More questions for the lawyer
+
+33. Is an operator's own confirmation an acceptable "age check" in any listed place, or only a stopgap for Aweborn's own testers?
+34. Obscenity: decision 7's hard lines don't name extreme categories (for example sexual violence, incest, bestiality in text). Should any be refused outright, given hosts' terms and US obscenity law?
+35. Does text alone make an 18+ world "material harmful to minors" under the state laws, and does rated text count toward a site's share?
+

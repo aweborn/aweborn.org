@@ -307,9 +307,15 @@ export function useSyncConnection(
             }
             break;
           case "world-closed":
-            // The server shut an 18+ world on us (the switch went off on another screen, or we never had it)
+            // The server shut an 18+ world on us: the switch went off on another screen, we never had it,
+            // or the world holds 18+ content and the switch alone doesn't open it here (the adult gate)
             if (msg.worldId && useUniverseStore.getState().activeWorldId === msg.worldId) {
-              void loadDoor().then((open) => { if (!open) leaveToEveryone(); });
+              void loadDoor().then((open) => {
+                leaveToEveryone();
+                if (open) void import("../systems/TeleportSystem").then((m) =>
+                  m.showNotice({ kind: "error", title: "18+ world", detail: "This world holds 18+ content, and it isn’t open where you are yet." }),
+                );
+              });
             }
             break;
           case "presence":

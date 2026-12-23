@@ -46,6 +46,7 @@ import * as Y from "yjs";
 import { FORMER_PLAYER_ID } from "../../../shared/names.js";
 import { eraseFromMatches } from "./match-store.js";
 import { forgetDoor } from "./age-door.js";
+import { forgetAgeCheck } from "./adult-gate.js";
 import type { SqlDb } from "./build-requests.js";
 
 /** The word the player types to confirm (the route refuses anything else). */
@@ -363,6 +364,7 @@ function eraseRowsNow(db: SqlDb, target: EraseTarget): EraseCounts {
   each("world_index", "DELETE FROM world_index WHERE accountId = ?", accountId);
   each("world_index", "UPDATE world_index SET characterId = NULL WHERE characterId IN (:ids)");
   if (forgetDoor(db, accountId)) add("age_door", 1);
+  if (forgetAgeCheck(db, accountId)) add("age_check", 1);
   each("build_request_inbox", "DELETE FROM build_request_inbox WHERE account_id = ?", accountId);
   each("build_request_inbox", "DELETE FROM build_request_inbox WHERE owner_id IN (:ids)");
   each("build_requests", "DELETE FROM build_requests WHERE account_id = ?", accountId);

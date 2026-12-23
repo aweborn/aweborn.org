@@ -550,6 +550,18 @@ What an 18+ world *is* and who can reach it. Checked by `scripts/verify/rig/chec
 | **On the device** | 18+ world docs and their offline edits are never written to the offline cache. So they don't work offline. | `offlineCache.ts → uncachedWorlds` |
 | **The Libraries** | The game Library and the minds shelf are public and have no tiers, so a game or a mind made in an 18+ world can't be saved to them. | `index.ts` |
 
+#### Built 2026-12-23: the rater, the adult gate and adult text
+Steps 1, 2 and 4 below, for **text**, and the entry half of step 5. Session record: [docs/sessions/2026-12-23-adult-content-first-pass.md](../docs/sessions/2026-12-23-adult-content-first-pass.md).
+
+| What | How | Where |
+|------|-----|-------|
+| **The rater** (step 1) | `checkCreation` / `checkImage` take `{ adult: true }`: sexual, gory or profane content comes back `rating: "adult"`; only the hard lines (decision 7) are refused, and flagged. Outside 18+ worlds the all-ages check runs unchanged. Fails closed. | `safety.ts` |
+| **The adult gate** (steps 1, 5) | `allows(account, ip)` = the door, and a known place that takes the switch alone or a passed age check (`adultAccess()`). No place lookup yet, so only accounts with a passed check. The only check is the operator's: `POST /api/admin/age-check { accountId, passed }`. | `adult-gate.ts`, `index.ts` |
+| **A world that holds adult content** | Marked the first time something rated adult is approved in it, never unmarked. From then on entering it (socket and every HTTP route) takes the gate, not only the door; players the gate doesn't allow are put out at once. An 18+ world with nothing adult in it is unchanged. | `adult-gate.ts`, `rooms.ts → mayEnter`, `index.ts → handlePlayerApi` |
+| **The tag on text** (step 2) | Approved sign text has a tier. Text approved as adult is reverted in a world for everyone before it is kept; the tag is only ever added. | `approved-text.ts`, `world-authority.ts` |
+| **Adult lore** (step 4) | In an 18+ world, for a player the gate allows: the ask is rated; an adult ask is written by `ADULT_TEXT_MODEL` (default `deepseek/deepseek-v4.1-flash`) with the adult lore prompt; the result is rated again. | `creations.ts → writeLore` |
+| **Verified hosts only** | genai `/llm` with `adult: true` pins OpenRouter to `ADULT_LLM_HOSTS` (DeepInfra, Parasail), zero retention, no fallback. | `genai-service/src/llm.ts` |
+
 **Choices made to fill gaps (Alex to confirm):**
 - A veiled world keeps its position, size and player count; it loses its name, colour and music.
 - A world's maker who later turns the switch off is shut out of their own 18+ world like anyone else.

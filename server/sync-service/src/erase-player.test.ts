@@ -78,6 +78,8 @@ const LAZY_SCHEMA = `
   CREATE TABLE adult_world_names (world_id TEXT PRIMARY KEY, name TEXT NOT NULL);
   CREATE TABLE card_sets (id TEXT PRIMARY KEY, name TEXT NOT NULL, world_ids TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
   CREATE TABLE approved_text (sha TEXT PRIMARY KEY, at INTEGER NOT NULL);
+  CREATE TABLE age_check (account_id TEXT PRIMARY KEY, passed_at INTEGER NOT NULL, method TEXT NOT NULL);
+  CREATE TABLE adult_content (world_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
   CREATE TABLE alert_log (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
 `;
 
@@ -88,7 +90,7 @@ const LAZY_SCHEMA = `
 const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no player data" | "delete + anonymise"> = {
   user: "delete", session: "delete", account: "delete", passkey: "delete", verification: "delete",
   character: "delete", session_character: "delete", character_location: "delete", world_index: "delete",
-  progress: "delete", xp_event: "delete + anonymise", age_door: "delete",
+  progress: "delete", xp_event: "delete + anonymise", age_door: "delete", age_check: "delete",
   build_requests: "delete", build_request_inbox: "delete", player_mute: "delete", report: "delete + anonymise",
   chat_messages: "detach", safety_flag: "delete", plan_sessions: "detach", plan_events: "detach", research_identity: "delete",
   world_plans: "anonymise", creations: "delete", animations: "anonymise",
@@ -99,7 +101,7 @@ const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no p
   mana_ledger: "keep", card_orders: "keep", card_order_photos: "delete",
   flight_samples: "delete", sim_last_known: "delete", play_sessions: "delete",
   documents: "anonymise", // the Yjs documents: scrubUniverseDoc / scrubWorldDoc
-  adult_world_names: "no player data", card_sets: "no player data", approved_text: "no player data", alert_log: "no player data",
+  adult_world_names: "no player data", adult_content: "no player data", card_sets: "no player data", approved_text: "no player data", alert_log: "no player data",
   erase_audit: "no player data", erase_pending: "delete", // the genai queue: gone when the genai-service answers
 };
 

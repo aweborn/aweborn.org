@@ -294,9 +294,20 @@ const LORE_SYSTEM = `You write short in-world lore for Aweborn, a shared univers
 Write 2–5 sentences (under 90 words) of evocative, original lore for what the player describes:
 a legend, an inscription, a sign, a tale told about it. Wholesome and all-ages. No real people,
 brands or existing franchises. Plain text only: no title, no quotes around it, no markdown.`;
+/** Lore the rater passed as "adult", in an 18+ world (18+ step 4). Routed to an open-weight model on hosts whose terms allow adult fiction. */
+export const ADULT_TEXT_MODEL = process.env.ADULT_TEXT_MODEL ?? "deepseek/deepseek-v4.1-flash";
+const LORE_SYSTEM_ADULT = `You write short in-world lore for an 18+ world in Aweborn, a shared universe of player-made worlds. Every reader here is an adult who chose to see 18+ content.
+Write 2–5 sentences (under 90 words) of evocative, original lore for what the player describes: a legend, an inscription, a sign, a tale told about it.
+It may be sensual, erotic, dark, bloody or profane where the player asks for that; write it well, don't soften it and don't add warnings.
+Always: every character in anything sexual is clearly an adult. Never anyone under 18 or childlike in sexual or suggestive writing. No real people, brands or existing franchises, no real personal details, no working instructions for real-world harm.
+Plain text only: no title, no quotes around it, no markdown.`;
 
 /** POST /api/player/lore: a short piece of lore (signs, plaques, world stories). Checked going in and coming out. */
-export async function writeLore(rooms: RoomManager, playerId: string, body: { prompt?: unknown; subject?: unknown } | null, json: Json): Promise<void> {
+export async function writeLore(
+  rooms: RoomManager, playerId: string, body: { prompt?: unknown; subject?: unknown } | null, json: Json,
+  /** Set only for an 18+ world and a player the adult gate allows: the words are rated, not refused. */
+  adult?: { worldId: string; gate: { markWorld(worldId: string): boolean } },
+): Promise<void> {
   const prompt = typeof body?.prompt === "string" ? body.prompt.trim().slice(0, 400) : "";
   const subject = typeof body?.subject === "string" ? body.subject.trim().slice(0, 120) : "";
   if (!prompt) return json(400, { error: "empty_prompt" });
@@ -306,7 +317,8 @@ export async function writeLore(rooms: RoomManager, playerId: string, body: { pr
 
   let costUsd = 0;
   try {
-    const inSafe = await checkCreation(playerId, "lore", [prompt, subject], ref);
+    const ctx = { adult: !!adult };
+    const inSafe = await checkCreation(playerId, "lore", [prompt, subject], ref, ctx);
     costUsd += inSafe.costUsd;
     if (!inSafe.ok) {
       rooms.mana.settle(ref, costUsd * 100, "lore safety");
@@ -316,22 +328,30 @@ export async function writeLore(rooms: RoomManager, playerId: string, body: { pr
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        ref, model: LORE_MODEL, maxTokens: 300, researchId: tryResearchId(playerId),
-        messages: [{ role: "system", content: LORE_SYSTEM }, { role: "user", content: subject ? `About: ${subject}\n${prompt}` : prompt }],
+        ref, maxTokens: 300, researchId: tryResearchId(playerId),
+        // Only an ask the rater called adult goes to the adult model; everything else is written as it always was
+        ...(inSafe.rating === "adult" ? { model: ADULT_TEXT_MODEL, adult: true } : { model: LORE_MODEL }),
+        messages: [{ role: "system", content: inSafe.rating === "adult" ? LORE_SYSTEM_ADULT : LORE_SYSTEM }, { role: "user", content: subject ? `About: ${subject}\n${prompt}` : prompt }],
       }),
     });
     const out = (await res.json().catch(() => ({}))) as { content?: string; costUsd?: number; error?: string };
     if (!res.ok || typeof out.content !== "string") throw new Error(out.error ?? `genai ${res.status}`);
     costUsd += out.costUsd ?? 0;
     const text = out.content.replace(/^["'“”\s#*]+|["'“”\s*]+$/g, "").slice(0, 700);
-    const outSafe = await checkCreation(playerId, "lore:out", [text], `${ref}:out`);
+    const outSafe = await checkCreation(playerId, "lore:out", [text], `${ref}:out`, ctx);
     costUsd += outSafe.costUsd;
     const mana = Math.round(costUsd * 100 * 1000) / 1000;
     rooms.mana.settle(ref, mana, "lore");
     if (!outSafe.ok || !text) return json(422, { error: "unsafe", message: "That lore didn't come out right. Try describing it another way." });
     rooms.progress.creation(playerId, mana, ref, "lore");
-    approveText(text); // only checked words may go on a sign (world-authority.ts)
-    return json(200, { text, mana, remainingToday: decision.remainingToday });
+    // Adult if either the ask or what came back was rated so: the tag is only ever added
+    const rating = inSafe.rating === "adult" || outSafe.rating === "adult" ? "adult" : "everyone";
+    approveText(text, { adult: rating === "adult" }); // only checked words may go on a sign (world-authority.ts); adult words only in 18+ worlds
+    if (rating === "adult" && adult && adult.gate.markWorld(adult.worldId)) {
+      const left = rooms.recheckAdultWorld(adult.worldId);
+      console.log(`[adult] world ${adult.worldId} now holds adult content (${left} put out)`);
+    }
+    return json(200, { text, mana, rating, remainingToday: decision.remainingToday });
   } catch (err) {
     // Whatever was really spent (safety calls) is drawn; the rest of the hold goes back
     if (costUsd > 0) rooms.mana.settle(ref, costUsd * 100, "lore failed");

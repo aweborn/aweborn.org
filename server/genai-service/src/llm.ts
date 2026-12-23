@@ -13,6 +13,23 @@ export interface LlmRequest {
   noReasoning?: boolean;
   /** Images (data URLs) shown with the last user message (e.g. a model's thumbnail for the body check). */
   images?: string[];
+  /**
+   * Adult text for an 18+ world (Phase 07, decision 5): only hosts whose terms we have verified
+   * allow adult fiction, with zero data retention and no fallback to any other host.
+   */
+  adult?: boolean;
+}
+
+/**
+ * Hosts verified for adult fiction (docs/research/2026-11-adult-models/gaps-followup.md: DeepInfra and
+ * Parasail; Novita and Together ban it). OpenRouter provider slugs; change with ADULT_LLM_HOSTS.
+ */
+export const ADULT_LLM_HOSTS = (process.env.ADULT_LLM_HOSTS ?? "deepinfra,parasail").split(",").map((h) => h.trim().toLowerCase()).filter(Boolean);
+
+/** OpenRouter's `provider` routing for a request, if it needs any. */
+export function providerRouting(req: Pick<LlmRequest, "adult">): Record<string, unknown> | undefined {
+  if (!req.adult) return undefined;
+  return { only: ADULT_LLM_HOSTS, allow_fallbacks: false, data_collection: "deny", zdr: true };
 }
 
 /** The messages as sent: the last user message carries the images, if any. */
@@ -47,6 +64,7 @@ export async function chat(req: LlmRequest, signal?: AbortSignal): Promise<LlmRe
       temperature: req.temperature ?? 0.8,
       ...(req.json ? { response_format: { type: "json_object" } } : {}),
       ...(req.noReasoning ? { reasoning: { enabled: false } } : {}),
+      ...(providerRouting(req) ? { provider: providerRouting(req) } : {}),
       usage: { include: true },
     }),
   });

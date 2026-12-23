@@ -9,7 +9,7 @@
  *   GET  /jobs/:id        → { status, progress, asset, costUsd, error }
  *   GET  /assets/:file    → the generated file (GLB, WebP, MP3, WAV); 302 to the CDN once it is in S3
  *   GET  /library?q=&kind= → the asset library (every file ever made), newest first; kind = model (default) or e.g. sound,music,voice
- *   POST /llm             { ref, model, messages, json?, researchId? } → { content, model, costUsd }
+ *   POST /llm             { ref, model, messages, json?, researchId?, adult? } → { content, model, costUsd }
  *                         (OpenRouter; synchronous; caller validates the output)
  *   POST /tts             { ref, text, voice, researchId? } → { asset, costUsd } (a mind's spoken line)
  *
@@ -213,7 +213,8 @@ app.post("/llm", async (req, res) => {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), 90_000);
   try {
-    const out = await chat({ model, messages, json: !!json, noReasoning: noReasoning === true, images, maxTokens: typeof maxTokens === "number" ? Math.min(maxTokens, 8000) : undefined }, ac.signal);
+    const adult = req.body?.adult === true; // 18+ worlds: verified hosts only, zero retention (llm.ts)
+    const out = await chat({ model, messages, json: !!json, noReasoning: noReasoning === true, images, adult, maxTokens: typeof maxTokens === "number" ? Math.min(maxTokens, 8000) : undefined }, ac.signal);
     archive({ kind: "llm", ref, researchId, provider: "openrouter", model: out.model, requested: model, messages, images: images.length || undefined, response: out.content, usage: out.usage, costUsd: out.costUsd, latencyMs: out.latencyMs });
     res.json({ content: out.content, model: out.model, costUsd: out.costUsd });
   } catch (err) {

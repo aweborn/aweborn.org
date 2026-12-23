@@ -309,7 +309,38 @@ export class RoomManager {
    * every way in, so turning the switch off shuts the world at once.
    */
   private mayEnter(ws: WebSocket, worldId: string): boolean {
-    return !this.isAdultWorld(worldId) || this.doorOpen(this.accountIds.get(ws));
+    if (!this.isAdultWorld(worldId)) return true;
+    const accountId = this.accountIds.get(ws);
+    return this.doorOpen(accountId) && this.adultContentOk(worldId, accountId, this.ips.get(ws) ?? null);
+  }
+
+  /**
+   * Once an 18+ world holds adult content, the door alone no longer opens it: the adult
+   * gate decides (adult-gate.ts; the player's place, or a passed age check). Set by
+   * index.ts. Until then, and for 18+ worlds with nothing adult in them, the door is enough.
+   */
+  adultContentOk: (worldId: string, accountId: string | null | undefined, ip: string | null) => boolean = () => true;
+
+  /** The address a character is connected from in this world (for the adult gate), if they are in it. */
+  ipInWorld(worldId: string, playerId: string): string | null {
+    const room = this.worldRooms.get(worldId);
+    if (!room) return null;
+    for (const ws of room.clients) if (this.playerIds.get(ws) === playerId) return this.ips.get(ws) ?? null;
+    return null;
+  }
+
+  /** A world just came to hold adult content: everyone in it whom the adult gate doesn't allow leaves. Returns how many left. */
+  recheckAdultWorld(worldId: string): number {
+    const room = this.worldRooms.get(worldId);
+    if (!room) return 0;
+    let left = 0;
+    for (const ws of [...room.clients]) {
+      if (this.mayEnter(ws, worldId)) continue;
+      if (ws.readyState === ws.OPEN) ws.send(this.encodeMessage("world-closed", new Uint8Array(0), worldId));
+      this.leaveWorld(ws, worldId);
+      left++;
+    }
+    return left;
   }
 
   /** An account turned *Show 18+* off: its sockets leave every 18+ world they are in. Returns how many left. */
@@ -371,7 +402,7 @@ export class RoomManager {
         doc,
         clients: new Set(),
         lastFlush: Date.now(),
-        authority: new WorldAuthority(doc),
+        authority: new WorldAuthority(doc, this.isAdultWorld(worldId)),
       };
       this.worldRooms.set(worldId, room);
 
@@ -635,7 +666,7 @@ export class RoomManager {
               fresh.destroy();
             }
             if (!touchesChat(doc, message.data)) {
-              const authority = new WorldAuthority(doc);
+              const authority = new WorldAuthority(doc, this.isAdultWorld(message.worldId));
               this.applyWorldUpdate(authority, message.data, ws, message.worldId);
               authority.destroy();
               this.mirrorWorldSound(message.worldId, doc);

@@ -15,6 +15,7 @@ import { BuildRequests, type SqlDb } from "./build-requests.js";
 import { WorldGames } from "./game.js";
 import { MatchStore } from "./match-store.js";
 import { AgeDoor } from "./age-door.js";
+import { AdultGate, setAdultGate } from "./adult-gate.js";
 import { AdultWorlds } from "./adult-worlds.js";
 import { MatchHost } from "./matches.js";
 import { GameLibrary, saveLibraryGame, bringLibraryGame, type LibraryRouteDeps } from "./game-library.js";
@@ -98,6 +99,10 @@ const ageDoor = new AgeDoor(getDb() as unknown as SqlDb);
 // 18+ worlds: only behind the door (rooms.ts → mayEnter); their real names stay out of the shared universe (adult-worlds.ts)
 const adultWorlds = new AdultWorlds(getDb() as unknown as SqlDb);
 rooms.doorOpen = (accountId) => ageDoor.open(accountId);
+// The adult gate (adult-gate.ts): who may make and be shown adult content. Once an 18+ world holds any, entering it takes the gate too.
+const adultGate = new AdultGate(getDb() as unknown as SqlDb, (accountId) => ageDoor.open(accountId));
+setAdultGate(adultGate);
+rooms.adultContentOk = (worldId, accountId, ip) => !adultGate.worldHolds(worldId) || adultGate.allows(accountId, ip);
 const matchStore = new MatchStore(getDb() as unknown as SqlDb, (worldId) => rooms.lookupWorld(worldId)?.name ?? "");
 const matchHost = new MatchHost({
   game: (worldId) => worldGames.get(worldId),
@@ -236,6 +241,13 @@ const RENAME_EVERY_MS = 10_000;
 
 /** What a player outside the 18+ door is told about an 18+ world, on every route. */
 const ADULT_WORLD_SHUT = { error: "adult_world", message: "This is an 18+ world. Sign in and turn on 18+ content to go there." };
+const AGE_CHECK_NEEDED = { error: "age_check_needed", message: "This 18+ world isn’t open where you are yet. It needs an age check we can’t run there for now." };
+
+/** The address a request came from (Caddy overwrites X-Forwarded-For with the real client IP). */
+function clientIp(req: IncomingMessage): string | null {
+  const xff = req.headers["x-forwarded-for"];
+  return (Array.isArray(xff) ? xff[0] : xff)?.split(",")[0]?.trim() || req.socket.remoteAddress || null;
+}
 
 /** A request's body, read once: the 18+ guard looks at it before the route does (`handlePlayerApi`). */
 const bodies = new WeakMap<IncomingMessage, { length: number; value?: unknown; bad?: true }>();
@@ -542,8 +554,9 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
   // 18+ worlds (Alex, 2026-11-24): only players behind the 18+ door can make, see into or change one.
   // Every route here names its world as `worldId` or `parentWorldId`, in the query or the JSON body,
   // so one check covers them all, and any route added later.
+  // Once an 18+ world holds adult content, the adult gate decides as well (adult-gate.ts): same check, same routes.
   const door = !session.isAnonymous && ageDoor.open(accountId);
-  if (!door) {
+  {
     const named: unknown[] = [];
     const query = new URL(req.url ?? "/", "http://x").searchParams;
     named.push(query.get("worldId"), query.get("parentWorldId"));
@@ -551,7 +564,9 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
       const body = (await readJson(req, GUARD_BODY_LIMIT).catch(() => null)) as { worldId?: unknown; parentWorldId?: unknown } | null;
       if (body && typeof body === "object") named.push(body.worldId, body.parentWorldId);
     }
-    if (named.some((id) => typeof id === "string" && rooms.isAdultWorld(id.toLowerCase()))) return json(403, ADULT_WORLD_SHUT);
+    const adultNamed = named.filter((id): id is string => typeof id === "string").map((id) => id.toLowerCase()).filter((id) => rooms.isAdultWorld(id));
+    if (!door && adultNamed.length) return json(403, ADULT_WORLD_SHUT);
+    if (adultNamed.some((id) => adultGate.worldHolds(id)) && !adultGate.allows(accountId, clientIp(req))) return json(403, AGE_CHECK_NEEDED);
   }
 
   if (path === "/api/player/me" && req.method === "GET") {
@@ -993,8 +1008,11 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
   const mindRm = /^\/api\/player\/mind\/library\/([a-f0-9]{64})\/remove$/.exec(path ?? "");
   if (mindRm && req.method === "POST") return removeSavedMind(session.playerId, accountId, mindRm[1], json);
   if (path === "/api/player/lore" && req.method === "POST") {
-    const body = (await readJson(req).catch(() => null)) as { prompt?: unknown; subject?: unknown } | null;
-    return writeLore(rooms, session.playerId, body, json);
+    const body = (await readJson(req).catch(() => null)) as { prompt?: unknown; subject?: unknown; worldId?: unknown } | null;
+    // In an 18+ world, for a player the adult gate allows, lore is rated, not refused (creations.ts)
+    const loreWorld = typeof body?.worldId === "string" ? body.worldId.toLowerCase() : "";
+    const adultHere = !!loreWorld && rooms.isAdultWorld(loreWorld) && adultGate.allows(accountId, clientIp(req));
+    return writeLore(rooms, session.playerId, body, json, adultHere ? { worldId: loreWorld, gate: adultGate } : undefined);
   }
   if (path === "/api/player/plan" && req.method === "POST") {
     return planTurn(rooms, session.playerId, await readJson(req).catch(() => null), json);
@@ -1332,6 +1350,22 @@ const server = createServer((req, res) => {
     rooms.telemetry.flush();
     const days = Number(new URL(req.url, "http://x").searchParams.get("days") ?? 30);
     return send(200, buildInsights(getDb(), { days: Number.isFinite(days) ? days : 30 }));
+  }
+  // The adult gate's "operator" age check (adult-gate.ts): POST /api/admin/age-check { accountId, passed } (admin).
+  // Until a vendor is wired in, this is the only way an account passes: Aweborn confirms the person is an adult itself.
+  if (req.url?.split("?")[0] === "/api/admin/age-check" && req.method === "POST") {
+    const send = (status: number, body: unknown) => {
+      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(body));
+    };
+    if (!MANA_ADMIN_TOKEN) return send(503, { error: "admin_disabled" });
+    if (!bearerMatches(req, MANA_ADMIN_TOKEN)) return send(401, { error: "unauthorized" });
+    void readJson(req).catch(() => null).then((raw) => {
+      const body = raw as { accountId?: unknown; passed?: unknown } | null;
+      if (typeof body?.accountId !== "string" || !body.accountId || body.accountId.length > 100 || typeof body.passed !== "boolean") return send(400, { error: "bad_request" });
+      send(200, { accountId: body.accountId, passed: adultGate.setPassed(body.accountId, body.passed, "operator") });
+    });
+    return;
   }
   // Flight telemetry (Phase 09, 9D): GET /api/admin/flight-path?player=<characterId>&from=<ms>&to=<ms> (admin; default last 24 h)
   if (req.url?.split("?")[0] === "/api/admin/flight-path" && req.method === "GET") {
