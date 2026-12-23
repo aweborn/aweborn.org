@@ -20,7 +20,7 @@
  * (the server quantizes before stepping, so a replay sees exactly what the referee saw).
  */
 import type { Game, Vec3 } from "./game.js";
-import type { ArenaCopy } from "./arena.js";
+import type { ArenaCopy, ArenaObject } from "./arena.js";
 
 /** Referee ticks per second = 1000 / this (the presence tick). */
 export const MATCH_TICK_MS = 100;
@@ -148,6 +148,14 @@ export type ControlInput =
    * so research and disputes can see every refusal.
    */
   | { type: "reject"; slot: number; why: "speed" | "wall"; at: Vec3 }
+  /**
+   * Building inside a match (2026-12-23, shared/arena.ts): a player adds an object to the
+   * match's own copy of the arena, or removes one that was built in this match. The referee
+   * ignores it (no score, no event); the arena at any tick is the starting copy plus these,
+   * in order (`arenaAt`), so a replay shows the build grow.
+   */
+  | { type: "build"; slot: number; op: "add"; obj: ArenaObject }
+  | { type: "build"; slot: number; op: "remove"; id: string }
   | { type: "host-end" };
 
 export type MatchEventType =

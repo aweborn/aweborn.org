@@ -1,10 +1,10 @@
 import { create } from 'zustand'
 import type { Game } from '@aweborn/shared/game'
-import type { ArenaObject } from '@aweborn/shared/arena'
+import { applyBuild, arenaAt, type ArenaObject } from '@aweborn/shared/arena'
 import { MATCH_SIM_VERSION, MATCH_TICK_MS, initMatch, spawnPoint, stepMatch, unpackSamples, type MatchEvent, type MatchFrame, type MatchPhase, type MatchRecord, type MatchSlot, type MatchState } from '@aweborn/shared/match'
 import type { MatchSummary, SnapItem, SnapPlayer } from '@aweborn/shared/match-protocol'
 import { AUTH_URL } from './player'
-import { useMatchStore, watchMatch } from './match'
+import { onMatch, useMatchStore, watchMatch } from './match'
 
 /**
  * Seeing a match you are not controlling (Phase 10): the watched match's snapshots drawn
@@ -394,6 +394,14 @@ export function loadWatchLists(worldId: string | null): void {
     .catch((e: Error) => useViewStore.setState({ mine: [], listError: e.message }))
 }
 
+// A piece built (or removed) in the match being watched: a new list, so the view is rebuilt (lib/arenaCopy)
+onMatch((_worldId, msg) => {
+  if (msg.t !== 'built') return
+  const w = useViewStore.getState().watchArena
+  if (!w || w.matchId !== msg.matchId || useMatchStore.getState().watching !== msg.matchId) return
+  useViewStore.setState({ watchArena: { matchId: w.matchId, objects: applyBuild(w.objects, msg.op === 'add' ? { op: 'add', obj: msg.obj } : { op: 'remove', id: msg.id }) } })
+})
+
 /**
  * Tune into a running match. The snapshots don't carry names or teams, so the roster
  * (and the exact game version) come from the match's record, which the server serves
@@ -409,7 +417,8 @@ export function tuneIn(worldId: string, matchId: string): void {
       .then((record) => {
         if (useMatchStore.getState().watching !== matchId) return
         useMatchStore.setState({ watchRoster: record.setup.slots })
-        useViewStore.setState({ watchGame: record.setup.game, watchArena: record.setup.arena ? { matchId, objects: record.setup.arena.objects } : null })
+        // With what has been built so far (the record of a running match holds it); what is built from now on arrives as `built`
+        useViewStore.setState({ watchGame: record.setup.game, watchArena: record.setup.arena ? { matchId, objects: arenaAt(record.setup.arena.objects, record.frames) } : null })
       })
       .catch(() => {
         if (triesLeft > 0 && useMatchStore.getState().watching === matchId) setTimeout(() => load(triesLeft - 1), 2000)

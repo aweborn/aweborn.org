@@ -11,6 +11,7 @@ import type { SqlDb } from "./build-requests.js";
 import { parseGame, gameMissing, type Game } from "../../../shared/game.js";
 import { unpackSamples, verifyRecord, type MatchRecord, type MatchState } from "../../../shared/match.js";
 import { rejectionsIn } from "../../../shared/match-sanity.js";
+import { MATCH_BUILD_PER_10S, arenaAt, buildCount } from "../../../shared/arena.js";
 import { AGAIN_MS, AWE_PER_MATCH, DROP_GRACE_MS, EMPTY_MATCH_MS, POOL_WAIT_MS, READY_MS, type MatchMessage } from "../../../shared/match-protocol.js";
 
 const W = "11111111-2222-4333-8444-555555555555";
@@ -852,6 +853,70 @@ test("a player counts as in a match from its start until the server puts them ba
   r.say("owner", { t: "host-end", matchId: id });
   r.run(AGAIN_MS + 400);
   assert.equal(r.host.playing(W, "ann"), false);
+});
+
+// ── Building inside a match (2026-12-23, shared/arena.ts) ──
+
+test("build together: a piece goes into the match's own copy, everyone in and watching is told, and the record keeps it", () => {
+  const objects = [{ id: "wall", type: "block", x: 2, y: 0.5, z: 0, material: "stone", color: "#ff0000" }];
+  const r = rig({ template: "build-together", settings: { teams: 1, players: { min: 2, max: 4 }, scoreToWin: 50 } }, Infinity, false, { objects: () => objects });
+  r.enter("zed");
+  const id = r.play("ann", "ben");
+  r.say("zed", { t: "watch", matchId: id });
+  const annAt = r.pos.get("ann")!;
+  const near = { x: annAt.x + 1, y: 0.5, z: annAt.z };
+  // Ann builds a block: she, Ben and the watcher are told; it has the server's id
+  r.say("ann", { t: "build", op: "add", obj: { type: "block", ...near, material: "stone", color: "#00ff00", text: "not kept" } });
+  const built = r.last("ann", "built")!;
+  assert.ok(built.op === "add");
+  assert.match(built.obj.id, /^built:\d:1$/);
+  const first = built.obj.id;
+  assert.deepEqual([built.obj.type, built.obj.x, built.obj.color, built.obj.text], ["block", near.x, "#00ff00", undefined]);
+  assert.deepEqual(r.last("ben", "built"), built);
+  assert.deepEqual(r.last("zed", "built"), built);
+  // Refused: not a block or a shape, outside the arena, out of reach, or by someone who isn't playing
+  r.say("ann", { t: "build", op: "add", obj: { type: "model", ...near, asset: "a.glb" } });
+  assert.match(r.last("ann", "error")!.message, /blocks and shapes/);
+  r.say("ann", { t: "build", op: "add", obj: { type: "block", x: 300, y: 0.5, z: 0 } });
+  assert.match(r.last("ann", "error")!.message, /inside the arena/);
+  r.say("ann", { t: "build", op: "add", obj: { type: "block", x: annAt.x + 30, y: 0.5, z: annAt.z } });
+  r.say("zed", { t: "build", op: "add", obj: { type: "block", ...near } });
+  assert.equal(r.of("ann", "built").length, 1);
+  // Ben builds a cone, then removes Ann's block; the arena's own wall can't be removed
+  r.run(100);
+  r.say("ben", { t: "build", op: "add", obj: { type: "cone", x: near.x, y: 2, z: near.z, scaleX: 2, scaleY: 2, scaleZ: 2 } });
+  const second = r.last("ben", "built")!;
+  assert.ok(second.op === "add");
+  assert.match(second.obj.id, /^built:\d:2$/);
+  assert.notEqual(second.obj.id.split(":")[1], first.split(":")[1]);
+  r.say("ben", { t: "build", op: "remove", id: first });
+  r.say("ben", { t: "build", op: "remove", id: "wall" });
+  assert.deepEqual(r.of("ann", "built").map((m) => (m.op === "add" ? `+${m.obj.id}` : `-${m.id}`)), [`+${first}`, `+${second.obj.id}`, `-${first}`]);
+  // Someone coming back mid-match is sent the arena as it stands
+  r.say("ann", { t: "hello" });
+  assert.deepEqual(r.last("ann", "arena")!.objects.map((o) => o.id), ["wall", second.obj.id]);
+  // The record: the starting copy is untouched, and replaying the frames gives the build
+  r.run(200);
+  const record = r.host.record(id)!;
+  assert.deepEqual(record.setup.arena!.objects.map((o) => o.id), ["wall"]);
+  assert.deepEqual(arenaAt(record.setup.arena!.objects, record.frames).map((o) => o.id), ["wall", second.obj.id]);
+  assert.equal(buildCount(record.frames), 3);
+  // Nothing reached the live world's objects
+  assert.deepEqual(objects.map((o) => o.id), ["wall"]);
+});
+
+test("building is refused in a game that isn't build together, and one player can't flood a match", () => {
+  const race = rig();
+  race.play("ann", "ben");
+  race.say("ann", { t: "build", op: "add", obj: { type: "block", ...race.pos.get("ann")! } });
+  assert.match(race.last("ann", "error")!.message, /Building is off/);
+  assert.equal(race.of("ann", "built").length, 0);
+
+  const r = rig({ template: "build-together", settings: { teams: 1, players: { min: 2, max: 4 }, scoreToWin: 50 } });
+  r.play("ann", "ben");
+  const at = r.pos.get("ann")!;
+  for (let i = 0; i < MATCH_BUILD_PER_10S + 10; i++) r.say("ann", { t: "build", op: "add", obj: { type: "block", x: at.x, y: 0.5, z: at.z } });
+  assert.equal(r.of("ben", "built").length, MATCH_BUILD_PER_10S);
 });
 
 // ── Positions are checked, not just trusted (shared/match-sanity.ts) ──

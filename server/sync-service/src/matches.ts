@@ -31,7 +31,10 @@
  */
 import { randomUUID } from "node:crypto";
 import { gameMissing, teamName, type Bounds, type Game, type Vec3 } from "../../../shared/game.js";
-import { snapshotArena, terrainLock } from "../../../shared/arena.js";
+import {
+  MATCH_BUILD_FULL_NOTICE, MATCH_BUILD_KIND_NOTICE, MATCH_BUILD_MAX, MATCH_BUILD_NOTICE, MATCH_BUILD_OUTSIDE_NOTICE, MATCH_BUILD_PER_10S, MATCH_BUILD_REACH_M,
+  buildOutside, builtId, canBuildInMatch, cleanBuild, snapshotArena, terrainLock, type ArenaObject,
+} from "../../../shared/arena.js";
 import { checkSample, sanityLimits, sanityStart, type SanityLimits, type SanityState } from "../../../shared/match-sanity.js";
 import {
   MATCH_SIM_VERSION, packSamples, q, spawnPoint,
@@ -147,6 +150,8 @@ interface Seat {
   /** Index into the match's events: what this player has been sent. */
   sent: number;
   again: boolean | null;
+  /** When this player's recent build actions were taken (ms): the rate limit. */
+  builds: number[];
 }
 
 interface Running {
@@ -164,6 +169,9 @@ interface Running {
   seatBySlot: Map<number, Seat>;
   minds: Map<number, NpcMind>;
   controls: ControlInput[];
+  /** What has been built in this match and still stands (shared/arena.ts), and the counter new pieces are named from. */
+  built: Map<string, ArenaObject>;
+  builtSeq: number;
   /** Watchers and how many events each has been sent. */
   watchers: Map<string, number>;
   emptySince: number | null;
@@ -441,6 +449,37 @@ export class MatchHost {
         m.watchers.set(playerId, m.events.length);
         p.watching = m.id;
         lobby.dirty = true;
+        return;
+      }
+      case "build": {
+        const m = p.match ? this.matches.get(p.match) : undefined;
+        const seat = m?.seats.get(playerId);
+        if (!m || !seat || seat.state !== "in" || m.ended || m.state.phase === "finished") return;
+        if (!canBuildInMatch(m.setup.game)) return refuse(MATCH_BUILD_NOTICE);
+        const now = this.deps.now();
+        seat.builds = seat.builds.filter((t) => now - t < 10_000);
+        if (seat.builds.length >= MATCH_BUILD_PER_10S) return;
+        if (it.op === "remove") {
+          const id = typeof it.id === "string" ? it.id : "";
+          if (!m.built.delete(id)) return;
+          seat.builds.push(now);
+          m.controls.push({ type: "build", slot: seat.slot, op: "remove", id });
+          this.sendBuilt(m, { t: "built", matchId: m.id, slot: seat.slot, op: "remove", id });
+          return;
+        }
+        if (it.op !== "add") return;
+        if (m.built.size >= MATCH_BUILD_MAX) return refuse(MATCH_BUILD_FULL_NOTICE);
+        const raw = isObj(it.obj) ? it.obj : null;
+        const obj = raw ? cleanBuild(raw, m.setup.game, builtId(seat.slot, m.builtSeq + 1)) : null;
+        if (!obj) return refuse(raw && buildOutside(raw, m.setup.game) ? MATCH_BUILD_OUTSIDE_NOTICE : MATCH_BUILD_KIND_NOTICE);
+        // Near where the server last saw them: a piece is built by hand, not from across the arena
+        const at = seat.last;
+        if (at && Math.hypot(obj.x - at.x, obj.y - at.y, obj.z - at.z) > MATCH_BUILD_REACH_M) return;
+        m.builtSeq++;
+        seat.builds.push(now);
+        m.built.set(obj.id, obj);
+        m.controls.push({ type: "build", slot: seat.slot, op: "add", obj });
+        this.sendBuilt(m, { t: "built", matchId: m.id, slot: seat.slot, op: "add", obj });
         return;
       }
       case "leave": {
@@ -753,12 +792,12 @@ export class MatchHost {
     }
     const m: Running = {
       id: matchId, worldId, setup, limits: sanityLimits(game, gravity), state, startedAt: now, frames: [], lastFlush: now, events: [],
-      seats: new Map(), seatBySlot: new Map(), minds, controls: [], watchers: new Map(), emptySince: null, forced: null, ended: null,
+      seats: new Map(), seatBySlot: new Map(), minds, controls: [], built: new Map(), builtSeq: 0, watchers: new Map(), emptySince: null, forced: null, ended: null,
     };
     this.matches.set(matchId, m);
     lobby.matches.add(matchId);
     for (const s of humans) {
-      const seat: Seat = { playerId: s.id, slot: s.slot, team: s.team, state: "in", offSince: null, last: null, pin: null, sane: null, rejects: [], rejected: 0, sent: 0, again: null };
+      const seat: Seat = { playerId: s.id, slot: s.slot, team: s.team, state: "in", offSince: null, last: null, pin: null, sane: null, rejects: [], rejected: 0, sent: 0, again: null, builds: [] };
       m.seats.set(s.id, seat);
       m.seatBySlot.set(s.slot, seat);
       lobby.pool.delete(s.id);
@@ -793,7 +832,8 @@ export class MatchHost {
       seat.sane = sanityStart(m.limits, { x: spawn[0], y: spawn[1], z: spawn[2] }, this.deps.now());
     }
     // The arena first, so the client has it when `start` places the player
-    this.deps.send(seat.playerId, m.worldId, { t: "arena", matchId: m.id, objects: m.setup.arena?.objects ?? [] });
+    // With whatever has been built so far, for someone coming back mid-match
+    this.deps.send(seat.playerId, m.worldId, { t: "arena", matchId: m.id, objects: [...(m.setup.arena?.objects ?? []), ...m.built.values()] });
     this.deps.send(seat.playerId, m.worldId, { t: "start", matchId: m.id, you: { slot: seat.slot, team: seat.team }, roster: m.setup.slots, gameVersion: m.setup.game.version, spawn, face: this.face(m), game: m.setup.game });
   }
 
@@ -913,6 +953,12 @@ export class MatchHost {
       console.warn(`[match] ${m.id} slot ${seat.slot} (${seat.playerId}): ${REJECT_LOG_N} positions refused in ${REJECT_LOG_MS / 1000} s (${why}; ${seat.rejected} in all this match)`);
     }
     this.move(m, seat, [q(back.x), q(back.y), q(back.z)], "check", now);
+  }
+
+  /** A build action, to everyone playing this match and everyone watching it. */
+  private sendBuilt(m: Running, msg: MatchMessage): void {
+    for (const seat of m.seats.values()) if (seat.state === "in") this.deps.send(seat.playerId, m.worldId, msg);
+    for (const id of m.watchers.keys()) this.deps.send(id, m.worldId, msg);
   }
 
   private sendSnaps(m: Running): void {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseGame, stageOf, type Game } from "./game.js";
-import { ARENA_OBJECTS_MAX, arenaView, cellLocked, snapshotArena, terrainCellMiddle, terrainLock, type ArenaObject } from "./arena.js";
+import { applyBuild, arenaAt, buildCount, buildOutside, builtId, canBuildInMatch, cleanBuild, isBuiltId, ARENA_OBJECTS_MAX, arenaView, cellLocked, snapshotArena, terrainCellMiddle, terrainLock, type ArenaObject } from "./arena.js";
 
 function game(): Game {
   const p = parseGame({ template: "race", version: 3, arena: { at: [0, 0, -8], size: [20, 10, 20] }, zones: [] });
@@ -77,4 +77,55 @@ test("the terrain lock covers the arena's columns, from the bottom up to its top
   assert.equal(cellLocked(lock, size, 32, 3, 40), false); // the lobby side
   assert.equal(cellLocked(null, size, 32, 3, 30), false);
   assert.equal(terrainLock({ ...g, arena: null }), null);
+});
+
+// ── Building inside a match (2026-12-23) ──
+
+test("building in a match: only build-together, only blocks and shapes, only inside the arena, and nothing extra is kept", () => {
+  const g = game();
+  assert.equal(canBuildInMatch(g), false);
+  assert.equal(canBuildInMatch({ ...g, template: "build-together" }), true);
+  assert.equal(canBuildInMatch(null), false);
+  const id = builtId(2, 7);
+  assert.equal(id, "built:2:7");
+  assert.equal(isBuiltId(id), true);
+  assert.equal(isBuiltId("obj-abc123"), false);
+  // A block: always one cell, whatever size was asked; extras are dropped
+  assert.deepEqual(
+    cleanBuild({ type: "block", x: 1.004, y: 0.5, z: -8, scaleX: 9, material: "stone", color: "#FF0000", text: "hello", asset: "x.glb", placedBy: "char-a", id: "obj-live" }, g, id),
+    { id, type: "block", x: 1, y: 0.5, z: -8, rotX: 0, rotY: 0, rotZ: 0, scaleX: 1, scaleY: 1, scaleZ: 1, material: "stone", color: "#ff0000" },
+  );
+  // A shape keeps its turn and its size, within the Library's limits
+  const cone = cleanBuild({ type: "cone", x: 0, y: 2, z: -8, rotY: 0.5, scaleX: 99, scaleY: 2, scaleZ: 0.01 }, g, id)!;
+  assert.deepEqual([cone.type, cone.rotY, cone.scaleX, cone.scaleY, cone.scaleZ, cone.material, cone.color], ["cone", 0.5, 8, 2, 0.5, "default", "#cccccc"]);
+  // Not a block or a shape, not a place, or outside the arena
+  assert.equal(cleanBuild({ type: "model", x: 0, y: 1, z: -8, asset: "a.glb" }, g, id), null);
+  assert.equal(cleanBuild({ type: "sound", x: 0, y: 1, z: -8 }, g, id), null);
+  assert.equal(cleanBuild({ type: "block", x: "0", y: 1, z: -8 }, g, id), null);
+  assert.equal(cleanBuild({ type: "block", x: 40, y: 1, z: -8 }, g, id), null);
+  assert.equal(cleanBuild(null, g, id), null);
+  assert.equal(buildOutside({ type: "block", x: 40, y: 1, z: -8 }, g), true);
+  assert.equal(buildOutside({ type: "model", x: 0, y: 1, z: -8 }, g), false);
+});
+
+test("building in a match: the arena at any tick is the starting copy plus what was built and removed since", () => {
+  const start: ArenaObject[] = [{ id: "wall", type: "block", x: 0, y: 0.5, z: -8 }];
+  const a: ArenaObject = { id: "built:0:1", type: "block", x: 1, y: 0.5, z: -8 };
+  const b: ArenaObject = { id: "built:1:2", type: "cube", x: 2, y: 0.5, z: -8 };
+  const frames = [
+    { t: 5, s: [] },
+    { t: 10, s: [], c: [{ type: "build" as const, slot: 0, op: "add" as const, obj: a }] },
+    { t: 20, s: [], c: [{ type: "reject" as const, slot: 0, why: "speed" as const, at: [0, 0, 0] as [number, number, number] }, { type: "build" as const, slot: 1, op: "add" as const, obj: b }] },
+    { t: 30, s: [], c: [{ type: "build" as const, slot: 1, op: "remove" as const, id: a.id }] },
+  ];
+  const ids = (tick?: number) => arenaAt(start, frames, tick).map((o) => o.id);
+  assert.deepEqual(ids(9), ["wall"]);
+  assert.deepEqual(ids(10), ["wall", a.id]);
+  assert.deepEqual(ids(25), ["wall", a.id, b.id]);
+  assert.deepEqual(ids(), ["wall", b.id]);
+  assert.deepEqual([buildCount(frames, 9), buildCount(frames, 20), buildCount(frames)], [0, 2, 3]);
+  // The starting copy is never changed, and adding a known id replaces that piece
+  assert.deepEqual(start.map((o) => o.id), ["wall"]);
+  assert.deepEqual(applyBuild([a, b], { op: "add", obj: { ...a, x: 9 } }).map((o) => [o.id, o.x]), [[b.id, 2], [a.id, 9]]);
+  assert.deepEqual(applyBuild([a], { op: "remove", id: "nothing" }), [a]);
 });
