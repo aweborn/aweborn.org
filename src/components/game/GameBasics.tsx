@@ -8,9 +8,9 @@ export function GameBasics({ g, missing, canRemove, busy, onRemove }: { g: Game;
   const pickTemplate = (template: GameTemplate) =>
     edit((d) => {
       if (d.template === template) return d
-      // Keep what the creator set by hand; take the new template's own teams and score
+      // Keep what the creator set by hand; take the new template's own teams, score and building switch
       const fresh = defaultSettings(template)
-      return { ...d, template, settings: { ...d.settings, teams: fresh.teams, scoreToWin: fresh.scoreToWin } }
+      return { ...d, template, settings: { ...d.settings, teams: fresh.teams, scoreToWin: fresh.scoreToWin, build: fresh.build } }
     })
   return (
     <>

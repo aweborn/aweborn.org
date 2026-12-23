@@ -83,8 +83,16 @@ test("the terrain lock covers the arena's columns, from the bottom up to its top
 
 test("building in a match: only build-together, only blocks and shapes, only inside the arena, and nothing extra is kept", () => {
   const g = game();
+  // The creators' switch: on by default for build together, off for the rest, and theirs to change
+  const parsed = (over: Record<string, unknown>): Game => { const p = parseGame({ template: "race", arena: { at: [0, 0, -8], size: [20, 10, 20] }, zones: [], ...over }); assert.ok(p.ok); return p.value; };
   assert.equal(canBuildInMatch(g), false);
-  assert.equal(canBuildInMatch({ ...g, template: "build-together" }), true);
+  assert.equal(canBuildInMatch(parsed({ template: "build-together" })), true);
+  assert.equal(canBuildInMatch(parsed({ settings: { build: true } })), true);
+  assert.equal(canBuildInMatch(parsed({ template: "build-together", settings: { build: false } })), false);
+  // A game saved before the switch existed (a running match's own game, an old record): by its template
+  const legacy = (template: Game["template"]): Game => { const { build: _build, ...settings } = g.settings; return { ...g, template, settings: settings as Game["settings"] }; };
+  assert.equal(canBuildInMatch(legacy("build-together")), true);
+  assert.equal(canBuildInMatch(legacy("race")), false);
   assert.equal(canBuildInMatch(null), false);
   const id = builtId(2, 7);
   assert.equal(id, "built:2:7");

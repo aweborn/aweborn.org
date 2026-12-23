@@ -148,6 +148,12 @@ export interface GameSettings {
   /** What the arena's edge does (Q4): a countdown then back to spawn, a solid wall, or straight back. */
   edge: EdgeKind;
   edgeSeconds: number;
+  /**
+   * Players may build during a match (Alex, 2026-12-23; shared/arena.ts): blocks and shapes
+   * from Make go into the match's own copy of the arena, never the live world. On by default
+   * for build together, off for the other templates; the creators switch it for any of them.
+   */
+  build: boolean;
 }
 
 export interface Game {
@@ -203,6 +209,7 @@ export function defaultSettings(template: GameTemplate): GameSettings {
     traits: { speedMul: 1, gravityMul: 1, fly: true },
     edge: "soft",
     edgeSeconds: 10,
+    build: template === "build-together",
   };
 }
 
@@ -359,6 +366,7 @@ export function parseSettings(raw: unknown, template: GameTemplate): GameSetting
     },
     edge: oneOf(s.edge, EDGE_KINDS) ?? D.edge,
     edgeSeconds: int(s.edgeSeconds, L.edgeSeconds[0], L.edgeSeconds[1], D.edgeSeconds),
+    build: typeof s.build === "boolean" ? s.build : D.build,
   };
 }
 
