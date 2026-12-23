@@ -28,6 +28,10 @@ One long session, morning to evening. The runbook with every detail is [ops/serv
 
 Run from 19:21 with the new step 5. The restore passed (backup of 19:23, counts and secrets key equal to live). The agents' self-test failed for all five roles on one thing: the two Drive mount points are open folders on a machine where Drive is not mounted. Fixed in the setup script (closed to all but `aweborn` while unmounted). The same run showed Claude Code was not pinned; it is now. `KEEP=fail` left that run's test machine up. Alex started a second run (`--fresh`, which deletes that machine first) at about 20:08, and it passed: first boot complete at 20:31 with both folders closed and the quick self-test passing for all five roles, the restore, the full self-test for each role, and the machine gone from the Tailnet at 20:35. Details in [ops/server/README.md](../../ops/server/README.md), History.
 
+## After the drill: what Engineering needs on the server
+
+From 20:13 the session had a shell without Alex at the keyboard (his yes to clicking his account on Google's page when Tailscale asks). With it, the same evening: the two Drive folders on the live machine closed; Google Chrome and a compiler installed through the setup script; and, as `agent-engineering` in its own checkout, the project's installs, typecheck, 243 tests, lint, build and one browser walkthrough. The install had failed for lack of `make`, so an agent could not have installed the project before. The walkthrough showed the machine is slow at 3D: three timing checks fail there that pass in a sandbox at the same commit. Details and the lessons (a `timeout` that stops apt-get under a terminal) are in [ops/server/README.md](../../ops/server/README.md).
+
 ## Written and waiting for Alex
 
 - Applied by Alex at about 19:20, per his terminal log: `infra/apply-stack.sh aweborn-ci aweborn-backups` (the wider read access for the infra check, and the alarm `aweborn-ops-backup-missing`). The check that followed (run 51207149270) was in sync. The log of the backup at 19:23 has no line saying its report to CloudWatch was refused. Whether the alarm's emails arrived was not seen from here.
