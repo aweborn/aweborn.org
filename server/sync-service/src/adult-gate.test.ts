@@ -66,3 +66,29 @@ test("deleting an account forgets its check", () => {
   assert.equal(gate.passed("adult"), false);
   assert.equal(forgetAgeCheck(db, "adult"), false);
 });
+
+test("an 18+ ask for a file gets a plain not-yet answer in an 18+ world, and the usual refusal anywhere else", async () => {
+  const { startCreation, ADULT_NOT_READY } = await import("./creations.js");
+  const { setClassifierForTests } = await import("./safety.js");
+  setClassifierForTests(async () => ({ verdict: { allowed: false, category: "sexual", suggestion: "a marble fountain" }, costUsd: 0 }));
+  const released: string[] = [];
+  const rooms = {
+    admission: { requestDraw: () => ({ ok: true, remainingToday: 10 }) },
+    mana: { reserve: () => ({ ok: true }), settle: () => {}, release: (ref: string) => released.push(ref) },
+    progress: { playerProgress: () => ({ chapter: 1, level: 1 }) },
+  } as unknown as Parameters<typeof startCreation>[0];
+  const ask = async (adultHere: boolean) => {
+    let status = 0, out: Record<string, unknown> = {};
+    await startCreation(rooms, "p1", { prompt: "a nude statue", kind: "image" }, (s, b) => { status = s; out = b as Record<string, unknown>; }, adultHere);
+    return { status, out };
+  };
+  const there = await ask(true);
+  assert.equal(there.status, 422);
+  assert.equal(there.out.error, "adult_not_ready");
+  assert.equal(there.out.message, ADULT_NOT_READY);
+  const elsewhere = await ask(false);
+  assert.equal(elsewhere.status, 422);
+  assert.equal(elsewhere.out.error, "unsafe");
+  assert.equal(released.length, 2); // nothing was sent to a provider and the hold went back both times
+  setClassifierForTests(null);
+});

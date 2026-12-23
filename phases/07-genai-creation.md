@@ -561,7 +561,28 @@ Steps 1, 2 and 4 below, for **text**, and the entry half of step 5. Session reco
 | **The tag on text** (step 2) | Approved sign text has a tier. Text approved as adult is reverted in a world for everyone before it is kept; the tag is only ever added. | `approved-text.ts`, `world-authority.ts` |
 | **Adult lore** (step 4) | In an 18+ world, for a player the gate allows: the ask is rated; an adult ask is written by `ADULT_TEXT_MODEL` (default `deepseek/deepseek-v4.1-flash`) with the adult lore prompt; the result is rated again. | `creations.ts → writeLore` |
 | **Adult minds** (step 4; decision 10) | A character whose ask or persona is rated adult becomes an adult mind for good (`minds.tier`; one mind, one tier). It is compiled and answers through `ADULT_TEXT_MODEL` under the adult rules (says it is AI, never a real person, stops anything sexual if a player suggests they are under 18, steps out of character for distress, 988). Every reply is rated. **Not voiced** until the voice provider confirms adult speech in writing. Can't be saved to the minds shelf (18+ worlds never could). | `minds.ts` |
+| **Files are not open yet** | Pictures, models and sounds have no adult provider, tag or gated delivery, so the all-ages check still decides for them and an adult ask never reaches a provider. In an 18+ world, a player the gate allows is told so (`adult_not_ready`) instead of "can't be made here". The plan and the providers: [docs/research/2026-12-adult-pictures-and-models](../docs/research/2026-12-adult-pictures-and-models/README.md). | `creations.ts → startCreation` |
+| **What the app is told** | `GET /api/player/me` → `door.adult`: whether the gate allows this player from here. Lore and mind answers carry `rating`. A world shut by the gate shows "This world holds 18+ content, and it isn’t open where you are yet." | `index.ts`, `useCRDT.ts` |
 | **Verified hosts only** | genai `/llm` with `adult: true` pins OpenRouter to `ADULT_LLM_HOSTS` (DeepInfra, Parasail), zero retention, no fallback. | `genai-service/src/llm.ts` |
+
+**Choices made on 2026-12-23 to fill gaps (Alex to confirm):**
+- **"Listed places can still enter 18+ worlds" became "can enter 18+ worlds that hold nothing adult".** A world's document goes whole to everyone in it, so adult words can't be hidden from one visitor. Once a world holds adult content, the gate decides who enters.
+- **Who is allowed today:** only accounts an operator marked as age-checked. Everyone else's place is unknown, which fails closed.
+- **The rater's "adult"** covers sexual content, nudity, graphic gore, strong profanity and detailed drug use. The all-ages word list doesn't apply in an 18+ world; the rater decides.
+- **Hard lines** are decision 7 as written. Extreme categories it doesn't name (sexual violence, incest, bestiality in text) are **not** refused; that is question 34 for the lawyer and for Alex.
+- **Adult minds are silent** (no voice) until ElevenLabs confirms adult speech in writing.
+- **Chat is still masked** in 18+ worlds, including what an adult mind says (the profanity mask is an open question from Nov 7).
+- **Mana:** adult text draws like any other text; no separate daily cap.
+- **A text or mind rated adult stays adult** even if later words are tame.
+
+**Not built after 2026-12-23, in order:**
+1. **Try it for real:** mark Alex's account as age-checked, make 18+ lore and a character in an 18+ world, and read what the rater and the adult model actually do. Nothing here has met a real model.
+2. **The place lookup** (step 5): IP → country and state, so players in places that take the switch alone are allowed without an operator.
+3. **Pictures** (steps 2 to 4 for files): the seven items in [the pictures note](../docs/research/2026-12-adult-pictures-and-models/README.md#what-has-to-exist-before-adult-pictures-are-switched-on-steps-2-and-3-of-the-18-order-for-files). Needs a Venice API key.
+4. **The legal items** (step 1's prerequisites for files): CSAM hash matching, NCMEC registration and runbook, the quarantine path for a hard-line hit.
+5. **A public rules page** with the hard lines and the rater's prompts (decision 12), the appeal path, the action log.
+6. **3D:** explicit models wait for a GPU Aweborn runs (TripoSR).
+7. Unchanged from below: the age check vendor, the mesh door token, transparency pages.
 
 **Choices made to fill gaps (Alex to confirm):**
 - A veiled world keeps its position, size and player count; it loses its name, colour and music.

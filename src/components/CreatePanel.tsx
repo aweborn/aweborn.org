@@ -221,7 +221,7 @@ export function CreatePanel() {
           setOpen(false)
           return
         }
-        const body: Record<string, unknown> = { prompt: text, kind }
+        const body: Record<string, unknown> = { prompt: text, kind, worldId: activeWorldId }
         if (kind === 'sound') Object.assign(body, { seconds: soundSeconds, loop })
         if (kind === 'music') body.seconds = musicSeconds
         if (kind === 'voice') body.voice = voice

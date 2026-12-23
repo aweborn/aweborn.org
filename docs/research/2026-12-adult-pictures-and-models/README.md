@@ -37,11 +37,11 @@ So OpenRouter has no picture model to rely on for explicit work today.
 ## 3D models
 
 Meshy and Rodin ban pornographic models, and no hosted 3D provider was found whose terms allow them. Routes, cheapest first:
-1. **Most "scandalous" 3D isn't explicit.** A casino floor, a boudoir, a velvet stage, a statue in a toga: Meshy makes these today in any world. What is new is that a request the rater calls adult is no longer sent to Meshy at all (it would risk the account).
+1. **Most "scandalous" 3D isn't explicit.** A casino floor, a boudoir, a velvet stage, a statue in a toga: Meshy makes these today in any world. A request the all-ages check calls sexual or gory is never sent to Meshy (it would risk the account); in an 18+ world the player is now told that 18+ models aren't open yet.
 2. **Picture → 3D with a model we run.** TripoSR (MIT licence) turns one picture into a mesh in seconds on a small GPU. Fed by an adult picture from the route above, it gives explicit 3D with nobody's terms in the way. Needs the GPU box.
 3. **A host's written yes.** Replicate hosts open 3D models and its terms are narrower than most; ask in writing.
 
-**Recommendation:** route 1 now (built, see below), route 2 when the GPU box exists. Explicit 3D stays deferred, as decided on Nov 7.
+**Recommendation:** route 1 now, route 2 when the GPU box exists. Explicit 3D stays deferred, as decided on Nov 7.
 
 ## What has to exist before adult pictures are switched on (steps 2 and 3 of the 18+ order, for files)
 

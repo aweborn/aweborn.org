@@ -92,7 +92,14 @@ export function manaStatus(rooms: RoomManager, playerId: string, json: Json, gue
 /** Body of POST /api/player/create. Media fields are ignored for models. `alive`: a model meant to come alive (A-pose). */
 export interface CreateRequest { prompt?: unknown; kind?: unknown; seconds?: unknown; loop?: unknown; voice?: unknown; alive?: unknown }
 
-export async function startCreation(rooms: RoomManager, playerId: string, body: CreateRequest | null, json: Json): Promise<void> {
+/** What a player the adult gate allows is told when an 18+ ask is for a kind that can't be made as 18+ yet. */
+export const ADULT_NOT_READY = "18+ pictures, models and sounds aren’t open yet. 18+ words are: write lore, or give a creation a mind.";
+
+export async function startCreation(
+  rooms: RoomManager, playerId: string, body: CreateRequest | null, json: Json,
+  /** True only in an 18+ world for a player the adult gate allows (index.ts). */
+  adultHere = false,
+): Promise<void> {
   let kind: Exclude<MakeKind, "lore"> = "model";
   if (body?.kind !== undefined) {
     if (!isMakeKind(body.kind) || body.kind === "lore") return json(400, { error: "bad_kind" });
@@ -117,6 +124,11 @@ export async function startCreation(rooms: RoomManager, playerId: string, body: 
   chargeCheck(rooms.mana, playerId, ref, safe.costUsd);
   if (!safe.ok) {
     rooms.mana.release(ref);
+    // Files (pictures, models, sounds) have no 18+ provider, tag or gated delivery yet, so the all-ages check
+    // still decides here and an adult ask never reaches a provider. In an 18+ world, say so instead of "can't be made here".
+    if (adultHere && (safe.category === "sexual" || safe.category === "gore" || safe.category === "profanity")) {
+      return json(422, { error: "adult_not_ready", category: safe.category, message: ADULT_NOT_READY });
+    }
     return json(422, { error: "unsafe", category: safe.category, message: safe.message, suggestion: safe.suggestion || undefined });
   }
 

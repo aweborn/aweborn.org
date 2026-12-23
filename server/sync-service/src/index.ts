@@ -574,7 +574,8 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
       playerId: session.playerId,
       characters: listCharacters(accountId),
       methods: waysIn(accountId),
-      door: { show: !session.isAnonymous && ageDoor.open(accountId) },
+      // `adult`: may this player make and be shown 18+ content from here (the adult gate), beyond the switch itself
+      door: { show: !session.isAnonymous && ageDoor.open(accountId), adult: !session.isAnonymous && adultGate.allows(accountId, clientIp(req)) },
       buildRequests: buildInbox(accountId),
       worldIndex: worldIndex(accountId).map((e) => {
         const w = rooms.lookupWorld(e.worldId);
@@ -981,8 +982,11 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
     return json(403, { error: "sign_in_required", message: SIGN_IN_MESSAGE });
   }
   if (path === "/api/player/create" && req.method === "POST") {
-    const body = (await readJson(req).catch(() => null)) as CreateRequest | null;
-    return startCreation(rooms, session.playerId, body, json);
+    const body = (await readJson(req).catch(() => null)) as (CreateRequest & { worldId?: unknown }) | null;
+    // Files can't be made as 18+ yet; in an 18+ world, for a player the adult gate allows, the refusal says so (creations.ts)
+    const makeWorld = typeof body?.worldId === "string" ? body.worldId.toLowerCase() : "";
+    const adultMake = !!makeWorld && rooms.isAdultWorld(makeWorld) && adultGate.allows(accountId, clientIp(req));
+    return startCreation(rooms, session.playerId, body, json, adultMake);
   }
   // Life & minds (Phase 07): animate a placed model; give a creation a mind (cumulative: asking again grows it)
   if (path === "/api/player/animate" && req.method === "POST") {
