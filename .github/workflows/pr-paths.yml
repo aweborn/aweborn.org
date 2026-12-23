@@ -21,15 +21,20 @@ name: PR paths
 #
 # How it stays honest:
 #   - This job never checks out or runs the pull request's code. It asks
-#     GitHub which files changed.
+#     GitHub which files changed. Keep it that way: see the note above "on:".
 #   - The list lives in this file. The engineering agent's GitHub App has no
 #     Workflows permission, so GitHub refuses any push of its that changes a
 #     file in .github/workflows/, this one included.
 #   - The label is a courtesy between the agent and Alex, not a lock: whoever
 #     can add it can remove it. The paths are the lock.
 
+# pull_request_target, not pull_request: GitHub then runs THIS file as it is on
+# main, never the pull request's own copy of it. A pull request that edits this
+# file, from a fork say, cannot make the check say yes; it is judged by main's
+# version, which sees that it touches .github/. That event is dangerous only for
+# a workflow that checks out and runs the pull request's code. This one does not.
 on:
-  pull_request:
+  pull_request_target:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
