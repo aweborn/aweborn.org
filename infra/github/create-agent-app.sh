@@ -10,6 +10,8 @@
 #       Puts a NEW key in place (after a rebuild of the server, or if the key may
 #       have leaked): make it on the App's page ("Generate a private key"), then
 #       run this. The file is deleted from this Mac once the server has it.
+#       On a rebuilt server the App's numbers are gone too (they were root's and
+#       are in no backup); this form reads them from GitHub and writes them again.
 #
 # What the first form does (docs/operations/engineering-setup.md -> Identity;
 # ops/server/README.md -> "GitHub for an agent"):
@@ -51,13 +53,41 @@ try_token() {
     || die "the agent could not get a working token. On the server: sudo aweborn-selftest $ROLE"
 }
 
+# Finds the App by its name among the Apps installed on the organization and
+# prints "<app id> <installation id> <slug>". None of the three is a secret.
+find_app() {
+  local slug="${AWEBORN_APP_SLUG:-}"
+  if [[ -z "$slug" ]]; then slug="$(printf %s "$APP_NAME" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9][^a-z0-9]*/-/g')"; fi
+  gh api --paginate "orgs/$ORG/installations" --jq ".installations[] | select(.app_slug == \"$slug\") | \"\(.app_id) \(.id) \(.app_slug)\"" | sed -n 1p
+}
+# Writes the App's numbers on the server and has the server give the agent its
+# git name. Arguments: app id, installation id, slug.
+write_settings() {
+  local bot_id
+  bot_id="$(gh api "users/$3%5Bbot%5D" --jq .id)" || bot_id=""
+  [[ "$bot_id" =~ ^[0-9]+$ ]] || die "could not find the App's own user ($3[bot]) on GitHub"
+  printf 'APP_ID=%s\nINSTALLATION_ID=%s\nREPO=%s\nBOT_NAME=%s[bot]\nBOT_ID=%s\n' "$1" "$2" "$REPO_NAME" "$3" "$bot_id" \
+    | on_server "sudo install -o root -g root -m 600 /dev/stdin $DIR/$ROLE.env"
+  on_server "sudo aweborn-setup 2>&1 | grep -E 'commits as|git identity|refusing' || true" < /dev/null
+}
+
 if [[ "${1:-}" == --key-file ]]; then
   f="${2:?--key-file needs the path of the .pem file}"
   [[ -f "$f" ]] || die "no file at $f"
   grep -q -e '-----BEGIN [A-Z ]*PRIVATE KEY-----' "$f" || die "$f does not look like a private key"
-  on_server "sudo test -f $DIR/$ROLE.env" < /dev/null || die "the server has no settings for $ROLE ($DIR/$ROLE.env). Make the App first, without --key-file."
+  found=""
+  if ! on_server "sudo test -f $DIR/$ROLE.env" < /dev/null; then
+    # A rebuilt server. Before anything is written, make sure the App can be found.
+    say "the server has no settings for $ROLE: looking the App \"$APP_NAME\" up on GitHub"
+    found="$(find_app)" || die "could not list the Apps installed on $ORG (gh must be signed in as an owner of the organization)"
+    [[ -n "$found" ]] || die "no App named \"$APP_NAME\" is installed on $ORG (see $WEB/organizations/$ORG/settings/installations). If it was never made, run this without --key-file."
+    read -r app_id inst_id slug <<<"$found"
+    [[ "$app_id" =~ ^[0-9]+$ && "$inst_id" =~ ^[0-9]+$ && "$slug" =~ ^[A-Za-z0-9-]+$ ]] || die "could not read the App's numbers from GitHub"
+    echo "found: $slug (App id $app_id, installation id $inst_id)"
+  fi
   say "putting the new key on $SERVER (root only)"
   on_server "sudo install -o root -g root -m 400 /dev/stdin $DIR/$ROLE.pem" < "$f"
+  if [[ -n "$found" ]]; then write_settings "$app_id" "$inst_id" "$slug"; fi
   rm -f "$f" && echo "deleted $f from this Mac"
   try_token
   echo "Done. Delete the OLD key on the App's page if it is still listed there."
@@ -149,14 +179,10 @@ done
 echo "installed (installation id $INSTALLATION_ID)"
 
 say "3/4 the App's numbers on $SERVER, and the agent's git name"
-BOT_ID="$(gh api "users/$SLUG%5Bbot%5D" --jq .id)"
-[[ "$BOT_ID" =~ ^[0-9]+$ ]] || die "could not find the App's own user ($SLUG[bot]) on GitHub"
-printf 'APP_ID=%s\nINSTALLATION_ID=%s\nREPO=%s\nBOT_NAME=%s[bot]\nBOT_ID=%s\n' "$APP_ID" "$INSTALLATION_ID" "$REPO_NAME" "$SLUG" "$BOT_ID" \
-  | on_server "sudo install -o root -g root -m 600 /dev/stdin $DIR/$ROLE.env"
-on_server "sudo aweborn-setup 2>&1 | grep -E 'commits as|git identity|refusing' || true" < /dev/null
+write_settings "$APP_ID" "$INSTALLATION_ID" "$SLUG"
 
 say "4/4 proof"
 try_token
 echo
 echo "Done. $SLUG[bot] can open pull requests on $ORG/$REPO_NAME from the server, as agent-$ROLE."
-echo "Record: add the App to ops/server/README.md (\"Secrets ... and how to get each one back\") with: reissue = Generate a private key, then --key-file."
+echo "Its key can be replaced at any time: \"Generate a private key\" on the App's page, then this script with --key-file (ops/server/README.md -> GitHub for an agent)."
