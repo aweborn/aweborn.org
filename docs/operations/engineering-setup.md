@@ -83,7 +83,7 @@ All three are decided. 1: *checks merge it, except protected paths* (Alex, 2026-
 ## Order of work, once decided
 
 1. ~~`pr-check` workflow with the `paths` check.~~ Written 2026-12-22 as two workflows, `pr-check.yml` and `pr-paths.yml`: a label change must rerun `paths` without rerunning, or skipping, `pr-check`, and a skipped job counts as passed.
-2. The GitHub App; its key goes straight into Paperclip's secrets with a row in the [runbook](../../ops/server/README.md)'s reissue table. (Alex approves the App; a session can drive the pages on his Mac.)
+2. The GitHub App: `infra/github/create-agent-app.sh engineering` on Alex's Mac (written 2026-12-22, tried against stand-ins, not run). It opens GitHub's own Create page filled in from a manifest; Alex presses Create and then Install; the key goes from GitHub to root's folder on the server without being written or shown anywhere else. ~~Its key goes straight into Paperclip's secrets~~ (changed: see "Identity").
 3. The ruleset on `main`, then a throwaway pull request to prove it. The ruleset and its script are written (2026-12-22); applying it starts with `--proof` (see "The lock").
 4. ~~Role file: the Access table, the merge row, the pull request cap, Alex's own parts, schedule.~~ Done 2026-12-22. Still to do: `.paperclip.yaml`, the App's secrets in place of `GH_TOKEN`; and the budget in the dashboard ($20), which the package file does not change on a running agent.
 5. On the server: ~~engineering's own checkout and user~~ (done 2026-12-22), ~~`gh`~~ (installed), Chromium, `npm ci`, the token helper.
