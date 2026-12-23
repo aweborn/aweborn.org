@@ -21,6 +21,7 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 - [AGENTS.md](../../../../AGENTS.md), all of it: the design standard, the scale rules, notes in the repo
 - [phases/README.md](../../../../phases/README.md) → Session Protocol and Active Phase, then the active phase file
 - [PLAYTEST.md](../../../../phases/PLAYTEST.md): open items there come before new features
+- [docs/insights/latest.md](../../../../docs/insights/latest.md): the game's own numbers, written daily (do people stay, the first minute, how it ran on their device). Read it before choosing work; what the numbers mean and how to act on them is in [docs/telemetry](../../../../docs/telemetry/README.md) and [the telemetry-feedback note](../../../../docs/research/2026-12-telemetry-feedback/README.md). A change meant to move a number names it in the pull request
 
 ## Does on its own
 
@@ -81,3 +82,4 @@ Pull requests. The chief of staff lists them in the digest with one line each.
 | 2026-12-08 | Drafted |
 | 2026-12-21 | Work comes from the repository: PLAYTEST.md, NEXT UP, then every open phase (Alex). First work: the 2026-12-21 playtest round |
 | 2026-12-22 | Alex's decisions: the checks merge a pull request unless it touches a protected path or is labelled `needs-alex`; the public pages are its own to update; a GitHub App named `aweborn`; at most 3 open pull requests; $20 a month; runs when a task is assigned. It runs as its own Linux user on the operations server |
+| 2026-12-23 | Reads the daily insights report first (Alex, 2026-12-22 and 23: telemetry as the game's own feedback, retention and performance first) |

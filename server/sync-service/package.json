@@ -9,7 +9,8 @@
     "build": "tsc",
     "start": "node dist/server/sync-service/src/index.js",
     "test": "node --import tsx --test src/*.test.ts",
-    "replay": "tsx src/replay.ts"
+    "replay": "tsx src/replay.ts",
+    "insights": "tsx src/insights.ts"
   },
   "dependencies": {
     "@aws-sdk/client-sesv2": "^3.1149.0",

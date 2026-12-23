@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
+import { noteGl } from '../lib/sessionTelemetry'
 
 interface Props {
   children: ReactNode
@@ -22,6 +23,7 @@ export class CanvasErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('WebGL/Canvas Error:', error, errorInfo)
+    noteGl('crashed')
   }
 
   public render() {

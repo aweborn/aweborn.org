@@ -196,3 +196,27 @@
 22. **Accounting retention.** We keep amounts, dates and payment references of card orders and remove the buyer's e-mail once the order is closed. Is the e-mail itself part of what non-profit accounting must retain?
 23. **The notice e-mail.** After deleting, we send one last message ("Your Aweborn player was deleted… If it wasn't you: reply") to the address we just removed. Fine, or does it need saying on the page?
 24. **Kept writing under an earlier promise.** People wrote chat and planner messages while the page said both would be deleted with the player. May the new rule apply to what was written before 2026-11-24, or must older text be deleted on request? Is "detached, text unchanged" erasure at all where a right to erasure applies (free text can identify its author), and do we need a way to ask for specific messages to be removed? Does this change need the "significant change: we'll let you know in the game" notice?
+
+## Addendum 4: how a session went (2026-12-23)
+
+**What changed in the product:** each opening of the game leaves one row of how it went: time visible, first-load times, frame times, round trip to the server, how far through the first minute the player got, and a coarse description of the device. No positions, text or names. Asked for by Alex, 2026-12-23 (*"A really good starting baseline is just retention - tracking telemetry of fps data … Perhaps the first thing to track is how long players stay in the game over a session"*). Fields: [docs/telemetry/README.md](../telemetry/README.md). Not reviewed by a lawyer.
+
+### Every sentence added or changed (`public/privacy.html`)
+
+| # | Section | Before → after |
+|---|---------|----------------|
+| S1 | Date | "December 22, 2026" → "December 23, 2026" |
+| S2 | What we collect | New item "How a session went" (`#sessions`): what the row holds, what it does not, that it is linked to the random player ID to tell whether people come back, that a visitor with no player gets a row with no ID, that it is read only as totals and averages, and that it is not part of the research records |
+| S3 | How long we keep it | New: "Records of how a session went are deleted after 400 days. If you delete your player, the ones linked to it are deleted then." |
+| S4 | Deleting your player → What is deleted | adds "the records of how your sessions went" |
+
+### Where the pages and the product disagree
+
+- **No notice in the game.** Privacy's "Changes" says a significant change is announced in the game, and RESEARCH.md rule 1 says players are told in the game before anything new is recorded. There is still no way to show such a notice (question 5 above, unchanged). This shipped with the page updated and no notice, as the earlier recording changes did.
+- **Rows with no player.** A visitor the game couldn't give a player still gets a row. It has no ID of any kind, so it can't be found to delete on request; it goes at 400 days.
+
+### More questions for the lawyer
+
+25. Is a coarse device description (screen size, touch, pixel ratio, core count, memory, system and browser family) personal information where it sits beside a player ID? It is never used to recognise a device, and a row with no player has only these.
+26. These rows are used to improve the game and are outside the research filter (the 18+ switch): everyone's are counted, in totals only. Is "To improve the game … using information combined across many players" enough for that, for players who have not opened the 18+ door?
+27. Is 400 days a defensible length for this, given the flight path is kept 14?

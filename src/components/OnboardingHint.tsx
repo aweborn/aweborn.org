@@ -17,6 +17,7 @@ import { useTeleportStore } from '../systems/TeleportSystem'
 import { useSheetStore } from '../stores/sheetStore'
 import { useWorldIndexStore } from '../stores/worldIndexStore'
 import { useChatStore } from '../stores/chatStore'
+import { noteOnboarding } from '../lib/sessionTelemetry'
 
 const STORAGE_KEY = 'aweborn.onboarding.v1'
 
@@ -72,16 +73,22 @@ export function OnboardingHint() {
   useKeybindingStore((s) => s.bindings) // the desktop copy names keys: follow a remap
   const openSheet = Boolean(sheet || indexOpen || chatOpen)
 
-  const complete = () => {
+  const complete = (how: 'completed' | 'dismissed' = 'dismissed') => {
+    noteOnboarding(how === 'completed' ? STEPS.length : step, how)
     markDone()
     setDone(true)
   }
+
+  // Session telemetry: how far through the guide a first-time player gets
+  useEffect(() => {
+    if (!done) noteOnboarding(step)
+  }, [step, done])
 
   // Step 3 completes automatically as soon as the player enters any world
   useEffect(() => {
     if (done) return
     if (activeWorldId && step >= 2) {
-      complete()
+      complete('completed')
     }
   }, [activeWorldId, step, done])
 
@@ -127,7 +134,7 @@ export function OnboardingHint() {
         <button
           type="button"
           className="onboarding-hint__dismiss"
-          onClick={complete}
+          onClick={() => complete()}
           aria-label="Dismiss controls guide"
           title="Dismiss"
         >

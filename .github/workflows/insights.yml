@@ -1,0 +1,102 @@
+name: Insights
+
+# The game's own numbers, read back as feedback (Alex, 2026-12-23): do people stay, how far
+# does a first-time player get, how did it run on their device. Once a day this job takes the
+# latest hourly snapshot of prod universe.db (the same read-only, forced-command key the Backup
+# job uses), runs server/sync-service/src/insights.ts on that copy, and commits the result to
+# docs/insights/latest.md. Engineering reads it there: no server access, no secret, no player row.
+#
+# Only the published form is written (`--public`): counts, rates and percentiles, with anything
+# built on fewer than five sessions withheld. The snapshot never leaves the runner and is
+# deleted before the commit step. Nothing from it is printed to the log.
+#
+# A push by this job uses GITHUB_TOKEN, which does not start other workflows: no deploy.
+# When a ruleset protects `main` (docs/operations/engineering-setup.md, "The lock"), this job's
+# push needs to be on its bypass list, or it will fail loudly here.
+
+on:
+  schedule:
+    - cron: "20 11 * * *" # daily, 11:20 UTC (6:20 Eastern); the on-box snapshot runs at :07
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - server/sync-service/src/insights.ts
+      - .github/workflows/insights.yml
+
+concurrency:
+  group: insights
+  cancel-in-progress: false
+
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write # Tailscale OIDC
+      contents: write # commits docs/insights/
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Join Tailnet (ephemeral node, tag:ci)
+        uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: THpqTuVanZ11CNTRL-kGb9s6ts1211CNTRL
+          audience: api.tailscale.com/THpqTuVanZ11CNTRL-kGb9s6ts1211CNTRL
+          tags: tag:ci
+
+      - name: Fetch latest snapshot from VPS
+        env:
+          VPS_BACKUP_SSH_KEY: ${{ secrets.VPS_BACKUP_SSH_KEY }}
+          VPS_KNOWN_HOST: ${{ vars.VPS_KNOWN_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh "$RUNNER_TEMP/snap"
+          printf '%s\n' "$VPS_BACKUP_SSH_KEY" > ~/.ssh/backup_key && chmod 600 ~/.ssh/backup_key
+          printf '%s\n' "$VPS_KNOWN_HOST" > ~/.ssh/known_hosts
+          snap="$RUNNER_TEMP/snap"
+          for attempt in 1 2; do
+            rm -f "$snap"/*
+            ssh -T -i ~/.ssh/backup_key -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+              ubuntu@aweborn-vps latest | tar -C "$snap" -xf -
+            want="$(jq -r .sha256 "$snap/latest.json")"
+            got="$(sha256sum "$snap/latest.db.gz" | cut -d' ' -f1)"
+            [[ "$want" == "$got" ]] && break
+            echo "::warning::sha256 mismatch (attempt $attempt)"
+            [[ $attempt -eq 2 ]] && { echo "::error::snapshot checksum mismatch"; exit 1; }
+            sleep 20
+          done
+          gunzip -c "$snap/latest.db.gz" > "$snap/universe.db"
+          rm -f ~/.ssh/backup_key
+          echo "snapshot created $(jq -r .createdAt "$snap/latest.json")"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: server/sync-service/package-lock.json
+
+      - name: Build the report
+        working-directory: server/sync-service
+        run: |
+          npm ci --no-audit --no-fund
+          mkdir -p ../../docs/insights
+          npx tsx src/insights.ts --db "$RUNNER_TEMP/snap/universe.db" --days 30 --public > ../../docs/insights/latest.md
+          npx tsx src/insights.ts --db "$RUNNER_TEMP/snap/universe.db" --days 30 --public --json > ../../docs/insights/latest.json
+
+      - name: Delete the snapshot
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/snap"
+
+      - name: Commit the report
+        run: |
+          git add docs/insights/latest.md docs/insights/latest.json
+          # Nothing but the time it was generated changed: no commit
+          if [[ -z "$(git diff --cached -I 'Generated ' -I '"generatedAt"' -I '^# Aweborn insights' -I '"(from|to)":')" ]]; then
+            echo "no change"; exit 0
+          fi
+          git -c user.name="aweborn-insights" -c user.email="hello@aweborn.org" commit -q -m "Insights: $(date -u +%F)"
+          for attempt in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1

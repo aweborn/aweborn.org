@@ -1,6 +1,6 @@
 # Telemetry as the game's own feedback
 
-**Status:** asked for by Alex, 2026-12-22, as work for Engineering. The goal is his. The plan below it is the agent's suggestion: not grilled, nothing built. The first three pieces need no decision and can be built; the rest wait on the questions at the end.
+**Status (2026-12-23): the first loop is built and deployed.** Each opening of the game is recorded (how long people stay, first load, frames, the first minute), a report is computed from it, and the published form of that report is committed to the repository once a day where Engineering reads it: [docs/insights/latest.md](../../insights/latest.md). What each field means: [docs/telemetry](../../telemetry/README.md). There is almost no data yet, so nothing here has been concluded from players. Still open: definitions for creative, cooperative and exploratory behaviour, and the questions at the end.
 
 Alex, 2026-12-22:
 
@@ -9,6 +9,81 @@ Alex, 2026-12-22:
 > *"For example, engineering's goal is to maximize creative, cooperative, exploratory behavior and to understand those patterns."*
 >
 > *"If engineering could ingest the telemetry data and gather insights about how to improve the game toward those goals, they could build the game without my bias and human input."*
+
+Alex, 2026-12-23, after reading the first version of this note:
+
+> *"What I'd like you to do though is just break the problem down and figure it out yourself. If I gave this to a junior researcher they would figure it out themselves and give me the output to review and critique."*
+>
+> *"A really good starting baseline is just retention - tracking telemetry of fps data, does the user experience a lot of latency on their device? Do we need to tune the game a little or optimize the performance of the first load? Perhaps the first thing to track is how long players stay in the game over a session. And the engineering team might need to improve the first few seconds of play like introducing a tutorial mode they need to move through in a very directed and gentle manner."*
+
+So the order is: **retention and performance first**, as the baseline every later change is judged against; the three behaviours after.
+
+## How the problem breaks down
+
+| Question | What answers it | State |
+| --- | --- | --- |
+| Do people stay? | Time visible per session; share gone in 10, 30, 60 s | Recorded from 2026-12-23 |
+| Do they come back? | The same character on a later day, within a week | Recorded; needs 8 days before the first cohort can be read |
+| Does the game run well on their device? | Frame times, freezes, Auto quality stepping down, no-WebGL and crashes, by kind of device | Recorded |
+| Is the first load too slow? | Time to the app, and to the 3D scene | Recorded |
+| Is the connection slow? | Round trip to the server | Recorded |
+| Where in the first minute do people stop? | Opened → scene → first touch → moved → entered a world; steps of the controls guide | Recorded |
+| Does a slow device go with leaving? | Session length for smooth against choppy, fast load against slow | Computed; needs 30 or more sessions on each side to mean anything |
+| Did a change help? | The same numbers per build | Computed |
+| Are people creative, cooperative, exploratory? | Not defined yet (see "Next") | Open |
+
+## Built 2026-12-23
+
+- **The record.** One row per opening of the game, `play_sessions`, written from the browser. No positions, text or names. Kept 400 days, deleted with the player. Privacy was updated in the same push ("How a session went"); the changed sentences are listed for the lawyer in [docs/legal](../../legal/2026-11-game-layer-pages.md) (Addendum 4).
+- **The report.** `insights.ts`: staying, coming back, the first-minute funnel, performance by device, performance against staying, per build, per day, and a baseline from older tables. Counts and rates only; a test checks no id is in the output.
+- **The loop to Engineering.** A daily job runs the report on the hourly snapshot (a copy, never the live database) and commits the published form, with groups under five sessions withheld, to `docs/insights/`. Engineering's role now reads it first. This settles question 2 below as "aggregates only" unless Alex says otherwise.
+- **Checked** by unit tests and by a real browser opening the game twice (`scripts/verify/rig/check-session-telemetry.mjs`): the row, the load milestones in order, first touch and first movement, frame percentiles, the second visit as visit 2 for the same player, junk and other sites refused, scripted browsers left out. **Not checked:** on a real phone, and against production.
+
+## What can be said before any player data
+
+Measured in this repository on 2026-12-23, not from players:
+
+1. **The first load is heavy.** Before anything appears the browser downloads and compiles about 2.3 MB of JavaScript (about 670 kB compressed: `index` 484 kB and a shared chunk 186 kB) and 223 kB of CSS (40 kB compressed). Everything is in the first bundle: sign-in, the Stripe gift form, the planner, the game panel. On a mid-range phone on mobile data that is plausibly several seconds before the loading screen even starts. `t_app` and `t_scene` will say how many. If they are slow, the fix is known: load the panels when they are opened.
+2. **The controls guide is a card of text.** `OnboardingHint.tsx` shows three steps (steer, fly, enter a world) in a corner while the whole HUD is live. It advances when the player does the thing or taps Next, and it can be closed at once. It does not hold anything back, point at the control, or point at a world. That matches what Alex saw in person: people did not know what to touch, and moving frightened them.
+3. **Until now nothing measured any of this.** The only record of a first minute was Alex watching it.
+
+## How Engineering should use the report (proposed rules, to argue with)
+
+These are the agent's thresholds, chosen to be plain and to be corrected. Each needs at least 30 first visits in the window before it is acted on; below that the report marks the number ⚠︎.
+
+| If the report shows | Then the next piece of work is |
+| --- | --- |
+| Fewer than 7 in 10 first visits that saw the scene went on to move the star, or the median time to first movement is over 15 s | The first minute: the directed tutorial below |
+| Median time to the scene on phones over 5 s, or more than 15% of loads over 8 s | The first load: split the bundle, start the scene before the panels |
+| More than 1 in 5 phone sessions choppy | Frame rate: start touch devices a tier lower, and look at what the first ten seconds draw |
+| More than 1 in 20 sessions with no WebGL or a crashed scene | The fallback: those people see no game at all |
+| Choppy or slow-load sessions stay less than half as long as the others | Performance before the tutorial: people are leaving before any guide could help |
+| None of the above, and people still leave inside a minute | The game has nothing to do yet in the first minute. That is a design question for Alex, not a tuning one |
+
+After a change ships, the "By build" table a week later is the judge. A change that was meant to move a number and didn't is written up as such, not left in.
+
+## The tutorial (proposal; not built)
+
+Alex: *"a tutorial mode they need to move through in a very directed and gentle manner."*
+
+Suggested shape, for a first visit only:
+
+1. **One thing on screen at a time.** The star, the sky, and the single control for the current step. The rest of the HUD arrives when the step is done.
+2. **Look.** "Drag anywhere to look around." The star does not move yet, so nothing can go wrong. Done when they have turned a little.
+3. **Fly.** THRUST appears and pulses. "Hold to fly. Let go to stop." A nearby world is marked with a pointer, so there is somewhere to go. Done after a couple of seconds of flight.
+4. **Arrive.** The pointer leads to that world; ENTER appears when close. Inside, one line of welcome and the guide is over.
+5. **Always skippable**, never shown again, and a card for a world still lands inside that world (the guide then starts at "look" inside it).
+
+It would reuse the pointer-to-the-nearest-world idea already open in [PLAYTEST.md](../../../phases/PLAYTEST.md) (2026-12-21). Its success is measured by what is now recorded: the share of first visits that move the star, the time to first movement, the share that enter a world themselves, and session length, old build against new.
+
+**Recommendation:** build it now and let the numbers judge it afterwards. Twenty people watched in person is better evidence that the first minute fails than the first thirty rows will be; what the rows add is whether the fix worked. It is in PLAYTEST.md as a proposal waiting for Alex's yes.
+
+## Next
+
+1. **Read the first real numbers.** At the rate cards go out, 30 first visits is a few weeks away; the first week-long retention cohort is readable from about 2026-12-31.
+2. **Check it on a phone and in production** (see "Not checked").
+3. **Define the three behaviours** from what is already recorded (the starting points are in piece 2 of the build order below), add them to the report, and bring them to Alex as numbers to accept or change.
+4. **The rest of Phase 09 9D:** which world a flight sample is in, movement inside worlds, rollups.
 
 ## The goal, in one line
 
@@ -32,7 +107,7 @@ Read from the code on 2026-12-22. All of it sits in the sync service's SQLite da
 | Games | `world_games`, `game_library` and their versions | Rules and arenas players made, and reuse of them | Forever |
 | Research IDs | `research_identity` (`research.ts`) | The only table that maps a research ID to a player | Until the player is erased |
 
-## What is missing before any of it is feedback
+## What was missing before any of it was feedback (2026-12-22; items 1, 3, 4 and 5 are answered by what was built on 2026-12-23)
 
 1. **Nothing reads it.** There is one admin route that returns one player's flight path as JSON, and the planner export. No report, no rollup, no measure.
 2. **The three behaviours have no definition.** "Creative", "cooperative" and "exploratory" are not yet numbers anyone could compute.
@@ -41,7 +116,9 @@ Read from the code on 2026-12-22. All of it sits in the sync service's SQLite da
 5. **Engineering cannot reach the data.** Its role gives it no access to the game server, AWS or the database, on purpose.
 6. **Phase 09 9D is half done:** no rollups, no world or interior movement, no input segments.
 
-## Suggested build order (the agent's, smallest first)
+## The first plan (2026-12-22, kept as a record)
+
+Piece 1 is begun ([docs/telemetry](../../telemetry/README.md) covers the session record; the older tables still need writing out). Pieces 3, 4 and 6 are built for retention and performance. Piece 2 (the three behaviours) is open. The first-minute events of piece 5 are built; the rest of it is open.
 
 Pieces 1 to 3 change nothing about what is collected and need no new access, so Engineering can take them as they stand.
 
@@ -67,11 +144,12 @@ Pieces 1 to 3 change nothing about what is collected and need no new access, so 
 ## Questions for the grill
 
 1. **The definitions.** Are the measures in piece 2 what Alex means by creative, cooperative and exploratory? Is there a fourth (connection, trust, coming back)?
-2. **Reach.** Aggregates only for Engineering (piece 4, recommended), or read access to a de-identified copy of the database?
-3. **Whose traces.** Research uses only players behind the 18+ switch. Product feedback under "improve the game" could use everyone's, in aggregate. Everyone, or the research filter here too?
+2. **Reach.** Aggregates only for Engineering (piece 4, recommended), or read access to a de-identified copy of the database? *Built as aggregates only, 2026-12-23; Alex can change it.*
+3. **Whose traces.** Research uses only players behind the 18+ switch. Product feedback under "improve the game" could use everyone's, in aggregate. Everyone, or the research filter here too? *Built as everyone, in totals only, and kept apart from the research records; Privacy says so. Question 26 for the lawyer.*
 4. **How far the loop goes alone.** Proposals for Alex (today's role), or may Engineering ship a change on its own when the measure it names supports it, within the protected paths?
 5. **When the goals pull apart.** A change that raises exploring and lowers cooperating: which wins, or does it stop and ask?
-6. **Order.** The first-minute items in PLAYTEST.md come before new features. Pieces 1 to 3 beside them, or after?
+6. **Order.** The first-minute items in PLAYTEST.md come before new features. Pieces 1 to 3 beside them, or after? *Done beside them: this is how the first-minute fixes get judged.*
+7. **The published report.** `docs/insights/latest.md` is public, like the rest of the repository, with groups under five sessions withheld. Is that the right line, or should it be private until there are more players?
 
 ## Related
 
