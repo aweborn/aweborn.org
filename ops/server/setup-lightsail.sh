@@ -49,6 +49,11 @@ free -m | head -3
 
 say "1/7 packages"
 apt-get install -y git curl ca-certificates jq rclone fuse3 gh age unzip nftables
+# A compiler and make. The project's own installs build one native part from source
+# (better-sqlite3, in server/sync-service and server/agent-runner). Without these,
+# `npm ci` fails for an agent with "not found: make": found on the live machine,
+# 2026-12-22, the first time an agent's user ran the project's install there.
+apt-get install -y --no-install-recommends build-essential python3
 # The AWS command line, for the nightly upload to S3 (ops/server/backup.sh).
 # Ubuntu 24.04 has no package for it; this is Amazon's own installer.
 if ! command -v aws >/dev/null; then
