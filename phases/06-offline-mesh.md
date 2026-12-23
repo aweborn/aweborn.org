@@ -157,7 +157,7 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 
 **Tasks:**
 - `[x]` **Measure first** *(2026-12-23, in a lab, not from players: [research note](../docs/research/2026-12-first-load/README.md). Origin's card: all code. A world with models: about 1.2 MB a model against 0.77 MB of code)*
-- `[~]` **Stripe's script off first load** *(2026-12-23: found while measuring. It loads on every opening, 319 KB of the 1,084 KB. The one-line fix is [pull request #16](https://github.com/aweborn/aweborn.org/pull/16), labelled `needs-alex`: it changes how the payment form loads and was not checked against Stripe, so it waits for Alex. Merged, first load is 765 KB)*
+- `[x]` **Stripe's script off first load** *(2026-12-23, pull request #16: it loaded on every opening, 319 KB of the 1,084 KB. Now it loads when the player is in sight of Origin, where giving happens, once the loading screen is gone and the browser has a quiet moment; or when the donation sheet reaches its payment step. Alex: "I definitely want it separated from the initial load. Can it load when the player sights the origin?" `src/lib/stripe.ts`; check: `scripts/verify/rig/check-stripe-load.mjs`. First load is 765 KB. A player who starts at Origin is in sight of it at once, so for them it loads a few seconds after the scene is up, not never)*
 - `[x]` Models and sounds from a nearby phone over the link, checked against a hash, raced against the CDN *(2026-12-23, above)*
 - `[x]` Budget for a crowd *(2026-12-23: the caps in the table above; not load-tested)*
 - `[ ]` Two real phones on one Wi-Fi with the internet throttled; first load of a world with models, with and without the peer

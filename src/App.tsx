@@ -16,6 +16,7 @@ import { WorldTransition } from './components/WorldTransition'
 import { DonationModal } from './components/DonationModal'
 import { MoreSheet } from './components/MoreSheet'
 import { OPEN_GIVE_EVENT } from './stores/hudPrefsStore'
+import { stripeSceneUp } from './lib/stripe'
 import { SyncBridge } from './components/SyncBridge'
 import { PlantWorldPanel } from './components/PlantWorldPanel'
 import { TouchDock } from './components/TouchDock'
@@ -67,6 +68,7 @@ export default function App() {
 
   const handleLoadComplete = useCallback(() => {
     if (webglSupported) markSession('scene')
+    stripeSceneUp() // from here on, sighting Origin may load Stripe's script (lib/stripe.ts)
     setIsLoaded(true)
   }, [webglSupported])
 

@@ -36,6 +36,7 @@ import { AUTH_URL, getPlayerSnapshot, playerReady, subscribePlayer, type Player 
 import type { WorldLookup } from '../systems/TeleportSystem'
 import { audio } from '../audio/engine'
 import { refreshProgress } from './progressStore'
+import { warmStripe } from '../lib/stripe'
 
 // ── Tuning ───────────────────────────────────────────────────────────
 
@@ -362,8 +363,15 @@ async function flush(): Promise<void> {
 
 /** Every world (and the portal) within SIGHT_DISTANCE that isn't in the index yet. */
 function scan(): void {
-  if (!owner) return
   const universe = useUniverseStore.getState()
+  // In sight of Origin, where giving happens: have Stripe's script ready for the donation sheet.
+  // Every opening of the game, not only the first sighting, and whoever the player is (lib/stripe.ts).
+  if (!universe.activeWorldId) {
+    const p = universe.playerPosition
+    const o = ORIGIN_WORLD_ENTRY.resolvedPosition
+    if ((o.x - p.x) ** 2 + (o.y - p.y) ** 2 + (o.z - p.z) ** 2 <= SIGHT_DISTANCE * SIGHT_DISTANCE) warmStripe()
+  }
+  if (!owner) return
   const entries = get().entries
   const now = Date.now()
   const found: WorldIndexEntry[] = []

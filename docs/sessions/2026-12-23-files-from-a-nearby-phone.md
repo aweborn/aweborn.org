@@ -37,7 +37,9 @@ By the session, to fill gaps (each is a choice Alex can overrule):
 - `public/privacy.html`: *Playing nearby* and *On your device*. Logged for the lawyer as [Addendum 6](../legal/2026-11-game-layer-pages.md).
 - `scripts/verify/rig/check-peer-files.mjs`.
 
-Found on the way and **not** merged: Stripe's script loads on every opening (a third of the code download). The one-line fix is [pull request #16](https://github.com/aweborn/aweborn.org/pull/16), labelled `needs-alex`: the session's own push of it was held back by its safety check as a change nobody had asked for, and the rig has no network to try the donation sheet against Stripe.
+Found on the way: Stripe's script loaded on every opening (a third of the code download). The first fix, one line, waited for Alex as [pull request #16](https://github.com/aweborn/aweborn.org/pull/16) (`needs-alex`): the session's own push of it was held back by its safety check as a change nobody had asked for. Alex answered on the pull request: *"This makes sense to block, I definitely want it separated from the initial load. Can it load when the player sights the origin?"* So `src/lib/stripe.ts` now loads it when the player is in sight of Origin, once the loading screen is gone, or when the donation sheet needs it (`scripts/verify/rig/check-stripe-load.mjs`).
+
+**Merged and deployed later the same day**, on Alex's word in the chat (*"Please merge and continue"*): pull request #17 at 16:48, then checked on the live site: for six Library models the hash the server names is the hash of the bytes the CDN serves, a sound answers with its own name, a missing file gets 404, and the game opens with the new build.
 
 ## How it was checked
 
