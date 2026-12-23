@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { autoLockPick, newcomerCanGo, onScreen, pointerAngle, pointerBox, pointerSpot } from "./targetPointer.ts";
+import { autoLockPick, newcomerCanGo, onScreen, pointerAngle, pointerBox, pointerSpot, POINTER_REACH } from "./targetPointer.ts";
 
 // The reference screens in AGENTS.md
 const SCREENS: [string, number, number, boolean][] = [
@@ -42,6 +42,14 @@ test("the arrow stays on the box's edge, inside the screen, at every reference s
         Math.abs(p.y - box.top) < e || Math.abs(p.y - box.bottom) < e;
       assert.ok(onEdge, `${name}: on the edge`);
     }
+  }
+});
+
+test("the band starts below the controls guide by more than the turned arrow reaches", () => {
+  // Where the guide ends at each layout (measured in the rig, 2026-12-23)
+  for (const [name, w, h, touch, guideBottom] of [["phone", 390, 844, true, 276], ["small phone", 360, 740, true, 276], ["landscape phone", 844, 390, true, 172], ["desktop", 1440, 900, false, 213]] as [string, number, number, boolean, number][]) {
+    const box = pointerBox(w, h, touch);
+    assert.ok(box.top - POINTER_REACH > guideBottom, `${name}: the arrow's top at ${box.top - POINTER_REACH}, the guide ends at ${guideBottom}`);
   }
 });
 

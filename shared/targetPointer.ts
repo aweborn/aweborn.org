@@ -36,6 +36,9 @@ export function pointerAngle(camX: number, camY: number): number {
   return Math.atan2(-camY, camX);
 }
 
+/** How far the turned arrow reaches from its centre, in CSS px (half the diagonal of 28 px). */
+export const POINTER_REACH = 20;
+
 export interface PointerBox {
   left: number;
   top: number;
@@ -49,20 +52,25 @@ export interface PointerBox {
  * 2026-12-23; `scripts/verify/rig/check-world-pointer.mjs` holds it at four screen sizes.
  *
  *  - Portrait phone: below the radar, the target chip and the controls guide (to about
- *    275 px); above the DRIVE chip, which starts 306 px from the bottom.
+ *    276 px); above the DRIVE chip, which starts 306 px from the bottom.
  *  - Landscape phone: between the radar and stick on the left and the buttons on the
- *    right; below the target chip and the controls guide, above the dock. A thin band.
- *  - Desktop: inside the corner panels (radar bottom-left, keys bottom-right).
+ *    right; below the target chip and the controls guide (to about 172 px), above the
+ *    dock. A thin band.
+ *  - Desktop: inside the corner panels (radar bottom-left, keys bottom-right) and below
+ *    the controls guide (top centre, to about 213 px).
+ *
+ * The arrow is 28 px and turns, so it reaches up to 20 px from its centre in any
+ * direction (`POINTER_REACH`); the top of each band leaves that much under the guide.
  *
  * A window too small for those margins gets a small box round its centre instead of
  * an inside-out one.
  */
 export function pointerBox(width: number, height: number, touch: boolean): PointerBox {
   const m = !touch
-    ? { side: 200, top: 180, bottom: 240 }
+    ? { side: 212, top: 240, bottom: 240 }
     : height < 500
-      ? { side: 180, top: 180, bottom: 150 }
-      : { side: 36, top: 300, bottom: 364 };
+      ? { side: 206, top: 200, bottom: 132 }
+      : { side: 36, top: 304, bottom: 364 };
   const cx = width / 2;
   const cy = (m.top + height - m.bottom) / 2;
   return {

@@ -154,6 +154,34 @@ for (const size of SIZES) {
     const cx = (a.l + a.r) / 2;
     if (where === "right") check(`${size}: world right → the arrow is on the right edge`, cx > vw * 0.6, `(x ${Math.round(cx)} of ${vw})`);
     if (where === "left") check(`${size}: world left → the arrow is on the left edge`, cx < vw * 0.4, `(x ${Math.round(cx)} of ${vw})`);
+    if (where === "left") {
+      // The guide steps aside for an arrival notice; the sweep below needs it on the page
+      await waitFor(() => page.$("#onboarding-hint"), 30000);
+      // Every direction, not only the three the world happens to be in: where the arrow and its
+      // label would sit for each of 72 directions, against the HUD's parts as they are on this page
+      const sweep = await page.evaluate(async () => {
+        const tp = await import("/shared/targetPointer.ts");
+        const touch = document.documentElement.classList.contains("touch-ui");
+        const [w, hgt] = [window.innerWidth, window.innerHeight];
+        const box = tp.pointerBox(w, hgt, touch);
+        const lr = document.querySelector(".hud-target-pointer-label").getBoundingClientRect();
+        const parts = ["#radar", ".hud-speed", "#hud-target-chip", "#onboarding-hint", ".touch-joystick-base", "#touch-btn-thrust", "#touch-btn-mode", "#touch-btn-warp", ".touch-dock", ".hud-keyboard", ".hud-top-left", ".hud-top-right"]
+          .map((s) => [s, document.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r && r.width);
+        const hit = (a, r) => a.l < r.right && a.r > r.left && a.t < r.bottom && a.b > r.top;
+        const bad = [];
+        for (let i = 0; i < 72; i++) {
+          const p = tp.pointerSpot((i / 72) * Math.PI * 2, box);
+          const arrow = { l: p.x - tp.POINTER_REACH, r: p.x + tp.POINTER_REACH, t: p.y - tp.POINTER_REACH, b: p.y + tp.POINTER_REACH };
+          const left = p.x < w / 3 ? p.x - 14 : p.x > (w * 2) / 3 ? p.x + 14 - lr.width : p.x - lr.width / 2; // as index.css places it
+          const label = { l: left, r: left + lr.width, t: p.y + 20, b: p.y + 20 + lr.height };
+          for (const [s, r] of parts) if (hit(arrow, r) || hit(label, r)) bad.push(`${i * 5}° ${s}`);
+          if (arrow.l < 0 || arrow.t < 0 || arrow.r > w || arrow.b > hgt || label.l < 0 || label.r > w || label.b > hgt) bad.push(`${i * 5}° off screen`);
+        }
+        return { bad, parts: parts.map(([s]) => s) };
+      });
+      check(`${size}: in every direction the arrow and its label are inside the screen and clear of the HUD`, sweep.bad.length === 0 && sweep.parts.includes("#onboarding-hint"),
+        sweep.bad.length ? `(${sweep.bad.slice(0, 4).join("; ")}${sweep.bad.length > 4 ? ` and ${sweep.bad.length - 4} more` : ""})` : `(against ${sweep.parts.length} parts, the guide ${sweep.parts.includes("#onboarding-hint") ? "among them" : "MISSING"})`);
+    }
     check(`${size}: world ${where} → no lock marker floats in the middle of the screen`, !h.diamond);
     if (where === "behind") {
       check(`${size}: the label names the world and its distance, 14 px or more`, /Near World/.test(h.labelText ?? "") && /\d/.test(h.labelText ?? "") && h.labelFont >= 14, `("${h.labelText}", ${h.labelFont} px)`);

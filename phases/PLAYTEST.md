@@ -138,14 +138,18 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
      Origin than an ordinary one, a first-time visitor's lock goes to the ordinary one;
      the arrow is on the correct side with the world behind, right and left, inside the
      screen and clear of the radar, speed bar, target chip, guide, stick, THRUST, DRIVE,
-     WARP and the desktop key panel; no arrow when facing the world; and with the star
+     WARP and the desktop key panel, and the same for every direction worked out against
+     the HUD as it stands on the page; no arrow when facing the world; and with the star
      stopped and turning by a drag, the arrow and the marker on the page match the lock
      on every frame, allowing one. That last step fails against the first version of
      this build, as it should. Screenshots looked at by eye.
    - **Found by the review of pull request #11** (Alex's Claude session, on a machine with
      a steady frame rate) and fixed on the branch: the lag above, which this server's
-     uneven frame rate hid; the lock going to an 18+ world a visitor cannot enter; the
-     arrow's label across the first-card reveal.
+     uneven frame rate hid; the lock going to an 18+ world a visitor cannot enter, or to
+     one outside the cradle (tried there: a newcomer locked on a world 130 u out never
+     got nearer than 26 u); the arrow touching the controls guide at 844 × 390 on some
+     runs, depending on where the server put the world; the arrow's label across the
+     first-card reveal.
    - `check-first-minute.mjs` on this server: every step passed except "letting go stops
      the star", which failed on some runs and passed on others with the same code. It
      measures time, and this server draws 4 to 10 frames a second. The review ran it and
