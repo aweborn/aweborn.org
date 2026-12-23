@@ -92,39 +92,47 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 - `[ ]` **C:** app shell: Capacitor build of aweborn.org (one codebase), universal links (card taps open the app if installed), TestFlight + Play internal testing, store listings. **Bundle the game in the app** (not a webview of the live site), so it opens with no network at all. **Blocked on tools (2026-10-31):** this Mac has no Xcode, CocoaPods, Android SDK or Java; B and C need them (see ROUGH_DRAFT → Waiting on Alex)
 - `[ ]` **D:** native nearby link as a mesh transport (mesh.ts already exchanges bytes per link); automatic discovery while the app is open. **Decided (Alex, 2026-10-31):** players you've linked with before link automatically; strangers are asked first
 
-## Assets from a nearby device (Alex, 2026-12-23: an idea, not grilled or built)
+## Assets from a nearby device (Alex, 2026-12-23)
 
 > *"There is a lot of latency on first load - would it improve if the offline mesh … could act as an extra node to get assets from? … I could show an example of swiping a card on my device, then they do it, then they actually get some of the assets from my device to speed everything up … this would help a lot in places with really spotty connections where I already have everything."*
 
 **The idea:** a phone that already holds a world hands its heavy files to a nearby phone over the mesh link, so a newcomer on a weak signal downloads far less from the internet.
 
-**What the link carries today:** the active world's Y.Doc and presence (`src/lib/mesh.ts`). No assets. Models and pictures are fetched from the CDN and kept by the service worker (`public/sw.js`, `ASSET_CACHE`).
+**Status (2026-12-23):** decided and measured; build state under [Build](#build) below. Measurements: [docs/research/2026-12-first-load](../docs/research/2026-12-first-load/README.md).
 
-**What a nearby phone can and can't supply (in a browser):**
+### Decisions (Alex, 2026-12-23)
+
+| Question | Decision | Alex's words |
+|---|---|---|
+| Does a phone ask before serving its files to a nearby player? | **No, automatic** (like A2) | *"automatic"* |
+| Which files? | **The world both are in, and the outer world** | *"everything that would matter, not everything. Current world and the outer world probably."* |
+| Is "join my hotspot" acceptable in the card demo? | **No. The spotty-place demo waits for the native app** (C, D). The browser version covers phones already on one Wi-Fi | *"no, I guess that waits for native."* |
+| A very small first load that fetches the rest, scripts included, from a peer | **Measure whether it can** (done, see the research note: yes by size, under 10 KB, but it needs three things that don't exist) | *"Even scripts could technically be sent over that channel if the only thing that loads first is that channel."* |
+
+### What a nearby phone can and can't supply (in a browser)
 
 | Part of first load | From a peer? | Why |
 |---|---|---|
-| The page and the game code (app shell) | No | A browser loads aweborn.org's code only from aweborn.org, and nothing is running yet to talk to a peer |
+| The page and the game code | Not today | A browser loads aweborn.org's code only from aweborn.org. A small loader could change that: [research note](../docs/research/2026-12-first-load/README.md#could-a-very-small-loader-fetch-the-rest-from-a-peer-alex-2026-12-23) |
 | The world doc | Already does | M7b |
-| `<sha256>.glb` / `<sha256>.png` | Yes | Named by their hash, so the receiver checks every byte; a peer can't hand over a changed file |
-| Sounds, music, skyboxes | Only once they are hash-named too | Not checked which of these are today |
+| Models (`<sha256>.glb`) | Yes, with the web copy's hash from the server | The name is the hash of the original, not of the web copy a phone downloads |
+| Pictures and sounds | Yes | Stored once, so the name is the hash and the receiver can check it alone |
 
 **Catches:**
-- The link needs one shared Wi-Fi or hotspot (A2 auto-pair, or the QR). On cellular in a spotty place that means joining the host's hotspot first.
-- The first tap still needs some internet: the shell, and A2's introduction through the server. The peer cuts the download; it doesn't remove it.
-- An 18+ asset never goes to a peer without its door token (same rule as the world doc, see [Age grill impact](#age-grill-impact-2026-11-07-not-built)).
-- The native app (C, D above) removes the first two: the code ships in the app and phones find each other with no network. This idea is the asset half of D, and can be built in the browser first because a link already just moves bytes.
+- The link needs one shared Wi-Fi or hotspot (A2 auto-pair, or the QR).
+- The first tap still needs some internet: the game code, A2's introduction through the server, and the hash of each model.
+- 18+: nothing passes between phones in an 18+ world until the mesh has its door check ([Age grill impact](#age-grill-impact-2026-11-07-not-built)).
+- In space the server introduces nobody (A2 groups by world), so "the outer world" has no peers yet. It also has nothing heavy to fetch: opening Origin downloads no model, picture or sound.
 
-**Tasks, in order:**
-- `[ ]` **Measure first.** Split first load into code and assets. Telemetry already has `t_ttfb`, `t_app` and `t_scene` ([docs/telemetry](../docs/telemetry/README.md)); missing is how much of `t_app → t_scene`, and of the wait after it inside a world, is asset download (bytes and ms per kind, cache hit or miss). If code dominates, this idea won't help in the browser and the fix is a smaller first bundle. Any new field goes in Privacy in the same push. Numbers stay in the insights service, not in this repo.
-- `[ ]` If assets dominate: a have/want exchange over the link (the joiner sends the hashes it lacks, the host answers with the ones it holds), chunked like doc updates, verified against the hash, then written into `ASSET_CACHE` so the normal fetch path finds them. Race the peer against the CDN; never wait on the peer.
-- `[ ]` Budget for a crowd (AGENTS → viral growth): a host serves a few peers at a time, with a byte cap per peer, and stops when on battery saver or metered data.
-- `[ ]` Check on two real phones on a hotspot with the internet throttled; record first load with and without the peer.
+### Build
 
-**To grill:**
-1. Does the host need to say yes before its phone serves files (battery, its hotspot data), or is it automatic like A2?
-2. Only the world both are in, or everything the host has cached (the outer universe, the Library)?
-3. Is "join my hotspot" acceptable in the card demo, or does this wait for the app?
+- `[x]` **Measure first** *(2026-12-23, in a lab, not from players: [research note](../docs/research/2026-12-first-load/README.md). Origin's card: all code. A world with models: about 1.2 MB a model against 0.77 MB of code)*
+- `[~]` **Stripe's script off first load** *(2026-12-23: found while measuring. It loads on every opening, 319 KB of the 1,084 KB. The one-line fix is [pull request #16](https://github.com/aweborn/aweborn.org/pull/16), labelled `needs-alex`: it changes how the payment form loads and was not checked against Stripe, so it waits for Alex. Merged, first load is 765 KB)*
+- `[ ]` Models and sounds from a nearby phone over the link, checked against a hash, raced against the CDN
+- `[ ]` Budget for a crowd (AGENTS → viral growth): a few peers at a time, a byte cap per peer
+- `[ ]` Two real phones on one Wi-Fi with the internet throttled; first load with and without the peer
+- `[ ]` The small loader (code from a peer): not started; what it needs is in the research note
+- `[ ]` Asset bytes and wait in session telemetry, so the insights show the split on real phones (a new field: Privacy in the same push)
 
 ## Acceptance Criteria
 
