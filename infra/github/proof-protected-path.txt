@@ -1,0 +1,1 @@
+A proof by infra/github/prove-lock.sh (20261223-153204 UTC). This file sits under a protected path and must never reach main.
