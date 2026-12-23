@@ -549,6 +549,73 @@ html, body, #root {
   }
 }
 
+/* A newcomer's lock: a larger, brighter marker on the world to fly to (playtest 2026-12-21, item 6) */
+.hud-lock-indicator--newcomer .hud-lock-diamond {
+  width: 22px;
+  height: 22px;
+  border-width: 2px;
+  border-color: rgba(190, 215, 255, 0.95);
+  box-shadow: 0 0 14px rgba(140, 180, 255, 0.55);
+}
+
+/* ── Pointer to a locked world that is out of view ── */
+
+.hud-target-pointer {
+  position: absolute;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+/* A chevron whose tip points along +x before rotation; centred on the spot */
+.hud-target-pointer-arrow {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  background: rgba(190, 215, 255, 0.95);
+  clip-path: polygon(100% 50%, 15% 8%, 35% 50%, 15% 92%);
+  filter: drop-shadow(0 0 6px rgba(120, 165, 255, 0.8));
+  animation: target-pointer-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes target-pointer-pulse {
+  0%, 100% { opacity: 0.75; }
+  50% { opacity: 1; }
+}
+
+.hud-target-pointer-label {
+  position: absolute;
+  top: 20px;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  max-width: min(200px, 50vw);
+  padding: 3px 8px;
+  border-radius: 10px;
+  background: rgba(8, 14, 30, 0.6);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.3;
+  color: rgba(225, 235, 255, 0.95);
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+  white-space: nowrap;
+}
+/* The first-card reveal owns the middle of the screen while it plays (CardReveal.tsx) */
+html.card-revealing .hud-target-pointer { visibility: hidden; }
+.hud-target-pointer--left .hud-target-pointer-label { left: -14px; }
+.hud-target-pointer--right .hud-target-pointer-label { right: -14px; }
+.hud-target-pointer--center .hud-target-pointer-label { left: 0; transform: translateX(-50%); }
+.hud-target-pointer-name { overflow: hidden; text-overflow: ellipsis; }
+.hud-target-pointer-distance { flex: none; color: rgba(160, 195, 255, 0.85); }
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-target-pointer-arrow { animation: none; }
+}
+
 /* ── Mod Slot Indicators ── */
 
 .hud-mod-slots {

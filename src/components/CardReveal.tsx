@@ -40,6 +40,12 @@ export function CardReveal() {
   }, [reveal, entries])
 
   const activeSeq = active?.seq
+  // While a card is being revealed, the HUD's pointer to the locked world steps aside (index.css)
+  useEffect(() => {
+    if (!activeSeq) return
+    document.documentElement.classList.add('card-revealing')
+    return () => document.documentElement.classList.remove('card-revealing')
+  }, [activeSeq])
   useEffect(() => {
     if (!activeSeq) return
     const t = setTimeout(() => setActive(null), REVEAL_MS)

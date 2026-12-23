@@ -6,6 +6,7 @@ import { warpSystem } from '../systems/WarpSystem'
 import { starModSlots, MOD_LABELS } from '../systems/StarModSlots'
 import { useHudPrefsStore } from '../stores/hudPrefsStore'
 import { RadarMinimap } from './RadarMinimap'
+import { pointerBox, pointerSpot } from '@aweborn/shared/targetPointer'
 import { PlayerAccount } from './PlayerAccount'
 import { WorldIndexChip } from './WorldIndex'
 import { JourneyChip } from './Journey'
@@ -62,6 +63,19 @@ function formatDistance(d: number): string {
 }
 
 /**
+ * Where the arrow to an out-of-view lock sits (CSS px), which way it points and which side
+ * its label hangs on; null when the lock is in view. Used by the render and by the
+ * per-frame poll, so both place it the same.
+ */
+function pointerPlace(angle: number | null): { x: number; y: number; angle: number; side: 'left' | 'center' | 'right' } | null {
+  if (angle == null) return null
+  const touch = document.documentElement.classList.contains('touch-ui')
+  const w = window.innerWidth
+  const spot = pointerSpot(angle, pointerBox(w, window.innerHeight, touch))
+  return { ...spot, angle, side: spot.x < w / 3 ? 'left' : spot.x > (w * 2) / 3 ? 'right' : 'center' }
+}
+
+/**
  * HUD overlay — displays flight telemetry, warp status, mod slots,
  * and a live keyboard layout with active-key highlighting.
  */
@@ -95,6 +109,9 @@ export function HUD() {
   // Warp lock changes don't touch any store (e.g. a World Index lock while stationary): poll them too.
   const [, setWarpKey] = useState('')
   const prevWarpRef = useRef('')
+  const crosshairRef = useRef<HTMLDivElement>(null)
+  const pointerRef = useRef<HTMLDivElement>(null)
+  const pointerArrowRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let rafId: number
@@ -127,7 +144,27 @@ export function HUD() {
       }
 
       const w = warpSystem.getState()
-      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${Math.round(w.chargeProgress * 50)}`
+      // The lock marker and the arrow to an out-of-view lock follow the camera every frame, also
+      // while the star is stopped and turning, when no store changes. Their positions are written
+      // here, straight to the elements, so that costs no React redraw; React redraws (the key
+      // below) only when one of them appears or goes, or the arrow's label changes side.
+      const place = pointerPlace(w.targetPointerAngle)
+      const lockShown = (w.phase === 'locked' || w.phase === 'charging') && w.targetScreenPos != null
+      const marker = crosshairRef.current
+      if (marker && lockShown && w.targetScreenPos) {
+        marker.style.left = `${w.targetScreenPos.x}%`
+        marker.style.top = `${w.targetScreenPos.y}%`
+      } else if (marker && marker.style.left) {
+        marker.style.left = ''
+        marker.style.top = ''
+      }
+      const pointer = pointerRef.current
+      if (pointer && place) {
+        pointer.style.left = `${place.x}px`
+        pointer.style.top = `${place.y}px`
+        if (pointerArrowRef.current) pointerArrowRef.current.style.transform = `rotate(${place.angle}rad)`
+      }
+      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${Math.round(w.chargeProgress * 50)}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
       if (warpKey !== prevWarpRef.current) {
         prevWarpRef.current = warpKey
         setWarpKey(warpKey)
@@ -314,9 +351,35 @@ export function HUD() {
         </div>
       )}
 
+      {/* Locked world out of view: an arrow on the side to turn toward (playtest 2026-12-21, item 6) */}
+      {!isInWorld && isLocked && warp.lockedTarget && (() => {
+        const place = pointerPlace(warp.targetPointerAngle)
+        if (!place) return null
+        return (
+          <div
+            id="hud-target-pointer"
+            ref={pointerRef}
+            className={`hud-target-pointer hud-target-pointer--${place.side}`}
+            style={{ left: `${place.x}px`, top: `${place.y}px` }}
+            aria-hidden="true"
+          >
+            <div ref={pointerArrowRef} className="hud-target-pointer-arrow" style={{ transform: `rotate(${place.angle}rad)` }} />
+            <div className="hud-target-pointer-label">
+              <span className="hud-target-pointer-name">{warp.lockedTarget.name}</span>
+              {warp.lockedTargetPosition && (
+                <span className="hud-target-pointer-distance">
+                  {formatDistance(warp.lockedTargetPosition.distanceTo(flightController.position))} u
+                </span>
+              )}
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Center — Crosshair (subtle) + Warp charge ring */}
       {!isInWorld && (
         <div
+          ref={crosshairRef}
           className="hud-crosshair"
           style={
             (isLocked || isWarping) && warp.targetScreenPos
@@ -349,8 +412,8 @@ export function HUD() {
               </svg>
               <div className="hud-crosshair-dot hud-crosshair-dot--charging" />
             </div>
-          ) : isLocked ? (
-            <div className="hud-lock-indicator">
+          ) : isLocked && warp.targetPointerAngle == null ? (
+            <div className={`hud-lock-indicator${warp.newcomer ? ' hud-lock-indicator--newcomer' : ''}`}>
               <div className="hud-lock-diamond" />
             </div>
           ) : (
