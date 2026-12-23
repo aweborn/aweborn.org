@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState, useCallback } from 'react'
+import type { Vector3 } from 'three'
 import { useUniverseStore } from '../stores/universeStore'
 import { inputManager } from '../systems/InputManager'
 import { flightController } from '../systems/FlightController'
@@ -63,6 +64,14 @@ function formatDistance(d: number): string {
 }
 
 /**
+ * The distance from the star to the lock as the HUD writes it ("76.3 u"); null with no lock.
+ * Used by the render and by the per-frame poll, so both write the same text.
+ */
+function lockDistanceText(lockPos: Vector3 | null): string | null {
+  return lockPos ? `${formatDistance(lockPos.distanceTo(flightController.position))} u` : null
+}
+
+/**
  * Where the arrow to an out-of-view lock sits (CSS px), which way it points and which side
  * its label hangs on; null when the lock is in view. Used by the render and by the
  * per-frame poll, so both place it the same.
@@ -112,6 +121,8 @@ export function HUD() {
   const crosshairRef = useRef<HTMLDivElement>(null)
   const pointerRef = useRef<HTMLDivElement>(null)
   const pointerArrowRef = useRef<HTMLDivElement>(null)
+  const chipDistanceRef = useRef<HTMLSpanElement>(null)
+  const pointerDistanceRef = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
     let rafId: number
@@ -163,6 +174,17 @@ export function HUD() {
         pointer.style.left = `${place.x}px`
         pointer.style.top = `${place.y}px`
         if (pointerArrowRef.current) pointerArrowRef.current.style.transform = `rotate(${place.angle}rad)`
+      }
+      // The distance to the lock, on the target chip and under the arrow, changes whenever the star
+      // moves. At a steady speed with the same keys held no store changes, so React does not redraw
+      // and the number stood still until the next key press (Alex, 2026-12-23). Written here too,
+      // and only when the text differs. Each span holds that one string and nothing else, which
+      // React also writes as the span's text, so the two never disagree about what is in it.
+      const distance = lockDistanceText(w.lockedTargetPosition)
+      if (distance) {
+        for (const el of [chipDistanceRef.current, pointerDistanceRef.current]) {
+          if (el && el.textContent !== distance) el.textContent = distance
+        }
       }
       const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${Math.round(w.chargeProgress * 50)}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
       if (warpKey !== prevWarpRef.current) {
@@ -227,8 +249,8 @@ export function HUD() {
             <span className="hud-target-name">
               ◇ {warp.lockedTarget.name}
             </span>
-            <span className="hud-target-distance">
-              {warp.lockedTargetPosition ? formatDistance(warp.lockedTargetPosition.distanceTo(flightController.position)) : '?'} u
+            <span ref={chipDistanceRef} className="hud-target-distance">
+              {lockDistanceText(warp.lockedTargetPosition) ?? '? u'}
             </span>
             {warp.candidates.length > 1 && <span className="hud-target-switch">tap to switch</span>}
           </button>
@@ -367,8 +389,8 @@ export function HUD() {
             <div className="hud-target-pointer-label">
               <span className="hud-target-pointer-name">{warp.lockedTarget.name}</span>
               {warp.lockedTargetPosition && (
-                <span className="hud-target-pointer-distance">
-                  {formatDistance(warp.lockedTargetPosition.distanceTo(flightController.position))} u
+                <span ref={pointerDistanceRef} className="hud-target-pointer-distance">
+                  {lockDistanceText(warp.lockedTargetPosition)}
                 </span>
               )}
             </div>
