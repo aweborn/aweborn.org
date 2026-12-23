@@ -92,6 +92,40 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 - `[ ]` **C:** app shell: Capacitor build of aweborn.org (one codebase), universal links (card taps open the app if installed), TestFlight + Play internal testing, store listings. **Bundle the game in the app** (not a webview of the live site), so it opens with no network at all. **Blocked on tools (2026-10-31):** this Mac has no Xcode, CocoaPods, Android SDK or Java; B and C need them (see ROUGH_DRAFT → Waiting on Alex)
 - `[ ]` **D:** native nearby link as a mesh transport (mesh.ts already exchanges bytes per link); automatic discovery while the app is open. **Decided (Alex, 2026-10-31):** players you've linked with before link automatically; strangers are asked first
 
+## Assets from a nearby device (Alex, 2026-12-23: an idea, not grilled or built)
+
+> *"There is a lot of latency on first load - would it improve if the offline mesh … could act as an extra node to get assets from? … I could show an example of swiping a card on my device, then they do it, then they actually get some of the assets from my device to speed everything up … this would help a lot in places with really spotty connections where I already have everything."*
+
+**The idea:** a phone that already holds a world hands its heavy files to a nearby phone over the mesh link, so a newcomer on a weak signal downloads far less from the internet.
+
+**What the link carries today:** the active world's Y.Doc and presence (`src/lib/mesh.ts`). No assets. Models and pictures are fetched from the CDN and kept by the service worker (`public/sw.js`, `ASSET_CACHE`).
+
+**What a nearby phone can and can't supply (in a browser):**
+
+| Part of first load | From a peer? | Why |
+|---|---|---|
+| The page and the game code (app shell) | No | A browser loads aweborn.org's code only from aweborn.org, and nothing is running yet to talk to a peer |
+| The world doc | Already does | M7b |
+| `<sha256>.glb` / `<sha256>.png` | Yes | Named by their hash, so the receiver checks every byte; a peer can't hand over a changed file |
+| Sounds, music, skyboxes | Only once they are hash-named too | Not checked which of these are today |
+
+**Catches:**
+- The link needs one shared Wi-Fi or hotspot (A2 auto-pair, or the QR). On cellular in a spotty place that means joining the host's hotspot first.
+- The first tap still needs some internet: the shell, and A2's introduction through the server. The peer cuts the download; it doesn't remove it.
+- An 18+ asset never goes to a peer without its door token (same rule as the world doc, see [Age grill impact](#age-grill-impact-2026-11-07-not-built)).
+- The native app (C, D above) removes the first two: the code ships in the app and phones find each other with no network. This idea is the asset half of D, and can be built in the browser first because a link already just moves bytes.
+
+**Tasks, in order:**
+- `[ ]` **Measure first.** Split first load into code and assets. Telemetry already has `t_ttfb`, `t_app` and `t_scene` ([docs/telemetry](../docs/telemetry/README.md)); missing is how much of `t_app → t_scene`, and of the wait after it inside a world, is asset download (bytes and ms per kind, cache hit or miss). If code dominates, this idea won't help in the browser and the fix is a smaller first bundle. Any new field goes in Privacy in the same push. Numbers stay in the insights service, not in this repo.
+- `[ ]` If assets dominate: a have/want exchange over the link (the joiner sends the hashes it lacks, the host answers with the ones it holds), chunked like doc updates, verified against the hash, then written into `ASSET_CACHE` so the normal fetch path finds them. Race the peer against the CDN; never wait on the peer.
+- `[ ]` Budget for a crowd (AGENTS → viral growth): a host serves a few peers at a time, with a byte cap per peer, and stops when on battery saver or metered data.
+- `[ ]` Check on two real phones on a hotspot with the internet throttled; record first load with and without the peer.
+
+**To grill:**
+1. Does the host need to say yes before its phone serves files (battery, its hotspot data), or is it automatic like A2?
+2. Only the world both are in, or everything the host has cached (the outer universe, the Library)?
+3. Is "join my hotspot" acceptable in the card demo, or does this wait for the app?
+
 ## Acceptance Criteria
 
 - [ ] App loads and runs fully offline (Service Worker cached)
