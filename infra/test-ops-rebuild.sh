@@ -90,7 +90,7 @@ roles="$(tssh "ubuntu@$TEST" 'sudo ls /srv/aweborn/agents' < /dev/null)" || die 
 [[ -n "$roles" ]] || die "the rebuilt machine has no agent users (/srv/aweborn/agents is empty)"
 failed=""
 for r in $roles; do
-  tssh "ubuntu@$TEST" "sudo bash $REPO_ON_SERVER/ops/server/agent-user/selftest.sh $r" < /dev/null || failed+=" $r"
+  tssh "ubuntu@$TEST" "sudo aweborn-selftest $r" < /dev/null || failed+=" $r"       # from root's own copy of the repository
 done
 [[ -z "$failed" ]] || die "the agents' own users do not hold on the rebuilt machine for:$failed"
 echo "every agent's own user holds on the rebuilt machine"

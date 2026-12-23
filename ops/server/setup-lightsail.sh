@@ -12,9 +12,28 @@
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "run as root" >&2; exit 1; }
 
+# Root runs this file, so it has to come from a copy that only root can change.
+# The agents' copy of the repository (/srv/aweborn/aweborn.org) belongs to the
+# user aweborn: an agent running as that user could edit what root runs next.
+# So root keeps its own copy, taken from GitHub, and this script goes on from
+# there. Everything root reads or installs below comes from that copy ($TRUSTED).
+# On the machine afterwards:  sudo aweborn-setup   (updates the copy, runs this)
+TRUSTED=/usr/local/lib/aweborn-agents/repo
+REPO_URL="${AWEBORN_REPO_URL:-https://github.com/aweborn/aweborn.org}"
+if [[ "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" != "$TRUSTED/ops/server" ]]; then
+  install -d -o root -g root -m 755 /usr/local/lib/aweborn-agents
+  if [[ -d "$TRUSTED/.git" ]]; then
+    git -C "$TRUSTED" pull -q --ff-only
+  else
+    [[ ! -e "$TRUSTED" ]] || { echo "setup: $TRUSTED exists and is not a repository; refusing" >&2; exit 1; }
+    git clone -q "$REPO_URL" "$TRUSTED"
+  fi
+  echo "setup: continuing from root's own copy of the repository, $TRUSTED at $(git -C "$TRUSTED" rev-parse --short HEAD)"
+  exec bash "$TRUSTED/ops/server/setup-lightsail.sh" "$@"
+fi
+
 PAPERCLIP_VERSION=2026.1214.0     # the pin. Change it on purpose (ops/server/README.md -> Day to day)
 OPS_USER=aweborn
-REPO=/srv/aweborn/aweborn.org
 say() { printf '\n== %s\n' "$*"; }
 export DEBIAN_FRONTEND=noninteractive
 
@@ -88,10 +107,10 @@ done
 say "6/7 units from the repository (installed, NOT started: they need the sign-ins that arrive with a move or a restore)"
 UNITS="/home/$OPS_USER/.config/systemd/user"
 as_ops "mkdir -p '$UNITS/paperclipai.service.d'"
-as_ops "cp $REPO/ops/server/aweborn-drive.service $REPO/ops/server/aweborn-ops-write.service $REPO/ops/server/aweborn-backup.service $REPO/ops/server/aweborn-backup.timer '$UNITS/'"
+as_ops "cp $TRUSTED/ops/server/aweborn-drive.service $TRUSTED/ops/server/aweborn-ops-write.service $TRUSTED/ops/server/aweborn-backup.service $TRUSTED/ops/server/aweborn-backup.timer '$UNITS/'"
 # Restart Paperclip only when its drop-in is new or changed: a restart ends any run in progress.
-if ! as_ops "cmp -s $REPO/ops/server/paperclipai-env.conf '$UNITS/paperclipai.service.d/paperclipai-env.conf'"; then
-  as_ops "cp $REPO/ops/server/paperclipai-env.conf '$UNITS/paperclipai.service.d/'"
+if ! as_ops "cmp -s $TRUSTED/ops/server/paperclipai-env.conf '$UNITS/paperclipai.service.d/paperclipai-env.conf'"; then
+  as_ops "cp $TRUSTED/ops/server/paperclipai-env.conf '$UNITS/paperclipai.service.d/'"
   as_ops 'systemctl --user daemon-reload'
   as_ops 'paperclipai service restart' || true     # picks up the telemetry-off drop-in
 else
@@ -116,8 +135,9 @@ chmod 440 /etc/sudoers.d/aweborn-agents
 visudo -cf /etc/sudoers.d/aweborn-agents
 install -d -o root -g root -m 755 /srv/aweborn/agents "$AG" "$AG/real"
 new_users=""
-for dir in "$REPO"/ops/company/agents/*/; do
+for dir in "$TRUSTED"/ops/company/agents/*/; do
   role="$(basename "$dir")"; user="agent-$role"; home="/srv/aweborn/agents/$role"
+  [[ "$role" =~ ^[a-z][a-z0-9-]{0,40}$ ]] || { echo "setup: '$role' is not a role name this script will make a user for; refusing" >&2; exit 1; }
   id "$user" >/dev/null 2>&1 || { useradd -d "$home" -M -s /bin/bash -G aweborn-agents "$user"; new_users+=" $user"; }
   usermod -a -G "$user" "$OPS_USER"                 # Paperclip can read and write the agent's files
   # The home belongs to root and is sticky: the agent may add to it but cannot
@@ -138,7 +158,6 @@ for dir in "$REPO"/ops/company/agents/*/; do
   done
   find "$home/run" -mindepth 1 -maxdepth 1 ! -user "$OPS_USER" -exec rm -rf {} +    # copies left by the first trials
   [[ -d "$home/aweborn.org/.git" ]] || sudo -u "$user" -H git clone -q https://github.com/aweborn/aweborn.org "$home/aweborn.org"
-  rm -rf "$AG/$role" "/usr/local/bin/claude-agent-$role"   # the two earlier per-role launchers
   echo "  $user  home $home  switch on with CLAUDE_CONFIG_DIR=$home/claude"
 done
 
@@ -147,6 +166,21 @@ done
 # never a command set on the agent (found 2026-12-22). So the switch has to BE
 # that "claude".
 install -o root -g root -m 755 "$SRC/as-agent.sh" "$SRC/watch.sh" "$SRC/check.sh" "$SRC/fence.sh" "$AG/"
+# The two things root runs by hand later, as commands that start from root's own copy.
+cat > /usr/local/sbin/aweborn-setup <<EOF
+#!/usr/bin/env bash
+# Brings this machine in line with the repository: updates root's own copy, then runs the setup script from it.
+set -euo pipefail
+[[ \$EUID -eq 0 ]] || { echo "run with sudo" >&2; exit 1; }
+git -C $TRUSTED pull -q --ff-only
+exec bash $TRUSTED/ops/server/setup-lightsail.sh "\$@"
+EOF
+cat > /usr/local/sbin/aweborn-selftest <<EOF
+#!/usr/bin/env bash
+# The agents' self-test, from root's own copy of the repository:  sudo aweborn-selftest engineering [--quick]
+exec bash $TRUSTED/ops/server/agent-user/selftest.sh "\$@"
+EOF
+chmod 755 /usr/local/sbin/aweborn-setup /usr/local/sbin/aweborn-selftest
 cur="$(command -v claude)"
 if [[ -L "$cur" ]]; then                             # npm's own link: keep where it points, take its place
   ln -sfn "$(readlink -f "$cur")" "$AG/real/claude"
@@ -186,7 +220,7 @@ if [[ -n "$new_users" ]]; then
 fi
 # The short self-test for every role. It reports; it does not stop a first boot.
 for _ in $(seq 30); do curl -fsS -m 2 -o /dev/null "http://$FQDN:3100/api/health" 2>/dev/null && break; sleep 2; done
-for dir in "$REPO"/ops/company/agents/*/; do
+for dir in "$TRUSTED"/ops/company/agents/*/; do
   PAPERCLIP_API_URL="http://$FQDN:3100" "$SRC/selftest.sh" "$(basename "$dir")" --quick 2>&1 | tail -1 || true
 done
 
