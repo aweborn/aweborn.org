@@ -71,6 +71,8 @@ Each was read back from GitHub by this session afterwards, and they agree. The r
 
 Not tried: a pull request labelled `needs-alex` from the agent's identity (the label was tried on pull request #1 on 2026-12-22), and a run of the agent itself. The agent is still paused.
 
+**One thing changed after that run and has not been run against GitHub.** The run opened its two pull requests through GitHub's API. The role file tells the agent to use `gh pr create`, so the script was changed to open them that way, to fall back to the API, and to count the fallback as wrong. The second run that would have shown it did not happen: Alex's Chrome, which the session's shell on the server runs through, stopped answering at about 10:50. Until someone runs `infra/github/prove-lock.sh` on the server again, `gh pr create` with the agent's token is untried, and the role file says so and gives the form that was proved.
+
 ## Three things from yesterday, settled
 
 - **The backup alarm's emails arrive.** Alex pasted the one that came: `aweborn-ops-backup-missing` went from "insufficient data" to OK at 20:15 Eastern on 2026-12-22, sent to his own address. One OK email and no alarm email is what a working backup produces. Yesterday's record said the emails had not been seen.

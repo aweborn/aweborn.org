@@ -59,7 +59,8 @@ gh pr create --base main --title "<what changed>" --body "<what changed, how it 
 gh pr merge --auto --squash        # GitHub merges it when pr-check and paths have passed, and deletes the branch
 ```
 
-- The last line is what makes a pull request merge by itself; without it nothing merges. Leave it out for a pull request that waits for Alex (the label `needs-alex`, or a protected path): he merges or closes those.
+- `gh pr create` has not been tried with this role's token yet. If it fails, the form that was proved on 2026-12-23 does the same: `gh api -X POST repos/aweborn/aweborn.org/pulls -f title="…" -f head=<a-short-name> -f base=main -f body="…"`. Say in the task which one worked.
+- The last line is what makes a pull request merge by itself; without it nothing merges. It was proved with this role's token. Leave it out for a pull request that waits for Alex (the label `needs-alex`, or a protected path): he merges or closes those.
 - A merge is a deploy. The checks take about a minute. Wait until the pull request has merged (`gh api repos/aweborn/aweborn.org/pulls/<number> --jq .merged`), then look at the deploy (`gh run list --workflow deploy.yml -L 1`) and say in the task how it ended.
 - GitHub refuses a push to `main` and any push that changes a file under `.github/workflows/`. Neither is a fault to work around. A change that needs one of them is Alex's.
 - The GitHub token of a run lasts about an hour. If a push or `gh` fails late in a long run because the token has run out, say so in the task and stop there; the next run gets a new one.
