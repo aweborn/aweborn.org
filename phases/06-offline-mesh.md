@@ -128,7 +128,7 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 
 - `[x]` **Measure first** *(2026-12-23, in a lab, not from players: [research note](../docs/research/2026-12-first-load/README.md). Origin's card: all code. A world with models: about 1.2 MB a model against 0.77 MB of code)*
 - `[~]` **Stripe's script off first load** *(2026-12-23: found while measuring. It loads on every opening, 319 KB of the 1,084 KB. The one-line fix is [pull request #16](https://github.com/aweborn/aweborn.org/pull/16), labelled `needs-alex`: it changes how the payment form loads and was not checked against Stripe, so it waits for Alex. Merged, first load is 765 KB)*
-- `[ ]` Models and sounds from a nearby phone over the link, checked against a hash, raced against the CDN
+- `[~]` Models and sounds from a nearby phone over the link, checked against a hash, raced against the CDN *(2026-12-23: **built, waiting to merge as [pull request #17](https://github.com/aweborn/aweborn.org/pull/17)**; its checks passed. Tried with two headless browsers, not on phones. The session that built it was not allowed to merge a change that deploys while Alex is away, so it waits for him. Don't build it again: read the pull request)*
 - `[ ]` Budget for a crowd (AGENTS → viral growth): a few peers at a time, a byte cap per peer
 - `[ ]` Two real phones on one Wi-Fi with the internet throttled; first load with and without the peer
 - `[ ]` The small loader (code from a peer): not started; what it needs is in the research note
