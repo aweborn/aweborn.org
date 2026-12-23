@@ -3221,8 +3221,8 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
 }
 .wi-missing {
   display: grid;
-  aspect-ratio: 63 / 88;
-  border-radius: 4.8% / 3.4%;
+  aspect-ratio: 53.98 / 85.6;
+  border-radius: 5.9% / 3.7%;
   overflow: hidden;
   outline: 1px dashed rgba(238, 240, 246, 0.22);
   outline-offset: -1px;
@@ -3505,12 +3505,6 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }
-.cc-options {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.5rem;
-}
-.cc-option,
 .cc-check {
   display: flex;
   gap: 0.6rem;
@@ -3523,35 +3517,16 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   cursor: pointer;
   transition: border-color var(--duration-fast), background var(--duration-fast);
 }
-.cc-option:hover,
 .cc-check:hover { background: rgba(255, 255, 255, 0.06); }
-.cc-option:has(input:checked) {
-  background: rgba(232, 185, 74, 0.1);
-  border-color: rgba(232, 185, 74, 0.45);
-}
-.cc-option:has(input:focus-visible),
 .cc-check:has(input:focus-visible) {
   outline: 2px solid var(--color-accent-secondary);
   outline-offset: 2px;
 }
-.cc-option input,
 .cc-check input {
   flex: none;
   width: 1.1rem;
   height: 1.1rem;
   margin: 0.1rem 0 0;
-}
-.cc-option-text {
-  display: grid;
-  gap: 0.15rem;
-  font-size: var(--text-xs);
-  line-height: 1.4;
-  color: var(--color-text-tertiary);
-}
-.cc-option-text strong {
-  font-size: var(--text-sm);
-  font-weight: 600;
-  color: var(--color-text-primary);
 }
 .cc-check {
   font-size: var(--text-sm);
@@ -3586,43 +3561,6 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   color: var(--color-text-tertiary);
 }
 .cc-fine a { color: var(--color-text-secondary); }
-/* Art choice (M6b) */
-.cc-option--photo { position: relative; padding-right: calc(66px + 1.4rem); }
-.cc-option--off { cursor: default; opacity: 0.7; }
-.cc-option--off:hover { background: rgba(255, 255, 255, 0.03); }
-.cc-photo-thumb {
-  position: absolute;
-  right: 0.7rem;
-  top: 50%;
-  translate: 0 -50%;
-  width: 66px;
-  height: 54px;
-  object-fit: cover;
-  border-radius: 6px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-}
-.cc-take-photo {
-  justify-self: start;
-  min-height: 44px;
-  margin-top: 0.5rem;
-  padding: 0 0.9rem;
-  font: inherit;
-  font-size: var(--text-sm);
-  color: var(--color-accent-secondary);
-  background: transparent;
-  border: 1px dashed rgba(240, 215, 140, 0.4);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-  transition: background var(--duration-fast), border-color var(--duration-fast);
-}
-.cc-take-photo:hover { background: rgba(240, 215, 140, 0.08); border-color: rgba(240, 215, 140, 0.7); }
-.cc-take-photo:focus-visible { outline: 2px solid var(--color-accent-secondary); outline-offset: 2px; }
-.wc-art--photo img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
 
 /* ── Photo mode (M6b): every control hides; the card frame and shutter stay.
    HTML in the scene (lore signs, name tags) isn't in the canvas, so it would never be in the photo either. ── */
@@ -3762,7 +3700,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   text-align: center;
 }
 .pm-preview-title { margin: 0; font-size: var(--text-lg); font-weight: 600; }
-.pm-preview-card { width: min(15rem, 62vw, calc((100dvh - 17rem) * 63 / 88)); }
+.pm-preview-card { width: min(15rem, 62vw, calc((100dvh - 17rem) * 53.98 / 85.6)); }
 .pm-preview-img {
   display: block;
   width: 100%;
@@ -3853,16 +3791,13 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   .pm-preview-actions { grid-area: actions; align-self: start; }
   .pm-preview-card {
     grid-area: card;
-    width: min(15rem, calc((100dvh - 6rem) * 63 / 88));
+    width: min(15rem, calc((100dvh - 6rem) * 53.98 / 85.6));
   }
   .pm-preview-card:has(.pm-preview-img) { width: min(22rem, calc((100dvh - 6rem) * 11 / 9)); }
 }
 @media (prefers-reduced-motion: reduce) {
   .pm-flash { animation-duration: 1ms; }
   .pm-shutter { transition: none; }
-}
-@media (max-width: 26rem) {
-  .cc-options { grid-template-columns: 1fr; }
 }
 @media (max-width: 40rem) {
   .wi-detail-body { grid-template-columns: 1fr; }
@@ -3877,8 +3812,8 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   container-type: inline-size;
   position: relative;
   width: 100%;
-  aspect-ratio: 63 / 88;
-  border-radius: 4.8% / 3.4%; /* 3 mm corners */
+  aspect-ratio: 53.98 / 85.6; /* wallet size: scripts/cards/lib/format.mjs */
+  border-radius: 5.9% / 3.7%; /* 3.18 mm corners */
   transform: perspective(700px) rotateX(var(--wc-rx, 0deg)) rotateY(var(--wc-ry, 0deg));
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
   transition: transform 0.6s var(--ease-out-expo), translate 0.4s var(--ease-spring), box-shadow 0.4s;
@@ -3890,14 +3825,14 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
     0 0 0 1px rgba(255, 255, 255, 0.1);
 }
 .wc-face {
-  --mm: calc(100cqw / 63);
+  --mm: calc(100cqw / 53.98);
   position: absolute;
   inset: 0;
   overflow: hidden;
   border-radius: inherit;
 }
 
-/* Front (front.mjs layout, trim coordinates = canvas − 3 mm bleed) */
+/* Front (front.mjs layout, wallet size; trim coordinates = canvas − 3 mm bleed) */
 .wc-front {
   font-family: 'Jost', var(--font-display);
   color: #f4f4f5;
@@ -3918,7 +3853,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
 .wc-by {
   left: calc(4.5 * var(--mm));
   right: calc(4.5 * var(--mm));
-  top: calc(60.2 * var(--mm));
+  top: calc(52.84 * var(--mm));
   font-size: calc(2.7 * var(--mm));
   font-weight: 450;
   line-height: 1;
@@ -3931,7 +3866,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
 .wc-loc {
   left: calc(4.5 * var(--mm));
   right: calc(4.5 * var(--mm));
-  top: calc(65.2 * var(--mm));
+  top: calc(57.84 * var(--mm));
   font-size: calc(2.1 * var(--mm));
   font-weight: 450;
   font-variant-numeric: tabular-nums;
@@ -3942,21 +3877,21 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   text-overflow: ellipsis;
 }
 .wc-rule {
-  left: calc(4 * var(--mm));
-  top: calc(70.5 * var(--mm));
-  width: calc(55 * var(--mm));
+  left: calc(3.99 * var(--mm));
+  top: calc(63.34 * var(--mm));
+  width: calc(46 * var(--mm));
   height: max(1px, calc(0.2 * var(--mm)));
   background: #27272a;
 }
 .wc-mark {
-  left: calc(4.1 * var(--mm));
-  top: calc(76 * var(--mm));
+  left: calc(4.09 * var(--mm));
+  top: calc(71.84 * var(--mm));
   width: calc(5.4 * var(--mm));
 }
 .wc-set {
   left: calc(11.6 * var(--mm));
-  top: calc(75.1 * var(--mm));
-  max-width: calc(34 * var(--mm)); /* the print's maxWidth; long set names ellipsize here, shrink in print */
+  top: calc(70.34 * var(--mm));
+  max-width: calc(23.5 * var(--mm)); /* the print's maxWidth (the room left of the QR); long set names ellipsize here, shrink in print */
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -3967,7 +3902,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   line-height: 1;
   color: #d4d4d8;
 }
-/* Set number, top-right on the name's line (front.mjs: right edge 61.5 mm with bleed, muted 2.2 mm) */
+/* Set number, top-right on the name's line (front.mjs: right edge of the text column, muted 2.2 mm) */
 .wc-setno {
   right: calc(4.5 * var(--mm));
   top: calc(7.1 * var(--mm));
@@ -3980,7 +3915,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
 .wc-front--numbered .wc-name { right: calc(17 * var(--mm)); }
 .wc-hint {
   left: calc(11.6 * var(--mm));
-  top: calc(78.9 * var(--mm));
+  top: calc(74.14 * var(--mm));
   font-size: calc(2 * var(--mm));
   font-weight: 450;
   line-height: 1;
@@ -3988,7 +3923,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
 }
 .wc-visits {
   right: calc(4.5 * var(--mm));
-  top: calc(75.4 * var(--mm));
+  top: calc(70.64 * var(--mm));
   padding: calc(0.6 * var(--mm)) calc(1.6 * var(--mm));
   font-size: calc(2.4 * var(--mm));
   font-weight: 500;
@@ -3999,15 +3934,15 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   border-radius: calc(3 * var(--mm));
 }
 
-/* Art window (55 × 45 mm): generated from the world's colour */
+/* Art window (46 × 37.64 mm, 11 : 9): the world's painting (lib/cardPainting.ts) */
 .wc-art {
-  left: calc(4 * var(--mm));
+  left: calc(3.99 * var(--mm));
   top: calc(12 * var(--mm));
-  width: calc(55 * var(--mm));
-  height: calc(45 * var(--mm));
+  width: calc(46 * var(--mm));
+  height: calc(37.64 * var(--mm));
   overflow: hidden;
   border-radius: calc(1.5 * var(--mm));
-  background: radial-gradient(120% 90% at 50% 60%, color-mix(in srgb, var(--wc-color) 16%, #0a0a12), #0a0a12 72%);
+  background: #0a0a12;
 }
 .wc-art::after {
   content: '';
@@ -4017,7 +3952,6 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   background: linear-gradient(180deg, transparent 70%, rgba(24, 24, 27, 0.55));
   box-shadow: inset 0 0 0 max(1px, calc(0.25 * var(--mm))) #3f3f46;
 }
-.wc-art > span { position: absolute; }
 .wc-art-canvas {
   position: absolute;
   inset: 0;
@@ -4025,88 +3959,12 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   height: 100%;
   display: block;
 }
-.wc-stars {
-  inset: 0;
-  background-image:
-    radial-gradient(circle at 12% 18%, rgba(255, 255, 255, 0.9) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 78% 12%, rgba(255, 255, 255, 0.7) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 88% 64%, rgba(255, 255, 255, 0.8) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 22% 80%, rgba(255, 255, 255, 0.6) 0 1px, transparent 1.5px),
-    radial-gradient(circle at 55% 8%, rgba(255, 255, 255, 0.5) 0 0.8px, transparent 1.2px),
-    radial-gradient(circle at 6% 52%, rgba(255, 255, 255, 0.55) 0 0.8px, transparent 1.2px),
-    radial-gradient(circle at 66% 88%, rgba(255, 255, 255, 0.5) 0 0.8px, transparent 1.2px),
-    radial-gradient(circle at 94% 34%, rgba(255, 255, 255, 0.45) 0 0.8px, transparent 1.2px);
-  background-position: var(--wc-stars-x, 0) 0;
-}
-.wc-nebula {
-  inset: -20%;
-  background:
-    radial-gradient(38% 30% at 30% 32%, color-mix(in srgb, var(--wc-color) 32%, transparent), transparent 70%),
-    radial-gradient(34% 28% at 74% 70%, rgba(164, 128, 184, 0.18), transparent 70%);
-  filter: blur(calc(2 * var(--mm)));
-}
-.wc-orb {
-  left: var(--wc-orb-x, 50%);
-  top: var(--wc-orb-y, 50%);
-  width: calc(21 * var(--mm));
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  border-radius: 50%;
-  background: radial-gradient(circle at var(--wc-light-x, 35%) var(--wc-light-y, 30%),
-    #fff 0%, color-mix(in srgb, var(--wc-color) 65%, #fff) 9%, var(--wc-color) 34%,
-    color-mix(in srgb, var(--wc-color) 32%, #050510) 74%, #050510 100%);
-  box-shadow:
-    0 0 calc(5 * var(--mm)) color-mix(in srgb, var(--wc-color) 55%, transparent),
-    0 0 calc(14 * var(--mm)) color-mix(in srgb, var(--wc-color) 22%, transparent),
-    inset calc(-2 * var(--mm)) calc(-2 * var(--mm)) calc(5 * var(--mm)) rgba(0, 0, 0, 0.5);
-  transition: scale 0.8s var(--ease-out-expo);
-}
-.wc-ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  width: 175%;
-  height: 40%;
-  translate: -50% -50%;
-  rotate: var(--wc-tilt, 0deg);
-  border-radius: 50%;
-  border: max(1px, calc(0.6 * var(--mm))) solid color-mix(in srgb, var(--wc-color) 55%, #fff);
-  box-shadow: 0 0 calc(2 * var(--mm)) color-mix(in srgb, var(--wc-color) 60%, transparent);
-  opacity: 0.65;
-  mix-blend-mode: screen;
-}
-.wc--tilt:hover .wc-orb { scale: 1.06; }
-
-/* Origin: the Aweborn Portal */
-.wc-art--portal {
-  background: radial-gradient(110% 90% at 50% 55%, rgba(232, 185, 74, 0.16), #0a0a12 70%);
-}
-.wc-portal-halo,
-.wc-portal-ring,
-.wc-portal-core {
-  left: 50%;
-  top: 52%;
-  border-radius: 50%;
-}
-.wc-portal-halo {
-  width: calc(36 * var(--mm));
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: radial-gradient(circle, rgba(232, 185, 74, 0.38), rgba(232, 185, 74, 0.08) 45%, transparent 68%);
-}
-.wc-portal-ring {
-  width: calc(24 * var(--mm));
-  aspect-ratio: 1;
-  transform: translate(-50%, -50%) perspective(calc(60 * var(--mm))) rotateX(62deg);
-  border: calc(1.1 * var(--mm)) solid #e8b94a;
-  box-shadow: 0 0 calc(3 * var(--mm)) #e8b94a, inset 0 0 calc(3 * var(--mm)) #e8b94a;
-}
-.wc-portal-core {
-  width: calc(7 * var(--mm));
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: radial-gradient(circle at 38% 34%, #fff, #f0d78c 35%, #e8b94a 70%, #8a6420);
-  box-shadow: 0 0 calc(5 * var(--mm)) rgba(240, 215, 140, 0.9);
+/* A ready-made painting (Origin's printed art) */
+.wc-art--image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* Glare follows the pointer */
@@ -6343,7 +6201,7 @@ html.touch-ui .held-color-btn {
 
 .wc-edition {
   position: absolute;
-  /* top-right corner of the art window (art: top 12 mm, right edge 59 mm), so it never covers the name */
+  /* top-right corner of the art window (art: top 12 mm, 3.99 mm in from the card's edge), so it never covers the name */
   top: calc(13.4 * var(--mm));
   right: calc(5.4 * var(--mm));
   z-index: 3;

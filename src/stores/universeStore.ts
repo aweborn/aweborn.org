@@ -21,6 +21,7 @@ import {
   ORIGIN_WORLD_ID,
   worldSoundFields,
   worldTierField,
+  worldLookField,
   isAdultWorld,
 } from "@aweborn/shared/crdt-schema";
 import { useWorldStore } from "./worldStore";
@@ -146,6 +147,7 @@ function ymapToWorldEntry(m: Y.Map<unknown>): WorldEntry {
     ...coCreatorsField(m.get("coCreators")),
     ...worldSoundFields(m.get("music"), m.get("ambientSound")),
     ...worldTierField(m.get("tier")),
+    ...worldLookField(m.get("look")),
   };
 }
 

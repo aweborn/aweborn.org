@@ -97,6 +97,8 @@ export interface WorldLookup {
   isOrigin: boolean
   /** Enclosing world ID if this world is nested inside another world. */
   parentWorldId?: string
+  /** What it looks like inside, for its card painting (shared/world-look.ts). */
+  look?: string
 }
 
 export interface TeleportNotice {

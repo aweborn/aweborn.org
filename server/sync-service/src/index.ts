@@ -42,7 +42,7 @@ import { RunwayWatch } from "./runway.js";
 import { sendEmail, playerDeletedEmail } from "./email.js";
 import { CardOrders, CHECKOUT_BODY_LIMIT } from "./cards.js";
 import { CardSets } from "./card-sets.js";
-import { checkCreation, checkImage } from "./safety.js";
+import { checkCreation } from "./safety.js";
 import { handleMakingOf, buildMakingOf } from "./making-of.js";
 import { DELETE_CONFIRM_WORD, EraseLimiter, eraseRows, flushGenaiForget, queueGenaiForget, writeEraseAudit, type EraseCounts, type GenaiForget } from "./erase-player.js";
 import { FORMER_PLAYER_ID } from "../../../shared/names.js";
@@ -77,10 +77,6 @@ const cardOrders = new CardOrders(getDb(), {
   nameOf: (playerId) => characterNames([playerId])[playerId] ?? null,
   check: async (playerId, texts, ref) => {
     const v = await checkCreation(playerId, "card", texts, ref);
-    return v.ok ? { ok: true } : { ok: false, message: v.message };
-  },
-  checkImage: async (playerId, dataUrl, ref) => {
-    const v = await checkImage(playerId, "card-photo", dataUrl, ref);
     return v.ok ? { ok: true } : { ok: false, message: v.message };
   },
   email: (to, subject, text) => sendEmail({ to, subject, text, html: `<pre style="font:15px/1.5 system-ui,sans-serif;white-space:pre-wrap">${text.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]!)}</pre>` }),
@@ -179,7 +175,8 @@ function corsHeaders(req: IncomingMessage): Record<string, string> {
 /**
  * `GET /worlds/:id`: resolve a world for teleport links (`/w/<id>`).
  * Permanent public API (printed NFC cards depend on it): only ever add fields.
- *  200 { id, name, color, creator, solidified, sector, position, isOrigin, tier? }
+ *  200 { id, name, color, creator, solidified, sector, position, isOrigin, tier?, look? }
+ *      (`look`: what the world looks like inside, for its card painting; shared/world-look.ts)
  *      (`tier: "adult"` = an 18+ world: its `name` here is always "18+ world", never the real one)
  *  400 { error: "invalid_id" }   not a UUIDv4
  *  404 { error: "not_found" }    unknown, or faded (worlds are never hard-deleted)
@@ -216,6 +213,7 @@ function handleWorldLookup(req: IncomingMessage, res: ServerResponse, id: string
       isOrigin: w.id === ORIGIN_WORLD_ID,
       ...(w.parentWorldId ? { parentWorldId: w.parentWorldId } : {}),
       ...(w.tier ? { tier: w.tier } : {}),
+      ...(w.look ? { look: w.look } : {}),
     })
   );
 }
@@ -592,6 +590,7 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
                 solidified: w.solidified,
                 ...(w.parentWorldId ? { parentWorldId: w.parentWorldId } : {}),
                 ...(w.coCreators?.length ? { coCreators: w.coCreators } : {}),
+                ...(w.look ? { look: w.look } : {}),
               }
             : null,
         };

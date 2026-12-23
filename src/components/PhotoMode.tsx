@@ -1,27 +1,25 @@
 import { useEffect, useRef, useState } from 'react'
-import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import { usePhotoStore } from '../stores/photoStore'
 import { useUniverseStore } from '../stores/universeStore'
-import { isFaceUp, useWorldIndexStore, worldEntryFor } from '../stores/worldIndexStore'
+import { useWorldIndexStore } from '../stores/worldIndexStore'
 import { keyCapLabel, matchesBinding, useKeybindingStore } from '../stores/keybindingStore'
 import { warpSystem } from '../systems/WarpSystem'
 import { inputManager } from '../systems/InputManager'
 import { captureFrame, saveWholeScreen, shareOrSave } from '../lib/photo'
-import { CARD_CHECKOUT_ON } from '../lib/cardCheckout'
-import { getPlayerSnapshot } from '../lib/player'
-import { WorldCard } from './WorldCard'
 
 /**
- * Photo mode (Rough Draft M6b; Phase 08 "Card Art": the in-game snapshot tool).
+ * Photo mode (Rough Draft M6b): the in-game snapshot tool.
  *
- * Controls hide, a card-shaped frame (the 55 × 45 mm art window, 11:9) sits
- * over the scene, and the player keeps flying or walking to compose. The
- * shutter crops exactly that frame (lib/photo.ts). The preview shows the shot
- * on the world's card, with: Use on a card (→ that world's checkout), Save,
- * and Retake.
+ * Controls hide, an 11:9 frame sits over the scene, and the player keeps
+ * flying or walking to compose. The shutter crops exactly that frame
+ * (lib/photo.ts). The preview offers Save and Retake.
  *
- * Which world it's of: the one you came from (Get this card → Take a photo),
- * else the one you're inside, else the one you're locked on to.
+ * A photo is a keepsake, not card art: until 2026-12-23 a shot could go on a
+ * printed card ("Use on a card"); Alex ended that, and every card now carries
+ * the world's painting (lib/cardPainting.ts).
+ *
+ * Which world it's of (for the title and file name): the one you're inside,
+ * else the one you're locked on to.
  *
  * Open: ••• More → Photo mode (touch), the gear panel or key 5 (desktop).
  */
@@ -114,19 +112,7 @@ export function PhotoMode() {
   }
 
   const subject = photoWorld(forWorldId)
-  const entry = preview?.worldId ? useWorldIndexStore.getState().entries.get(preview.worldId) ?? null : null
-  // A card of it can be ordered: visited, still in the universe, not Origin (Alex's own print run)
-  const cardable = !!entry && preview?.worldId !== ORIGIN_WORLD_ID && isFaceUp(entry) && !!worldEntryFor(entry)
   const touch = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches
-  const characters = getPlayerSnapshot()?.characters ?? []
-
-  const useOnCard = () => {
-    if (!preview?.worldId) return
-    const id = preview.worldId
-    usePhotoStore.getState().keep(preview)
-    usePhotoStore.getState().close()
-    useWorldIndexStore.getState().openTo(id, true)
-  }
 
   return (
     <div id="photo-mode" className="pm">
@@ -170,7 +156,7 @@ export function PhotoMode() {
         aria-labelledby="pm-preview-title"
         onClose={() => {
           inputManager.setEnabled(true)
-          // Esc / close = back to framing (the shot stays only if it was kept)
+          // Esc / close = back to framing
           if (usePhotoStore.getState().preview) usePhotoStore.getState().setPreview(null)
         }}
       >
@@ -180,35 +166,14 @@ export function PhotoMode() {
               {preview.worldName ? `Your photo of ${preview.worldName}` : 'Your photo'}
             </h2>
             <div className="pm-preview-card">
-              {entry && isFaceUp(entry) ? (
-                <WorldCard entry={entry} myCharacters={characters} artUrl={preview.url} />
-              ) : (
-                <img className="pm-preview-img" src={preview.url} alt="" width={preview.width} height={preview.height} />
-              )}
+              <img className="pm-preview-img" src={preview.url} alt="" width={preview.width} height={preview.height} />
             </div>
-            {cardable && CARD_CHECKOUT_ON ? (
-              <p className="pm-preview-note">This is how it would sit on a printed card.</p>
-            ) : (
-              <p className="pm-preview-note">
-                {!preview.worldId
-                  ? 'Step inside a world or lock on to one to put a photo on its card.'
-                  : preview.worldId === ORIGIN_WORLD_ID
-                    ? 'Origin\u2019s card is printed by Aweborn. Save the photo to keep it.'
-                    : entry && !isFaceUp(entry)
-                      ? 'Step inside this world to reveal its card first.'
-                      : 'Save it to keep it.'}
-              </p>
-            )}
+            <p className="pm-preview-note">Save it to keep it.</p>
             <div className="pm-preview-actions">
-              {cardable && CARD_CHECKOUT_ON && (
-                <button type="button" id="pm-use" className="pa-btn pa-btn--primary" onClick={useOnCard}>
-                  Use on a card
-                </button>
-              )}
               <button
                 type="button"
                 id="pm-save"
-                className={`pa-btn ${cardable && CARD_CHECKOUT_ON ? 'pa-btn--ghost' : 'pa-btn--primary'}`}
+                className="pa-btn pa-btn--primary"
                 onClick={() => shareOrSave(preview.blob, `aweborn-${slug(preview.worldName ?? 'photo')}`)}
               >
                 Save

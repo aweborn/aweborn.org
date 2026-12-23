@@ -22,17 +22,18 @@ export const CARD_MAX_QUANTITY = 10;
 export const CARD_COST_ESTIMATE = { perCardDollars: 1.0, perOrderDollars: 4.0 } as const;
 
 /**
- * The picture in the card's art window (55 × 45 mm, 11:9):
- *   card   the world's World Index picture (its orb in space), rendered at print time
- *   photo  a photo-mode shot the buyer framed in-game (M6b), uploaded with the order
+ * The picture in the card's art window (11:9):
+ *   card   the world's painting (src/lib/cardPainting.ts), the same one its in-game card shows
+ *   photo  only on orders from before 2026-12-23: a photo-mode shot the buyer uploaded (M6b).
+ *          Alex ended photos on cards; such an order prints the painting too
  */
 export type CardArt = "card" | "photo";
 export const CARD_ARTS: readonly CardArt[] = ["card", "photo"];
 
 /**
- * Photo art: a JPEG cropped to the art window. 1100 × 900 is ~508 dpi on the
- * 55 mm window; 550 px wide (~254 dpi) is the least we print. The upload is
- * base64 in JSON, so keep it under ~600 KB.
+ * A photo-mode shot: a JPEG cropped to an 11:9 frame, at most 1100 × 900 and
+ * ~600 KB. (These were the limits for photo art on cards until 2026-12-23;
+ * photo mode still saves shots this size.)
  */
 export const CARD_PHOTO = { width: 1100, height: 900, minWidth: 550, maxBytes: 600_000 } as const;
 
@@ -123,7 +124,7 @@ export interface CardOrderPublic {
 
 /**
  * A card's edition (Phase 08 Dreamt edition): a card collected, or ordered,
- * while its world is still a Ghost is a Dreamt card (wireframe art + "◇ Dreamt").
+ * while its world is still a Ghost is a Dreamt card (its painting veiled in mist + "◇ Dreamt").
  */
 export type CardEdition = "dreamt" | "solid";
 

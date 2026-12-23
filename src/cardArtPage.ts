@@ -1,12 +1,14 @@
 /**
  * `/card-art.html?w=<worldId>[&size=1100x900][&ghost=1|0]` (M6 print tooling).
  *
- * Renders a world's World Index art (the same orb render as the in-game card)
- * at print size, shows it with a download link, and leaves the PNG data URL on
- * `window.__cardArt` (+ `data-ready` on <body>) for `scripts/cards/build-batch.mjs`.
- * `ghost=1` draws the Dreamt (wireframe ghost) look, `ghost=0` the solid orb;
- * by default it follows the world as it is now.
+ * Paints a world's card art (the same painting as the in-game card,
+ * lib/cardPainting.ts) at print size, shows it with a download link, and
+ * leaves the PNG data URL on `window.__cardArt` (+ `data-ready` on <body>) for
+ * `scripts/cards/build-batch.mjs`. `ghost=1` paints the Dreamt edition (the
+ * painting veiled in mist), `ghost=0` the solid one; by default it follows the
+ * world as it is now. Origin has its own painting (the printed card's).
  */
+import { parseWorldLook } from '@aweborn/shared/world-look'
 import { renderCardArtImage } from './lib/cardArt'
 
 declare global {
@@ -35,25 +37,25 @@ async function main(): Promise<void> {
 
   const res = await fetch(`${SYNC_HTTP}/worlds/${id}`).catch(() => null)
   if (!res?.ok) return fail(res?.status === 404 ? 'No world with that id is in the universe.' : 'Couldn’t reach the universe. Try again.')
-  const world = (await res.json()) as { id: string; name: string; color: string; solidified: boolean }
+  const world = (await res.json()) as { id: string; name: string; color: string; solidified: boolean; look?: string }
   const ghost = q.get('ghost')
   const solidified = ghost === '1' ? false : ghost === '0' ? true : world.solidified
 
   title.textContent = world.name
-  const canvas = renderCardArtImage({ id: world.id, color: world.color, solidified }, w, h)
-  if (!canvas) return fail('This browser can’t draw the art (WebGL is off).')
+  const canvas = renderCardArtImage({ id: world.id, name: world.name, color: world.color, ghost: !solidified, look: parseWorldLook(world.look) }, w, h)
+  if (!canvas) return fail('This browser can’t draw the art.')
   const url = canvas.toDataURL('image/png')
 
   const img = document.createElement('img')
   img.src = url
   img.width = w
   img.height = h
-  img.alt = `World Index art of ${world.name}`
+  img.alt = `Card painting of ${world.name}`
   const link = document.createElement('a')
   link.href = url
   link.download = `card-art-${world.id}.png`
   link.textContent = `Download PNG (${w} × ${h})`
-  status.textContent = solidified ? 'Solid world' : 'Ghost (Dreamt) look'
+  status.textContent = solidified ? 'Solid world' : 'Ghost (Dreamt edition): veiled in mist'
   status.after(img, link)
 
   window.__cardArt = url

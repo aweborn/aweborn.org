@@ -8,7 +8,7 @@ import { CARD_CHECKOUT_ON } from '../lib/cardCheckout'
  * (Rough Draft M6, Phase 08 "Get this card … in world settings"): card sales
  * are on, it's in your World Index as visited, it's still in the universe,
  * and it isn't Origin (Alex's own print run). Same rule as the World Index
- * detail and photo mode.
+ * detail.
  *
  * Entry points: ••• More (touch) and the gear panel (desktop). Both open the
  * World Index on that world with checkout open.
