@@ -16,9 +16,25 @@ Alex works full-time and studies part-time. Grant work, replies to people and dr
 
 ## Start here
 
-**Dated (Alex, 2026-12-08): the board's annual meeting is to be held in January 2027.** The chief of staff and the treasurer agent matter most because of it. No agent is running yet, so until one is, the meeting's preparation is done by hand from their role files.
+**Dated (Alex, 2026-12-08): the board's annual meeting is to be held in January 2027.** The chief of staff and the treasurer agent matter most because of it. *(Written 2026-12-08, when no agent was running. Since 2026-12-23 all five are on: Tracks, below.)*
 
-**Next up (2026-12-18): install Paperclip on the mini Windows server and import the company.** Runbook: [ops/server/](../../ops/server/README.md). The company: [ops/company/](../../ops/company/README.md). Where private work goes: [private-folder.md](./private-folder.md). Paperclip is installed and running; the board account and the import are next. Session record: [docs/sessions](../sessions/2026-12-18-paperclip-company.md).
+**Handed over (2026-12-23): the operations server and the engineering agent.** One chat moved Paperclip to AWS, gave the agents' server its backups and rebuild drill, put Engineering on its own Linux user and GitHub identity, locked `main` and saw Engineering's first task through. Alex closed it that afternoon (*"Hand anything else you have left off to something else that can start fresh"*). Nothing was left running: Engineering is on and idle, its task AWE-47 is Done, no pull request is open, and that chat's shell on the server and its browser tabs are closed. A new session starts from these pages, not from that chat.
+
+- **Where it stands:** [engineering-setup.md](./engineering-setup.md) (its status line, "The lock", "The first run"), [ops/server/README.md](../../ops/server/README.md) (the machine, getting a shell, "Not solved yet"), and the session records of [2026-12-22](../sessions/2026-12-22-ops-server-on-aws.md) and [2026-12-23](../sessions/2026-12-23-main-locked.md).
+- **Waiting for Alex.** Each was put to him and none is decided:
+  1. Engineering's next task. Nothing else in the 2026-12-21 playtest round can start without him: item 10, the directed tutorial, builds on the new arrow and waits for his yes ([PLAYTEST.md](../../phases/PLAYTEST.md)). He was asked whether to assign it and closed the chat without answering, so it is not assigned.
+  2. The arrow on a real phone (item 6). It was seen in the rig at four sizes and on the live site at desktop size only.
+  3. Whether a change to what is drawn should wait for a look on a faster machine before it merges. Today it merges itself once checks that draw nothing have passed, and the server the agent checks on is too slow to judge it.
+  4. Whether to allow `pull_request_target` for `pr-paths.yml` alone, and the four additions to the protected paths that he was not asked about one by one (engineering-setup.md, "The lock").
+  5. An older question the agent raised again: an unsaved player cannot finish chapter 5 and stays held in the Frontier.
+- **Work nobody has started,** each with its home:
+  - The server's old `gh`, a place to run walkthroughs that draws faster than the server, separate Linux users for the other four agents, and Paperclip and the server from a session without Alex's Chrome: ops/server/README.md, "Not solved yet".
+  - Why each run asks for two tokens when it starts, and a budget that counts runs on the subscription as $0: engineering-setup.md.
+  - A walkthrough for a newcomer's lock when the only world lies outside the beginner cradle. A unit test covers the rule; it was tried by hand in the rig, and that probe is not in the repository. What it did is in the 2026-12-23 record: one world 130 u from Origin, a plain first visit at desktop size, and the lock has to stay on Origin.
+- **A yes given in that chat was given to that chat.** What Alex said is quoted with its date in the records. A new session that would change GitHub's settings, the agents in Paperclip or the server asks him in its own chat first, unless he has asked for it there.
+- **One thing that is not in this repository:** on 2026-12-23 an answer to a nonprofit program's application reached Alex's inbox, and that chat read it with him. It belongs in the Grants agent's tracker in the private folder and was not put there.
+
+*Earlier, 2026-12-18:* ~~install Paperclip on the mini Windows server and import the company~~ (done that week; Paperclip moved to AWS on 2026-12-22). Runbook: [ops/server/](../../ops/server/README.md). The company: [ops/company/](../../ops/company/README.md). Where private work goes: [private-folder.md](./private-folder.md). Session record: [docs/sessions](../sessions/2026-12-18-paperclip-company.md).
 
 ## Tracks
 
@@ -70,4 +86,5 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-21 | [engineering-setup.md](./engineering-setup.md): what turning on the engineering agent needs, and three decisions for Alex. Nothing built |
 | 2026-12-22 | Paperclip moved to the Lightsail instance `aweborn-ops`; encrypted backups to S3 with a rebuild drill; the engineering agent on its own Linux user ([ops/server/README.md](../../ops/server/README.md)) |
 | 2026-12-23 | The engineering agent's GitHub identity (the App `aweborn`) and the lock on `main`: built and proved ([engineering-setup.md](./engineering-setup.md)) |
+| 2026-12-23 | "Start here" rewritten as the handover of the chat that built the operations server and turned on Engineering: what waits for Alex, what nobody has started, and where each is written down |
 | 2026-12-23 | The engineering agent resumed at 12:28 and given its first task, AWE-47: two pull requests merged themselves and deployed; a third, labelled `needs-alex`, was reviewed in three rounds and merged at 14:55 ([engineering-setup.md](./engineering-setup.md), "The first run") |

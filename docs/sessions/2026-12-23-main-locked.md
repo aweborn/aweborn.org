@@ -111,6 +111,10 @@ Alex at 12:16, to resuming the agent and giving it the open items of the 2026-12
 - **Paperclip listens on the Tailnet address only.** A health check from the server itself has to ask `http://aweborn-ops:3100/api/health`, not `127.0.0.1`.
 - **`pr-check` is quick:** 47 to 53 seconds for the whole install, lint, build and test run on GitHub's machines.
 
+## Closed at 15:22
+
+Alex: *"I want you to essentially stop progress on this chat. You've done everything we wanted at the beginning and then some. … Hand anything else you have left off to something else that can start fresh."* The handover is [docs/operations/README.md → Start here](../operations/README.md#start-here): what waits for him, what nobody has started, and where each is written down. The list below is the detail for this day. Nothing was left running, and no approval from this chat carries over to another.
+
 ## Still open
 
 - **The arrow on a real phone.** Pull request #11 is merged and deployed; it has been seen in the rig at four sizes and on the live site at desktop size. Also not checked by anyone: 1728 × 998, and the notch and home bar.
