@@ -4,8 +4,8 @@
  * - Navigation requests (/, /w/<uuid>): network-first so deploys take effect
  *   immediately when online; falls back to the cached app shell (/index.html)
  *   when offline so tapping an NFC card with no signal opens the game.
- * - Immutable Vite bundles (/assets/*) and content-addressed 3D models
- *   (<sha256>.glb): cache-first once fetched.
+ * - Immutable Vite bundles (/assets/*) and content-addressed 3D models and sounds
+ *   (<sha256>.glb|mp3|wav): cache-first once fetched.
  */
 const SHELL_CACHE = 'aweborn-shell-v1'
 const ASSET_CACHE = 'aweborn-assets-v1'
@@ -59,7 +59,9 @@ function isImmutableAsset(url) {
     if (/^\/assets\/.+/.test(url.pathname)) return true
     if (/^\/(icon-\d+\.png|apple-touch-icon\.png|favicon\.(ico|svg)|site\.webmanifest)$/.test(url.pathname)) return true
   }
-  if (/\b[a-f0-9]{64}\.(glb|png)$/i.test(url.pathname)) return true
+  // Models and their thumbnails; sounds too (2026-12-23), so a known world sounds right offline
+  // and this phone can hand them to the one beside it (src/lib/peerAssets.ts)
+  if (/\b[a-f0-9]{64}\.(glb|png|mp3|wav)$/i.test(url.pathname)) return true
   return false
 }
 

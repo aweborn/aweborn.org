@@ -353,6 +353,30 @@ export function handleAssets(req: IncomingMessage, res: ServerResponse): boolean
   const m = /^\/assets\/([a-f0-9]{64}\.(glb|png|webp|mp3|wav))$/.exec(req.url?.split("?")[0] ?? "");
   if (!m) return false;
   res.setHeader("Access-Control-Allow-Origin", "*");
+  // ?digest=1 on a model or a sound: what the copy served here hashes to, for a phone that is
+  // handed the file by the phone beside it and must check it (shared/peer-files.ts). Same
+  // route, so whatever gates a file here gates its hash too; a blocked file gets 410, not a hash.
+  if ((m[2] === "glb" || m[2] === "mp3" || m[2] === "wav") && /(^|&)digest=1(&|$)/.test(req.url?.split("?")[1] ?? "")) {
+    void fetch(`${GENAI_URL}/assets/${m[1]}/digest`, { signal: AbortSignal.timeout(25_000) })
+      .then(async (up) => {
+        if (!up.ok) {
+          res.writeHead(up.status === 410 ? 410 : up.status === 503 ? 503 : 404);
+          return void res.end();
+        }
+        const d = (await up.json()) as { sha256?: unknown; bytes?: unknown };
+        if (typeof d.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(d.sha256)) {
+          res.writeHead(502);
+          return void res.end();
+        }
+        res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" });
+        res.end(JSON.stringify({ sha256: d.sha256, bytes: typeof d.bytes === "number" ? d.bytes : 0 }));
+      })
+      .catch(() => {
+        res.writeHead(502);
+        res.end();
+      });
+    return true;
+  }
   void fetch(`${GENAI_URL}/assets/${m[1]}`, { redirect: "manual" })
     .then((up) => {
       const loc = up.headers.get("location");
