@@ -253,3 +253,24 @@
 31. Is "our research uses only what players behind the switch do, say and make" accurate enough while everyone's chat and creation history is kept with no end date and marked as a research copy?
 32. Minds in everyone worlds and players known to be minors: California SB 243 and New York's companion law.
 
+## Addendum 6: files from a nearby phone (2026-12-23)
+
+**What changed in the product:** phones joined by a nearby link (Play nearby, or the automatic link between phones on one network) now also pass each other the models and sounds of the world they are both in. Asked for and decided by Alex, 2026-12-23 (*"would it be faster to get some of those assets from a nearby aweborn.org connected device?"*; whether a phone asks first: *"automatic"*). How it works and its rules: [Phase 06 → Assets from a nearby device](../../phases/06-offline-mesh.md#assets-from-a-nearby-device-alex-2026-12-23). No new information is recorded by Aweborn. Not reviewed by a lawyer.
+
+### Every sentence added or changed (`public/privacy.html`)
+
+| # | Section | Before → after |
+|---|---------|----------------|
+| S1 | Playing nearby (`#nearby`) | New, after "Each phone sends only its own changes…": connected phones pass each other the models and sounds of the world they are both in, automatically; a phone gives only files it loaded itself in that world, and uses a file from another phone only after checking it is exactly the one the server has (it asks the server for the file's fingerprint first); none of it happens in an 18+ world |
+| S2 | On your device | "…up to 24 worlds you visited recently, plus…" → "…up to 24 worlds you visited recently, the models and sounds you loaded there, plus…" (the models were already kept by the service worker and never named; the sounds are new) |
+
+### Where the pages and the product disagree
+
+- **A player's phone now sends files to other players' phones without being asked each time.** It uses the phone's battery and its Wi-Fi, never its mobile data: the link only forms between phones on one local network. There is no switch to turn it off short of leaving the network. The Terms don't mention it.
+- **The models and sounds kept on the device have no limit and no expiry**, unlike the 24 worlds. They were already kept that way before this change.
+
+### More questions for the lawyer
+
+29. Does a player's phone handing files to strangers on the same Wi-Fi, automatically, need its own consent or a switch, or is the Privacy paragraph enough? The files are ones any visitor to that world downloads from Aweborn anyway.
+30. A phone asks the server for a file's fingerprint before it takes the file from another phone, and the server gives none for a file it has blocked, so a block stops the trading within about five minutes (the answer is remembered that long). Copies already in players' browsers stay there. Is anything owed for the copies, or for the minutes?
+

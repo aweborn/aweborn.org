@@ -6,9 +6,14 @@ import { useUniverseStore } from './stores/universeStore'
 import { takeJoinLink } from './lib/mesh'
 import { takeDeviceLinkUrl } from './lib/deviceLink'
 import { markSession, startSessionTelemetry } from './lib/sessionTelemetry'
+import { installPeerAssets } from './lib/peerAssets'
 
 // How this opening of the game goes: load time, frames, time spent (Privacy: "How a session went")
 startSessionTelemetry()
+
+// Models and sounds may come from a phone on the same network that already has them (Phase 06 →
+// Assets from a nearby device). Before anything loads one.
+installPeerAssets()
 
 // A phone camera opened a Play nearby code (/j#<offer>, M7b): the panel joins once the app is up
 takeJoinLink()

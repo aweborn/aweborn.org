@@ -12,6 +12,8 @@
  *     update (local, server or from another link) except the ones that came in
  *     on that same link, so a host relays between joiners (star)
  *   - presence (the same JSON as the room socket) so peers see each other
+ *   - on a second channel, the models and sounds of that world, from whichever phone
+ *     already has them (lib/peerAssets.ts, shared/peer-files.ts)
  *
  * Updates from a peer carry the link as their Y origin (`{ mesh: true }`).
  * universeStore never sends those to the server: each phone uploads only its own
@@ -24,6 +26,8 @@ import { parseSdp, buildSdp, signalToText, textToSignal } from "@aweborn/shared/
 import { useUniverseStore } from "../stores/universeStore";
 import { handleWebSocketPresence, setMeshPresenceSender } from "../hooks/usePresence";
 import { teleportSystem } from "../systems/TeleportSystem";
+import { addPeerPort, removePeerPort, setPeerLinkingProbe, peerFilesSupported, peerFiles } from "./peerAssets";
+import type { PeerPort } from "@aweborn/shared/peer-files";
 
 const T_SV = 1;
 const T_UPDATE = 2;
@@ -33,6 +37,11 @@ const T_PRESENCE_RELAYED = 4;
 /** First frame on a link: this page's random id, so a second link to the same phone is dropped. */
 const T_HELLO = 5;
 const PAGE_ID = Math.random().toString(36).slice(2, 12);
+/** After T_HELLO: what this build can do beyond the world doc (`{"files":1}` = the file channel). Old builds ignore it. */
+const T_CAPS = 6;
+/** A file being sent pauses once this much is queued on its channel, and goes on when the queue is back under FILES_LOW. */
+const FILES_HIGH = 1024 * 1024;
+const FILES_LOW = 256 * 1024;
 const T_CHUNK = 0xff;
 /** Safe message size on every browser's SCTP stack; bigger frames are split. */
 const CHUNK_BYTES = 16 * 1024;
@@ -108,6 +117,13 @@ class MeshLink {
   /** The world our state vector was last sent for (a received one is answered with ours once). */
   svSentFor: string | null = null;
   timer: ReturnType<typeof setTimeout> | null = null;
+  /** Models and sounds travel on their own channel, so a 2 MB model never holds up presence or edits. */
+  readonly files: RTCDataChannel;
+  /** The other end said it speaks the file channel (T_CAPS). */
+  peerHasFiles = false;
+  /** Handed to peerAssets while the channel is usable. */
+  readonly port: PeerPort;
+  private portAdded = false;
   private parts = new Map<number, { count: number; got: number; data: Uint8Array[] }>();
   private nextMsg = 1;
 
@@ -118,6 +134,45 @@ class MeshLink {
     this.dc.onclose = () => onLinkClosed(this);
     this.dc.onmessage = (e: MessageEvent) => {
       if (e.data instanceof ArrayBuffer) this.receive(new Uint8Array(e.data));
+    };
+    const files = (this.files = this.pc.createDataChannel("aweborn-files", { negotiated: true, id: 1 }));
+    files.binaryType = "arraybuffer";
+    files.bufferedAmountLowThreshold = FILES_LOW;
+    this.port = {
+      text: (message) => {
+        try {
+          if (files.readyState === "open") files.send(message);
+        } catch {
+          /* channel closing */
+        }
+      },
+      bytes: async (frame) => {
+        if (files.readyState !== "open") throw new Error("closed");
+        if (files.bufferedAmount > FILES_HIGH) {
+          await new Promise<void>((resolve, reject) => {
+            const done = () => {
+              files.removeEventListener("bufferedamountlow", done);
+              files.removeEventListener("close", gone);
+              resolve();
+            };
+            const gone = () => {
+              files.removeEventListener("bufferedamountlow", done);
+              files.removeEventListener("close", gone);
+              reject(new Error("closed"));
+            };
+            files.addEventListener("bufferedamountlow", done);
+            files.addEventListener("close", gone);
+          });
+        }
+        files.send(frame as Uint8Array<ArrayBuffer>);
+      },
+    };
+    files.onopen = () => this.shareFiles();
+    files.onclose = () => this.stopFiles();
+    files.onmessage = (e: MessageEvent) => {
+      if (!this.portAdded) return;
+      if (typeof e.data === "string") peerFiles.onText(this.port, e.data);
+      else if (e.data instanceof ArrayBuffer) peerFiles.onBytes(this.port, new Uint8Array(e.data));
     };
     this.pc.onconnectionstatechange = () => {
       const st = this.pc.connectionState;
@@ -192,11 +247,26 @@ class MeshLink {
     }
   }
 
+  /** Both ends speak the file channel and it is open: models and sounds may pass. */
+  shareFiles(): void {
+    if (this.portAdded || !this.open || !this.peerHasFiles || this.files.readyState !== "open" || !peerFilesSupported()) return;
+    this.portAdded = true;
+    addPeerPort(this.port);
+  }
+
+  stopFiles(): void {
+    if (!this.portAdded) return;
+    this.portAdded = false;
+    removePeerPort(this.port);
+  }
+
   close(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    this.stopFiles();
     try {
       this.dc.close();
+      this.files.close();
       this.pc.close();
     } catch {
       /* already closed */
@@ -214,6 +284,17 @@ function handleFrame(link: MeshLink, type: number, worldId: string | null, paylo
     const id = new TextDecoder().decode(payload).slice(0, 32);
     for (const l of links) if (l !== link && l.remoteId === id) return onLinkClosed(link);
     link.remoteId = id;
+    return;
+  }
+  if (type === T_CAPS) {
+    try {
+      if ((JSON.parse(new TextDecoder().decode(payload.subarray(0, 200))) as { files?: unknown }).files === 1) {
+        link.peerHasFiles = true;
+        link.shareFiles();
+      }
+    } catch {
+      /* not a caps frame we understand */
+    }
     return;
   }
   if (type === T_PRESENCE || type === T_PRESENCE_RELAYED) {
@@ -284,6 +365,8 @@ function onLinkOpen(link: MeshLink): void {
   links.add(link);
   startSharing();
   link.send(T_HELLO, null, new TextEncoder().encode(PAGE_ID));
+  if (peerFilesSupported()) link.send(T_CAPS, null, new TextEncoder().encode('{"files":1}'));
+  link.shareFiles();
   sendStateVector(link);
   useMeshStore.setState({ phase: "connected", code: null, error: null, peers: links.size });
 }
@@ -446,6 +529,14 @@ export function meshLeave(): void {
 type SignalSender = (msg: { t: "sdp"; to: string; kind: "offer" | "answer"; sdp: string }) => void;
 let signalSend: SignalSender | null = null;
 const autoLinks = new Map<string, MeshLink>();
+
+// A link is being set up (the server has introduced someone on this network, or a QR was
+// scanned): a load that starts now is worth racing against the phone about to connect.
+setPeerLinkingProbe(() => {
+  if (pending) return true;
+  for (const l of autoLinks.values()) if (!l.open) return true;
+  return false;
+});
 
 /** useCRDT, on socket open / close. */
 export function setMeshSignalSender(send: SignalSender | null): void {
