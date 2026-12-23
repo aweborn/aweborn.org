@@ -358,6 +358,7 @@ function eraseRowsNow(db: SqlDb, target: EraseTarget): EraseCounts {
   each("xp_event", "UPDATE xp_event SET ref = substr(ref, 1, length(ref) - length(?)) || 'former-' || id WHERE kind = 'reaction' AND substr(ref, length(ref) - length(?)) = ':' || ?", accountId, accountId, accountId);
   each("character_location", "DELETE FROM character_location WHERE characterId IN (:ids)");
   each("flight_samples", "DELETE FROM flight_samples WHERE player_id IN (:ids)");
+  each("play_sessions", "DELETE FROM play_sessions WHERE player_id IN (:ids)");
   each("sim_last_known", "DELETE FROM sim_last_known WHERE player_id IN (:ids)");
   each("world_index", "DELETE FROM world_index WHERE accountId = ?", accountId);
   each("world_index", "UPDATE world_index SET characterId = NULL WHERE characterId IN (:ids)");

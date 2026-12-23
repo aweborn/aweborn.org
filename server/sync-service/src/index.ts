@@ -4,6 +4,9 @@ import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
 import { initDb, closeDb, getDb, getStats as getDbStats } from "./persistence.js";
 import { RoomManager } from "./rooms.js";
 import { initAuth, getIdentity, getRawSession, isTrustedOrigin, authMethods, setPlayerPassword, deleteStanding } from "./auth.js";
+import { PlaySessions } from "./play-sessions.js";
+import { buildInsights } from "./insights.js";
+import { cleanSessionReport } from "../../../shared/session-report.js";
 import { accountOfCharacter, listCharacters, recordDiscovery, switchCharacter, waysIn, worldIndex, cleanLocation, saveLocation, loadLocation, setCharacterName, characterNameAt, characterNames } from "./identity.js";
 import type { Identity } from "./identity.js";
 import { parseRoomPath, isWorldId, ORIGIN_WORLD_ID } from "../../../shared/crdt-schema.js";
@@ -55,6 +58,8 @@ initDb();
 const auth = await initAuth(getDb());
 const authHandler = auth ? toNodeHandler(auth) : null;
 const rooms = new RoomManager();
+/** How each opening of the game went: length, first load, frames (play-sessions.ts; Alex, 2026-12-23). */
+const playSessions = new PlaySessions(getDb());
 rooms.sweepWorldSounds();
 hookWorldMusic(rooms);
 // Minds (Phase 07 Life & minds): placed creations that hear world chat and answer
@@ -1047,6 +1052,24 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
 const MANA_ADMIN_TOKEN = process.env.MANA_ADMIN_TOKEN ?? "";
 const MANA_INFLOW_TOKEN = process.env.MANA_INFLOW_TOKEN ?? "";
 
+/**
+ * POST /api/telemetry/session (play-sessions.ts). Sent as text/plain, so a closing tab needs no preflight.
+ * A session cookie is welcome, not required: a guest with no session gets a row too, with no player.
+ */
+async function handleSessionReport(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const origin = req.headers.origin;
+  const headers: Record<string, string> = { "Cache-Control": "no-store", Vary: "Origin" };
+  if (isTrustedOrigin(origin)) { headers["Access-Control-Allow-Origin"] = origin; headers["Access-Control-Allow-Credentials"] = "true"; }
+  const send = (status: number) => { res.writeHead(status, headers); res.end(); };
+  if (req.method !== "POST") return send(405);
+  if (!isTrustedOrigin(origin)) return send(403);
+  const report = cleanSessionReport(await readJson(req, 4096).catch(() => null));
+  if (!report) return send(400);
+  const session = auth ? await getRawSession(auth, fromNodeHeaders(req.headers)).catch(() => null) : null;
+  const outcome = playSessions.report(session?.playerId ?? null, report, req.headers["user-agent"]);
+  send(outcome === "saved" ? 204 : outcome === "not_yours" ? 403 : 429);
+}
+
 function bearerMatches(req: IncomingMessage, token: string): boolean {
   if (!token) return false;
   const got = Buffer.from((req.headers.authorization ?? "").replace(/^Bearer\s+/i, ""));
@@ -1295,6 +1318,20 @@ const server = createServer((req, res) => {
   if (handleLibrary(req, res)) return;
   if (req.url?.startsWith("/api/admin/") && handleTrashAdmin(req, res, req.url.split("?")[0], MANA_ADMIN_TOKEN, corsHeaders(req))) return;
   if (req.url?.startsWith("/api/admin/") && handleReportsAdmin(req, res, req.url.split("?")[0], MANA_ADMIN_TOKEN, corsHeaders(req), readJson)) return;
+  // Play sessions (play-sessions.ts): the client's report of how this opening of the game is going
+  if (req.url?.split("?")[0] === "/api/telemetry/session") return void handleSessionReport(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+  // Insights (insights.ts): GET /api/admin/insights?days=30 (admin). Counts, rates and percentiles only; no ids.
+  if (req.url?.split("?")[0] === "/api/admin/insights" && req.method === "GET") {
+    const send = (status: number, body: unknown) => {
+      res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
+      res.end(JSON.stringify(body));
+    };
+    if (!MANA_ADMIN_TOKEN) return send(503, { error: "admin_disabled" });
+    if (!bearerMatches(req, MANA_ADMIN_TOKEN)) return send(401, { error: "unauthorized" });
+    rooms.telemetry.flush();
+    const days = Number(new URL(req.url, "http://x").searchParams.get("days") ?? 30);
+    return send(200, buildInsights(getDb(), { days: Number.isFinite(days) ? days : 30 }));
+  }
   // Flight telemetry (Phase 09, 9D): GET /api/admin/flight-path?player=<characterId>&from=<ms>&to=<ms> (admin; default last 24 h)
   if (req.url?.split("?")[0] === "/api/admin/flight-path" && req.method === "GET") {
     const send = (status: number, body: unknown) => {
@@ -1397,6 +1434,7 @@ const server = createServer((req, res) => {
         rooms: roomStats,
         sim: rooms.sim.stats(),
         telemetry: rooms.telemetry.stats(),
+        playSessions: playSessions.stats(),
         steering: rooms.steering.stats(),
         meshIntro: rooms.meshIntro.stats(),
         database: dbStats,

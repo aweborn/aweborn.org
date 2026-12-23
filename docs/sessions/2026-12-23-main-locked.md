@@ -1,6 +1,6 @@
 # 2026-12-23: `main` is locked, the old branches are gone, and the first pull requests merged themselves
 
-A morning session, 09:50 to about 11:00 Eastern. It finishes GitHub's side of [engineering-setup.md](../operations/engineering-setup.md): what the App is installed on, the ruleset on `main`, auto-merge, and the proof with the engineering agent's own identity. It also cleaned up the branches and landed the one fix that was waiting on a branch.
+A session of 2026-12-23: the morning, 09:50 to about 11:00 Eastern, and from 12:16 the engineering agent's first run ("The afternoon", below). The morning finishes GitHub's side of [engineering-setup.md](../operations/engineering-setup.md): what the App is installed on, the ruleset on `main`, auto-merge, and the proof with the engineering agent's own identity. It also cleaned up the branches and landed the one fix that was waiting on a branch.
 
 ## What Alex asked for, in his words
 
@@ -39,7 +39,7 @@ GitHub's own comparison with `main` for each, then the commits themselves.
 - **One commit ahead, but the same change is on `main` under another hash, deleted:** `wasd-default-controls` (`014c6dc`, on `main` as `d4b1de2`) and `builders-ask-to-build` (`453a902`, on `main` as `661e918`). Compared line by line: no difference.
 - **Not merged: `make-on-ground`.** One commit, the fix that puts a made model on the ground. The session that wrote it on 2026-12-22 had asked Alex whether to deploy it and had no answer. Reported to Alex, who said to merge and deploy it. It became pull request #3.
 
-**`session-telemetry` is not this session's.** Another session pushed it at 10:21 and opened pull request #4 (33 files: session telemetry, a daily insights report and its workflow, the Privacy page). Its `pr-check` passed and its `paths` failed, because it touches a workflow file and the engineering role file, so it waits for Alex: the lock doing its job on a session's pull request too. By 10:45 GitHub also reported it in conflict with `main`, because this session's pushes changed files it changes. This session did not touch it.
+**`session-telemetry` is not this session's.** Another session pushed it at 10:21 and opened pull request #4 (33 files: session telemetry, a daily insights report and its workflow, the Privacy page; the report and the workflow were taken out of it later that day, at Alex's word, and replaced by a private insights service). Its `pr-check` passed and its `paths` failed, because it touches a workflow file and the engineering role file, so it waits for Alex: the lock doing its job on a session's pull request too. By 10:45 GitHub also reported it in conflict with `main`, because this session's pushes changed files it changes. This session did not touch it.
 
 ## Pull request #3: the first one through the lock
 
@@ -69,12 +69,26 @@ The script asks root for a token the way a run does, and stops unless the token 
 
 Each was read back from GitHub by this session afterwards, and they agree. The row that #6 added is the index row for this record. The agent's copy of the repository was left on `main` with nothing uncommitted. Six tokens were issued for `agent-engineering` that morning (two during Alex's run of the App script, three for this session's checks, one for the proof), each in the server's log.
 
-Not tried: a pull request labelled `needs-alex` from the agent's identity (the label was tried on pull request #1 on 2026-12-22), and a run of the agent itself. The agent is still paused.
+Not tried that morning: a pull request labelled `needs-alex` from the agent's identity (the label was tried on pull request #1 on 2026-12-22), and a run of the agent itself. Both came later the same day (below).
 
 **Two more runs, at 12:18 and 12:22**, after Alex's Chrome, which the session's shell on the server runs through, had been away from about 10:50 to 12:08. The first run had opened its pull requests through GitHub's API; the role file tells the agent to use `gh pr create`, so the script was changed to open them that way.
 
 - **`gh pr create` works with the agent's token** (pull request #7: opened, held under its protected path, closed by the script).
 - **The label `needs-alex` goes on through GitHub's API, not through `gh pr edit --add-label`** (pull request #8). The cause is the server's `gh`, version 2.45.0 from Ubuntu's archive: on every `gh pr edit` and plain `gh pr view` it asks GitHub for classic Projects, and GitHub now answers that with an error. With the agent's token these work there: `gh pr create`, `gh pr merge --auto --squash`, `gh pr view --json`, `gh pr checks`, `gh pr list`, `gh run list`, `gh api`. The role file names the command that works, and the script tries that one. The label was taken off #8 again.
+
+## The afternoon: Engineering's first run
+
+Alex at 12:16, to resuming the agent and giving it the open items of the 2026-12-21 playtest round: *"let's do it!"*. At 12:28: *"the other thread is actuvely working on PR 4"*, so the task left items 8 and 9 out. The timeline and what the run showed are in [engineering-setup.md, "The first run"](../operations/engineering-setup.md#the-first-run-2026-12-23). What this session did:
+
+- **In the dashboard, through Alex's Chrome:** resumed Engineering (12:28) and made task AWE-47 for it (12:30). Nothing else was changed there: no setting of the agent, no other task.
+- **Watched the run** from the task page, from GitHub and from a shell on the server (the agent's processes and the state of its copy of the repository; reading only).
+- **Passed Alex's two answers of 12:47 to the task** at 12:51: item 6, *"yeah, keep the arrow for everyone"*; item 7, *"how long does the "beginner cradle" last? I don't know if I saw someone fly past or not."* The run was still going, so the message was queued.
+- **Fixed the rig's start script** (`c1c9d1d`, 12:59). `scripts/verify/rig/up.sh | tail -3` never returned: the sync service was started as a list with `&`, under a waiting copy of the shell that kept the caller's pipe open. The agent lost about ten minutes to it in this run, and a session had lost time to it the day before. Now both servers are cut loose from the script's output and input. Checked: `up.sh | tail -3` returns in 3 seconds with both servers answering, a walkthrough runs against it, and `up.sh stop` leaves nothing running.
+- **Reviewed pull request #11** on the branch squashed onto `main`, in the sandbox rig: lint, build, the 322 shared tests, the agent's own walkthrough at four sizes, `check-first-minute.mjs` (18 of 18), `check-card-link.mjs` (6 of 6), the screenshots by eye, and two probes written for the review.
+  - *The turn probe.* Star stopped, turning by touch drag for 6 seconds at 390 × 844 and about 48 frames a second, comparing each frame what the lock system says with what the page shows. The arrow disagreed on 42% and 65% of frames in two runs (up to 0.8 and 1.3 seconds at a stretch), the lock marker on 73% and 92% (up to 2.2 seconds). On `main` the marker disagreed on 80% of frames, up to 3.0 seconds: that fault is older than the branch. With the three values added to the key the HUD polls (tried locally, not pushed) the arrow agreed on every frame, and the agent's walkthrough went from 69 of 72 to 72 of 72, twice.
+  - *The 18+ probe.* A saved player behind the door plants an 18+ world 29 u from Origin, with an ordinary world 61 u away. A first-time visitor's lock went to the veiled world, the arrow read "18+ world 38.1 u", and entering it did nothing.
+  - Not tried: a world outside the beginner cradle as a newcomer's lock. That one is read from the code (lock range 200 u, the cradle at max(100 u, the Frontier), worlds planted anywhere).
+- **Sent the review** to the pull request as a comment (13:33) and to the task as a message (queued, like the first), and **told Alex** at 13:36 with a screenshot of the arrow at phone size.
 
 ## Three things from yesterday, settled
 
@@ -90,8 +104,9 @@ Not tried: a pull request labelled `needs-alex` from the agent's identity (the l
 
 ## Still open
 
-- **Resuming the Engineering agent and assigning its first task.** It is paused; everything else in [engineering-setup.md](../operations/engineering-setup.md) is done. Its first work is named there: the open items of the 2026-12-21 round in PLAYTEST.md.
-- Pull request #4, from another session: waits for Alex and now conflicts with `main`.
+- **Pull request #11** is with the agent for the two fixes of the review. Then: a second look at phone size, the label off, auto-merge, and the deploy.
+- **Items 8, 9 and 10 of the 2026-12-21 playtest round** are not assigned to Engineering yet. Pull request #4, from another session, merged at 12:42, so nothing holds them any more.
+- **The agent checks its work on a machine that draws 4 to 10 frames a second.** That made the first run long and let a fault through that a faster machine shows ([ops/server/README.md](../../ops/server/README.md), "Not solved yet").
 - Whether to allow `pull_request_target` for `pr-paths.yml` alone, which would close the gap that a pull request can carry its own copy of that check ([engineering-setup.md](../operations/engineering-setup.md), "The lock"). The App cannot use the gap; a fork's pull request could, and nothing merges one of those by itself.
 - The four additions to the protected paths that Alex was not asked about one by one (the two license files, the trademark page, instruction files in any folder).
 - Not run against GitHub: `infra/github/apply-ruleset.sh` (the rules were imported on GitHub's page instead) and the `--key-file` and `--finish` forms of `create-agent-app.sh`.

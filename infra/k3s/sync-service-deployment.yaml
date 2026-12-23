@@ -217,3 +217,158 @@ spec:
                 limits:
                   memory: "256Mi"
                   cpu: "250m"
+---
+# ── The insights service (Alex, 2026-12-23) ───────────────────────────
+# The game's own telemetry, turned into something the company's agents can
+# read: do people stay, how did it run on their device, where does the first
+# minute lose them. Two pieces, both from the sync-service image (so a
+# sync-service deploy rolls them too), both apart from the game's pod:
+#
+#   insights-build     hourly at :17. Reads the :07 snapshot (never the live
+#                      database) and rebuilds /var/lib/aweborn/insights/insights.db:
+#                      sessions with the player and session ids left behind,
+#                      a report and headline numbers per day (kept).
+#   insights-service   answers read-only questions from that file on port 1240.
+#
+# PRIVATE. Port 1240 is a hostPort that the Lightsail firewall does not open
+# (infra/cloudformation-vps.yml opens 80 and 443 only), so it is reachable over
+# the Tailnet and from nowhere else, and only by the devices the Tailnet policy
+# lets through to tag:server:1240 (HANDOFF.md → Tailscale). It has no route in
+# Caddy and must never get one. Nothing it serves goes into the repository.
+#
+# Its pods carry the label app=insights-service, so the deploy script's health
+# check of sync-service ignores them: a broken insights pod never rolls the
+# game back.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: insights-build
+  namespace: aweborn
+  labels:
+    app: insights-service
+spec:
+  schedule: "17 * * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 1800
+  successfulJobsHistoryLimit: 2
+  failedJobsHistoryLimit: 5
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app: insights-service
+        spec:
+          restartPolicy: Never
+          volumes:
+            - name: backups
+              hostPath:
+                path: /var/lib/aweborn/backups/sync
+                type: Directory
+            - name: insights
+              hostPath:
+                path: /var/lib/aweborn/insights
+                type: DirectoryOrCreate
+            - name: tmp
+              emptyDir: {}
+          initContainers:
+            - name: fix-insights-perms
+              image: busybox:1.36
+              command: ["sh", "-c", "chown -R 1001:1001 /insights && chmod 750 /insights"]
+              volumeMounts:
+                - name: insights
+                  mountPath: /insights
+          containers:
+            - name: build
+              image: ghcr.io/aweborn/sync-service:latest
+              imagePullPolicy: Never
+              command: ["node", "dist/server/sync-service/src/insights-db.js"]
+              env:
+                - name: SOURCE
+                  value: /backups/latest.db.gz
+                - name: TARGET
+                  value: /insights/insights.db
+                - name: TMPDIR
+                  value: /tmp
+              volumeMounts:
+                - name: backups
+                  mountPath: /backups
+                  readOnly: true
+                - name: insights
+                  mountPath: /insights
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  memory: "32Mi"
+                  cpu: "10m"
+                limits:
+                  memory: "256Mi"
+                  cpu: "250m"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: insights-service
+  namespace: aweborn
+  labels:
+    app: insights-service
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one hostPort, one node
+  selector:
+    matchLabels:
+      app: insights-service
+  template:
+    metadata:
+      labels:
+        app: insights-service
+    spec:
+      volumes:
+        - name: insights
+          hostPath:
+            path: /var/lib/aweborn/insights
+            type: DirectoryOrCreate
+      containers:
+        - name: insights-service
+          image: ghcr.io/aweborn/sync-service:latest
+          imagePullPolicy: Never
+          command: ["node", "dist/server/sync-service/src/insights-server.js"]
+          ports:
+            - containerPort: 1240
+              hostPort: 1240 # Tailnet only: not in the Lightsail firewall, no Caddy route
+          env:
+            - name: INSIGHTS_DB
+              value: /insights/insights.db
+            - name: PORT
+              value: "1240"
+          volumeMounts:
+            - name: insights
+              mountPath: /insights
+              readOnly: true
+          resources:
+            requests:
+              memory: "32Mi"
+              cpu: "10m"
+            limits:
+              memory: "192Mi"
+              cpu: "250m" # a heavy question slows this pod, not the game
+          # A question that runs away blocks this process; the probe then restarts it.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 1240
+            initialDelaySeconds: 5
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 1240
+            initialDelaySeconds: 2
+            periodSeconds: 10

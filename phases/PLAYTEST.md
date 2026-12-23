@@ -204,6 +204,9 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    chip, which the Android-focused target below does not cover. Ties to the open in-world frame-drop item and the "steady
    30 fps on a ~3-year-old mid-range Android" target in [README.md](./README.md). Next
    step is finding out which devices and where, not a rewrite.
+   *(2026-12-23: every session now records its frame times, freezes and kind of device, and
+   the insights report groups them (`ops/tools/staff-insights report` → "How it ran on their device"; private, see [docs/telemetry](../docs/telemetry/README.md)).
+   It says which kinds of device, not where in the game.)*
 9. ⬜ **A 2D mode.** Alex has been toying with it: the player stays on the xy plane, moves
    in 2D, sees only worlds made on that plane, and the radar shows only those; switching
    to 3D animates into the space people fly in today. It would lower what a device needs
@@ -213,6 +216,22 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    ([docs/research/2026-11-game-layer-next/](../docs/research/2026-11-game-layer-next/)),
    which is a different thing. If items 1 to 4, 6 and 8 fix the first minute and the frame
    rate, this may not be needed; revisit after the next rounds of cards.
+
+10. ⬜ **A directed tutorial for the first seconds** (Alex, 2026-12-23: *"the engineering team
+   might need to improve the first few seconds of play like introducing a tutorial mode they
+   need to move through in a very directed and gentle manner"*). Today's guide is a card of
+   text in a corner with the whole HUD live (`OnboardingHint.tsx`). The proposal: one
+   control on screen at a time (look, then fly toward a marked world, then enter), always
+   skippable, first visit only; it would use item 6's pointer. Shape and how it will be
+   judged: [the telemetry-feedback note → The tutorial](../docs/research/2026-12-telemetry-feedback/README.md#the-tutorial-proposal-not-built).
+   **Proposed, not built: waiting for Alex's yes.** The agent's recommendation is to build
+   it now and judge it by the numbers after.
+
+**Measured from 2026-12-23:** the first minute no longer depends on Alex being in the room.
+Each first visit records how long until the first touch, the first real movement and the
+first world entered, how far the guide got, and how long the person stayed
+([docs/telemetry](../docs/telemetry/README.md)); the insights report shows it as a funnel.
+Items 1 to 4 above get their real check there as cards go out.
 
 **Also from the same conversation:** being watched changes how people play. A first session
 that can be looked at afterwards (the game already records matches for replay) would let

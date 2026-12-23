@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Read Aweborn's insights database: how the game is doing, from its own telemetry. Read only.
+
+  staff-insights report  [--day 2026-12-23]              the day's report, as a page (latest by default)
+  staff-insights metrics [--metric came_back_7d] [--days 90]     headline numbers by day
+  staff-insights tables                                   what every table, column and metric means
+  staff-insights sql "SELECT os, COUNT(*) FROM human_sessions GROUP BY os" [--csv out.csv]
+  staff-insights health                                   when the database was last built
+
+The database lives on the game server (aweborn-vps) and is served to the Tailnet only by the
+insights service; it is rebuilt every hour from the latest snapshot of the game's database. It
+holds no player id, name, text or position. See docs/telemetry/README.md for the fields and
+ops/company/skills/aweborn-insights for the rules.
+
+Private: nothing this prints goes in the repository, a pull request, a commit message or a task
+title. Figures go in your role's folder in the private Drive folder.
+
+Environment: INSIGHTS_URL (default http://aweborn-vps:1240). No key: who may call it is decided
+by the Tailnet policy.
+"""
+import argparse, csv, json, os, sys, urllib.error, urllib.parse, urllib.request
+
+URL = os.environ.get("INSIGHTS_URL", "http://aweborn-vps:1240").rstrip("/")
+
+
+def call(path, body=None):
+    req = urllib.request.Request(URL + path, data=json.dumps(body).encode() if body is not None else None,
+                                 headers={"Content-Type": "application/json"} if body is not None else {})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, r.headers.get("Content-Type", ""), r.read().decode()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers.get("Content-Type", ""), e.read().decode()
+    except Exception as e:
+        sys.exit(f"Could not reach the insights service at {URL}: {str(e)[:200]}\n"
+                 "It is on the game server and open to the Tailnet only. If this machine is on the Tailnet, "
+                 "the Tailnet policy may not let it through yet (HANDOFF.md -> Tailscale). Queue this for Alex.")
+
+
+def need(status, text):
+    if status != 200:
+        try:
+            text = json.loads(text).get("error", text)
+        except Exception:
+            pass
+        sys.exit(f"The insights service said {status}: {str(text)[:400]}")
+    return text
+
+
+def table(columns, rows):
+    cells = [[("" if r.get(c) is None else str(r.get(c))) for c in columns] for r in rows]
+    widths = [max([len(c)] + [len(row[i]) for row in cells]) for i, c in enumerate(columns)]
+    print("  ".join(c.ljust(w) for c, w in zip(columns, widths)))
+    for row in cells:
+        print("  ".join(v.ljust(w) for v, w in zip(row, widths)))
+
+
+def cmd_health(a):
+    h = json.loads(need(*call("/health")[::2]))
+    print(f"built {h['builtAt'] or 'never'} from the snapshot of {h['snapshotAt'] or 'unknown'}" + ("  (STALE: the hourly build has stopped; queue this for Alex)" if h["stale"] else ""))
+
+
+def cmd_report(a):
+    q = "?" + urllib.parse.urlencode({"day": a.day}) if a.day else ""
+    print(need(*call("/report" + q)[::2]), end="")
+
+
+def cmd_metrics(a):
+    q = {"days": a.days}
+    if a.metric:
+        q["metric"] = a.metric
+    rows = json.loads(need(*call("/metrics?" + urllib.parse.urlencode(q))[::2]))["rows"]
+    if not rows:
+        sys.exit("No rows. `staff-insights tables` lists the metric names.")
+    table(["day", "metric", "value", "n"], rows)
+    print("\nn is how many sessions or players a value rests on. Under 30, it is an anecdote.")
+
+
+def cmd_tables(a):
+    d = json.loads(need(*call("/dictionary")[::2]))
+    last = None
+    for r in d["rows"]:
+        if r["tbl"] != last:
+            last = r["tbl"]
+            print(f"\n{last}" if last != "metric" else "\nmetrics.metric (the names)")
+        print(f"  {r['col'] or '(table)':<28} {r['meaning']}")
+    print(f"\nbuilt {d['meta'].get('built_at')} from the snapshot of {d['meta'].get('snapshot_at')}")
+
+
+def cmd_sql(a):
+    out = json.loads(need(*call("/query", {"sql": a.sql})[::2]))
+    if a.csv:
+        with open(a.csv, "w", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=out["columns"])
+            w.writeheader()
+            w.writerows(out["rows"])
+        print(f"{len(out['rows'])} rows written to {a.csv}")
+    else:
+        table(out["columns"], out["rows"])
+    if out["truncated"]:
+        print("\nCut at 5000 rows: narrow the query or aggregate.", file=sys.stderr)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("health").set_defaults(fn=cmd_health)
+    r = sub.add_parser("report"); r.add_argument("--day"); r.set_defaults(fn=cmd_report)
+    m = sub.add_parser("metrics"); m.add_argument("--metric"); m.add_argument("--days", type=int, default=90); m.set_defaults(fn=cmd_metrics)
+    sub.add_parser("tables").set_defaults(fn=cmd_tables)
+    s = sub.add_parser("sql"); s.add_argument("sql"); s.add_argument("--csv"); s.set_defaults(fn=cmd_sql)
+    a = p.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

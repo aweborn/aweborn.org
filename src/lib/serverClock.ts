@@ -25,13 +25,13 @@ export function notePingSent(at = Date.now()): void {
   lastPingAt = at
 }
 
-/** Call with a pong's payload (8 bytes: server time, float64 little-endian). Old servers send none. */
-export function notePong(data: Uint8Array, at = Date.now()): void {
-  if (data.byteLength < 8 || !lastPingAt) return
+/** Call with a pong's payload (8 bytes: server time, float64 little-endian). Old servers send none. Returns the round trip (ms), or null. */
+export function notePong(data: Uint8Array, at = Date.now()): number | null {
+  if (data.byteLength < 8 || !lastPingAt) return null
   const serverTime = new DataView(data.buffer, data.byteOffset, 8).getFloat64(0, true)
   const s = clockSample(lastPingAt, serverTime, at)
   lastPingAt = 0
-  if (!s) return
+  if (!s) return null
   samples = addSample(samples, s)
   offset = bestOffset(samples)
   try {
@@ -39,6 +39,7 @@ export function notePong(data: Uint8Array, at = Date.now()): void {
   } catch {
     /* private mode */
   }
+  return s.rtt
 }
 
 /** Server time now (ms since epoch), as best we know it. */

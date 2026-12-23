@@ -2,7 +2,7 @@
 
 The public half of the agent organization: who the agents are, what each may do alone, and what waits for a person. Paperclip imports this folder as a company. The plan and the decisions behind it: [docs/operations/agent-organization.md](../../docs/operations/agent-organization.md). The server it runs on: [ops/server/](../server/README.md).
 
-**Status (2026-12-20): imported into Paperclip on the server. The Chief of Staff is live on its check-in schedule and passed the first-run check; the other four agents were ready but paused (since then: treasurer and counsel on 2026-12-21, grants on 2026-12-22; engineering still paused). Agents can read the private folder and write under `ops/` ([server runbook](../server/README.md)).** Imported tasks arrive as `backlog`; an agent starts one when it is moved to `todo`.
+**Status (2026-12-20): imported into Paperclip on the server. The Chief of Staff is live on its check-in schedule and passed the first-run check; the other four agents were ready but paused (since then: treasurer and counsel on 2026-12-21, grants on 2026-12-22, engineering on 2026-12-23). Agents can read the private folder and write under `ops/` ([server runbook](../server/README.md)).** Imported tasks arrive as `backlog`; an agent starts one when it is moved to `todo`.
 
 | Path | What |
 | --- | --- |

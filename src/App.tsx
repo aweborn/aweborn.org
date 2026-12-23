@@ -41,6 +41,7 @@ import { StarCaption } from './components/StarCaption'
 
 import { CanvasErrorBoundary } from './components/CanvasErrorBoundary'
 import { FallbackScene } from './components/FallbackScene'
+import { markSession, noteGl } from './lib/sessionTelemetry'
 
 /** Proactively detect WebGL support instead of relying on error boundaries,
  *  which can't catch imperative THREE.WebGLRenderer context-creation errors. */
@@ -65,8 +66,13 @@ export default function App() {
   const [showDonationModal, setShowDonationModal] = useState(false)
 
   const handleLoadComplete = useCallback(() => {
+    if (webglSupported) markSession('scene')
     setIsLoaded(true)
-  }, [])
+  }, [webglSupported])
+
+  useEffect(() => {
+    if (!webglSupported) noteGl('none')
+  }, [webglSupported])
 
   // Teleport links (/w/<worldId>, from NFC cards / QR codes): resolve once on boot.
   // Starts during the loading screen so the lookup overlaps asset loading.

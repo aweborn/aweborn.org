@@ -46,6 +46,7 @@ Walkthroughs (each prints what it checked and writes screenshots to `/tmp/rig<N>
 | `check-space-look.mjs` | Space on a touch phone: a drag on the open screen steers the star, a tap doesn't, the turn stops with the finger. Three phone sizes |
 | `check-card-link.mjs` | A teleport link for a new player and for one this browser knows (the saved spot must not win); Origin's card |
 | `check-plan-sheet.mjs` | The Plan sheet with chips, a blueprint and failed makings (faked planner routes): nothing leaves the sheet or covers the thumbs; reason + Retry. Four screen sizes |
+| `check-session-telemetry.mjs` | Session telemetry against the real server: one opening leaves one row (time visible, load milestones in order, first touch and first movement, frame percentiles, the guide's step), a second opening is visit 2 for the same player, junk and other sites are refused, insights leave scripted browsers out and carry no ids. Needs the real frontend (`npm run dev`), since it imports `node:sqlite` to read the database |
 | `check-make-on-ground.mjs` | Make ▸ Object with the maker's routes faked: on ground well above 0.5 m a made model (and a creature made to come alive) stands on the ground in front of its maker, none of it under it; a world with no terrain is unchanged. `VP=phone\|small\|landscape\|desktop` |
 | `match-kit.mjs` | Shared helpers for the live scripts |
 

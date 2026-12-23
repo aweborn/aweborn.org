@@ -74,6 +74,7 @@ const LAZY_SCHEMA = `
   CREATE TABLE safety_flag (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, player_id TEXT, surface TEXT NOT NULL, category TEXT NOT NULL, layer TEXT NOT NULL, text TEXT NOT NULL);
   CREATE TABLE sim_last_known (player_id TEXT PRIMARY KEY, state TEXT NOT NULL, at INTEGER NOT NULL);
   CREATE TABLE flight_samples (player_id TEXT NOT NULL, t INTEGER NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, mode INTEGER NOT NULL);
+  CREATE TABLE play_sessions (sid TEXT PRIMARY KEY, player_id TEXT, first_at INTEGER NOT NULL, visible_ms INTEGER NOT NULL);
   CREATE TABLE adult_world_names (world_id TEXT PRIMARY KEY, name TEXT NOT NULL);
   CREATE TABLE card_sets (id TEXT PRIMARY KEY, name TEXT NOT NULL, world_ids TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
   CREATE TABLE approved_text (sha TEXT PRIMARY KEY, at INTEGER NOT NULL);
@@ -96,7 +97,7 @@ const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no p
   world_games: "anonymise", world_game_versions: "anonymise", game_library: "anonymise", game_library_versions: "anonymise",
   matches: "anonymise", match_players: "anonymise", match_frames: "no player data",
   mana_ledger: "keep", card_orders: "keep", card_order_photos: "delete",
-  flight_samples: "delete", sim_last_known: "delete",
+  flight_samples: "delete", sim_last_known: "delete", play_sessions: "delete",
   documents: "anonymise", // the Yjs documents: scrubUniverseDoc / scrubWorldDoc
   adult_world_names: "no player data", card_sets: "no player data", approved_text: "no player data", alert_log: "no player data",
   erase_audit: "no player data", erase_pending: "delete", // the genai queue: gone when the genai-service answers
@@ -142,6 +143,7 @@ function seed() {
     run("INSERT INTO xp_event (character_id, kind, amount, ref, at) VALUES (?, 'visit', 10, ?, 1)", id, W2);
     run("INSERT INTO sim_last_known VALUES (?, '{}', 1)", id);
     run("INSERT INTO flight_samples VALUES (?, 1, 0, 0, 0, 0)", id);
+    run("INSERT INTO play_sessions VALUES (?, ?, 1, 1000)", `sid-${id}`, id);
     run("INSERT INTO chat_messages (world_id, player_id, text, at) VALUES (?, ?, 'hello there', 1)", W, id);
     run("INSERT INTO chat_messages (world_id, player_id, text, at) VALUES ('space', ?, 'anyone flying?', 2)", id);
     run("INSERT INTO safety_flag (at, player_id, surface, category, layer, text) VALUES (1, ?, 'planner', 'x', 'in', 'a stopped request')", id);
@@ -228,7 +230,7 @@ test("after the erase nothing holds the player's ids, e-mail, names or passkey; 
   for (const s of KEPT) assert.ok(count(after, s) > 0, `${s} is gone`);
   const tableOf = (text: string, table: string) => text.split("\n").filter((l) => l.startsWith(`${table} `));
   for (const table of ["user", "session", "account", "passkey", "character", "character_location", "progress", "world_index", "age_door",
-    "safety_flag", "research_identity", "creations", "sim_last_known", "flight_samples",
+    "safety_flag", "research_identity", "creations", "sim_last_known", "flight_samples", "play_sessions",
     "mind_memory", "mind_library_memory", "session_character"]) {
     // Theirs: a row that names them, or hangs off one of their keys (the seed tags those "-one" / "-two")
     const kept = tableOf(before, table).filter((l) => !GONE.some((s) => l.includes(s)) && !/-(one|two)"/.test(l));
@@ -389,6 +391,9 @@ test("every table the service creates has a decision here", () => {
   const made = new Set<string>(["user", "session", "account", "passkey", "verification"]); // Better Auth's own
   for (const f of readdirSync(src)) {
     if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue;
+    // The insights database is another file, rebuilt hourly from a snapshot and holding no player id
+    // (insights-db.test.ts checks both); a deleted player's rows leave it at the next build.
+    if (f === "insights-db.ts") continue;
     for (const m of readFileSync(src + f, "utf8").matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)) made.add(m[1]);
   }
   assert.deepEqual([...made].filter((t) => !(t in DECIDED)), [], "a table without a decision: say in erase-player.ts what deleting a player does to it");

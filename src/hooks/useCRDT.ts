@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { playerReady } from "../lib/player";
 import { notePingSent, notePong } from "../lib/serverClock";
+import { noteRoundTrip } from "../lib/sessionTelemetry";
 import { simLink } from "../lib/simLink";
 import { useSteerStore } from "../stores/steerStore";
 import { setPresenceSocketUp } from "./usePresence";
@@ -289,7 +290,8 @@ export function useSyncConnection(
         if (!msg) return;
         if (msg.type === "ping") {
           pongSeen = true;
-          notePong(msg.data);
+          const rtt = notePong(msg.data);
+          if (rtt !== null) noteRoundTrip(rtt);
           return;
         }
 
