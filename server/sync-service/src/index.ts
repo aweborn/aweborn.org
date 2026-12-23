@@ -43,13 +43,15 @@ import { sendEmail, playerDeletedEmail } from "./email.js";
 import { CardOrders, CHECKOUT_BODY_LIMIT } from "./cards.js";
 import { CardSets } from "./card-sets.js";
 import { checkCreation } from "./safety.js";
+import { paintWorldCard, clearWorldCard, hookCardPaintings } from "./card-art.js";
+import { isCardArtFile } from "../../../shared/card-painting.js";
 import { handleMakingOf, buildMakingOf } from "./making-of.js";
 import { DELETE_CONFIRM_WORD, EraseLimiter, eraseRows, flushGenaiForget, queueGenaiForget, writeEraseAudit, type EraseCounts, type GenaiForget } from "./erase-player.js";
 import { FORMER_PLAYER_ID } from "../../../shared/names.js";
 
 /** Paid gen-AI calls: signed-in players only (Alex, 2026-10-20). Guests explore and build freely. */
 const GENAI_POST_PATHS = new Set(["/api/player/create", "/api/player/lore", "/api/player/plan", "/api/player/plan/redo", "/api/player/plan/manifest", "/api/player/plan/edit",
-  "/api/player/animate", "/api/player/mind"]);
+  "/api/player/animate", "/api/player/mind", "/api/player/worlds/card-painting"]);
 
 const PORT = parseInt(process.env.PORT ?? "1234", 10);
 const HOST = process.env.HOST ?? "0.0.0.0";
@@ -63,6 +65,7 @@ const rooms = new RoomManager();
 const playSessions = new PlaySessions(getDb());
 rooms.sweepWorldSounds();
 hookWorldMusic(rooms);
+hookCardPaintings(rooms);
 // Minds (Phase 07 Life & minds): placed creations that hear world chat and answer
 const minds = new MindHost(rooms);
 rooms.onWorldChat = (worldId, playerId, text, at) => minds.heard(worldId, playerId, text, at);
@@ -176,7 +179,8 @@ function corsHeaders(req: IncomingMessage): Record<string, string> {
  * `GET /worlds/:id`: resolve a world for teleport links (`/w/<id>`).
  * Permanent public API (printed NFC cards depend on it): only ever add fields.
  *  200 { id, name, color, creator, solidified, sector, position, isOrigin, tier?, look? }
- *      (`look`: what the world looks like inside, for its card painting; shared/world-look.ts)
+ *      (`look`: what the world looks like inside, for its card painting; shared/world-look.ts.
+ *       `cardArt`: its card painting from the image model, a file under /assets, if it has one)
  *      (`tier: "adult"` = an 18+ world: its `name` here is always "18+ world", never the real one)
  *  400 { error: "invalid_id" }   not a UUIDv4
  *  404 { error: "not_found" }    unknown, or faded (worlds are never hard-deleted)
@@ -214,6 +218,7 @@ function handleWorldLookup(req: IncomingMessage, res: ServerResponse, id: string
       ...(w.parentWorldId ? { parentWorldId: w.parentWorldId } : {}),
       ...(w.tier ? { tier: w.tier } : {}),
       ...(w.look ? { look: w.look } : {}),
+      ...(w.cardArt ? { cardArt: w.cardArt } : {}),
     })
   );
 }
@@ -591,6 +596,7 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
                 ...(w.parentWorldId ? { parentWorldId: w.parentWorldId } : {}),
                 ...(w.coCreators?.length ? { coCreators: w.coCreators } : {}),
                 ...(w.look ? { look: w.look } : {}),
+                ...(w.cardArt ? { cardArt: w.cardArt } : {}),
               }
             : null,
         };
@@ -1001,6 +1007,13 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
     const adultMake = !!makeWorld && rooms.isAdultWorld(makeWorld) && adultGate.allows(accountId, clientIp(req));
     return startCreation(rooms, session.playerId, body, json, adultMake);
   }
+  // A world's card painting from the image model, asked for by its makers (card-art.ts, 2026-12-23)
+  if (path === "/api/player/worlds/card-painting" && req.method === "POST") {
+    return paintWorldCard(rooms, session.playerId, accountId, await readJson(req).catch(() => null), json);
+  }
+  if (path === "/api/player/worlds/card-painting/clear" && req.method === "POST") {
+    return clearWorldCard(rooms, session.playerId, accountId, await readJson(req).catch(() => null), json);
+  }
   // Life & minds (Phase 07): animate a placed model; give a creation a mind (cumulative: asking again grows it)
   if (path === "/api/player/animate" && req.method === "POST") {
     // Room for the sheet's drawn thumbnail (body check when the server has none)
@@ -1296,6 +1309,13 @@ async function handleCards(req: IncomingMessage, res: ServerResponse, path: stri
     if (role !== "admin") return (json(MANA_ADMIN_TOKEN ? 401 : 503, { error: MANA_ADMIN_TOKEN ? "unauthorized" : "admin_disabled" }), true);
     if (path === "/api/admin/cards" && req.method === "GET") {
       return (json(200, { orders: cardOrders.list(new URL(req.url ?? "/", "http://x").searchParams.get("status") ?? undefined) }), true);
+    }
+    // Set or take off a world's card painting by hand (moderation, or a painting chosen for a print run)
+    if (path === "/api/admin/cards/world-art" && req.method === "POST") {
+      const body = ((await readJson(req).catch(() => null)) ?? {}) as { worldId?: unknown; asset?: unknown };
+      const worldId = typeof body.worldId === "string" ? body.worldId.toLowerCase() : "";
+      if (body.asset !== null && !isCardArtFile(body.asset)) return (json(400, { error: "bad_asset", message: "asset is a <sha256>.webp file name from the asset store, or null to take the painting off." }), true);
+      return (rooms.setWorldCardArt(worldId, body.asset) ? json(200, { ok: true }) : json(404, { error: "no_world" }), true);
     }
     if (path === "/api/admin/cards/event" && req.method === "POST") {
       const body = ((await readJson(req).catch(() => null)) ?? {}) as Record<string, unknown>;

@@ -132,6 +132,13 @@ export interface WorldEntry {
   look?: string;
 
   /**
+   * The world's card painting from the image model: a file in the asset store
+   * (`<sha256>.webp`, shared/card-painting.ts). Absent = its card shows the
+   * built-in painting made from `look`. Server-written (card-art.ts).
+   */
+  cardArt?: string;
+
+  /**
    * `"adult"` = an 18+ world (absent = for everyone). Chosen when the world is made and
    * never changed (Alex, 2026-11-24); a world planted inside an 18+ world is 18+ too.
    * Only players behind the 18+ door can make, enter, see into or change one.
@@ -513,6 +520,8 @@ export interface WorldIndexWorld {
   coCreators?: string[];
   /** What it looks like inside, for the card painting (`WorldEntry.look`). */
   look?: string;
+  /** Its card painting from the image model, if it has one (`WorldEntry.cardArt`). */
+  cardArt?: string;
 }
 
 // ── WebSocket Protocol ───────────────────────────────────────────────

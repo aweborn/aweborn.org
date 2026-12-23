@@ -14,8 +14,10 @@ export const MARK = ["#5b8cb8", "#a480b8", "#e8c860"]; // large r55, medium r34,
 
 export const BACK_DEFAULTS = {
   ink: "#a9c1da", // wordmark: steel blue (final 2026-10-04; was lavender #c9b7d6), 8.4:1 worst case
-  frame: "#3a4064",
-  ring: "#2a2f50",
+  // Lines a little thicker and stronger, 2026-12-23 (Alex, on the first printed run). Before: frame #3a4064
+  // at 0.2 mm, ring #2a2f50 at 0.15 mm, which all but vanished in print
+  frame: "#565f94",
+  ring: "#434a7a",
   bgInner: "#232327",
   bgOuter: "#141416",
 };
@@ -63,10 +65,10 @@ export function renderBack(o = {}) {
   <rect width="${CANVAS.w}" height="${CANVAS.h}" fill="url(#vignette)"/>
 
   <!-- Hairline frame (inside safe zone) -->
-  <rect x="6.5" y="6.5" width="${+(CANVAS.w - 13).toFixed(2)}" height="${+(CANVAS.h - 13).toFixed(2)}" rx="2" fill="none" stroke="${p.frame}" stroke-width="0.2"/>
+  <rect x="6.5" y="6.5" width="${+(CANVAS.w - 13).toFixed(2)}" height="${+(CANVAS.h - 13).toFixed(2)}" rx="2" fill="none" stroke="${p.frame}" stroke-width="0.3"/>
 
   <!-- Orbit ring: radius 89 = F₁₁ (the largest tangent distance), scaled with the mark -->
-  <circle cx="${CX}" cy="${MARK_Y}" r="20.1" fill="none" stroke="${p.ring}" stroke-width="0.15"/>
+  <circle cx="${CX}" cy="${MARK_Y}" r="20.1" fill="none" stroke="${p.ring}" stroke-width="0.25"/>
 
   <!-- Logo mark, centred, ~36 mm wide -->
   <g transform="translate(${CX} ${MARK_Y}) scale(0.226) translate(-201.5 -198)">

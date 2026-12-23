@@ -7,6 +7,7 @@
  * This store is the client-side "truth" for the star map view.
  */
 
+import { cardArtField } from "@aweborn/shared/card-painting";
 import { create } from "zustand";
 import * as Y from "yjs";
 import type {
@@ -148,6 +149,7 @@ function ymapToWorldEntry(m: Y.Map<unknown>): WorldEntry {
     ...worldSoundFields(m.get("music"), m.get("ambientSound")),
     ...worldTierField(m.get("tier")),
     ...worldLookField(m.get("look")),
+    ...cardArtField(m.get("cardArt")),
   };
 }
 

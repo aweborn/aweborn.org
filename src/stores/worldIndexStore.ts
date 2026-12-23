@@ -135,13 +135,14 @@ function metaOf(w: WorldEntry): WorldIndexWorld {
     solidified: w.solidified,
     ...(w.parentWorldId ? { parentWorldId: w.parentWorldId } : {}),
     ...(w.look ? { look: w.look } : {}),
+    ...(w.cardArt ? { cardArt: w.cardArt } : {}),
   }
 }
 
-/** A world's look as the universe has it now: undefined when the world isn't in view of this client, null when it has none. */
-export function liveWorldLook(worldId: string): string | null | undefined {
+/** What a world's card is painted from, as the universe has it now: undefined when the world isn't in view of this client. */
+export function liveWorldArt(worldId: string): { look: string | null; cardArt: string | null } | undefined {
   const live = useUniverseStore.getState().worlds.get(worldId)
-  return live ? (live.look ?? null) : undefined
+  return live ? { look: live.look ?? null, cardArt: live.cardArt ?? null } : undefined
 }
 
 /** The world's live entry if we have it, else rebuilt from the card's snapshot. */
@@ -471,6 +472,7 @@ export function recordArrival(world: WorldLookup): void {
       solidified: world.solidified,
       ...(world.parentWorldId ? { parentWorldId: world.parentWorldId } : {}),
       ...(world.look ? { look: world.look } : {}),
+      ...(world.cardArt ? { cardArt: world.cardArt } : {}),
     }
     upsert([newEntry(world.id, meta, 'link', player?.playerId ?? null, now)])
     if (world.isOrigin) playReveal(world.id)

@@ -26,12 +26,15 @@ export const qrTileBox = (qrSize = 10) => {
 
 export const C = {
   bg: "#18181b",
-  name: "#f4f4f5",
-  strong: "#e4e4e7",
-  label: "#d4d4d8",
-  muted: "#acacb4", // secondary text: "by", data line, tap hint (7.9:1, AAA)
-  hairline: "#3f3f46",
-  divider: "#27272a",
+  // Brightened 2026-12-23 (Alex, on the first printed run: "the text is too dim on the printed card").
+  // Light type on a dark card prints darker and thinner than it looks on a screen. Before: name #f4f4f5,
+  // strong #e4e4e7, label #d4d4d8, muted #acacb4, hairline #3f3f46, divider #27272a, small text weight 450
+  name: "#ffffff",
+  strong: "#fafafa",
+  label: "#ececef",
+  muted: "#d4d4d8", // secondary text: "by", data line, tap hint (12:1, AAA)
+  hairline: "#52525b",
+  divider: "#3f3f46",
   mark: ["#5b8cb8", "#a480b8", "#e8c860"], // f1 favicon palette, same as the back
   qrBg: "#f4f4f5",
   qrInk: "#18181b",
@@ -65,7 +68,7 @@ export function worldUrl(id) {
  * @param {number} [opts.qrSize]             QR symbol side in mm (default 10; tile adds a quiet zone, right edge stays on the art window's)
  * @returns {{ svg: string, url: string, qr: { modules: number, moduleSize: number, version: number } }}
  */
-export function renderFront(w, { numbers = "jost", colors = {}, smallWght = 450, enforceAAA = true, qrStyle, qrSize = 10 } = {}) {
+export function renderFront(w, { numbers = "jost", colors = {}, smallWght = 500, enforceAAA = true, qrStyle, qrSize = 10 } = {}) {
   const c = { ...C, ...colors };
   if (enforceAAA) assertTextContrast(c);
   const data = numbers === "jetbrains" ? { font: "mono", wght: smallWght } : { font: "jost", wght: smallWght, mono: true };

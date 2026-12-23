@@ -23,6 +23,7 @@ import {
   worldLookField,
 } from "../../../shared/crdt-schema.js";
 import { worldLookOf } from "../../../shared/world-look.js";
+import { cardArtField } from "../../../shared/card-painting.js";
 import { loadDoc, saveDoc } from "./persistence.js";
 
 const UNIVERSE_DOC_ID = "__universe__";
@@ -234,5 +235,6 @@ function ymapToWorldEntry(m: Y.Map<unknown>): WorldEntry {
     ...worldSoundFields(m.get("music"), m.get("ambientSound")),
     ...worldTierField(m.get("tier")),
     ...worldLookField(m.get("look")),
+    ...cardArtField(m.get("cardArt")),
   };
 }

@@ -47,6 +47,16 @@ He sent a screenshot of the World Index's Origin card (a CSS ring and core on bl
 - `build-batch.mjs` end to end (it needs Chrome at its Mac path and a deployed site); its parts were run: the print page, the front template, the QR scan.
 - The boot sweep over production's worlds (it runs five worlds every 150 ms, 5 s after start, with the sound sweep that already runs).
 
+## The evening (17:59): the image model, and print notes
+
+Alex: *"Try the model based approach, I want to see the results. Keep the procedural as a fallback in case it doesn't come out the way we want. The other notes were to make the lines on the back art slightly thicker and slightly more contrast. Other feedback was the text is too dim on the printed card. Please merge when you're ready."*
+
+- **Built:** the makers' **Paint this card** (`src/components/CardPaintingControl.tsx`, `server/sync-service/src/card-art.ts`, `shared/card-painting.ts`), `WorldEntry.cardArt` through the universe, the lookup and the World Index, the picture in the card and the print page with the painter as fallback, an admin route to set or clear one. Details and the decisions are in the phase file.
+- **Print:** brighter, heavier front text; thicker, stronger back lines; previews and the back rebuilt.
+- **Checked:** `check-card-art.mjs`, now 25 checks, at all four sizes; the brief and its facts in unit tests; typecheck, lint, build.
+- **Not checked:** the model itself. The rig has no gen AI and a new player can't make yet, so the ask is checked as far as admission, and everything from a finished file onward is driven through the admin route with a stand-in picture.
+- **Earlier the same afternoon** the first push to `main` was stopped by the session's own safety check, so the work waited on a branch `card-paintings` until Alex said to merge.
+
 ## Left for Alex
 
 In the phase file: the vendor question, the rest of his next-batch feedback, whether to try image-model paintings, the event guide's picture, ROADMAP.

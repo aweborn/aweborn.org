@@ -25,6 +25,11 @@ export interface CardPaintingSpec {
   /** Ghost / Dreamt edition: the painting, veiled in mist. */
   ghost: boolean
   look?: WorldLook | null
+  /**
+   * The world's card painting from the image model, if it has one (a URL).
+   * Shown instead of the built-in painting; if it can't load, the built-in one is painted.
+   */
+  artUrl?: string | null
 }
 
 /** The art window's shape (11 : 9) in the painter's own units. */
@@ -258,6 +263,26 @@ export function paintCard(ctx: CanvasRenderingContext2D, width: number, height: 
   ctx.fillRect(-W, -H, W * 3, H * 3)
 
   if (spec.ghost) paintMist(ctx, hue, seed, rand)
+  ctx.restore()
+}
+
+/**
+ * A ready-made picture (the world's card painting from the image model) in
+ * the art window: cropped to fill, and veiled in the same mist for a Ghost.
+ */
+export function paintPicture(
+  ctx: CanvasRenderingContext2D, width: number, height: number, picture: CanvasImageSource & { width: number; height: number }, spec: CardPaintingSpec,
+): void {
+  const k = Math.max(width / picture.width, height / picture.height)
+  const [w, h] = [picture.width * k, picture.height * k]
+  ctx.drawImage(picture, (width - w) / 2, (height - h) / 2, w, h)
+  if (!spec.ghost) return
+  ctx.save()
+  const s = Math.max(width / W, height / H)
+  ctx.translate((width - W * s) / 2, (height - H * s) / 2)
+  ctx.scale(s, s)
+  const seed = hash(`${spec.id}|${spec.name}`)
+  paintMist(ctx, toHsl(rgb(spec.color, [139, 143, 168]))[0], seed, rng(seed))
   ctx.restore()
 }
 

@@ -18,6 +18,7 @@ import { showNotice } from '../systems/TeleportSystem'
 import { WorldCard } from './WorldCard'
 import { matchesBinding, keyLabel, useKeyLabel } from '../stores/keybindingStore'
 import { useProgressStore } from '../stores/progressStore'
+import { CardPaintingControl } from './CardPaintingControl'
 import { CardCheckout } from './CardCheckout'
 import { CARD_CHECKOUT_ON } from '../lib/cardCheckout'
 import { CARD_PRICE_CENTS } from '@aweborn/shared/cards'
@@ -425,6 +426,9 @@ function WorldDetail({
   const parentWorld = parentId ? useUniverseStore.getState().worlds.get(parentId) : undefined
   // Cards of worlds you've been inside, that are still in the universe (Origin is Alex's own card)
   const canBuy = CARD_CHECKOUT_ON && !isOrigin && isFaceUp(entry) && !!target
+  // A world's makers can have the image model paint its card (not 18+ worlds: they have no cards)
+  const iMakeIt = !!w && (characters.includes(w.creator) || (w.coCreators ?? []).some((c) => characters.includes(c)))
+  const canPaint = iMakeIt && !isOrigin && isFaceUp(entry) && !!target && target.tier !== 'adult'
 
   return (
     <div className="wi-detail">
@@ -530,6 +534,7 @@ function WorldDetail({
               canAsk={entry.state === 'visited' && !isOrigin}
             />
           )}
+          {canPaint && <CardPaintingControl worldId={entry.worldId} />}
           {canBuy && (
             <button type="button" id="wi-get-card" className="wi-get-card" onClick={() => setBuying(true)}>
               <span className="wi-get-card-label">Get this card</span>

@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import type { WorldIndexEntry } from '@aweborn/shared/crdt-schema'
 import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import { parseWorldLook } from '@aweborn/shared/world-look'
-import { creatorLabel, formatCoords, isDreamtEdition, isFaceUp, liveWorldLook } from '../stores/worldIndexStore'
-import { ART_LARGE, ART_SMALL, ORIGIN_ART_URL, cancelPainting, paintingKey, requestPainting, type CardPaintingSpec } from '../lib/cardArt'
+import { creatorLabel, formatCoords, isDreamtEdition, isFaceUp, liveWorldArt } from '../stores/worldIndexStore'
+import { ART_LARGE, ART_SMALL, ORIGIN_ART_URL, cardArtUrl, cancelPainting, paintingKey, requestPainting, type CardPaintingSpec } from '../lib/cardArt'
 import type { CardSetLabel } from '../lib/cardSets'
+import { useUniverseStore } from '../stores/universeStore'
 
 /**
  * A World Index card. Face-up = an HTML replica of the printed front
@@ -15,8 +16,9 @@ import type { CardSetLabel } from '../lib/cardSets'
  * The art window holds a painting of the world (lib/cardPainting.ts), in the
  * style of the printed Origin card: a view into the world's interior for a
  * world someone has shaped, a core of its own colour otherwise, and the same
- * painting veiled in mist for a Dreamt (Ghost) card. Origin shows its own
- * printed painting.
+ * painting veiled in mist for a Dreamt (Ghost) card. A world whose makers had
+ * the image model paint its card shows that picture instead. Origin shows its
+ * own printed painting.
  */
 
 /** The painting: one canvas, painted once when it first comes on screen, again only if the world's look changes. */
@@ -47,8 +49,11 @@ function CardArt({ entry, large }: { entry: WorldIndexEntry; large: boolean }) {
   const w = entry.world
   const dreamt = isDreamtEdition(entry)
   // The world as it is now if it's nearby, else as it was when this card last heard of it
-  const liveLook = liveWorldLook(entry.worldId)
-  const rawLook = liveLook === undefined ? w?.look : liveLook
+  // Subscribed, so a new painting or a reshaped world repaints the card where it lies
+  useUniverseStore((s) => s.worlds.get(entry.worldId))
+  const live = liveWorldArt(entry.worldId)
+  const rawLook = live ? live.look : w?.look
+  const artUrl = cardArtUrl(live ? live.cardArt : w?.cardArt)
   const look = useMemo(() => parseWorldLook(rawLook), [rawLook])
   const isOrigin = entry.worldId === ORIGIN_WORLD_ID
   // Origin's painting is a file; if it can't load (offline, first visit), paint its golden core instead
@@ -62,7 +67,7 @@ function CardArt({ entry, large }: { entry: WorldIndexEntry; large: boolean }) {
   }
   const spec: CardPaintingSpec = isOrigin
     ? { id: entry.worldId, name: 'Origin', color: '#e8b94a', ghost: false, look: null }
-    : { id: entry.worldId, name: w?.name ?? '', color: w?.color ?? '#8b8fa8', ghost: dreamt, look }
+    : { id: entry.worldId, name: w?.name ?? '', color: w?.color ?? '#8b8fa8', ghost: dreamt, look, artUrl }
   return (
     <div className="wc-art" aria-hidden="true">
       <PaintedArt spec={spec} large={large} />

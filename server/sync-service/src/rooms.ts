@@ -39,6 +39,7 @@ import {
   lookOfDoc,
   copyWorldLook,
 } from "./universe.js";
+import { cardArtField, isCardArtFile } from "../../../shared/card-painting.js";
 import { saveDoc, loadDoc, listDocIds, getDb } from "./persistence.js";
 import { ManaLedger } from "./mana.js";
 import { ManaAdmission } from "./admission.js";
@@ -1211,6 +1212,23 @@ export class RoomManager {
   }
 
   /**
+   * Server-only: set (or clear) a world's card painting from the image model (card-art.ts).
+   * It lives on the universe entry alone, so every card of the world shows it. Never for an 18+ world.
+   */
+  setWorldCardArt(worldId: string, asset: string | null): boolean {
+    if (worldId === ORIGIN_WORLD_ID) return false;
+    const worldMap = this.universeDoc.getMap("worlds").get(worldId) as Y.Map<unknown> | undefined;
+    if (!worldMap) return false;
+    if (asset !== null && (!isCardArtFile(asset) || worldMap.get("tier") === "adult")) return false;
+    if ((worldMap.get("cardArt") ?? null) === asset) return true;
+    this.universeDoc.transact(() => {
+      if (asset) worldMap.set("cardArt", asset);
+      else worldMap.delete("cardArt");
+    }, "server");
+    return true;
+  }
+
+  /**
    * Once per boot: mirror every saved world's sound and look into the universe (worlds
    * that got them before the mirrors existed). Batched so it never blocks.
    */
@@ -1440,6 +1458,7 @@ export class RoomManager {
       ...coCreatorsField(worldMap.get("coCreators")),
       ...worldTierField(worldMap.get("tier")),
       ...worldLookField(worldMap.get("look")),
+      ...cardArtField(worldMap.get("cardArt")),
     };
   }
 

@@ -1,7 +1,8 @@
 // Card paintings (2026-12-23): a card's art is a painting of its world, not the old orb render.
 // Against the real server and app: a shaped world's look reaches its universe entry and its
 // teleport lookup; its World Index card paints the interior; an unshaped world paints its core;
-// a Ghost's card is veiled; Origin shows its printed painting; the wallet-size card fits.
+// a Ghost's card is veiled; Origin shows its printed painting; the wallet-size card fits; a maker can
+// have the image model paint the card (the rig's stand-in picture) and clear it again.
 // `VP=phone|small|landscape|desktop` (default phone). Screenshots in the rig's folder.
 import { launch, open, savedPlayer, plantWorld, enterWorld, waitFor, sleep, api, WEB, SYNC, RIG_DIR } from "./browser.mjs";
 
@@ -101,6 +102,15 @@ const big = await waitFor(() => page.evaluate(() => document.querySelector(".wi-
 check("the detail view paints the card large", big === 660, `(${big} px)`);
 await sleep(800);
 await page.screenshot({ path: `${RIG_DIR}/card-art-detail-${VP}.png` });
+// Its maker is offered the image model's painting, in reach and big enough for a thumb
+const paintBtn = await page.$("#wi-paint-card");
+if (paintBtn) await paintBtn.evaluate((e) => e.scrollIntoView({ block: "center" }));
+await sleep(300);
+const btnBox = paintBtn ? await paintBtn.boundingBox() : null;
+const vw = await page.evaluate(() => window.innerWidth);
+check("the maker sees Paint this card, 44 px tall and on screen", !!btnBox && btnBox.height >= 44 && btnBox.x >= 0 && btnBox.x + btnBox.width <= vw, JSON.stringify(btnBox));
+await page.screenshot({ path: `${RIG_DIR}/card-art-paint-${VP}.png` });
+
 // The print page paints the same world at print size; ghost=0 forces the solid (unveiled) card
 const print = await open(browser, `${WEB}card-art.html?w=${shaped}&ghost=0&size=1100x900`, VP);
 const ready = await waitFor(() => print.evaluate(() => document.body.dataset.ready ?? null), 20000);
@@ -117,7 +127,49 @@ const solid = ready === "1" ? await print.evaluate(async () => {
 check("the print page paints it at 1100 × 900, solid and in colour", !!solid && solid.w === 1100 && solid.h === 900 && sat(solid.sky) > 60, JSON.stringify(solid));
 await print.screenshot({ path: `${RIG_DIR}/card-art-print-${VP}.png` });
 await print.close();
-check("no page errors", page.errors.filter((e) => !/401|favicon|fonts\.g|net::ERR/.test(e)).length === 0, page.errors.slice(0, 3).join(" | "));
+// A painting from the image model (the rig's genai has no key, so its stand-in picture): the makers ask,
+// the file lands on the world's entry, the print page uses it, `painter=1` and clearing bring the built-in one back
+const post = (path, worldId) => page.evaluate(async (p, w) => {
+  const { AUTH_URL } = await import("/src/lib/player.ts");
+  const r = await fetch(AUTH_URL + p, { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ worldId: w }) });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+}, path, worldId);
+const origin = await post("/api/player/worlds/card-painting", "00000000-0000-4000-8000-000000000000");
+check("no painting for a world that isn't yours to paint (Origin, or none)", origin.status === 404 || origin.status === 403, `(${origin.status})`);
+const asked = await post("/api/player/worlds/card-painting", shaped);
+// The rig has no gen AI and a new player hasn't reached Maker, so the job itself can't run here:
+// the ask must get as far as admission (402) or the picture service (200 / 503), never an error of its own
+check("a maker's ask reaches admission", [200, 402, 503].includes(asked.status), `(${asked.status} ${asked.body.error ?? ""})`);
+// From a finished file onward, by the admin route (what the job's done hook does)
+const admin = (asset) => fetch(`${SYNC}/api/admin/cards/world-art`, { method: "POST", headers: { Authorization: "Bearer dev-admin", "Content-Type": "application/json" }, body: JSON.stringify({ worldId: shaped, asset }) });
+check("only our own image files can be card art", (await admin("https://example.com/x.webp")).status === 400);
+const FILE = `${"ab".repeat(32)}.webp`;
+check("a finished painting is put on the world's entry", (await admin(FILE)).status === 200);
+const withArt = await (await fetch(`${SYNC}/worlds/${shaped}`)).json();
+check("it is in the teleport lookup", withArt.cardArt === FILE);
+const shown = await waitFor(() => page.evaluate(async (id) => (await import("/src/stores/universeStore.ts")).useUniverseStore.getState().worlds.get(id)?.cardArt ?? null, shaped), 10000);
+check("and reaches the open game", shown === FILE);
+const PICTURE = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAG4AAABaCAIAAADW0vQXAAAA30lEQVR4Xu3QMQ0AIADAMEANcpCNLIKHna2AHZv37EFhFRE+KzNWZqzMWJmxMmNlxsqMlRkrM1ZmrMxYmbEyY2XGyoyVGSszVmaszFiZsTJjZcbKjJUZKzNWZqzMWJmxMmNlxsqMlRkrM1ZmrMxYmbEyY2XGyoyVGSszVmaszFiZsTJjZcbKjJUZKzNWZqzMWJmxMmNlxsqMlRkrM1ZmrMxYmbEyY2XGyoyVGSszVmaszFiZsTJjZcbKjJUZKzNWZqzMWJmxMmNlxsqMlRkrM1ZmrMxYmbEyY2XGyoyVmQfb8AH0r1sPHgAAAABJRU5ErkJggg==", "base64"); // a 110 × 90 orange PNG
+const from = async (extra, serve) => {
+  const p = await browser.newPage();
+  await p.setRequestInterception(true);
+  p.on("request", (req) => {
+    if (serve && req.url().endsWith(`/assets/${FILE}`)) return req.respond({ status: 200, contentType: "image/png", headers: { "Access-Control-Allow-Origin": "*" }, body: PICTURE });
+    return req.continue();
+  });
+  await p.goto(`${WEB}card-art.html?w=${shaped}&size=550x450${extra}`, { waitUntil: "domcontentloaded" });
+  const got = await waitFor(() => p.evaluate(() => (document.body.dataset.ready === "1" ? document.body.dataset.from : null)), 20000);
+  if (process.env.DEBUG_ART) console.log("   ", extra, serve, got, await p.evaluate(() => [document.body.dataset.ready, window.__cardArtError, document.getElementById("card-art-status")?.textContent]));
+  await p.close();
+  return got;
+};
+check("the print page shows the model's picture", (await from("", true)) === "picture");
+check("painter=1 still gives the built-in painting", (await from("&painter=1", true)) === "painter");
+check("if the file can't load, the built-in painting is the fallback", (await from("", false)) === "painter");
+const cleared = await post("/api/player/worlds/card-painting/clear", shaped);
+const gone = await waitFor(async () => { const r = await (await fetch(`${SYNC}/worlds/${shaped}`)).json(); return r.cardArt ? null : true; }, 10000);
+check("a maker clearing it brings the built-in painting back", cleared.status === 200 && gone === true);
+check("no page errors", page.errors.filter((e) => !/401|402|404|429|502|503|favicon|fonts\.g|net::ERR|Outdated Optimize Dep/.test(e)).length === 0, page.errors.filter((e) => !/401|402|404|429|502|503|favicon|fonts\.g|net::ERR|Outdated Optimize Dep/.test(e)).slice(0, 3).join(" | "));
 
 await browser.close();
 process.exit(failed ? 1 : 0);

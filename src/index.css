@@ -3390,6 +3390,11 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   color: var(--color-text-tertiary);
 }
 
+/* Makers: have the image model paint the card (CardPaintingControl) */
+.wi-paint { margin-top: 0.9rem; }
+.wi-paint .wi-actions { flex-wrap: wrap; }
+.wi-paint .pa-btn { min-height: 44px; }
+
 /* ── Get this card (Rough Draft M6a) ── */
 .wi-get-card {
   display: grid;
@@ -3855,23 +3860,23 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   right: calc(4.5 * var(--mm));
   top: calc(52.84 * var(--mm));
   font-size: calc(2.7 * var(--mm));
-  font-weight: 450;
+  font-weight: 500;
   line-height: 1;
-  color: #acacb4;
+  color: #d4d4d8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wc-by strong { font-weight: 500; color: #e4e4e7; }
+.wc-by strong { font-weight: 500; color: #fafafa; }
 .wc-loc {
   left: calc(4.5 * var(--mm));
   right: calc(4.5 * var(--mm));
   top: calc(57.84 * var(--mm));
   font-size: calc(2.1 * var(--mm));
-  font-weight: 450;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-  color: #acacb4;
+  color: #d4d4d8;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3881,7 +3886,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   top: calc(63.34 * var(--mm));
   width: calc(46 * var(--mm));
   height: max(1px, calc(0.2 * var(--mm)));
-  background: #27272a;
+  background: #3f3f46;
 }
 .wc-mark {
   left: calc(4.09 * var(--mm));
@@ -3900,7 +3905,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   line-height: 1;
-  color: #d4d4d8;
+  color: #ececef;
 }
 /* Set number, top-right on the name's line (front.mjs: right edge of the text column, muted 2.2 mm) */
 .wc-setno {
@@ -3910,16 +3915,16 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   font-variant-numeric: tabular-nums;
   line-height: 1;
   white-space: nowrap;
-  color: #acacb4;
+  color: #d4d4d8;
 }
 .wc-front--numbered .wc-name { right: calc(17 * var(--mm)); }
 .wc-hint {
   left: calc(11.6 * var(--mm));
   top: calc(74.14 * var(--mm));
   font-size: calc(2 * var(--mm));
-  font-weight: 450;
+  font-weight: 500;
   line-height: 1;
-  color: #acacb4;
+  color: #d4d4d8;
 }
 .wc-visits {
   right: calc(4.5 * var(--mm));
@@ -3950,7 +3955,7 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   inset: 0;
   border-radius: inherit;
   background: linear-gradient(180deg, transparent 70%, rgba(24, 24, 27, 0.55));
-  box-shadow: inset 0 0 0 max(1px, calc(0.25 * var(--mm))) #3f3f46;
+  box-shadow: inset 0 0 0 max(1px, calc(0.25 * var(--mm))) #52525b;
 }
 .wc-art-canvas {
   position: absolute;

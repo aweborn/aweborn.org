@@ -99,6 +99,8 @@ export interface WorldLookup {
   parentWorldId?: string
   /** What it looks like inside, for its card painting (shared/world-look.ts). */
   look?: string
+  /** Its card painting from the image model, if it has one. */
+  cardArt?: string
 }
 
 export interface TeleportNotice {

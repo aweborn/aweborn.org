@@ -27,10 +27,10 @@
   <rect width="59.98" height="91.6" fill="url(#vignette)"/>
 
   <!-- Hairline frame (inside safe zone) -->
-  <rect x="6.5" y="6.5" width="46.98" height="78.6" rx="2" fill="none" stroke="#3a4064" stroke-width="0.2"/>
+  <rect x="6.5" y="6.5" width="46.98" height="78.6" rx="2" fill="none" stroke="#565f94" stroke-width="0.3"/>
 
   <!-- Orbit ring: radius 89 = F₁₁ (the largest tangent distance), scaled with the mark -->
-  <circle cx="29.99" cy="41.5" r="20.1" fill="none" stroke="#2a2f50" stroke-width="0.15"/>
+  <circle cx="29.99" cy="41.5" r="20.1" fill="none" stroke="#434a7a" stroke-width="0.25"/>
 
   <!-- Logo mark, centred, ~36 mm wide -->
   <g transform="translate(29.99 41.5) scale(0.226) translate(-201.5 -198)">
