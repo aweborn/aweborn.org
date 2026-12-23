@@ -73,7 +73,7 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
 
 **Ideas, not decided (design first, then ask Alex; do not build from this):**
 
-6. 🟡 *(2026-12-23: decided by Alex, option A below, the arrow for everyone; built in pull request #11, which his session looks at and releases. Not yet seen on a phone.)* **People can't find a world without being told to keep looking.** *"Maybe the radar or
+6. 🟡 *(2026-12-23: decided by Alex, option A below, the arrow for everyone; built in pull request #11, reviewed by his session in three rounds and merged at 14:55 (`f296547`, deployed 14:58; the arrow seen on the live site in a desktop browser). Not yet seen on a phone.)* **People can't find a world without being told to keep looking.** *"Maybe the radar or
    some pointer indicator could help guide them toward the closest world?"* A pointer to
    the nearest world on the radar (`src/components/RadarMinimap.tsx`) or at the screen
    edge. Small, and it does not change the rules of the universe, so it can be proposed
@@ -129,8 +129,8 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    arrow for everyone"*. So: option A, the arrow for everyone, the skip-Origin rule for
    newcomers only.
 
-   **Built (2026-12-23, pull request #11, branch `nearest-world-arrow`, label
-   `needs-alex`: Alex's session looks at it in the rig and releases it).**
+   **Built (2026-12-23, pull request #11; merged and deployed that afternoon, after
+   Alex's session had looked at it three times in the rig).**
    - Until a player has visited a world, auto-lock takes the nearest world that is not
      Origin **and that they can enter and reach**: not an 18+ world behind a closed door,
      not a world outside the beginner cradle (item 7). When there is none, Origin, as

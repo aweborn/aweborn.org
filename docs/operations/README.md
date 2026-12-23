@@ -70,4 +70,4 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-21 | [engineering-setup.md](./engineering-setup.md): what turning on the engineering agent needs, and three decisions for Alex. Nothing built |
 | 2026-12-22 | Paperclip moved to the Lightsail instance `aweborn-ops`; encrypted backups to S3 with a rebuild drill; the engineering agent on its own Linux user ([ops/server/README.md](../../ops/server/README.md)) |
 | 2026-12-23 | The engineering agent's GitHub identity (the App `aweborn`) and the lock on `main`: built and proved ([engineering-setup.md](./engineering-setup.md)) |
-| 2026-12-23 | The engineering agent resumed at 12:28 and given its first task, AWE-47: two pull requests merged themselves and deployed, a third waits behind `needs-alex` and was reviewed ([engineering-setup.md](./engineering-setup.md), "The first run") |
+| 2026-12-23 | The engineering agent resumed at 12:28 and given its first task, AWE-47: two pull requests merged themselves and deployed; a third, labelled `needs-alex`, was reviewed in three rounds and merged at 14:55 ([engineering-setup.md](./engineering-setup.md), "The first run") |

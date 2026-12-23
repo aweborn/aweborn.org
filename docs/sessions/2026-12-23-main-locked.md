@@ -89,6 +89,15 @@ Alex at 12:16, to resuming the agent and giving it the open items of the 2026-12
   - *The 18+ probe.* A saved player behind the door plants an 18+ world 29 u from Origin, with an ordinary world 61 u away. A first-time visitor's lock went to the veiled world, the arrow read "18+ world 38.1 u", and entering it did nothing.
   - Not tried: a world outside the beginner cradle as a newcomer's lock. That one is read from the code (lock range 200 u, the cradle at max(100 u, the Frontier), worlds planted anywhere).
 - **Sent the review** to the pull request as a comment (13:33) and to the task as a message (queued, like the first), and **told Alex** at 13:36 with a screenshot of the arrow at phone size.
+- **Tried the cradle case too** (13:49): with one world 130 u from Origin and nothing nearer, a plain first visit (chapter 1, cradle at 100 u) locked on that world; after 40 seconds of thrust toward it the star had got 105 u from Origin and never nearer than 26 u to the world.
+- **Looked three more times**, each time the whole list again on the new head, squashed onto `main`:
+  - *13:50 to 14:00, head `4c9aaf0`* (the agent's own redraw fix, made before it had read the review). The arrow kept up; the lock marker still lagged, by up to 0.7 seconds; and at 844 × 390 the arrow covered the controls guide in three of six runs, by about 8 px, depending on where the server had put the world. A comment on the pull request at 14:00.
+  - *14:12 to 14:30, head `7908427`.* The fixes held: arrow at most one frame behind, marker never; the 18+ world and the world outside the cradle passed over. Left: the agent's new frame-by-frame step failed here by 1 to 4 frames of 325 to 424 (the moment the arrow appears or goes), and the arrow still covered the guide at 844 × 390 in one of two runs.
+  - *14:40 to 14:54, head `aa92347`.* Lint, build, 334 shared tests; the walkthrough 93 of 93, twice; `check-first-minute.mjs` 18 of 18, `check-card-link.mjs` 6 of 6, `check-adult-worlds.mjs` 70 of 70; the turn probe at three sizes (marker never out of step; arrow by 1 frame, and by 4 frames or 57 ms at 1440 × 900); both lock probes. With the first version's `HUD.tsx` put back, the loosened step failed 6 of its 8 lines at two sizes, so it still catches the fault.
+- **Released it at 14:55:** retitled the pull request so the merged commit reads as a change, took the label off, asked for auto-merge. Merged as `f296547` at 14:55:35; Deploy 51424463055 succeeded at 14:58.
+- **Looked at the live site** at 14:59, in a tab of Alex's Chrome, without touching the game: the script and the stylesheet it serves carry the arrow, and the arrow showed on the page ("Origin 62.0 u", his own star stopped with Origin behind it). Desktop size only. The tab was closed again.
+- **Answered the agent's confirmation card** on the task with "Merged or closed", at about 15:00.
+- **One wrong turn, caught before it did harm.** The task page showed the agent's command as `export GH_TOKEN="***REDACTED***"; gh api …`, and the session took that for a token's value typed into a command and wrote a line about it into a queued message. Checked on the server before the message was delivered: the agent had used `GH_TOKEN="$(sudo -n …)"`, the page hides whatever follows `GH_TOKEN=`, and no session file holds a token-shaped string. The message was discarded and sent again without that line.
 
 ## Three things from yesterday, settled
 
@@ -104,7 +113,9 @@ Alex at 12:16, to resuming the agent and giving it the open items of the 2026-12
 
 ## Still open
 
-- **Pull request #11** is with the agent for the two fixes of the review. Then: a second look at phone size, the label off, auto-merge, and the deploy.
+- **The arrow on a real phone.** Pull request #11 is merged and deployed; it has been seen in the rig at four sizes and on the live site at desktop size. Also not checked by anyone: 1728 × 998, and the notch and home bar.
+- **Whether a change to what is drawn should wait for a look on a faster machine.** Today such a pull request merges itself when the checks pass, and the checks do not draw anything. #11 only waited because its item was an idea, not a decision. Alex's to decide.
+- **An older question the agent raised again:** an unsaved player cannot finish chapter 5, so they stay held in the Frontier for good (`phases/ROUGH_DRAFT.md`, "Unsaved players can't reach warp").
 - **Items 8, 9 and 10 of the 2026-12-21 playtest round** are not assigned to Engineering yet. Pull request #4, from another session, merged at 12:42, so nothing holds them any more.
 - **The agent checks its work on a machine that draws 4 to 10 frames a second.** That made the first run long and let a fault through that a faster machine shows ([ops/server/README.md](../../ops/server/README.md), "Not solved yet").
 - Whether to allow `pull_request_target` for `pr-paths.yml` alone, which would close the gap that a pull request can carry its own copy of that check ([engineering-setup.md](../operations/engineering-setup.md), "The lock"). The App cannot use the gap; a fork's pull request could, and nothing merges one of those by itself.
