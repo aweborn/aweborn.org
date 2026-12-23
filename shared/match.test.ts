@@ -1,7 +1,7 @@
 /** Phase 10, slices 2 and 5: the referee (flow, edge, the six templates, rules, records). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
+import { judgesBuild, tallestStructure,
   MATCH_SIM_VERSION, MATCH_TICK_MS, ROUND_BREAK_MS, ROUND_COUNTDOWN_MS,
   initMatch, packSamples, q, replayRecord, resultOf, spawnPoint, stepMatch, verifyRecord,
   type ControlInput, type MatchEvent, type MatchEventType, type MatchFrame, type MatchRecord, type MatchSetup, type MatchSlot, type MatchState, type Sample,
@@ -494,8 +494,8 @@ test("survive, two teams: the last team standing wins at once", () => {
 
 // ── Build together ─────────────────────────────────────────────────────
 
-test("build together: carry the pieces to the site, one at a time, before time runs out", () => {
-  const m = drive(setupOf(game("build-together", { teams: 1, scoreToWin: 2 }, { zones: [RED] }))).toPlay();
+test("build together with building off: carry the pieces to the site, one at a time, before time runs out", () => {
+  const m = drive(setupOf(game("build-together", { teams: 1, scoreToWin: 2, build: false }, { zones: [RED] }))).toPlay();
   assert.deepEqual(m.state.items.map((i) => i.kind), ["piece", "piece"]);
   for (const it of m.state.items) assert.ok(Math.hypot(it.x, it.z) > 3, "pieces don't start on the site");
   const one = m.put(0, under(m.item("piece-1"))).tick();
@@ -516,7 +516,7 @@ test("build together: carry the pieces to the site, one at a time, before time r
 });
 
 test("build together: the goal zones are the site when there are any, and time up is nobody's", () => {
-  const m = drive(setupOf(game("build-together", { teams: 1, scoreToWin: 3 }, { zones: [RED, GOAL] }))).toPlay();
+  const m = drive(setupOf(game("build-together", { teams: 1, scoreToWin: 3, build: false }, { zones: [RED, GOAL] }))).toPlay();
   m.put(0, under(m.item("piece-1"))).tick();
   m.put(0, [0, 0, 0]).tick(2);
   assert.deepEqual(m.of("piece"), []);
@@ -529,7 +529,7 @@ test("build together: the goal zones are the site when there are any, and time u
 });
 
 test("build together with two teams: each has its own count and delivered pieces come back", () => {
-  const m = drive(setupOf(game("build-together", { scoreToWin: 2 }, { zones: [RED, BLUE] }))).toPlay();
+  const m = drive(setupOf(game("build-together", { scoreToWin: 2, build: false }, { zones: [RED, BLUE] }))).toPlay();
   m.put(0, under(m.item("piece-1"))).put(1, under(m.item("piece-2"))).tick();
   m.put(0, [0, 0, 0]).put(1, [0, 0, 1]).tick();
   assert.deepEqual(m.state.scores, [1, 1]);
@@ -538,6 +538,82 @@ test("build together with two teams: each has its own count and delivered pieces
   m.put(1, under(m.item("piece-1"))).tick();
   m.put(1, [0, 0, 0]).tick();
   assert.equal(m.state.winner, 2);
+});
+
+// ── Build together, judged on the build (2026-12-23) ───────────────────
+
+const block = (slot: number, n: number, x: number, y: number, z = 0): ControlInput =>
+  ({ type: "build", slot, op: "add", obj: { id: `built:${slot}:${n}`, type: "block", x, y, z, scaleX: 1, scaleY: 1, scaleZ: 1 } });
+
+test("build together: won by enough pieces standing and a structure tall enough, both", () => {
+  const setup = setupOf(game("build-together", { teams: 1, scoreToWin: 4, buildHeight: 3 }, { zones: [RED] }));
+  assert.equal(judgesBuild(setup.game), true);
+  const m = drive(setup);
+  // Nothing lies around to carry, and what is built during the countdown does not count
+  assert.deepEqual(m.state.items, []);
+  m.put(0, [-15, 0, 0]).put(1, [-14, 0, 0]);
+  m.tick(1, [block(0, 99, 5, 0.5)]);
+  m.toPlay();
+  assert.deepEqual(m.state.scores, [0]);
+  // Four blocks side by side: enough pieces, one metre tall
+  const first = m.tick(1, [block(0, 1, 0, 0.5)]);
+  assert.deepEqual(types(first).filter((t) => t === "piece" || t === "score"), ["piece", "score"]);
+  assert.equal(only(first, "piece")[0].item, "built:0:1");
+  m.tick(1, [block(1, 2, 1, 0.5), block(0, 3, 2, 0.5), block(1, 4, 3, 0.5)]);
+  assert.deepEqual(m.state.scores, [4]);
+  assert.deepEqual(m.state.heights, [1]);
+  assert.equal(m.state.phase, "playing");
+  // A block held high in the air is its own structure: still one metre
+  m.tick(1, [block(0, 5, 0, 9.5)]);
+  assert.deepEqual(m.state.heights, [1]);
+  // Taking a piece away takes its point back
+  const gone = m.tick(1, [{ type: "build", slot: 1, op: "remove", id: "built:0:5" }]);
+  assert.deepEqual(only(gone, "score")[0], { tick: m.state.tick, type: "score", slot: 1, team: 1, value: -1 });
+  assert.deepEqual(m.state.scores, [4]);
+  // Stack two more on the first: three metres, and the round is won
+  m.tick(1, [block(0, 6, 0, 1.5)]);
+  assert.deepEqual(m.state.heights, [2]);
+  assert.equal(m.state.phase, "playing");
+  m.tick(1, [block(1, 7, 0, 2.5)]);
+  assert.deepEqual(m.state.heights, [3]);
+  assert.equal(m.state.phase, "finished");
+  assert.equal(m.state.winner, 1);
+  assert.equal(m.of("round-end")[0].why, "score");
+  assert.deepEqual(m.state.players.map((p) => p.score), [4, 3]);
+  // The record replays to the same events and result
+  assert.equal(verifyRecord(m.record()), true);
+});
+
+test("build together: tall but too few pieces is not a win, and time up is nobody's", () => {
+  const m = drive(setupOf(game("build-together", { teams: 1, scoreToWin: 10, buildHeight: 2 }, { zones: [RED] }))).toPlay();
+  m.put(0, [-15, 0, 0]).put(1, [-14, 0, 0]);
+  m.tick(1, [block(0, 1, 0, 0.5), block(0, 2, 0, 1.5), block(0, 3, 0, 2.5)]);
+  assert.deepEqual([m.state.scores, m.state.heights], [[3], [3]]);
+  assert.equal(m.state.phase, "playing");
+  m.until((s) => s.phase === "finished");
+  assert.equal(m.state.winner, 0);
+  assert.equal(m.of("round-end")[0].why, "time");
+});
+
+test("build together with two teams: each team's own pieces and its own tallest structure", () => {
+  const m = drive(setupOf(game("build-together", { scoreToWin: 2, buildHeight: 2 }, { zones: [RED, BLUE] }))).toPlay();
+  m.put(0, [-15, 0, 0]).put(1, [15, 0, 0]);
+  // Team 2 stacks on top of team 1's block: that is not team 2's height
+  m.tick(1, [block(0, 1, 0, 0.5), block(1, 2, 0, 1.5), block(1, 3, 5, 0.5)]);
+  assert.deepEqual([m.state.scores, m.state.heights], [[1, 2], [1, 1]]);
+  assert.equal(m.state.phase, "playing");
+  m.tick(1, [block(1, 4, 5, 1.5)]);
+  assert.equal(m.state.phase, "finished");
+  assert.equal(m.state.winner, 2);
+});
+
+test("tallestStructure: pieces that touch are one structure, measured from its lowest point to its highest", () => {
+  const p = (id: string, x: number, y: number, h = 0.5) => ({ id, team: 1, slot: 0, x, y, z: 0, hx: 0.5, hy: h, hz: 0.5 });
+  assert.equal(tallestStructure([]), 0);
+  assert.equal(tallestStructure([p("a", 0, 0.5)]), 1);
+  assert.equal(tallestStructure([p("a", 0, 0.5), p("b", 0, 1.5), p("c", 1, 2.5)]), 3);
+  assert.equal(tallestStructure([p("a", 0, 0.5), p("b", 0, 2.5)]), 1);
+  assert.equal(tallestStructure([p("a", 0, 0.5), p("b", 4, 3, 2)]), 4);
 });
 
 // ── The edge and keep-out zones ────────────────────────────────────────

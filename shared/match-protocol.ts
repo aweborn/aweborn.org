@@ -117,7 +117,7 @@ export type MatchMessage =
   /** The roster is locked: you are being placed. `game` is the match's own game (the version it started with): its traits, wall and zones are the ones that count, whatever the world's game is now. */
   | { t: "start"; matchId: string; you: { slot: number; team: number }; roster: MatchSlot[]; gameVersion: number; spawn: Vec3; face: Vec3; game?: Game }
   /** Ten times a second while you play or watch a match. `events` are the ones since the last snap. */
-  | { t: "snap"; matchId: string; tick: number; phase: MatchPhase; round: number; left: number; scores: number[]; rounds: number[]; hill: number; players: SnapPlayer[]; items: SnapItem[]; watching: number; events: MatchEvent[] }
+  | { t: "snap"; matchId: string; tick: number; phase: MatchPhase; round: number; left: number; scores: number[]; rounds: number[]; hill: number; players: SnapPlayer[]; items: SnapItem[]; watching: number; events: MatchEvent[]; /** Build together, judged on the build: each team's tallest structure, in metres (index = team - 1). */ heights?: number[] }
   /** The referee moved you (back to spawn, or to a round's start), or the host did: "check" = your position was not believed (shared/match-sanity.ts), go back to the last one that was. */
   | { t: "move"; matchId: string; to: Vec3; face?: Vec3; why: "return" | "round" | "rejoin" | "check" }
   /** The match is over. `awe` is what you earned (0 for watchers). Answer with `again`. */

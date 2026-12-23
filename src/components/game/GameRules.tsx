@@ -1,4 +1,5 @@
 import { GAME_LIMITS, type Game, type GameSettings } from '@aweborn/shared/game'
+import { judgesBuild } from '@aweborn/shared/match'
 import { useGameDraftStore } from '../../lib/game'
 import { Section, Segmented, Stepper, Toggle } from './controls'
 
@@ -10,6 +11,8 @@ export function GameRules({ g }: { g: Game }) {
   const setSettings = (patch: Partial<GameSettings>) => edit((d) => ({ ...d, settings: { ...d.settings, ...patch } }))
   const L = GAME_LIMITS
   const s = g.settings
+  // Build together with building on is won by the build itself: enough pieces standing, and tall enough
+  const judged = judgesBuild(g)
   return (
     <>
       <Section title="Players">
@@ -20,15 +23,18 @@ export function GameRules({ g }: { g: Game }) {
       <Section title="The match">
         <Stepper id="game-rounds" label="Rounds" value={s.rounds} min={1} max={L.rounds} onChange={(rounds) => setSettings({ rounds })} />
         <Stepper id="game-round-length" label="Round length" value={s.roundSeconds} text={`${Math.round(s.roundSeconds / 60)} min`} step={60} min={L.roundSeconds[0]} max={L.roundSeconds[1]} onChange={(roundSeconds) => setSettings({ roundSeconds })} />
-        <Stepper id="game-score" label="Score to win" value={s.scoreToWin} step={s.scoreToWin >= 30 ? 10 : 1} min={1} max={L.scoreToWin} onChange={(scoreToWin) => setSettings({ scoreToWin })} />
+        <Stepper id="game-score" label={judged ? 'Pieces to place' : 'Score to win'} value={s.scoreToWin} step={s.scoreToWin >= 30 ? 10 : 1} min={1} max={L.scoreToWin} onChange={(scoreToWin) => setSettings({ scoreToWin })} />
       </Section>
       <Section title="Moving">
         <Stepper id="game-speed" label="Speed" value={s.traits.speedMul} text={`${s.traits.speedMul}×`} step={0.25} min={0.25} max={3} onChange={(speedMul) => setSettings({ traits: { ...s.traits, speedMul } })} />
         <Stepper id="game-gravity" label="Gravity" value={s.traits.gravityMul} text={`${s.traits.gravityMul}×`} step={0.25} min={0.25} max={3} onChange={(gravityMul) => setSettings({ traits: { ...s.traits, gravityMul } })} />
         <Toggle id="game-fly" label="Jetpack" checked={s.traits.fly} onChange={(fly) => setSettings({ traits: { ...s.traits, fly } })} />
       </Section>
-      <Section title="Building" hint="Blocks and shapes from Make go into the match only. Nothing is kept when it ends.">
+      <Section title="Building" hint={judged ? 'A team wins the round when it has enough pieces standing and its tallest structure is tall enough. Blocks and shapes from Make go into the match only.' : 'Blocks and shapes from Make go into the match only. Nothing is kept when it ends.'}>
         <Toggle id="game-build" label="Players can build" checked={s.build} onChange={(build) => setSettings({ build })} />
+        {judged && (
+          <Stepper id="game-build-height" label="Height to reach" value={s.buildHeight} text={`${s.buildHeight} m`} min={L.buildHeight[0]} max={L.buildHeight[1]} onChange={(buildHeight) => setSettings({ buildHeight })} />
+        )}
       </Section>
       <Section title="The edge">
         <Segmented id="game-edge" label="Leaving the arena" value={s.edge} options={[['soft', EDGE_LABEL.soft], ['wall', EDGE_LABEL.wall], ['instant', EDGE_LABEL.instant]] as const} onChange={(edge) => setSettings({ edge })} />

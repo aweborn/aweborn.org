@@ -40,7 +40,7 @@ import {
   MATCH_SIM_VERSION, packSamples, q, spawnPoint,
   type ControlInput, type MatchEvent, type MatchFrame, type MatchRecord, type MatchResult, type MatchSetup, type MatchSlot, type MatchState, type Sample,
 } from "../../../shared/match.js";
-import { initMatch, stepMatch, resultOf, verifyRecord } from "../../../shared/match-referee.js";
+import { initMatch, judgesBuild, stepMatch, resultOf, verifyRecord } from "../../../shared/match-referee.js";
 import { initNpc, stepNpc, type NpcMind } from "../../../shared/npc.js";
 import { formMatch, fillWithNpcs, type PoolLink, type PoolUnit } from "../../../shared/matchmaker.js";
 import {
@@ -454,8 +454,10 @@ export class MatchHost {
       case "build": {
         const m = p.match ? this.matches.get(p.match) : undefined;
         const seat = m?.seats.get(playerId);
-        if (!m || !seat || seat.state !== "in" || m.ended || m.state.phase === "finished") return;
+        if (!m || !seat || seat.state !== "in" || m.ended) return;
         if (!canBuildInMatch(m.setup.game)) return refuse(MATCH_BUILD_NOTICE);
+        // Only while a round is being played: the countdown and the break between rounds are hands-off
+        if (m.state.phase !== "playing") return;
         const now = this.deps.now();
         seat.builds = seat.builds.filter((t) => now - t < 10_000);
         if (seat.builds.length >= MATCH_BUILD_PER_10S) return;
@@ -924,6 +926,15 @@ export class MatchHost {
     if (samples.length > 0 || controls.length > 0) m.frames.push({ t: step.state.tick, s: packSamples(samples), ...(controls.length > 0 ? { c: controls } : {}) });
     m.state = step.state;
     for (const e of step.events) m.events.push(e);
+    // A new round starts from the arena as it was copied: what the last round built is taken away (recorded like any removal)
+    if (m.built.size > 0 && step.events.some((e) => e.type === "round-start" && (e.value ?? 1) > 1)) {
+      for (const id of [...m.built.keys()]) {
+        const slot = Number(id.split(":")[1]) || 0;
+        m.built.delete(id);
+        m.controls.push({ type: "build", slot, op: "remove", id });
+        this.sendBuilt(m, { t: "built", matchId: m.id, slot, op: "remove", id });
+      }
+    }
     if (now - m.lastFlush >= FLUSH_MS) this.flush(m, now);
 
     // The referee sent someone back: move the human, or put the NPC there
@@ -976,6 +987,7 @@ export class MatchHost {
     const snap = (from: number): MatchMessage => ({
       t: "snap", matchId: m.id, tick: s.tick, phase: s.phase, round: s.round, left: s.left, scores: s.scores, rounds: s.rounds, hill: s.hill,
       players, items, watching: m.watchers.size, events: from >= total ? none : m.events.slice(from),
+      ...(s.heights && judgesBuild(m.setup.game) ? { heights: s.heights } : {}),
     });
     for (const seat of m.seats.values()) {
       if (seat.state !== "in") continue;

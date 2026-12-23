@@ -36,6 +36,8 @@ export const GAME_LIMITS = {
   roundSeconds: [60, 1800],
   scoreToWin: 999,
   edgeSeconds: [3, 30],
+  /** Build together: how tall the build must stand (metres). */
+  buildHeight: [1, 60],
   /** Farthest a box's middle may sit from the world's middle (worlds are up to 320 across). */
   maxXZ: 200,
   y: [-50, 400],
@@ -154,6 +156,12 @@ export interface GameSettings {
    * for build together, off for the other templates; the creators switch it for any of them.
    */
   build: boolean;
+  /**
+   * Build together, judged on the build (Alex, 2026-12-23): a team wins the round when it has
+   * `scoreToWin` pieces standing in the arena and its tallest structure is this many metres
+   * high (shared/match-referee.ts). Unused by the other templates.
+   */
+  buildHeight: number;
 }
 
 export interface Game {
@@ -195,7 +203,7 @@ export const TEMPLATE_DEFAULTS: Record<GameTemplate, { label: string; blurb: str
   "capture-the-flag": { label: "Capture the flag", blurb: "Take the other team's flag back to your base.", teams: 2, scoreToWin: 3, needsGoal: true },
   "king-of-the-hill": { label: "King of the hill", blurb: "Hold the hill the longest.", teams: 2, scoreToWin: 120, needsGoal: true },
   "survive": { label: "Survive", blurb: "Stay in until the clock runs out.", teams: 1, scoreToWin: 1, needsGoal: false },
-  "build-together": { label: "Build together", blurb: "One team, one build, against the clock.", teams: 1, scoreToWin: 1, needsGoal: false },
+  "build-together": { label: "Build together", blurb: "One team, one build, against the clock: place enough pieces and build tall enough.", teams: 1, scoreToWin: 12, needsGoal: false },
 };
 
 export function defaultSettings(template: GameTemplate): GameSettings {
@@ -210,6 +218,7 @@ export function defaultSettings(template: GameTemplate): GameSettings {
     edge: "soft",
     edgeSeconds: 10,
     build: template === "build-together",
+    buildHeight: 4,
   };
 }
 
@@ -367,6 +376,7 @@ export function parseSettings(raw: unknown, template: GameTemplate): GameSetting
     edge: oneOf(s.edge, EDGE_KINDS) ?? D.edge,
     edgeSeconds: int(s.edgeSeconds, L.edgeSeconds[0], L.edgeSeconds[1], D.edgeSeconds),
     build: typeof s.build === "boolean" ? s.build : D.build,
+    buildHeight: int(s.buildHeight, L.buildHeight[0], L.buildHeight[1], D.buildHeight),
   };
 }
 

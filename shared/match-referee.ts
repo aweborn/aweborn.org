@@ -29,6 +29,8 @@
  * - **Round winner.** With several teams: the highest round score, a draw (0) when the
  *   best is shared. With one team: team 1 wins only by reaching `scoreToWin` (survive:
  *   by anyone surviving). `build-together` on time is nobody's (0).
+ * - **Build together** (2026-12-23) is judged on the build when the game lets players build:
+ *   see "Build together, judged on the build" below. With building off it is the carry round.
  * - **Scores** never go below 0; a `score` event always carries the change that was
  *   really applied, so summing `score` events per team per round gives the scoreboard.
  *   A player's own `score` counts what they did over the whole match (goals, pickups,
@@ -58,8 +60,9 @@ import {
 } from "./game.js";
 import {
   MATCH_TICK_MS, ROUND_BREAK_MS, ROUND_COUNTDOWN_MS, q, rand, spawnPoint, unpackSamples,
-  type ControlInput, type MatchEvent, type MatchItem, type MatchRecord, type MatchResult, type MatchSetup, type MatchState, type PlayerState, type Sample,
+  type BuiltPiece, type ControlInput, type MatchEvent, type MatchItem, type MatchRecord, type MatchResult, type MatchSetup, type MatchState, type PlayerState, type Sample,
 } from "./match.js";
+import { canBuildInMatch } from "./arena.js";
 
 // match.ts re-exports this file, so the two import each other: nothing from match.ts may
 // be read while this module loads. These stay literals, checked against it in the tests.
@@ -104,7 +107,84 @@ function cloneState(s: MatchState): MatchState {
     played: s.played ?? 0,
     hillTicks: s.hillTicks ?? 0,
     fired: [...(s.fired ?? [])],
+    built: (s.built ?? []).map((b) => ({ ...b })),
+    heights: [...(s.heights ?? s.scores.map(() => 0))],
   };
+}
+
+// ── Build together, judged on the build (Alex, 2026-12-23) ─────────────
+//
+// "Make the Build together, a height and a number of pieces placed within the arena."
+// With building on, a build-together round is won by the team that has `scoreToWin`
+// pieces standing AND whose tallest structure is `buildHeight` metres high. A team's score
+// is its pieces standing (a piece taken away takes the point back). No pieces lie around
+// to carry. With building switched off for the game, the old carry-to-the-site round runs.
+//
+// "Tallest structure": pieces that touch (their boxes meet or overlap, turn ignored) form a
+// structure; its height is from its lowest point to its highest. So one block held high in
+// the air is one metre tall, and height has to be built. The referee does not know the
+// ground, so a structure need not stand on it.
+
+/** How close two pieces' boxes must come to count as touching (metres). */
+const TOUCH_GAP_M = 0.1;
+
+/** Is this game's round decided by what the players build? */
+export function judgesBuild(game: Game): boolean {
+  return game.template === "build-together" && canBuildInMatch(game);
+}
+
+/** The height of the tallest structure among these pieces (0 with none), to the centimetre. */
+export function tallestStructure(pieces: readonly BuiltPiece[]): number {
+  const n = pieces.length;
+  const group = pieces.map((_, i) => i);
+  const find = (i: number): number => { while (group[i] !== i) { group[i] = group[group[i]]; i = group[i]; } return i; };
+  for (let i = 0; i < n; i++) {
+    for (let j = i + 1; j < n; j++) {
+      const a = pieces[i], b = pieces[j];
+      if (Math.abs(a.x - b.x) <= a.hx + b.hx + TOUCH_GAP_M && Math.abs(a.y - b.y) <= a.hy + b.hy + TOUCH_GAP_M && Math.abs(a.z - b.z) <= a.hz + b.hz + TOUCH_GAP_M) {
+        group[find(i)] = find(j);
+      }
+    }
+  }
+  const span = new Map<number, [number, number]>();
+  for (let i = 0; i < n; i++) {
+    const g = find(i), p = pieces[i];
+    const cur = span.get(g);
+    const lo = p.y - p.hy, hi = p.y + p.hy;
+    if (!cur) span.set(g, [lo, hi]);
+    else { cur[0] = Math.min(cur[0], lo); cur[1] = Math.max(cur[1], hi); }
+  }
+  let best = 0;
+  for (const [lo, hi] of span.values()) best = Math.max(best, hi - lo);
+  return q(best);
+}
+
+function measureBuild(c: Ctx): void {
+  const built = c.s.built ?? [];
+  c.s.heights = c.s.scores.map((_, i) => tallestStructure(built.filter((b) => b.team === i + 1)));
+}
+
+/** A build action in a judged build: the piece joins (or leaves) its team's count. Only while the round is being played. */
+function applyBuildControl(c: Ctx, p: PlayerState, ctl: Extract<ControlInput, { type: "build" }>): void {
+  const s = c.s;
+  if (s.phase !== "playing" || !judgesBuild(c.game)) return;
+  const built = (s.built ??= []);
+  if (ctl.op === "remove") {
+    const i = built.findIndex((b) => b.id === ctl.id);
+    if (i < 0) return;
+    const [gone] = built.splice(i, 1);
+    addScore(c, gone.team, -1, p.slot, 0);
+    measureBuild(c);
+    return;
+  }
+  const o = ctl.obj;
+  if (p.left || built.some((b) => b.id === o.id)) return;
+  const half = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) && v > 0 ? v / 2 : 0.5);
+  const team = teamOf(c, p.slot);
+  built.push({ id: o.id, team, slot: p.slot, x: o.x, y: o.y, z: o.z, hx: half(o.scaleX), hy: half(o.scaleY), hz: half(o.scaleZ) });
+  emit(c, "piece", { slot: p.slot, team, item: o.id });
+  playerScores(c, p);
+  measureBuild(c);
 }
 
 /** A rule trigger: what happened, who caused it, and how deep in a cascade it is. */
@@ -218,7 +298,7 @@ function placeItems(setup: MatchSetup, s: MatchState): MatchItem[] {
   } else if (game.template === "capture-the-flag") {
     const teams = teamCount(game);
     for (let t = 1; teams > 1 && t <= teams; t++) items.push({ ...lying(`flag-${t}`, "flag", flagHome(game, t)), team: t });
-  } else if (game.template === "build-together") {
+  } else if (game.template === "build-together" && !judgesBuild(game)) {
     const n = Math.min(game.settings.scoreToWin, MAX_ITEMS);
     const mid = (game.arena ?? FALLBACK_ARENA).at;
     const site = goals(game).map(boundsOf);
@@ -273,6 +353,9 @@ function startRound(c: Ctx, round: number, fresh: boolean): void {
     s.scores = s.scores.map(() => 0);
     s.items = placeItems(c.setup, s);
   }
+  // A round's build starts from nothing (the host clears the arena's built pieces at the same moment)
+  s.built = [];
+  s.heights = s.scores.map(() => 0);
   emit(c, "round-start", { value: round });
   for (const p of s.players) {
     p.out = false;
@@ -356,6 +439,8 @@ function applyControls(c: Ctx, controls: readonly ControlInput[]): boolean {
       emit(c, "leave", { slot: p.slot, team: teamOf(c, p.slot) });
     } else if (ctl.type === "swap") {
       emit(c, "swap", { slot: p.slot, value: ctl.to === "npc" ? 1 : 0 });
+    } else if (ctl.type === "build") {
+      applyBuildControl(c, p, ctl);
     }
   }
   return hostEnd;
@@ -547,6 +632,8 @@ function stepTemplate(c: Ctx, entered: { p: PlayerState; zone: GameZone }[]): vo
     case "survive":
       break;
     case "build-together": {
+      // Judged on the build: nothing to carry (the build actions arrive as control inputs)
+      if (judgesBuild(game)) break;
       const mid = (game.arena ?? FALLBACK_ARENA).at;
       const site = goals(game).map(boundsOf);
       respawnItems(c, (x, z) => (site.length ? site.some((b) => overXZ(b, x, z)) : Math.hypot(x - mid[0], z - mid[2]) <= SITE_RADIUS_M + TOUCH_M));
@@ -710,6 +797,13 @@ function roundOutcome(c: Ctx): { winner: number; why: string } | null {
     if (teams > 1 && teamsIn === 1) return { winner: alive.findIndex((n) => n > 0) + 1, why: "all-out" };
     if (s.left <= 0) return { winner: teams > 1 ? soleBest(alive) : 1, why: "time" };
     return null;
+  }
+  if (judgesBuild(game)) {
+    // Enough pieces standing, and a structure tall enough: both, for the same team
+    const done = s.scores.map((v, i) => v >= target && (s.heights?.[i] ?? 0) >= game.settings.buildHeight);
+    const n = done.filter(Boolean).length;
+    if (n > 0) return { winner: n === 1 ? done.indexOf(true) + 1 : 0, why: "score" };
+    return s.left > 0 ? null : { winner: 0, why: "time" };
   }
   if (s.scores.some((v) => v >= target)) return { winner: soleBest(s.scores), why: "score" };
   if (s.left > 0) return null;

@@ -1,6 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import type { Game } from '@aweborn/shared/game'
-import { MATCH_TICK_MS } from '@aweborn/shared/match'
+import { MATCH_TICK_MS, judgesBuild } from '@aweborn/shared/match'
 import { sendMatch, useMatchGame, useMatchStore, type Snap } from '../../lib/match'
 import { usePlayStore } from '../../lib/matchPlay'
 import { teamName } from '../GamePanel'
@@ -59,6 +59,11 @@ export function MatchStrip() {
   const scores = Array.from({ length: teams }, (_, i) => snap?.scores[i] ?? 0)
   const left = snap ? secondsLeft(snap, snapAt, now) : null
   const time = !snap ? '–:––' : snap.phase === 'playing' ? clock(Math.ceil(left ?? 0)) : snap.phase === 'finished' ? 'End' : '·:··'
+  // Build together, judged on the build: what your team still needs (pieces standing, and height)
+  const myTeam = playing.you.team - 1
+  const goal = game && judgesBuild(game)
+    ? `${scores[myTeam] ?? 0}/${game.settings.scoreToWin} pieces · ${Math.floor(snap?.heights?.[myTeam] ?? 0)}/${game.settings.buildHeight} m`
+    : null
 
   return (
     <div id="match-strip" className="match-strip" role="status" aria-label="Match score">
@@ -79,6 +84,7 @@ export function MatchStrip() {
       <div className="match-strip-clock">
         <span className="match-strip-time">{time}</span>
         {rounds > 1 && <span className="match-strip-round">Round {snap?.round ?? 1} of {rounds}</span>}
+        {goal && <span id="match-build-goal" className="match-strip-round">{goal}</span>}
       </div>
       {!over && (
         <button

@@ -24,8 +24,9 @@ import type { ArenaCopy, ArenaObject } from "./arena.js";
 
 /** Referee ticks per second = 1000 / this (the presence tick). */
 export const MATCH_TICK_MS = 100;
+/** 2 (2026-12-23): build together is judged on what the players build (pieces standing and height), read from `build` control inputs. */
 /** Bump when `stepMatch` changes what it does with the same inputs; records keep the version they ran. */
-export const MATCH_SIM_VERSION = 1;
+export const MATCH_SIM_VERSION = 2;
 /** Countdown before each round, and the pause after one. */
 export const ROUND_COUNTDOWN_MS = 5000;
 export const ROUND_BREAK_MS = 6000;
@@ -130,9 +131,18 @@ export interface MatchState {
   played?: number;
   hillTicks?: number;
   fired?: string[];
+  /**
+   * Build together, judged on the build: every piece standing that was built this round
+   * (its middle and half its size), and per team how tall its tallest structure is, in metres.
+   */
+  built?: BuiltPiece[];
+  heights?: number[];
   /** Set when phase is `finished`: why the match ended ("time" | "score" | "all-out" | "rule" | "host" | "empty"). */
   why?: string;
 }
+
+/** A piece standing in a judged build: who built it, its middle, and half its size on each axis. */
+export interface BuiltPiece { id: string; team: number; slot: number; x: number; y: number; z: number; hx: number; hy: number; hz: number }
 
 export interface Sample { slot: number; x: number; y: number; z: number }
 
@@ -150,9 +160,10 @@ export type ControlInput =
   | { type: "reject"; slot: number; why: "speed" | "wall"; at: Vec3 }
   /**
    * Building inside a match (2026-12-23, shared/arena.ts): a player adds an object to the
-   * match's own copy of the arena, or removes one that was built in this match. The referee
-   * ignores it (no score, no event); the arena at any tick is the starting copy plus these,
-   * in order (`arenaAt`), so a replay shows the build grow.
+   * match's own copy of the arena, or removes one that was built in this match. The arena at
+   * any tick is the starting copy plus these, in order (`arenaAt`), so a replay shows the
+   * build grow. The referee reads them only where the build is what is judged (build
+   * together with building on); elsewhere it ignores them.
    */
   | { type: "build"; slot: number; op: "add"; obj: ArenaObject }
   | { type: "build"; slot: number; op: "remove"; id: string }
@@ -234,4 +245,4 @@ export function spawnPoint(setup: MatchSetup, slot: number): Vec3 {
 }
 
 // ── The referee: implemented in match-referee.ts (kept apart so this file stays the contract) ──
-export { initMatch, stepMatch, resultOf, replayRecord, verifyRecord } from "./match-referee.js";
+export { initMatch, stepMatch, resultOf, replayRecord, verifyRecord, judgesBuild, tallestStructure } from "./match-referee.js";
