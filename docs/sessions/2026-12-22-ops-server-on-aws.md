@@ -24,11 +24,15 @@ One long session, morning to evening. The runbook with every detail is [ops/serv
 | Root's own copy of the repository for the setup script and the self-test (`sudo aweborn-setup`, `sudo aweborn-selftest`) | On the live machine since about 19:09 | Run there: handed over, exit 0, self-test passed, `aweborn` cannot write the copy, Paperclip not restarted |
 | The ruleset for `main` and the script that applies it; the script that gives an agent a GitHub token | Written, not applied, not installed | Each against a stand-in for GitHub |
 
+## The evening drill
+
+Run from 19:21 with the new step 5. The restore passed (backup of 19:23, counts and secrets key equal to live). The agents' self-test failed for all five roles on one thing: the two Drive mount points are open folders on a machine where Drive is not mounted. Fixed in the setup script (closed to all but `aweborn` while unmounted); the fix was tried in a sandbox, not yet on a machine. The same run showed Claude Code was not pinned; it is now. `KEEP=fail` left that run's test machine up. At about 19:56 Alex was given the command for a second run (`--fresh`, which deletes that machine first). When this was written it was not known whether that run had started or how it ended; the result belongs in [ops/server/README.md](../../ops/server/README.md), History.
+
 ## Written and waiting for Alex
 
-- `git pull && AWS_PROFILE=aweborn infra/apply-stack.sh aweborn-ci aweborn-backups`: the wider read access for the infra check, and the alarm `aweborn-ops-backup-missing`. The alarm will email once right after it is created, because no backup has reported yet; one backup run turns it back to OK.
-- The rebuild drill with its new step 5 (the agents' self-test on the rebuilt machine): `KEEP=fail AWS_PROFILE=aweborn infra/test-ops-rebuild.sh`.
-- The GitHub App `aweborn`, the ruleset on `main`, and auto-merge: [engineering-setup.md](../operations/engineering-setup.md), "Order of work".
+- Applied by Alex at about 19:20, per his terminal log: `infra/apply-stack.sh aweborn-ci aweborn-backups` (the wider read access for the infra check, and the alarm `aweborn-ops-backup-missing`). The check that followed (run 51207149270) was in sync. The log of the backup at 19:23 has no line saying its report to CloudWatch was refused. Whether the alarm's emails arrived was not seen from here.
+- Still to apply: `infra/apply-stack.sh aweborn-ci` once more, for the five staff users, whose path `/staff/` the first version left out.
+- The GitHub App `aweborn`: `infra/github/create-agent-app.sh engineering`. The ruleset on `main` and auto-merge: `infra/github/apply-ruleset.sh --proof` first. Both are in [engineering-setup.md](../operations/engineering-setup.md), "Order of work"; neither script has been run against GitHub.
 
 ## Open
 
