@@ -66,18 +66,28 @@ aws --version
 # Not fatal: a rebuild must not stop because that repository cannot be reached. Without
 # it the agents lose only the browser checks, and running this script again tries again.
 # A source that did not work is taken away again, so it cannot disturb later apt runs.
+# apt-get gets no terminal and `timeout` stays in the foreground: run from a terminal
+# without both, apt-get stopped for good at its last step (it resets the terminal, and
+# timeout had put it in the background). Found on the live machine, 2026-12-22.
 if ! command -v google-chrome >/dev/null; then
   {
     install -d -m 755 /etc/apt/keyrings &&
     curl -fsSL --max-time 60 https://dl.google.com/linux/linux_signing_key.pub -o /etc/apt/keyrings/google-chrome.asc &&
     grep -q 'BEGIN PGP PUBLIC KEY BLOCK' /etc/apt/keyrings/google-chrome.asc &&
     echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/google-chrome.asc] https://dl.google.com/linux/chrome/deb/ stable main' > /etc/apt/sources.list.d/google-chrome.list &&
-    timeout 300 apt-get update -o DPkg::Lock::Timeout=120 &&
-    timeout 900 apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=120 google-chrome-stable
-  } || {
-    command -v google-chrome >/dev/null || rm -f /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/google-chrome.asc
+    timeout --foreground 300 apt-get update -o DPkg::Lock::Timeout=120 < /dev/null &&
+    timeout --foreground 900 apt-get install -y --no-install-recommends -o DPkg::Lock::Timeout=120 google-chrome-stable < /dev/null
+  } || true
+  if ! command -v google-chrome >/dev/null; then
+    rm -f /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/google-chrome.asc
     echo "  browser: NOT installed (the lines above say why); the browser checks will not run until this script gets it"
-  }
+  fi
+fi
+# Once installed, Google's package keeps an apt source and a key of its own
+# (google-chrome.sources, /usr/share/keyrings/google-chrome.gpg) and removes the list
+# written above. What this step fetched to get that far is then no longer used.
+if [[ -e /etc/apt/sources.list.d/google-chrome.sources ]]; then
+  rm -f /etc/apt/sources.list.d/google-chrome.list /etc/apt/keyrings/google-chrome.asc
 fi
 echo "  browser: $(google-chrome --version 2>/dev/null || echo none)"
 timedatectl set-timezone America/New_York   # timers and logs read in Alex's time
