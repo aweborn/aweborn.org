@@ -113,6 +113,60 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
 7. ⬜ **Keep new players inside the Living Frontier until a certain level?** Alex's question,
    not a decision. It touches a recorded design (Phase 05 → Living Frontier, and awe → XP /
    levels, which are deferred). Write the options and what each costs; Alex decides.
+
+   **Proposal (Engineering, 2026-12-23; nothing built, waiting for Alex's answer).**
+
+   *What the code says today* (read on 2026-12-23, not seen on a phone): **this hold is
+   already in the game.** It shipped on 2026-10-27 as the "beginner cradle"
+   (`src/systems/leash.ts`; decided by Alex on 2026-10-14, "option b", in the
+   [Phase 05 log](./05-mana-economy.md#session-log)). Two corrections to the item above
+   follow from that: awe → XP and levels are not deferred, they shipped the same day
+   (`shared/progress.ts`); and the hold is released by **chapter** (what the player has
+   done), not by level (how much awe they have).
+   - **Chapters 1 to 5** (First light, Pilot, Visitor, Builder, Maker): held inside the
+     Frontier, never less than 100 u from Origin. The Frontier reaches 101 u today
+     (`/mana` on the live site, 2026-12-23).
+   - **Chapter 6** (Explorer): the hold widens to 1,500 u, or the Frontier plus 500 u if
+     that is more. **Chapter 7** (Warp): no hold.
+   - It is soft: past the edge the outward speed is bled off and the star eases back, with
+     the notice "The Frontier holds you for now. Chapter 6 (Explorer) lets you fly beyond
+     it." at most every 20 seconds.
+   - A card, a `/w/` link or a restored spot is never pulled back: the hold widens to
+     where the game put the player, plus 150 u, for that session. A card to a world
+     outside the Frontier therefore starts the player outside it.
+   - Every visitor gets an anonymous player, so the hold applies to a first-time visitor
+     as soon as their progress has loaded. Until it has loaded, or if the server cannot be
+     reached, there is no hold.
+   - An unsaved player cannot finish chapter 5 (making an object, shaping terrain and
+     planting a world all need a saved player), so an unsaved player stays held in the
+     Frontier for good. That was asked on 2026-10-27 and is still open:
+     [ROUGH_DRAFT.md](./ROUGH_DRAFT.md) → Waiting on Alex, "Unsaved players can't reach warp".
+
+   *Options:*
+
+   | | What changes | Cost | Weak point |
+   | --- | --- | --- | --- |
+   | **A. Leave the hold as it is** | Nothing in the rule. The answer to the question is "yes, until chapter 6" | None. If the notice is the problem, its wording is a one-line change | If players in this round did get lost inside 101 u, this does not help them; item 6's arrow is what would |
+   | **B. A smaller hold for the first three chapters** | Until a player has entered and left one world (chapter 3), the hold is just wide enough for the nearest few worlds, then it opens to the Frontier as today | Small in code (`leash.ts` picks the radius; the pull itself is in the shared flight step and takes any radius). But it changes the 2026-10-14 decision "chapters 1 to 5: the hold is the Frontier", and the Frontier is so small today that the difference is a few tens of units | A tighter hold means a newcomer meets the edge and its notice sooner, in the minute where they are already unsure. It only starts to matter when gifts have pushed the Frontier far out |
+   | **C. Release by level instead of by chapter** | The hold ends at a level number, as the question words it | Medium, and it re-opens three recorded decisions: the chapter ladder with warp last, the chapter 6 gates (10 worlds visited, 30 sighted, 5,000 u flown), and what a level measures (mana channeled into creations plus breadth of skills) | A level can be reached by making things without ever learning to fly; a chapter cannot. The chapters were built to be the measure of "ready" |
+
+   *Pick: A.* The hold Alex asks for exists, it is measured by the thing that shows a
+   player is ready, and at 101 u it is already tight: a star at full speed in DRIVE
+   crosses it in a few seconds. What this round's players lacked was a way to see where
+   the worlds are inside it, which is item 6. B is worth another look when the Frontier
+   has grown to several hundred units, with numbers from the first-minute measurements
+   proposed in pull request #4. The one part of the hold that does look unfinished is the
+   unsaved player held for good, and that is the open ROUGH_DRAFT question, not a new one.
+
+   *Not checked:* whether anyone in this round reached the edge or saw the notice; how
+   many worlds sit inside the Frontier on the live site; the hold was read in the code,
+   not flown into.
+
+   **Question for Alex:** when you asked this, had you seen players fly out past the
+   worlds and get lost, or were you asking whether such a hold should exist? If it is the
+   second, it exists and Engineering would leave it (A). If it is the first, say roughly
+   where they ended up, because the hold should have turned them back at about 100 u and
+   that would be a fault to find, not a rule to add.
 8. ⬜ **Choppy frames on some people's devices (Thanksgiving break).** One device is known
    (Alex, 2026-12-21): an iPhone a few generations old, *"probably like 4 years old or more"*,
    handed down. Where in the game was not recorded. That is iOS Safari on an older Apple
