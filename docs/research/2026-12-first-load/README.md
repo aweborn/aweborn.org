@@ -8,7 +8,7 @@ Why: Alex's idea that a nearby phone could hand over part of the game ([Phase 06
 
 - **A card for a world with no models (Origin): first load is all code.** Nothing else heavy is downloaded.
 - **A world with models: the models outweigh the code from the first one.** One web copy of a model is about 1.2 MB; all the code is about 0.77 MB.
-- **A third of the code download was Stripe's payment script**, loaded on every opening though it is only needed in the donation sheet. The one-line fix is [pull request #16](https://github.com/aweborn/aweborn.org/pull/16), waiting for Alex.
+- **A third of the code download was Stripe's payment script**, loaded on every opening though it is only needed in the donation sheet. Fixed the same day ([pull request #16](https://github.com/aweborn/aweborn.org/pull/16)): it loads when the player sights Origin, after the scene is up, or when the donation sheet needs it.
 
 So both halves of the idea are real: models from a nearby phone help in any built-up world, and only code from a nearby phone (the small loader below) would help the Origin card.
 
@@ -28,7 +28,7 @@ Production build of `main`, sizes as the live site serves them (compressed), ope
 | **Total before** | **1,084 KB** | 3,582 KB of script |
 | **Total with pull request #16** (Stripe only when the donation sheet opens) | **765 KB** (−29%) | 2,302 KB of script (−36%) |
 
-Why Stripe loaded: `DonationModal.tsx` imported `loadStripe` from `@stripe/stripe-js`, whose plain entry adds the script tag as soon as the module is imported. `@stripe/stripe-js/pure` adds it only when `loadStripe()` is called, which the sheet already did lazily.
+Why Stripe loaded: `DonationModal.tsx` imported `loadStripe` from `@stripe/stripe-js`, whose plain entry adds the script tag as soon as the module is imported. `@stripe/stripe-js/pure` adds it only when `loadStripe()` is called (`src/lib/stripe.ts`).
 
 What `index-*.js` is made of (share of source text): the game's own code 34%, @react-three/fiber 13%, postprocessing + n8ao 17%, react-dom 11%, yjs + lib0 9%, three extras 6%, meshoptimizer 3%, qrcode 1%. It is one chunk; only the Play nearby panel is split off.
 

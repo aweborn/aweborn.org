@@ -1,5 +1,4 @@
 import { useState, useCallback, useMemo } from 'react'
-import { loadStripe } from '@stripe/stripe-js/pure'
 import {
   Elements,
   PaymentElement,
@@ -7,15 +6,8 @@ import {
   useElements,
 } from '@stripe/react-stripe-js'
 import { usePaymentIntent } from '../hooks/usePaymentIntent'
-
-// --- Stripe setup (lazy-loaded only when the modal opens so Stripe's payment iframe isn't mounted during play) ---
-const stripePublishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || ''
-let cachedStripePromise: ReturnType<typeof loadStripe> | null = null
-function getStripePromise() {
-  if (!stripePublishableKey) return null
-  if (!cachedStripePromise) cachedStripePromise = loadStripe(stripePublishableKey)
-  return cachedStripePromise
-}
+// Stripe's script loads when the player sights Origin or when this sheet reaches its payment step, never on first load
+import { getStripe } from '../lib/stripe'
 
 // --- Stripe appearance (cosmic theme) ---
 const stripeAppearance = {
@@ -393,9 +385,9 @@ export function DonationModal({ isOpen, onClose }: DonationModalProps) {
         )}
 
         {/* ---- Step 2: Payment ---- */}
-        {effectiveStep === 'payment' && clientSecret && getStripePromise() && elementsOptions && (
+        {effectiveStep === 'payment' && clientSecret && getStripe() && elementsOptions && (
           <div className="modal-step modal-step-payment">
-            <Elements stripe={getStripePromise()} options={elementsOptions}>
+            <Elements stripe={getStripe()} options={elementsOptions}>
               <PaymentForm
                 amountInCents={amountInCents}
                 onSuccess={() => setStep('success')}
