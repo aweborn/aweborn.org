@@ -27,6 +27,9 @@ export function GameRules({ g }: { g: Game }) {
         <Stepper id="game-gravity" label="Gravity" value={s.traits.gravityMul} text={`${s.traits.gravityMul}×`} step={0.25} min={0.25} max={3} onChange={(gravityMul) => setSettings({ traits: { ...s.traits, gravityMul } })} />
         <Toggle id="game-fly" label="Jetpack" checked={s.traits.fly} onChange={(fly) => setSettings({ traits: { ...s.traits, fly } })} />
       </Section>
+      <Section title="Building" hint="Blocks and shapes from Make go into the match only. Nothing is kept when it ends.">
+        <Toggle id="game-build" label="Players can build" checked={s.build} onChange={(build) => setSettings({ build })} />
+      </Section>
       <Section title="The edge">
         <Segmented id="game-edge" label="Leaving the arena" value={s.edge} options={[['soft', EDGE_LABEL.soft], ['wall', EDGE_LABEL.wall], ['instant', EDGE_LABEL.instant]] as const} onChange={(edge) => setSettings({ edge })} />
         {s.edge === 'soft' && (

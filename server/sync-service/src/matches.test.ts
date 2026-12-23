@@ -905,12 +905,18 @@ test("build together: a piece goes into the match's own copy, everyone in and wa
   assert.deepEqual(objects.map((o) => o.id), ["wall"]);
 });
 
-test("building is refused in a game that isn't build together, and one player can't flood a match", () => {
+test("building follows the game's switch (off for a race unless its creators turn it on), and one player can't flood a match", () => {
   const race = rig();
   race.play("ann", "ben");
   race.say("ann", { t: "build", op: "add", obj: { type: "block", ...race.pos.get("ann")! } });
   assert.match(race.last("ann", "error")!.message, /Building is off/);
   assert.equal(race.of("ann", "built").length, 0);
+
+  const open = rig({ settings: { teams: 2, players: { min: 2, max: 4 }, build: true } });
+  open.play("ann", "ben");
+  const spot = open.pos.get("ann")!;
+  open.say("ann", { t: "build", op: "add", obj: { type: "block", x: spot.x, y: 0.5, z: spot.z } });
+  assert.equal(open.of("ben", "built").length, 1);
 
   const r = rig({ template: "build-together", settings: { teams: 1, players: { min: 2, max: 4 }, scoreToWin: 50 } });
   r.play("ann", "ben");

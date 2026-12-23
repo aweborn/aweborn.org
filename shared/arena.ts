@@ -105,7 +105,8 @@ export function arenaView<T extends { id: string; x: number; y: number; z: numbe
 // match and everyone watching. Nothing is saved back when the match ends (Q1b); the record
 // keeps every piece, so a replay shows the build grow (the hard rule).
 //
-// Rough-draft choices, all changeable: only the build-together template; only blocks and
+// Rough-draft choices, all changeable: a switch per game, on for build together and off
+// for the other templates until its creators turn it on; only blocks and
 // basic shapes (nothing generated, no sounds, signs or living things); a piece is placed
 // or removed, not moved; anyone in the match may remove a piece built in it; the referee
 // does not score what is built.
@@ -120,9 +121,15 @@ export const MATCH_BUILD_KIND_NOTICE = "Only blocks and shapes can be built in a
 export const MATCH_BUILD_OUTSIDE_NOTICE = "Build inside the arena.";
 export const MATCH_BUILD_FULL_NOTICE = "This match's build is full.";
 
-/** Does this game let its players build during a match? Today: the build-together template. */
+/**
+ * Does this game let its players build during a match? The creators' switch
+ * (`settings.build`: on by default for build together, off for the other templates). A
+ * game saved before the switch existed has none: build together builds, the others don't.
+ */
 export function canBuildInMatch(game: Game | null | undefined): boolean {
-  return game?.template === "build-together";
+  if (!game) return false;
+  const on: unknown = (game.settings as { build?: unknown } | undefined)?.build;
+  return typeof on === "boolean" ? on : game.template === "build-together";
 }
 
 /** Ids of pieces built in a match: `built:<slot>:<n>`, given by the server. Never an id from the live world. */

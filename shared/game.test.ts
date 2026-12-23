@@ -68,6 +68,11 @@ test("settings clamp to the limits and repair nonsense", () => {
   assert.equal(s.scoreToWin, 1);
   assert.deepEqual(s.traits, { speedMul: 3, gravityMul: 1, fly: true });
   assert.equal(s.edge, "soft");
+  // Building during a match: off for a race unless its creators switch it on; on for build together
+  assert.equal(s.build, false);
+  assert.equal(ok({ template: "race", settings: { build: true } }).value.settings.build, true);
+  assert.equal(ok({ template: "race", settings: { build: "yes" } }).value.settings.build, false);
+  assert.equal(ok({ template: "build-together" }).value.settings.build, true);
   assert.equal(s.edgeSeconds, GAME_LIMITS.edgeSeconds[1]);
 });
 
