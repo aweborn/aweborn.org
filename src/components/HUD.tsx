@@ -128,7 +128,9 @@ export function HUD() {
       }
 
       const w = warpSystem.getState()
-      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${Math.round(w.chargeProgress * 50)}`
+      // The pointer's direction in steps of about 2°, so the arrow follows a star turning on the spot
+      const pointer = w.targetPointerAngle == null ? '' : Math.round(w.targetPointerAngle * 30)
+      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${Math.round(w.chargeProgress * 50)}:${pointer}:${w.newcomer ? 1 : 0}`
       if (warpKey !== prevWarpRef.current) {
         prevWarpRef.current = warpKey
         setWarpKey(warpKey)

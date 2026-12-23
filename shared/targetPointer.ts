@@ -61,7 +61,7 @@ export function pointerBox(width: number, height: number, touch: boolean): Point
     ? { side: 200, top: 180, bottom: 240 }
     : height < 500
       ? { side: 180, top: 180, bottom: 150 }
-      : { side: 36, top: 290, bottom: 364 };
+      : { side: 36, top: 300, bottom: 364 };
   const cx = width / 2;
   const cy = (m.top + height - m.bottom) / 2;
   return {

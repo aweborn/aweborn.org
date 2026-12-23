@@ -565,7 +565,6 @@ html, body, #root {
   width: 0;
   height: 0;
   pointer-events: none;
-  transition: left 0.12s linear, top 0.12s linear;
 }
 
 /* A chevron whose tip points along +x before rotation; centred on the spot */

@@ -14,14 +14,18 @@ let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
 
 /** Turn the star so the world is `where` relative to its nose, and stop it. */
-const face = (page, where) => page.evaluate(async (at, where) => {
+const face = (page, where) => page.evaluate(async (where) => {
   const { flightController: f } = await import("/src/systems/FlightController.ts");
+  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
   const V = f.position.constructor, Q = f.quaternion.constructor; // three's classes, without importing three here
-  const to = new V(at.x, at.y, at.z).sub(f.position).normalize();
+  // Where the lock really is: the server may have moved the world from where it was planted
+  const to = warpSystem.getState().lockedTargetPosition.clone().sub(f.position).normalize();
   const side = new V().crossVectors(to, new V(0, 1, 0)).normalize(); // the world's right when facing it
   const nose = where === "ahead" ? to : where === "behind" ? to.clone().negate() : where === "right" ? side.clone().negate() : side;
   f.reset(f.position.clone(), new Q().setFromUnitVectors(new V(0, 0, -1), nose)); // the star's nose is -z
-}, WORLD_AT, where);
+  // Put the camera behind the star at once: at the rig's few frames a second its swing takes many seconds
+  (await import("/src/systems/TeleportSystem.ts")).teleportSystem.requestSnap();
+}, where);
 
 const hud = (page) => page.evaluate(async () => {
   const { warpSystem } = await import("/src/systems/WarpSystem.ts");
@@ -40,7 +44,7 @@ const hud = (page) => page.evaluate(async () => {
     },
   };
 });
-/** The camera swings round after the star; software Chrome is slow, so wait until the arrow has stopped moving. */
+/** Software Chrome is slow: wait until the arrow has stopped moving. */
 const settled = async (page) => {
   let last = "x", same = 0, h = null;
   for (let i = 0; i < 60 && same < 3; i++) {

@@ -129,6 +129,10 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
      side with the world behind, right and left, inside the screen and clear of the
      radar, speed bar, target chip, guide, stick, THRUST, DRIVE, WARP and the desktop key
      panel, and no arrow when facing the world. Screenshots looked at by eye.
+   - `check-first-minute.mjs` on this branch: every step passed except "letting go stops
+     the star", which failed on some runs and passed on others with the same code. It
+     measures time, and this server draws 4 to 10 frames a second, so it may be the
+     machine. It was not run on `main` the same hour to compare.
    - **Not checked:** a real phone; 1728 × 998; safe-area insets (notch, home bar); how it
      feels while flying, since the rig draws 4 to 10 frames a second; a universe with
      many worlds close together; the frame cost on a phone (the work per frame is one
