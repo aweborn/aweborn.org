@@ -21,7 +21,7 @@
  */
 import express from "express";
 import { DatabaseSync } from "node:sqlite";
-import { mkdirSync, createReadStream, existsSync, appendFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, createReadStream, existsSync, appendFileSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { providerFor, type ProviderJob } from "./providers.js";
@@ -30,6 +30,7 @@ import { cleanAnimateParams } from "./rig.js";
 import { chat, llmConfigured, type ChatMessage } from "./llm.js";
 import { MAX_ATTEMPTS, retryDelay, resumeTaskAfter } from "./retry.js";
 import { rateAsset, ratingOf, listUnrated, RATINGS, type Rating, backupJobsDb, quarantineBlocked, quarantinePending } from "./library.js";
+import { WebDigests } from "./web-digest.js";
 import { initLibrary, addToLibrary, addMedia, uploadThumb, archiveToS3, backfill, listLibrary, removeAsset, restoreAsset, listTrash, purgeAsset, CDN_URL, s3Enabled } from "./library.js";
 import { forgetMakers } from "./forget.js";
 
@@ -399,22 +400,74 @@ app.get("/assets/:file", (req, res) => {
     return createReadStream(mp).pipe(res);
   }
   if (!/^[a-f0-9]{64}\.(glb|png)$/.test(file)) return res.status(404).end();
-  // In the library bucket: send the client to the CDN (cached at the edge, survives the box)
-  const isPng = file.endsWith(".png");
-  const glb = file.replace(/\.png$/, ".glb");
-  const row2 = db.prepare("SELECT s3, thumb, opt FROM library WHERE file = ?").get(glb) as { s3: number; thumb: number; opt: number } | undefined;
-  const inS3 = CDN_URL && (isPng ? row2?.thumb : row2?.s3);
-  if (inS3) {
+  if (file.endsWith(".png")) {
+    // A model's thumbnail. In the library bucket: send the client to the CDN
+    const t = db.prepare("SELECT thumb FROM library WHERE file = ?").get(file.replace(/\.png$/, ".glb")) as { thumb: number } | undefined;
+    if (CDN_URL && t?.thumb) {
+      res.setHeader("Cache-Control", "public, max-age=300");
+      return res.redirect(302, `${CDN_URL}/models/${file}?c=2`);
+    }
+    const png = join(ASSET_DIR, file);
+    if (!existsSync(png)) return res.status(404).end();
+    res.setHeader("Content-Type", "image/png");
+    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    return createReadStream(png).pipe(res);
+  }
+  const served = servedModel(file);
+  if (!served) return res.status(404).end();
+  if ("url" in served) {
     // Short-lived redirect: which copy to serve (web-optimized vs original) can change
     res.setHeader("Cache-Control", "public, max-age=300");
-    return res.redirect(302, `${CDN_URL}/models/${!isPng && row2?.opt ? "opt/" : ""}${file}?c=2`);
+    return res.redirect(302, served.url);
   }
-  const optFile = join(ASSET_DIR, "opt", file);
-  const path = !isPng && existsSync(optFile) ? optFile : join(ASSET_DIR, file);
-  if (!existsSync(path)) return res.status(404).end();
-  res.setHeader("Content-Type", isPng ? "image/png" : "model/gltf-binary");
+  res.setHeader("Content-Type", "model/gltf-binary");
   res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
-  createReadStream(path).pipe(res);
+  createReadStream(served.path).pipe(res);
+});
+
+/**
+ * The copy of a model a phone is given right now: the CDN's when it is in the library bucket
+ * (cached at the edge, survives the box), else this box's; the web copy when there is one.
+ * `web` = it is a web copy, so its bytes are not what the file's name hashes to.
+ */
+function servedModel(file: string): ({ url: string } | { path: string }) & { web: boolean; bytes: number } | null {
+  const row = db.prepare("SELECT s3, opt, bytes FROM library WHERE file = ?").get(file) as { s3: number; opt: number; bytes: number } | undefined;
+  if (CDN_URL && row?.s3) return { url: `${CDN_URL}/models/${row.opt ? "opt/" : ""}${file}?c=2`, web: !!row.opt, bytes: row.bytes };
+  const optFile = join(ASSET_DIR, "opt", file);
+  if (existsSync(optFile)) return { path: optFile, web: true, bytes: 0 };
+  const path = join(ASSET_DIR, file);
+  return existsSync(path) ? { path, web: false, bytes: row?.bytes ?? statSync(path).size } : null;
+}
+
+/**
+ * GET /assets/<sha>.glb|mp3|wav/digest → { sha256, bytes }: what the copy served above hashes to.
+ * For phones that take a model or a sound from the phone beside them and must check it
+ * (web-digest.ts, shared/peer-files.ts). They ask here before they ask the other phone.
+ * It answers for exactly the files, and to exactly the callers, that the route above serves:
+ * **when 18+ assets get gated delivery (Phase 07), gate this the same way**, since the hash
+ * is what lets a phone accept the file from a peer.
+ */
+const webDigests = new WebDigests();
+app.get("/assets/:file/digest", async (req, res) => {
+  const file = req.params.file;
+  if (!/^[a-f0-9]{64}\.(glb|mp3|wav)$/.test(file)) return res.status(404).end();
+  // Blocked by the output check: no hash, so no phone takes it from another that still has it
+  if (ratingOf(db, file) === "blocked") return res.status(410).end();
+  if (!file.endsWith(".glb")) {
+    // A sound is stored once, under its own hash. The answer is its name; what the asker learns is that it is still served
+    const m = db.prepare("SELECT bytes FROM library WHERE file = ?").get(file) as { bytes: number } | undefined;
+    const local = join(ASSET_DIR, file);
+    if (!m && !existsSync(local)) return res.status(404).end();
+    res.setHeader("Cache-Control", "public, max-age=300");
+    return res.json({ sha256: file.slice(0, 64), bytes: m?.bytes ?? statSync(local).size });
+  }
+  const served = servedModel(file);
+  if (!served) return res.status(404).end();
+  // The original is stored under its own hash, so its name is the answer
+  const answer = served.web ? await webDigests.get("url" in served ? { url: served.url } : { path: served.path }) : { sha256: file.slice(0, 64), bytes: served.bytes };
+  if (!answer) return res.status(503).end();
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.json(answer);
 });
 
 const server = app.listen(PORT, HOST, () => {

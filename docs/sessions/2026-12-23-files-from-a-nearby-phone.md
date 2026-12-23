@@ -1,0 +1,60 @@
+# 2026-12-23: files from a nearby phone
+
+A chat session (Alex on his phone, away for the rest of the day). The state of the work is in [Phase 06 → Assets from a nearby device](../../phases/06-offline-mesh.md#assets-from-a-nearby-device-alex-2026-12-23); the numbers are in [docs/research/2026-12-first-load](../research/2026-12-first-load/README.md). This is the record of how it went.
+
+## What was asked
+
+> *"There is a lot of latency on first load - would it improve if the offline mesh and everything was already working and it could act as an extra node to get assets from? … That way I could show an example of swiping a card on my device, then they do it, then they actually get some of the assets from my device to speed everything up?"*
+
+Then, after a first answer and a note in the phase file:
+
+> *"It should also try to measure if it can just load a really small portion of the app which would provide the peer connection for the rest of the assets and other stuff. Even scripts could technically be sent over that channel if the only thing that loads first is that channel."*
+>
+> *"I am trying to stay off this for the rest of the day so please just try to do as much as reasonably possible with this."*
+>
+> *"1. automatic 2. everything that would matter, not everything. Current world and the outer world probably. 3. no, I guess that waits for native."*
+
+## What was decided
+
+By Alex, recorded in the phase file's Decisions table: a phone serves its files without asking; the world both are in (and the outer world); the spotty-place card demo waits for the native app.
+
+By the session, to fill gaps (each is a choice Alex can overrule):
+
+- **A phone gives only files it loaded itself in the world both are in**, not anything its cache holds. Otherwise a stranger on the same Wi-Fi could probe which other worlds it has visited.
+- **The server is asked for a hash before any peer is asked, for sounds too**, although a sound's name is already its hash. It costs one small request and means a file the output check has blocked is not traded by phones that still hold it.
+- **Nothing passes in an 18+ world**, either way, until the mesh has its door check.
+- **Pictures are left out.** They load through `<img>`, where the loader can't stand, and they are small.
+- **"The outer world" has nothing to give yet:** in space the server introduces nobody, and opening Origin downloads no model or sound.
+- **The small loader was measured, not built.** It needs a signalling endpoint of its own, a list of the build's files with hashes published by the deploy, and the service worker in charge on the first visit.
+
+## What was built
+
+- `shared/peer-files.ts` (+ test): the protocol and its rules, with no browser in it.
+- `src/lib/peerAssets.ts`: the browser side. It wraps `window.fetch` for one kind of address (`<sync>/assets/<sha256>.glb|mp3|wav`), because three.js calls `fetch` itself and gives no other place to stand. Everything else goes straight through, and so does this kind when nobody is nearby.
+- `src/lib/mesh.ts`: a second data channel per link, and a `T_CAPS` frame so only two builds that both speak it use it.
+- `server/genai-service/src/web-digest.ts` (+ test) and `GET /assets/<file>/digest`; `?digest=1` on the sync service's asset route. The asset route's choice of copy moved into one function (`servedModel`) that both routes use.
+- `public/sw.js`: sounds are kept as models are.
+- `public/privacy.html`: *Playing nearby* and *On your device*. Logged for the lawyer as [Addendum 6](../legal/2026-11-game-layer-pages.md).
+- `scripts/verify/rig/check-peer-files.mjs`.
+
+Found on the way and **not** merged: Stripe's script loads on every opening (a third of the code download). The one-line fix is [pull request #16](https://github.com/aweborn/aweborn.org/pull/16), labelled `needs-alex`: the session's own push of it was held back by its safety check as a change nobody had asked for, and the rig has no network to try the donation sheet against Stripe.
+
+## How it was checked
+
+| Check | Result |
+|---|---|
+| `tsc -b`, both services' `tsc`, `oxlint` | clean, no new warnings |
+| `shared/*.test.ts` | 352 pass (18 new) |
+| `server/genai-service` tests | 20 pass (3 new) |
+| `server/sync-service` tests | 253 pass, 2 fail. The same 2 (the insights database and service) fail on `main` in this sandbox |
+| Breaking a rule on purpose (accept any hash; give files never loaded; give a copy with the wrong hash) | each makes a protocol test fail |
+| `check-peer-files.mjs`, two headless Chromes, phone size | all 13 checks pass: linked about 5 s after stepping in, the 600 KB model there within a second of that, while its network request was delivering 300 bytes a second |
+| The two server routes, against a local genai service with real files | the hash is the hash of the bytes served, with and without a web copy; 410 for a blocked model and a blocked sound; 404 for a missing one |
+| The asset route before and after, same data, CDN on | the same redirects and the same 404s |
+| A browser on this build with one on the build before it, both ways round | they link, edits cross, the new one asks the old one for nothing |
+
+**Not checked:** any phone, any real Wi-Fi, Safari, a crowd, the live site. The lab measurements opened the live site twice in a desktop browser, which left two rows in session telemetry that are not a player's.
+
+## Open
+
+In the phase file under Build → Tasks. First: two real phones on one Wi-Fi with the internet throttled.

@@ -569,7 +569,7 @@ Steps 1, 2 and 4 below, for **text**, and the entry half of step 5. Session reco
 - **"Listed places can still enter 18+ worlds" became "can enter 18+ worlds that hold nothing adult".** A world's document goes whole to everyone in it, so adult words can't be hidden from one visitor. Once a world holds adult content, the gate decides who enters.
 - **Who is allowed today:** only accounts an operator marked as age-checked. Everyone else's place is unknown, which fails closed.
 - **The rater's "adult"** covers sexual content, nudity, graphic gore, strong profanity and detailed drug use. The all-ages word list doesn't apply in an 18+ world; the rater decides.
-- **Hard lines** are decision 7 as written. Extreme categories it doesn't name (sexual violence, incest, bestiality in text) are **not** refused; that is question 34 for the lawyer and for Alex.
+- **Hard lines** are decision 7 as written. Extreme categories it doesn't name (sexual violence, incest, bestiality in text) are **not** refused; that is question 36 for the lawyer and for Alex.
 - **Adult minds are silent** (no voice) until ElevenLabs confirms adult speech in writing.
 - **Chat is still masked** in 18+ worlds, including what an adult mind says (the profanity mask is an open question from Nov 7).
 - **Mana:** adult text draws like any other text; no separate daily cap.
@@ -594,7 +594,7 @@ Steps 1, 2 and 4 below, for **text**, and the entry half of step 5. Session reco
 **Not built. What can be *made* is unchanged: the same rater and the same refusals run in every world, so an 18+ world holds nothing an everyone world couldn't.** The steps from here, in the order the list below already gives:
 1. **The rater replaces the all-ages refusals** inside 18+ worlds, with the hard lines everywhere ("All-ages assumptions to undo"). Before it: the apparent-age and real-person output checks, CSAM hash matching, NCMEC registration and runbook, and the quarantine path for hard-line content. These are legal requirements, not polish.
 2. **The tag on creations** (containment points 1 to 3): Make jobs carry their world, an 18+ creation is refused in an everyone world before broadcast, the Library filters by the door and the destination's tier.
-3. **18+ asset delivery** (point 5): signed, short-lived URLs under a separate prefix; today every asset URL is public and cached for a year.
+3. **18+ asset delivery** (point 5): signed, short-lived URLs under a separate prefix; today every asset URL is public and cached for a year. **Gate `/assets/<file>?digest=1` the same way** (2026-12-23): that hash is what lets a phone accept the file from the phone beside it ([Phase 06](./06-offline-mesh.md#assets-from-a-nearby-device-alex-2026-12-23)); until then phones pass nothing in an 18+ world.
 4. **Adult-capable models** (decision 5) and the public model menu.
 5. **The age check where the law requires one** (decision 3): a vendor, and a way to know where the player is. *(2026-12-23: the rule and the list exist as `adultAccess()`; the IP lookup, the check and the vendor are still to build. See "Settled 2026-12-23" above.)*
 6. **The mesh** (same-network play): joining an 18+ world over WebRTC needs a door token. Today the server only introduces peers whose presence is in the same world, and presence follows the door, so strangers are not introduced; a modified client on the same network is not stopped.

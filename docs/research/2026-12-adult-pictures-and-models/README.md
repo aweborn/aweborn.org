@@ -61,7 +61,7 @@ Text was simple because words live inside the world's own document, which the do
 - **Hash matching:** apply for PhotoDNA Cloud; the alternative is NCMEC's hash lists through ROOST's HMA.
 - **Age check vendor:** ask k-ID and Yoti for nonprofit quotes (facial estimation, on-device or deleted at once; listed places only).
 - **In writing:** Venice (adult pictures passed on to our players; retention), ElevenLabs (adult speech), Anthropic (classifying adult text with Haiku), DeepInfra and Parasail (adult fiction; the Nov follow-up read their terms as allowing it).
-- **The lawyer list** grew by questions 29 to 35 in [docs/legal/2026-11-game-layer-pages.md](../../legal/2026-11-game-layer-pages.md).
+- **The lawyer list** grew by questions 29 to 32 and 35 to 37 in [docs/legal/2026-11-game-layer-pages.md](../../legal/2026-11-game-layer-pages.md).
 
 ## Sources (2026-12-23)
 
