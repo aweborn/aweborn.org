@@ -6,13 +6,56 @@ Why: Alex's idea that a nearby phone could hand over part of the game ([Phase 06
 
 ## Answer
 
-- **A card for a world with no models (Origin): first load is all code.** Nothing else heavy is downloaded.
-- **A world with models: the models outweigh the code from the first one.** One web copy of a model is about 1.2 MB; all the code is about 0.77 MB.
-- **A third of the code download was Stripe's payment script**, loaded on every opening though it is only needed in the donation sheet. Fixed the same day ([pull request #16](https://github.com/aweborn/aweborn.org/pull/16)): it loads when the player sights Origin, after the scene is up, or when the donation sheet needs it.
+Measured in seconds on held-down connections the same evening ([In seconds](#in-seconds-on-three-connections), below):
 
-So both halves of the idea are real: models from a nearby phone help in any built-up world, and only code from a nearby phone (the small loader below) would help the Origin card.
+- **The wait is the game's code.** Nothing can happen until about 600 KB of it has arrived: 14 seconds on a weak signal, under 4 on slow mobile data, 1 on good.
+- **For that whole wait the page was blank.** The loading screen was drawn by the code it was waiting for. Fixed 2026-12-23: a splash in the page itself is on screen in half a second.
+- **After the code, space stayed black behind the HUD** until a 92 KB sprite for the nebula arrived from another site: 6 more seconds on a weak signal. If that site couldn't be reached, the game fell over to its "no 3D graphics" page. Fixed 2026-12-23: the sprite is our own, 15 KB, and the sky no longer waits for it.
+- **Stripe's script (a third of the download) did not delay the scene.** It started after the code was in. It did compete with everything that loads next. Fixed 2026-12-23 ([pull request #16](https://github.com/aweborn/aweborn.org/pull/16)): it loads when the player sights Origin, or when the donation sheet needs it.
+- **A card for a world with no models (Origin): nothing else heavy is downloaded.**
+- **A world with models: the models outweigh the code from the first one.** One web copy of a model is about 1.2 MB. Models from a nearby phone are built ([Phase 06 → Build](../../../phases/06-offline-mesh.md#build)).
 
-The first half is built (2026-12-23, the same day): [Phase 06 → Build](../../../phases/06-offline-mesh.md#build). It added 3.6 KB compressed to the game's chunk, which the table below does not include.
+**What is left is the 600 KB.** Every 50 KB less is a second less on a weak signal. See [Less code before the scene](#less-code-before-the-scene).
+
+## In seconds, on three connections
+
+`scripts/perf/first-load.mjs` serves a built copy the way the CDN does and opens it in a fresh headless Chrome with the connection held down by Chrome's own network emulation. Fonts, Stripe and the nebula sprite come from other hosts on the live site; they are answered with stand-ins of the same size through the same held-down connection. Median of 2 runs. **It is not a phone:** Chrome draws in software here, so everything after "code in" is slower than on a real device, by the same amount for every build. Compare the rows with each other.
+
+This morning's build (before any of today's changes):
+
+| Connection | First paint | Code in | Loading screen gone | Space drawn |
+|---|---|---|---|---|
+| Weak signal (400 kbit/s, 400 ms) | 13.4 s | 13.8 s | 13.9 s | 20.4 s |
+| Slow mobile (1.6 Mbit/s, 150 ms) | 3.6 s | 3.7 s | 4.1 s | 5.8 s |
+| Good mobile (9 Mbit/s, 60 ms) | 0.9 s | 0.9 s | 1.7 s | 1.9 s |
+
+After the boot splash, our own fonts and our own nebula sprite:
+
+| Connection | First paint | Code in | Loading screen gone | Space drawn |
+|---|---|---|---|---|
+| Weak signal | **0.5 s** | 13.9 s | 15.0 s | **14.2 s** |
+| Slow mobile | **0.2 s** | 3.7 s | 5.7 s | **4.4 s** |
+| Good mobile | **0.1 s** | 1.0 s | 2.9 s | 1.9 s |
+
+- **First paint** is the first thing drawn that isn't background. It used to be React's loading screen, which needed all the code. Now it is the splash in `index.html`.
+- **Loading screen gone** is later than before, and that is right: it used to go the moment the canvas existed, with nothing in it. Now the first frame it waits for has the sky in it, and drawing that frame in software takes about a second here. This is also what telemetry's `t_scene` marks, so `t_scene` from before 2026-12-23 could be seconds earlier than the moment a player saw space.
+- **Space drawn** is when the canvas shows something other than black.
+- Bytes before the scene: 606 KB of code and 80 KB of fonts in both; 312 KB of Stripe and 92 KB of sprite this morning, none and 15 KB now.
+
+What changed, all in one pull request:
+
+| Change | Where |
+|---|---|
+| A splash in the page itself, replaced by React's loading screen when the code arrives. After 8 seconds it says the connection is slow; after 40, to check it and reload | `index.html` |
+| The game's stylesheet no longer blocks drawing; React waits for it before its first render | `vite.config.ts` (`stylesheetAfterSplash`), `src/main.tsx` (`appStylesReady`) |
+| Inter, Outfit and Jost from our own site instead of Google's (the same font files). No page of the site asks Google for fonts any more | `src/fonts.css`, `public/legal.css`, `public/fonts/`, `public/proto/mobile-ui.html` |
+| The nebula's sprite is our own (made by `scripts/dev/make-cloud-sprite.py`), and the clouds have their own Suspense and error boundary, so they can neither hold the sky back nor take the canvas down | `src/components/Environment.tsx`, `src/assets/cloud.webp` |
+
+The old sprite was drei's default, fetched from `rawcdn.githack.com`. Its repository has no licence file, so it was not copied; ours is generated from noise. In the space scene the two are indistinguishable (the nebula is drawn at 8 to 15% opacity).
+
+## Less code before the scene
+
+Not started. The game's code is one 1.57 MB chunk (plus three.js). By source: post-processing effects 18%, React and React Three Fiber 24%, Yjs 9%, the model simplifier 3%, and the game's own code 34%, much of it panels nobody opens in the first minute and the game layer. What can load after the scene is up: the panels, the effects (a phone on the lowest quality tier never uses them), the model simplifier and loader (only inside a world with models).
 
 ## Code
 
@@ -55,10 +98,3 @@ What `index-*.js` is made of (share of source text): the game's own code 34%, @r
 **When it would be faster:** only when the internet is slow. The loader spends about a second finding a peer; 765 KB takes about a second at 6 Mbit/s and about 15 seconds at 400 kbit/s. Below roughly 2 Mbit/s the peer wins; above it the CDN does. The network copy should start at once and whichever finishes first wins, so a missing peer costs nothing.
 
 **The native app makes it unnecessary there:** the code ships inside the app (Phase 06, step C).
-
-## Cheaper wins on the code side, not done
-
-Each needs a look on a phone, so they are listed for engineering, not built:
-
-- **Fonts from our own site.** The stylesheet is an `@import` to Google inside `index.css`, so first paint waits on two more hosts. 81 KB and two connections.
-- **Split the game's chunk.** The post-processing effects (17% of the chunk) and the panels nobody opens in the first minute (Make, Library, Game, planner, sign-in) can load after the scene is up.
