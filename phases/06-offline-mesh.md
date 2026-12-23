@@ -98,7 +98,7 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 
 **The idea:** a phone that already holds a world hands its heavy files to a nearby phone over the mesh link, so a newcomer on a weak signal downloads far less from the internet.
 
-**Status (2026-12-23):** decided and measured; build state under [Build](#build) below. Measurements: [docs/research/2026-12-first-load](../docs/research/2026-12-first-load/README.md).
+**Status (2026-12-23):** decided, measured, and the browser version is built: models and sounds pass between phones that share a mesh link, checked, raced against the CDN. Tried with two headless browsers and with the previous build on one end; **not tried on phones or real Wi-Fi.** What it is and what it leaves out: [Build](#build) below. Measurements: [docs/research/2026-12-first-load](../docs/research/2026-12-first-load/README.md). Session record: [docs/sessions](../docs/sessions/2026-12-23-files-from-a-nearby-phone.md).
 
 ### Decisions (Alex, 2026-12-23)
 
@@ -115,8 +115,9 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 |---|---|---|
 | The page and the game code | Not today | A browser loads aweborn.org's code only from aweborn.org. A small loader could change that: [research note](../docs/research/2026-12-first-load/README.md#could-a-very-small-loader-fetch-the-rest-from-a-peer-alex-2026-12-23) |
 | The world doc | Already does | M7b |
-| Models (`<sha256>.glb`) | Yes, with the web copy's hash from the server | The name is the hash of the original, not of the web copy a phone downloads |
-| Pictures and sounds | Yes | Stored once, so the name is the hash and the receiver can check it alone |
+| Models (`<sha256>.glb`) | **Yes (built)**, with the web copy's hash from the server | The name is the hash of the original, not of the web copy a phone downloads |
+| Sounds (`.mp3`, `.wav`) | **Yes (built)** | Stored once, so the name is the hash. The server is still asked first, so a blocked sound isn't traded |
+| Pictures (`.webp`) | Not yet | They load through `<img>`, which the loader can't stand in front of, and they are small |
 
 **Catches:**
 - The link needs one shared Wi-Fi or hotspot (A2 auto-pair, or the QR).
@@ -126,13 +127,43 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 
 ### Build
 
+**How it works (2026-12-23).** `shared/peer-files.ts` is the protocol, `src/lib/peerAssets.ts` the browser side, `src/lib/mesh.ts` the link.
+
+- Every mesh link gets a second data channel for files, so a 2 MB model never holds up presence or edits. Both ends first say they speak it (a new `T_CAPS` frame); a phone on an older build never does, and is asked for nothing.
+- A load of `<sync>/assets/<sha256>.glb|mp3|wav` goes to the network at once, as before. If a peer is linked (or being linked) and the load is still running after 150 ms, the phone asks the server what the file must hash to (`?digest=1`), then asks the peer. Whichever source finishes the file first is used; the other is dropped. With nobody nearby a load is untouched.
+- If the network request fails outright, a linked peer gets 10 seconds to hand the file over before the load fails.
+- A file from a peer is kept in the service worker's cache, so this phone can pass it on. On a first visit (no service worker in charge yet) the network's copy is kept too while a peer is around.
+
+**The rules it keeps** (each has a test in `shared/peer-files.test.ts`):
+
+| Rule | Why |
+|---|---|
+| Nothing from a peer is used unless its SHA-256 is the one the server just named | A peer could send anything. And a file the server has blocked gets no hash (410), so it isn't traded by phones that still hold it |
+| A phone gives only files it loaded itself, in the world both are in | Otherwise a peer could probe its cache and learn which other worlds it has visited |
+| A phone gives a file only to a peer that names its hash | The hash comes from the server, so whatever gates the server's answer later gates the peer copy too |
+| Nothing passes in an 18+ world, either way | Until the mesh has its door check ([Age grill impact](#age-grill-impact-2026-11-07-not-built)) |
+| At most 2 transfers out at once, 24 waiting and 200 MB per peer; files up to 24 MB | A room full of phones can't drain one (AGENTS → viral growth) |
+
+**Server:** `GET /assets/<file>?digest=1` on the sync service passes to `GET /assets/<file>/digest` on the genai service (`web-digest.ts`): the SHA-256 and size of the copy the asset route serves at that moment, kept in memory for an hour. 410 for a blocked file. **When 18+ assets get gated delivery ([Phase 07](./07-genai-creation.md)), this route is gated the same way.**
+
+**Checked:** 18 protocol tests, 3 server tests; `scripts/verify/rig/check-peer-files.mjs` (two browsers in one world, the second on a network that delivers 300 bytes a second: the model arrives from the first in under a second after they link, the slow request is dropped; an older web copy is refused; a model with no hash is never asked for; a request that fails outright is still filled); the two server routes against a local genai service with real files; a browser on this build with one on the build before it, both ways round, still link and share edits.
+
+**Not checked, and limits:**
+- **No phone, no real Wi-Fi.** Chrome and Safari hide local addresses behind mDNS names and some Wi-Fi blocks phone-to-phone traffic (the same open question as A2).
+- **It only helps once the game code is loaded and both are in the world,** because that is when the server introduces them. Origin's card downloads no models, so the card demo is not faster for this.
+- **It needs the internet for the hash.** With none at all, no file passes. A list of hashes signed by the server, carried with the world, would fix that (and is what the native app needs).
+- In a star, a joiner asks only the hub. If the hub doesn't have the file and another joiner does, the network supplies it.
+- The first bundle grew by 3.6 KB compressed.
+
+**Tasks:**
 - `[x]` **Measure first** *(2026-12-23, in a lab, not from players: [research note](../docs/research/2026-12-first-load/README.md). Origin's card: all code. A world with models: about 1.2 MB a model against 0.77 MB of code)*
 - `[~]` **Stripe's script off first load** *(2026-12-23: found while measuring. It loads on every opening, 319 KB of the 1,084 KB. The one-line fix is [pull request #16](https://github.com/aweborn/aweborn.org/pull/16), labelled `needs-alex`: it changes how the payment form loads and was not checked against Stripe, so it waits for Alex. Merged, first load is 765 KB)*
-- `[ ]` Models and sounds from a nearby phone over the link, checked against a hash, raced against the CDN
-- `[ ]` Budget for a crowd (AGENTS → viral growth): a few peers at a time, a byte cap per peer
-- `[ ]` Two real phones on one Wi-Fi with the internet throttled; first load with and without the peer
+- `[x]` Models and sounds from a nearby phone over the link, checked against a hash, raced against the CDN *(2026-12-23, above)*
+- `[x]` Budget for a crowd *(2026-12-23: the caps in the table above; not load-tested)*
+- `[ ]` Two real phones on one Wi-Fi with the internet throttled; first load of a world with models, with and without the peer
+- `[ ]` Asset bytes and wait in session telemetry, and how many files came from a peer, so the insights show whether it helps on real phones (new fields: Privacy in the same push)
 - `[ ]` The small loader (code from a peer): not started; what it needs is in the research note
-- `[ ]` Asset bytes and wait in session telemetry, so the insights show the split on real phones (a new field: Privacy in the same push)
+- `[ ]` Pictures; asking other joiners through the hub; hashes signed by the server for use with no internet
 
 ## Acceptance Criteria
 
@@ -164,6 +195,7 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 
 | Date | What was done | Next step |
 |------|--------------|-----------|
+| 2026-12-23 | **Files from a nearby phone** (Alex's idea and decisions of the same day): lab measurements of first load, then models and sounds over the mesh link in the browser. See [Assets from a nearby device](#assets-from-a-nearby-device-alex-2026-12-23) and the [session record](../docs/sessions/2026-12-23-files-from-a-nearby-phone.md). Privacy updated (*Playing nearby*, *On your device*). | Two real phones on one Wi-Fi; telemetry for the split |
 | 2026-10-28 | **Rough Draft M7a.** (1) `offlineCache.ts` moved from localStorage (base64) to IndexedDB (`aweborn-offline` / `kv`, raw `Uint8Array`), keeping the same synchronous API via an in-memory mirror that `initOfflineCache()` loads before the first render (`main.tsx`, open capped at 1.5 s, then `universeStore.hydrateFromOfflineCache()`). Docs are marked dirty and encoded once per 400 ms (before: a full `encodeStateAsUpdate` + base64 into localStorage on every edit) and flushed on pagehide / tab hidden / before a world doc is destroyed; the offline edit queue is written at once. Old localStorage copies move over once and are removed only after IndexedDB commits; if IndexedDB can't open, the same data stays in localStorage. (2) Connectivity tier: `useConnectivity.ts` (online / reconnecting / solo) feeds the `SyncBridge` chip, now an always-mounted polite live region: *Offline: playing solo…* (at once, with “changes in N worlds will sync”) or *Reconnecting…* (after 4 s). **Deviation:** the online tier shows nothing rather than a green dot (the phone HUD is full; silence = fine). (3) **Found + fixed:** Chrome keeps a WebSocket “open” after the network drops, so edits were sent into it and lost instead of queued; `useCRDT` now closes the socket on `offline` and skips reconnect attempts until `online`. Verified locally (puppeteer): migration (legacy key → IndexedDB, localStorage cleared), offline edit → `pending:<id>` in IndexedDB → back online → drained and present on the server for a fresh client; reconnecting chip on a real server stop; chip at 390×844, 360×740, 844×390, 1440×900 with no overlap (moved to 80 px under the world pill). **Known gap:** a socket whose server vanishes without closing TCP (`docker pause`) stays “connected”: there's no heartbeat yet. Privacy updated (cached worlds + offline changes on the device). | M7b: WebRTC peers + QR two-scan host/join (mesh tier in the chip) |
 | 2026-10-28 | **Rough Draft M7b: Play nearby.** ••• More → *Play nearby* (desktop: gear panel). Host shows a QR (`/j#…`), the other phone scans it (camera, or paste) and shows one back, the host scans that: WebRTC DataChannel, no STUN/TURN, so both phones must share a Wi-Fi or hotspot. Over the link: the active world's Y.Doc (state vectors, then updates; host relays between joiners; max 6) and presence. Peer edits are cached locally but never sent to the server or queued; each phone uploads only its own edits, so the server still checks every edit against its author. Deviations: own compact SDP codec (`shared/mesh-signal.ts`) instead of QWBP; no y-webrtc. Privacy: *Playing nearby* paragraph (codes contain local network addresses). Checked: two browser contexts paired via paste, both offline, edits both ways + presence over the link, chip at 390/360/844, panel at 390/360/844/1440 (landscape two-column, no scroll), Esc/backdrop close, Disconnect closes both sides. **Not tested on real phones / a hotspot.** Known gap: a joiner's edit that builds on the host's not-yet-uploaded edits stays pending on the server until the host reconnects. | M7c: reconnect state-vector push, collision nudge + settling shimmer, offline card-tap pending entry, socket heartbeat; two real phones on a hotspot |
 | 2026-10-28 | **Rough Draft M7c.** (1) **Heartbeat:** new message `0x0c ping` (client every 15 s while visible; server echoes, max one per 2 s per socket, not counted as activity). Once a socket has answered, 40 s of silence recycles it, so a server that vanished without closing TCP shows *Reconnecting…* (checked with `docker pause`: noticed after 52 s). (2) **Reconnect push:** after a full world-sync the client sends its own client's edits the server lacks (checked: an object placed into the frozen socket reached the server after reconnect). (3) **Collision nudge** (`shared/nudge.ts`, 4 tests + 1 authority test) with a client glide. Checked between two players in Builders Test. (4) **Offline card tap** for unknown worlds: saved, opens when back online (checked: offline → *Saved for when you’re online*; online → lookup ran, the fake id got *This world has faded*, key cleared). Privacy: the saved tap is mentioned under *On your device*. Not done: the "settling" shimmer (worlds can't be created offline, so there's nothing to settle yet) and the offline input log (Phase 09 9C). | M7 rough draft done. Next: M8 (Phase 09 authority) |
@@ -173,4 +205,5 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 
 ## Age grill impact (2026-11-07, not built)
 - The host phone relays its whole world doc to mesh peers with no checks, and IndexedDB and service-worker caches are per device, never wiped on sign-out. For 18+ worlds: joining over the mesh needs a **door token**, and 18+ content goes in a **separate device store, wiped on sign-out or when *Show 18+* is turned off** ([containment](./07-genai-creation.md#containment-18-never-leaks-into-everyone-worlds-alex-2026-11-07), [inventory §9](../docs/research/2026-11-adult-models/reconciliation-inventory.md#9-offline--mesh--infra)).
+- **2026-12-23:** the file channel ([Assets from a nearby device](#assets-from-a-nearby-device-alex-2026-12-23)) passes nothing in an 18+ world, in either direction, and so needs nothing from this list yet. When the door token exists, it is what lets files pass there.
 - **Decided (Alex, 2026-11-10):** physical rooms work the same as everywhere. There is no event mode: each device, a TV included, follows the door of the player signed in on it, and a mesh host never relays 18+ content to a peer without its own door token.

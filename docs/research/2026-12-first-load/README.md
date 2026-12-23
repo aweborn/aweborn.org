@@ -12,6 +12,8 @@ Why: Alex's idea that a nearby phone could hand over part of the game ([Phase 06
 
 So both halves of the idea are real: models from a nearby phone help in any built-up world, and only code from a nearby phone (the small loader below) would help the Origin card.
 
+The first half is built (2026-12-23, the same day): [Phase 06 → Build](../../../phases/06-offline-mesh.md#build). It added 3.6 KB compressed to the game's chunk, which the table below does not include.
+
 ## Code
 
 Production build of `main`, sizes as the live site serves them (compressed), opening `/w/<Origin>` in a desktop browser. Timings from that run are not used (warm cache, fast line).
