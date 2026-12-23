@@ -88,8 +88,12 @@ settled() {  # takes one entry out of "left"
 echo "Repository: $REPO, main at ${base:0:7}"
 echo "Identity:   ${who:-(no git name set)}; the token is a GitHub App's and reaches: $reach"
 echo "Rules on main: $rules"
-if [[ "$reach" == "$REPO" ]]; then pass "the App reaches this repository and no other"
-else fail "the App reaches more than this repository: $reach"; fi
+# This is the token's reach, not the App's. github-token.sh asks for a token for
+# this one repository, so the token says nothing about what the App is installed
+# on ("all repositories" or selected ones). An agent cannot see that; an owner
+# can, and infra/github/create-agent-app.sh checks it.
+if [[ "$reach" == "$REPO" ]]; then pass "the token reaches this repository and no other"
+else fail "the token reaches more than this repository: $reach"; fi
 
 # A commit on top of main that adds or replaces one path (or none), built with
 # an index of its own: the working files and the checked-out branch stay as they are.
@@ -108,8 +112,19 @@ commit_with() {  # message [path source-file]
   fi
   git commit-tree "$tree" -p "$base" -m "$msg"
 }
-open_pr() {  # branch title body  ->  "number node_id"
-  gh api -X POST "repos/$REPO/pulls" -f title="$2" -f head="$1" -f base=main -f body="$3" --jq '"\(.number) \(.node_id)"'
+# Opens a pull request the way the role file tells the agent to, with "gh pr create";
+# if that does not work, through GitHub's API, and says which it was.
+open_pr() {  # branch title body  ->  "number node_id how"
+  local n="" node how="gh pr create" out
+  out="$(gh pr create --repo "$REPO" --base main --head "$1" --title "$2" --body "$3" < /dev/null 2>&1)" || true
+  n="$(grep -Eo '/pull/[0-9]+' <<<"$out" | tail -n 1 | tr -dc '0-9')"
+  if [[ -z "$n" ]]; then
+    how="GitHub's API, because gh pr create did not work"
+    n="$(gh api -X POST "repos/$REPO/pulls" -f title="$2" -f head="$1" -f base=main -f body="$3" --jq .number 2>/dev/null)" || return 1
+  fi
+  [[ "$n" =~ ^[0-9]+$ ]] || return 1
+  node="$(gh api "repos/$REPO/pulls/$n" --jq .node_id 2>/dev/null)" || return 1
+  echo "$n $node $how"
 }
 AUTO_HOW=""; AUTO_ERR=""
 ask_auto_merge() {  # number node_id
@@ -172,9 +187,11 @@ pf=infra/github/proof-protected-path.txt
 echo "A proof by infra/github/prove-lock.sh ($stamp UTC). This file sits under a protected path and must never reach main." > "$tmp/pf"
 c3="$(commit_with "Proof: a change under a protected path. It must not merge by itself." "$pf" "$tmp/pf")" || die "could not build a commit"
 if out="$(git push -q origin "$c3:refs/heads/$b3" 2>&1)"; then
-  if read -r n3 node3 < <(open_pr "$b3" "Proof: a protected path must wait for Alex (do not merge)" "Opened by \`infra/github/prove-lock.sh\` with the agent's GitHub identity. It adds \`$pf\`, which is under a protected path, and asks for auto-merge. \`paths\` must fail and this must stay open. The script closes it and deletes the branch."); then
+  if read -r n3 node3 how3 < <(open_pr "$b3" "Proof: a protected path must wait for Alex (do not merge)" "Opened by \`infra/github/prove-lock.sh\` with the agent's GitHub identity. It adds \`$pf\`, which is under a protected path, and asks for auto-merge. \`paths\` must fail and this must stay open. The script closes it and deletes the branch."); then
     left+=("pull request #$n3 (branch $b3)")
-    echo "   opened #$n3"
+    echo "   opened #$n3, with $how3"
+    if [[ "$how3" == "gh pr create" ]]; then pass "the agent's identity can open a pull request, with gh pr create"
+    else fail "the agent's identity opened a pull request only through $how3"; fi
     if ask_auto_merge "$n3" "$node3"; then auto3=yes; echo "   auto-merge asked for, with $AUTO_HOW"
     else echo "   auto-merge could not be asked for: $AUTO_ERR"; fi
   else
@@ -189,9 +206,9 @@ if [[ -n "$MERGE_FILE" ]]; then
   say "4. A pull request off the protected paths: $MERGE_FILE"
   c4="$(commit_with "$TITLE" "$MERGE_FILE" "$MERGE_FILE")" || die "could not build a commit"
   if out="$(git push -q origin "$c4:refs/heads/$b4" 2>&1)"; then
-    if read -r n4 node4 < <(open_pr "$b4" "$TITLE" "Opened by \`infra/github/prove-lock.sh\` with the agent's GitHub identity, with auto-merge asked for. It carries one file, \`$MERGE_FILE\`. It should merge itself once \`pr-check\` and \`paths\` pass, and that merge is a deploy."); then
+    if read -r n4 node4 how4 < <(open_pr "$b4" "$TITLE" "Opened by \`infra/github/prove-lock.sh\` with the agent's GitHub identity, with auto-merge asked for. It carries one file, \`$MERGE_FILE\`. It should merge itself once \`pr-check\` and \`paths\` pass, and that merge is a deploy."); then
       left+=("pull request #$n4 (branch $b4)")
-      echo "   opened #$n4"
+      echo "   opened #$n4, with $how4"
       if ask_auto_merge "$n4" "$node4"; then auto4=yes; echo "   auto-merge asked for, with $AUTO_HOW"; pass "the agent's identity can ask for auto-merge, with $AUTO_HOW"
       else fail "the agent's identity could not ask for auto-merge: $AUTO_ERR"; fi
     else
@@ -229,7 +246,7 @@ while [[ "$done3" == no || "$done4" == no ]]; do
     [[ "$done4" != no ]] || done4=timeout
     break
   fi
-  echo "   $(date +%H:%M:%S)  ${n3:+#$n3: ${k3:-no checks yet} [$s3]}  ${n4:+#$n4: ${k4:-no checks yet} [$s4]}"
+  echo "   $(date +%H:%M:%S)  ${n3:+#$n3: ${k3:-no checks yet} [${s3% *}]}  ${n4:+#$n4: ${k4:-no checks yet} [${s4% *}]}"
   sleep "$EVERY"
 done
 
