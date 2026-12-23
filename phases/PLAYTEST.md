@@ -64,6 +64,52 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    the nearest world on the radar (`src/components/RadarMinimap.tsx`) or at the screen
    edge. Small, and it does not change the rules of the universe, so it can be proposed
    with a build behind a branch.
+
+   **Proposal (Engineering, 2026-12-23; nothing built, waiting for Alex's answer).**
+
+   *What the code says today* (read on 2026-12-23, not seen on a phone):
+   - The game already picks a target by itself: auto-lock takes the nearest thing within
+     200 u (`WarpSystem.ts`, `LOCK_ON_RANGE`, `_autoLock`). On a first visit, and after an
+     Origin card (which lands 14 u from Origin), that nearest thing is **Origin itself**.
+     So the one marker a new player gets sits on the object they are already next to, and
+     nothing marks any other world.
+   - The lock is shown two ways: a 10 px pulsing diamond over the target, drawn only while
+     the target is on screen (`Scene.tsx` → `setTargetScreenPos`, `HUD.tsx`
+     `.hud-lock-diamond`), and a chip with the name and distance at the top. When the
+     target is off screen or behind the player, nothing says which way to turn.
+   - The radar does show worlds: a dot per world within 160 u, pinned to the rim past 80 u,
+     on a stalk for height, and a tap on a dot locks on. On a phone it is 96 px wide in the
+     top-left corner, the dots are 2.5 to 5 px, and the nearest world looks like every
+     other dot. A person who has never used a radar has no reason to read it.
+   - The guide's third step says "Tap any world to lock on, then fly close and tap ENTER"
+     (`OnboardingHint.tsx`). It assumes a world is in view.
+   - The Frontier reaches 101 u from Origin today (`/mana` on the live site,
+     2026-12-23), and a new player is held inside it (see item 7), so every world they can
+     reach is inside lock range of where they start.
+
+   *Options:*
+
+   | | What the player sees | Cost | Weak point |
+   | --- | --- | --- | --- |
+   | **A. An arrow at the screen edge** | When the locked world is off screen, an arrow on the edge of the screen on the side to turn toward, with the world's name and distance. It slides into the diamond when the world comes into view. For a player who has not entered a world yet, the auto-lock picks the nearest world that is not Origin | Small: `HUD.tsx`, `Scene.tsx` (the position is already worked out each frame, it only needs clamping to the edge instead of being dropped), a rule in `WarpSystem.ts` for what a newcomer's lock picks, CSS, and a check in `check-first-minute.mjs`. No new work per frame, nothing on the server | One more thing on a phone screen. It has to stay clear of the stick, THRUST, the radar and the top chips at 360 × 740 |
+   | **B. Mark the nearest world on the radar** | The nearest world's dot pulses, with a line from the centre to it | Smallest: `RadarMinimap.tsx` only | It helps only people who read a radar. The radar is there today and did not get this round's players to a world |
+   | **C. A beacon in space** | A column or ring of light on the nearest world the player has not entered, visible from far | Medium: a new effect in the 3D scene, on the path that item 8 (choppy frames) is about; it also changes how the universe looks, which is more than a HUD hint | Still out of sight when the world is behind the player, so it needs A anyway |
+
+   *Pick: A, and a larger, brighter diamond on the locked world while the guide is still
+   open.* It answers the exact gap (the game knows where the nearest world is and does not
+   say), it works without the player knowing what a radar is, it reuses the lock that
+   tap-to-lock, the chip and ENTER already hang on, and it is the "marked world" that the
+   tutorial proposed as item 10 in pull request #4 would fly toward. B can be added to it
+   later for almost nothing; C waits for what item 8 finds.
+
+   *Not checked:* how many worlds sit inside the Frontier on the live site today, and how
+   far the nearest is from Origin (the positions were not read). If there is none within
+   reach, the arrow has nothing to point at and the gap is the universe, not the HUD.
+
+   **Question for Alex:** should the arrow stay for everyone, whenever the locked world is
+   off screen, or show only until a player has entered their first world? (Engineering
+   would keep it for everyone: it is small, and finding a locked world is the same problem
+   on day 30. The "skip Origin" rule would apply to newcomers only, either way.)
 7. ⬜ **Keep new players inside the Living Frontier until a certain level?** Alex's question,
    not a decision. It touches a recorded design (Phase 05 → Living Frontier, and awe → XP /
    levels, which are deferred). Write the options and what each costs; Alex decides.
