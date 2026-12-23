@@ -15,7 +15,7 @@ One long session, morning to evening. The runbook with every detail is [ops/serv
 | --- | --- | --- |
 | Paperclip on the Lightsail instance `aweborn-ops`, Tailnet only | Live since about 11:57 Eastern | Real agent runs after the move (AWE-26, AWE-27) |
 | The home server | Retired: data and tokens deleted, device removed from the Tailnet | Read back on the machine before it was removed |
-| Nightly backup to S3, encrypted to a key only in `~/keys` | Running; three archives made that day | Rebuild drill, 14:40 to 15:15: restored onto a throwaway machine and matched the live one |
+| Nightly backup to S3, encrypted to a key only in `~/keys` | Running; the newest archive that day is from 18:35 Eastern | Rebuild drill, 14:40 to 15:15: restored onto a throwaway machine and matched the live one |
 | The older copy to Drive | Fixed in the evening (a `sort \| head` pipe failed on a long listing) | The 18:35 run copied to Drive |
 | A shell on the server for a Claude session | Through Tailscale's browser SSH console in Alex's Chrome | Used for every server check below |
 | Engineering as its own Linux user, `agent-engineering` | Works; the agent is paused | Task AWE-35: it ran as that user and could not read the secrets key, the Drive sign-ins, the private folder or the shared repository copy. The self-test passes for all five roles |

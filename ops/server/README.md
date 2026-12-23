@@ -179,6 +179,18 @@ Paperclip assumes an agent is the same Linux user as itself. Each row was found 
 | Stops a run by signalling the process group it started | It may not signal another user's processes | Stays as the parent; a watcher on the agent's side ([watch.sh](./agent-user/watch.sh)) stops everything of the run when the switch ends |
 | Holds a task's next message until that process group is empty | A watcher left in the group would hold every task for seconds | The watcher runs in a session of its own |
 
+### GitHub for an agent
+
+**Written 2026-12-22, not installed: the App does not exist yet** ([engineering-setup.md](../../docs/operations/engineering-setup.md)). The design, so that whoever installs it does not have to work it out again:
+
+- Engineering reaches GitHub as the GitHub App `aweborn`. An App has one long-lived secret, its private key, and trades it for tokens that last about an hour.
+- **The key belongs to root.** `/etc/aweborn/github-app/engineering.pem` (mode 400), beside `engineering.env` with `APP_ID`, `INSTALLATION_ID` and `REPO`. Neither the agent's user nor `aweborn` can read it, so it is not in the nightly backup. It is a secret that can be reissued: after a rebuild, make a new key on the App's page and put it back.
+- **The agent gets only a token.** [github-token.sh](./agent-user/github-token.sh) runs as root through one `sudo` rule that lets an agent's user run that script and nothing else, with no arguments. It signs a request with the key and asks GitHub for a token limited to this repository and to Contents and Pull requests. `as-agent.sh` will put the token in `GH_TOKEN` at the start of a run. Each token it hands out is written to the system log.
+- **Why root and not the agent's own home:** code the agent runs (an install script, say) can read whatever the agent can. A token it steals stops working within the hour; a key would work from anywhere until someone noticed.
+- **Tested** against a stand-in for GitHub that checks the signature, the times and the request: issued, refused, unreachable, a role with no App, not through sudo, a wrong caller, an argument, a settings file with a command in it. **Not tested:** against GitHub itself.
+- **Still to write when the App exists:** the lines in `setup-lightsail.sh` that install the script, the folder and the `sudo` rule; the call in `as-agent.sh`; the agent's git settings (name `aweborn[bot]`, and a credential helper that answers with `GH_TOKEN`).
+- **Limit:** `aweborn` may run any program as an agent's user, because Paperclip needs that. So whatever runs as `aweborn`, the four shared agents included, can ask for a token the same way. That ends when they have their own users.
+
 ### Limits
 
 - **An agent's notes in `AGENT_HOME` do not survive the run.** Notes belong in the repository or the private folder anyway.
