@@ -222,3 +222,34 @@
 26. These rows are used to improve the game and are outside the research filter (the 18+ switch): everyone's are counted, in totals only. Is "To improve the game … using information combined across many players" enough for that, for players who have not opened the 18+ door?
 27. Is 400 days a defensible length for this, given the flight path is kept 14?
 28. Is the copy with the player ID replaced by a per-copy number "de-identified" in the sense the page implies, given it keeps the device description and the time of each visit? Software agents read it; does Privacy need to name them as it does?
+
+## Addendum 5: Aweborn is for everyone (2026-12-23)
+
+**Status: not reviewed by a lawyer.** Alex, 2026-12-23: *"minimum age is not 18, that won't be possible to enforce… This game is for everyone and there is 18+ content."* Record: [docs/research/2026-12-minors-and-age-check](../research/2026-12-minors-and-age-check/README.md).
+
+### Every sentence added or changed
+
+| # | Page | Section | Before → after |
+|---|------|---------|----------------|
+| T1 | Terms | Date | "November 24, 2026" → "December 23, 2026" |
+| T2 | Terms | Who can play | "You must be 18 or older…" → "Aweborn is for everyone." 18+ worlds are veiled and only for players 18 or older who turned on 18+ content; under-18s ask a parent or guardian to agree to the terms for them |
+| T3 | Terms | Research | turning on 18+ content makes "your match play research data" → adds "along with what you say in chat and what you make with AI" |
+| P1 | Privacy | The 18+ switch | turning it on makes "how you play in matches" → "how you play in matches, what you say in chat and what you make with AI" part of research |
+| P2 | Privacy | How creations come together | New: analyses use this history and the research copy of chat only from players who turned on 18+ content; everyone's is kept |
+| P3 | Privacy | Your choices | turning the switch off also takes "your chat and what you made" out of research |
+| P4 | Privacy | Children | "meant for people 18 and older. We don't knowingly collect information from children" → for everyone, no age asked, adult content behind the switch, research doesn't use children's play, no knowing collection from under-13s without a parent's permission, deletion on a parent's request |
+| R1 | RESEARCH.md | Rule 5 | "Adults. Aweborn is 18+" → adults only in research: only players behind the switch are studied |
+
+### Where the pages and the product disagree
+
+- **The chat and creation research filter is a promise, not code.** Everyone's chat and AI-creation history is still kept in full. No research copy or analysis of either exists yet; when one is built it must filter by the switch as `researchCopy` does for matches.
+- **Session records** are still counted for everyone, in totals, to improve the game (question 26).
+- **Nothing stops a child turning the switch on.** It is their statement that they are 18 or older. A real check exists only as a rule for listed places (`shared/age-check-places.ts`), and is not built.
+
+### More questions for the lawyer
+
+29. With no age asked, when does Aweborn "know" a player is under 13, and do cards handed out at all-ages events make the service "directed to children" or "mixed audience" under the amended COPPA Rule? Is a parental-consent step needed?
+30. Is "ask a parent or guardian to agree for you" enough for under-18s, and what teen privacy laws apply by state?
+31. Is "our research uses only what players behind the switch do, say and make" accurate enough while everyone's chat and creation history is kept with no end date and marked as a research copy?
+32. Minds in everyone worlds and players known to be minors: California SB 243 and New York's companion law.
+

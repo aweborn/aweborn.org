@@ -519,9 +519,16 @@ Attribution: noted only, still needs its own `/grill-me`. Age: **decided in the 
 
 **Supersedes** the Nov 2 idea of 18+ / 13+ / younger tiers. Not legal advice: get a lawyer pass before 18+ ships.
 
+#### Settled 2026-12-23: minors and the age check (before adult content is switched on)
+Alex: *"we want those items settled before the enablement, please settle them."* Full note, sources and the list: [docs/research/2026-12-minors-and-age-check](../docs/research/2026-12-minors-and-age-check/README.md). 
+- **Aweborn is for everyone: no minimum age, no age entry** (Alex, same day, overturning a first settlement at 18: *"that won't be possible to enforce… these are playing cards, people will have access to them… This game is for everyone and there is 18+ content"*). Terms, Privacy and RESEARCH.md say so since 2026-12-23. The 18+ door carries the weight.
+- **Research uses only players behind the door**, now for chat and AI-creation history as well as matches, which keeps children's play out of research without asking ages.
+- **Adult content is served only where `adultAccess()` says yes** ([`shared/age-check-places.ts`](../shared/age-check-places.ts)): the door is on and the player is in a known place not on the list, or has passed a check. Unknown place counts as listed. Listed places get no adult content until a vendor is wired in. Every step below builds against this function.
+- **Also follow the documented order** (Alex, same day): steps 1 to 7 under "Not built" below, in that order.
+
 #### Changed 2026-11-24 (Alex): read these before the list below
 These replace the numbered decisions where they differ. The rest of the list stands.
-- **Aweborn is for everyone** (replaces decision 1; first said 2026-11-20). *"We want the game for everyone, but eventually there will be content that is 18+ and we need to shield the everyone environment from that, which we have the veiled worlds idea for."* The shield is decision 8 (veiled worlds) and the containment model. **Terms, Privacy and RESEARCH.md still say 18+ for everyone;** they change with a lawyer, because under-18 and under-13 players bring COPPA and the rules on research with minors.
+- **Aweborn is for everyone** (replaces decision 1; first said 2026-11-20). *"We want the game for everyone, but eventually there will be content that is 18+ and we need to shield the everyone environment from that, which we have the veiled worlds idea for."* The shield is decision 8 (veiled worlds) and the containment model. Terms, Privacy and RESEARCH.md say so since 2026-12-23 (see "Settled 2026-12-23" above); the under-13 parental-consent question is on the lawyer list.
 - **The door is a toggle** (replaces the birthdate in decision 3; see the note there).
 - **A world is 18+ or everyone from the moment it is made, and that never changes** (replaces decision 2's "once a world holds any 18+ creation, the world is 18+", and "Owner and co-creators can flip a world", "Going back" and "Cards still work after a flip" under Containment). Alex considered a prompt when something made is flagged 18+ and dropped it: *"That's too much user interaction… worlds being created should just have a toggle and you can't switch it after a world is created."* So an 18+ creation in an everyone world is simply refused there.
 - **Policies describe the rules as they are, with no "there is no 18+ content yet" asides** (*"there will be sooner than later, that's not a thing to note"*).
@@ -555,7 +562,7 @@ What an 18+ world *is* and who can reach it. Checked by `scripts/verify/rig/chec
 2. **The tag on creations** (containment points 1 to 3): Make jobs carry their world, an 18+ creation is refused in an everyone world before broadcast, the Library filters by the door and the destination's tier.
 3. **18+ asset delivery** (point 5): signed, short-lived URLs under a separate prefix; today every asset URL is public and cached for a year.
 4. **Adult-capable models** (decision 5) and the public model menu.
-5. **The age check where the law requires one** (decision 3): a vendor, and a way to know where the player is. Until then the toggle is the same everywhere.
+5. **The age check where the law requires one** (decision 3): a vendor, and a way to know where the player is. *(2026-12-23: the rule and the list exist as `adultAccess()`; the IP lookup, the check and the vendor are still to build. See "Settled 2026-12-23" above.)*
 6. **The mesh** (same-network play): joining an 18+ world over WebRTC needs a door token. Today the server only introduces peers whose presence is in the same world, and presence follows the door, so strangers are not introduced; a modified client on the same network is not stopped.
 7. Transparency pages, the appeal path, minds' care rules in 18+ worlds, research flagging (decisions 10 to 12).
 

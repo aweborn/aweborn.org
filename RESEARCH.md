@@ -42,7 +42,7 @@ What the research already suggests, and what it means for us:
 2. **Pseudonymous and aggregated.** Research uses gameplay traces keyed by random IDs, separate from account data (email, sign-in). We analyze patterns across players and journeys, not individuals.
 3. **Minimal.** Only gameplay events. No content of private messages, no data from outside the game, no selling of player data and no ad use, ever. What Aweborn may publish, share or offer as guidance to organizations, including for a fee, is **findings**: patterns across many players that identify no one (Alex, 2026-12-22: *"there's a big line between aggregated insights as consulting guidance … compared to selling telemetry data"*). Whether and how findings are sold is on the attorney's list before any sale.
 4. **Explicit opt-in when it becomes about *you*.** Anything that profiles an identified person (a personality read-out, being matched into a real team at work) is opt-in and revocable.
-5. **Adults.** Aweborn is 18+ (Terms), which keeps research data clear of COPPA.
+5. **Adults only in research.** Aweborn is for everyone (Alex, 2026-11-24 and 2026-12-23), and nobody is asked their age. Research uses only what players behind the 18+ switch do, say and make: turning it on is their statement that they are 18 or older. That covers match traces (built), and the chat and AI-creation history (a rule since 2026-12-23: nothing reads those for research yet, and whatever does must filter by the switch). Everyone else's play is kept to run the game and is not studied as theirs.
 6. **Publishing.** When results are published with a university partner, that partner's IRB reviews the protocol (de-identified gameplay data is usually exempt or quick). For match records, a lawyer and the partner's IRB confirm the approach below before anything is published.
 
 ## Matches (decided by Alex, 2026-11-23; [Phase 10](phases/10-game-layer.md) Q1b, Q7, Q10a, Q10b)
@@ -56,7 +56,7 @@ What the research already suggests, and what it means for us:
 7. **Rewards are awe** for finishing a match. No money or mana prizes, so nobody plays for a payout.
 8. **Before publication:** a lawyer and the university partner's IRB confirm all of the above.
 
-Not settled here: **Aweborn is for everyone, with 18+ content kept in veiled 18+ worlds** (Alex, 2026-11-24; [Phase 07](phases/07-genai-creation.md), "Changed 2026-11-24"). Rule 5 above and the Terms still say every player is 18+; they change together, with a lawyer, because opening to under-18s and under-13s brings COPPA and the rules on research with minors ([phases/README.md](phases/README.md), "Age restriction hardening"). Matches recorded before the switch existed have only anonymous stand-ins.
+**Aweborn is for everyone, with 18+ content kept in veiled 18+ worlds** (Alex, 2026-11-24; confirmed 2026-12-23: *"This game is for everyone and there is 18+ content"*). The Terms and Privacy say so since 2026-12-23 ([note](docs/research/2026-12-minors-and-age-check/README.md)). Still for the lawyer: what the law asks once Aweborn knows a player is under 13 (parental consent), and research ethics review. Matches recorded before the switch existed have only anonymous stand-ins.
 
 ## Open questions
 
