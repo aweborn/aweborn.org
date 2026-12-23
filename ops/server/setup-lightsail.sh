@@ -127,12 +127,18 @@ say "7/7 a Linux user for each agent role, the switch, and the fence (ops/server
 SRC="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/agent-user"
 AG=/usr/local/lib/aweborn-agents
 groupadd -f aweborn-agents
-cat > /etc/sudoers.d/aweborn-agents <<'SUDO'
+# Written beside the real file and checked BEFORE it takes its place: a file here
+# that does not parse breaks sudo for everyone. (sudo skips names with a dot.)
+cat > /etc/sudoers.d/aweborn-agents.new <<'SUDO'
 # Paperclip (user aweborn) may start programs as an agent user. Not the reverse.
 aweborn ALL=(%aweborn-agents) NOPASSWD:SETENV: ALL
+# An agent's user may ask root for a GitHub token: this one script, with no
+# arguments, and nothing else (agent-user/github-token.sh). The key stays with root.
+%aweborn-agents ALL=(root) NOPASSWD: /usr/local/lib/aweborn-agents/github-token.sh ""
 SUDO
-chmod 440 /etc/sudoers.d/aweborn-agents
-visudo -cf /etc/sudoers.d/aweborn-agents
+chmod 440 /etc/sudoers.d/aweborn-agents.new
+visudo -cf /etc/sudoers.d/aweborn-agents.new
+mv -f /etc/sudoers.d/aweborn-agents.new /etc/sudoers.d/aweborn-agents
 install -d -o root -g root -m 755 /srv/aweborn/agents "$AG" "$AG/real"
 new_users=""
 for dir in "$TRUSTED"/ops/company/agents/*/; do
@@ -165,7 +171,10 @@ done
 # passes, and that test only ever runs the "claude" it finds on its own PATH,
 # never a command set on the agent (found 2026-12-22). So the switch has to BE
 # that "claude".
-install -o root -g root -m 755 "$SRC/as-agent.sh" "$SRC/watch.sh" "$SRC/check.sh" "$SRC/fence.sh" "$AG/"
+install -o root -g root -m 755 "$SRC/as-agent.sh" "$SRC/watch.sh" "$SRC/check.sh" "$SRC/fence.sh" "$SRC/github-token.sh" "$AG/"
+# Root's folder for a GitHub App's settings and key (README -> "GitHub for an agent").
+# Empty until an App is made for a role; then <role>.env and <role>.pem go here.
+install -d -o root -g root -m 700 /etc/aweborn /etc/aweborn/github-app
 # The two things root runs by hand later, as commands that start from root's own copy.
 cat > /usr/local/sbin/aweborn-setup <<EOF
 #!/usr/bin/env bash
@@ -218,6 +227,23 @@ if [[ -n "$new_users" ]]; then
     echo "  NEW USERS:$new_users. When no agent is running, once:  sudo systemctl restart user@$OPS_UID.service"
   fi
 fi
+# Git for a role that has a GitHub App (README -> "GitHub for an agent"): whose
+# name its commits carry, and how git hands GitHub the run's token. Nothing to do
+# until /etc/aweborn/github-app/<role>.env exists with BOT_NAME and BOT_ID in it.
+for f in /etc/aweborn/github-app/*.env; do
+  [[ -f "$f" ]] || continue
+  role="$(basename "$f" .env)"; user="agent-$role"
+  id "$user" >/dev/null 2>&1 || continue
+  bot="$(awk -F= '$1 == "BOT_NAME" { print $2; exit }' "$f")"; bid="$(awk -F= '$1 == "BOT_ID" { print $2; exit }' "$f")"
+  [[ "$bot" =~ ^[a-z0-9-]{1,40}\[bot\]$ && "$bid" =~ ^[0-9]{1,20}$ ]] || { echo "  $f: no BOT_NAME and BOT_ID yet; git identity for $user not set"; continue; }
+  as_agent_git() { sudo -u "$user" -H git config --global "$@"; }
+  as_agent_git user.name "$bot"
+  as_agent_git user.email "$bid+$bot@users.noreply.github.com"
+  # The token is in GH_TOKEN for the length of a run (as-agent.sh). With no token git gets no answer and the push fails.
+  as_agent_git credential.https://github.com.helper '!f() { test "$1" = get && test -n "$GH_TOKEN" && printf "username=x-access-token\npassword=%s\n" "$GH_TOKEN"; }; f'
+  echo "  $user commits as $bot and pushes with the token of its run"
+done
+
 # The short self-test for every role. It reports; it does not stop a first boot.
 for _ in $(seq 30); do curl -fsS -m 2 -o /dev/null "http://$FQDN:3100/api/health" 2>/dev/null && break; sleep 2; done
 for dir in "$TRUSTED"/ops/company/agents/*/; do
