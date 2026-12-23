@@ -21,20 +21,27 @@ name: PR paths
 #
 # How it stays honest:
 #   - This job never checks out or runs the pull request's code. It asks
-#     GitHub which files changed. Keep it that way: see the note above "on:".
+#     GitHub which files changed. Keep it that way.
 #   - The list lives in this file. The engineering agent's GitHub App has no
 #     Workflows permission, so GitHub refuses any push of its that changes a
 #     file in .github/workflows/, this one included.
 #   - The label is a courtesy between the agent and Alex, not a lock: whoever
 #     can add it can remove it. The paths are the lock.
 
-# pull_request_target, not pull_request: GitHub then runs THIS file as it is on
-# main, never the pull request's own copy of it. A pull request that edits this
-# file, from a fork say, cannot make the check say yes; it is judged by main's
-# version, which sees that it touches .github/. That event is dangerous only for
-# a workflow that checks out and runs the pull request's code. This one does not.
+# Known limit: on "pull_request" GitHub runs the pull request's OWN copy of this
+# file. A pull request that edits this file can therefore make its own "paths"
+# say yes. Who can do that: not the engineering agent (its App may not push
+# workflow files), but a pull request from a fork can, once someone lets its
+# workflows run. Nothing merges a fork's pull request by itself, and nobody
+# should merge one that touches .github/ without reading it.
+# "pull_request_target" would close this: GitHub then runs the file as it is on
+# main. Tried 2026-12-22 and GitHub refused to start it ("GitHub restricts
+# pull_request_target on public repositories by default. To allow the event
+# trigger, configure an Actions policy"). Allowing it is a setting of Alex's to
+# decide; this job would be safe under it because it never checks out or runs
+# the pull request's code.
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled, unlabeled]
 
