@@ -13,6 +13,7 @@
 - [Local dev (server services)](#local-dev-server-services)
 - [Useful commands](#useful-commands)
 - [VPS management](#vps-management)
+- [Who can change `main`](#who-can-change-main)
 - [CI server deploys](#ci-server-deploys)
 - [Backups](#backups)
 - [Player identity](#player-identity)
@@ -225,6 +226,16 @@ curl http://aweborn-vps:3002/agents
 # Check bootstrap log (first boot only)
 sudo cat /var/log/aweborn-bootstrap.log
 ```
+
+## Who can change `main`
+
+Since 2026-12-23 `main` has a ruleset (Settings → Rules → Rulesets → `main`; the same rules as a file: [infra/github/ruleset-main.json](infra/github/ruleset-main.json)). It cannot be deleted or force-pushed, and a change arrives by pull request with two checks passed, `pr-check` and `paths`.
+
+- **Owners of the organization are exempt.** Alex, and the Claude sessions that push as him, keep pushing straight to `main` as [AGENTS.md](AGENTS.md) says. On such a push GitHub prints "Bypassed rule violations … Changes must be made through a pull request". That is the exemption at work, not an error.
+- **Everyone else goes through a pull request.** Today that is the engineering agent, which reaches GitHub as the App `aweborn` (`aweborn[bot]`). A pull request that passes `pr-check` and touches no protected path merges by itself once auto-merge has been asked for (`gh pr merge --auto --squash`), GitHub deletes its branch, and the merge is the deploy. One that touches a protected path fails `paths` and waits for Alex. The design, the protected paths and the proofs: [docs/operations/engineering-setup.md](docs/operations/engineering-setup.md), "The lock".
+- **A session may take the same road** when it wants the checks to run before a change lands: push a branch, open a pull request, ask for auto-merge. Pull request #3 went that way. `pr-check` took 48 seconds.
+- **The rules and the repository's settings are changed on GitHub's pages, by Alex or with him.** A session's own access to GitHub can read and push; it may not write rulesets or settings and cannot delete a branch. GitHub also asks for a passkey ("Confirm access") before the settings pages open.
+- **To prove the lock still holds** (after a change to the App, the rules or the workflows): [infra/github/prove-lock.sh](infra/github/prove-lock.sh), run on the operations server as the agent's user.
 
 ## CI server deploys
 

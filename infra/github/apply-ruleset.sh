@@ -15,6 +15,14 @@
 # Everyone else, which will mean the engineering agent's GitHub App, goes through
 # a pull request. It shows what exists, asks once, then creates or updates the
 # ruleset by its name. Safe to run again.
+#
+# 2026-12-23: the rules are on main (ruleset "main", id 30332660), put there by
+# importing ruleset-main.json on GitHub's own page (Settings -> Rules -> Rulesets
+# -> New ruleset -> Import a ruleset), with auto-merge turned on under Settings
+# -> General. A Claude session cannot run this script: its access to GitHub may
+# not write rules or settings. So this script has still only been tried against
+# a stand-in. It is kept for changing the rules from the file: edit the file,
+# then run this on the Mac, or import the file again on that page.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 REPO="${AWEBORN_GH_REPO:-aweborn/aweborn.org}"
