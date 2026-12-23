@@ -12,6 +12,10 @@
 #       run this. The file is deleted from this Mac once the server has it.
 #       On a rebuilt server the App's numbers are gone too (they were root's and
 #       are in no backup); this form reads them from GitHub and writes them again.
+#   infra/github/create-agent-app.sh engineering --finish
+#       Finishes a first run that stopped after the App was made and its key
+#       stored (it stops when the App is left installed on every repository):
+#       checks what the App is installed on, records its numbers, proves a token.
 #
 # What the first form does (docs/operations/engineering-setup.md -> Identity;
 # ops/server/README.md -> "GitHub for an agent"):
@@ -23,7 +27,9 @@
 #      the server over SSH, into a file only root can read. It is never written
 #      to this Mac and never printed.
 #   3. Your browser opens the App's install page. Choose "Only select
-#      repositories", pick the repository, press Install.
+#      repositories", pick the repository, press Install. The page offers "All
+#      repositories" first. The script reads back which one was chosen, and if it
+#      was "All" it opens the page to change it and waits until it is changed.
 #   4. The script records the App's numbers on the server, has the server set the
 #      agent's git name, and asks for one token as the agent to show it works.
 #
@@ -32,7 +38,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . infra/ops-common.sh                      # say, die, tssh
-ROLE="${1:?usage: infra/github/create-agent-app.sh <role> [--key-file <path>]}"; shift
+ROLE="${1:?usage: infra/github/create-agent-app.sh <role> [--key-file <path> | --finish]}"; shift
 [[ "$ROLE" =~ ^[a-z][a-z0-9-]{0,40}$ ]] || die "'$ROLE' is not a role name"
 ORG="${AWEBORN_GH_ORG:-aweborn}"
 REPO_NAME="${AWEBORN_GH_REPO_NAME:-aweborn.org}"
@@ -70,6 +76,28 @@ write_settings() {
     | on_server "sudo install -o root -g root -m 600 /dev/stdin $DIR/$ROLE.env"
   on_server "sudo aweborn-setup 2>&1 | grep -E 'commits as|git identity|refusing' || true" < /dev/null
 }
+# What an installation reaches: "selected" (the repositories picked on its page) or "all".
+reach_of() { gh api --paginate "orgs/$ORG/installations" --jq ".installations[] | select(.id == $1) | .repository_selection" 2>/dev/null | sed -n 1p || true; }
+# GitHub's install page offers "All repositories" first. Left like that, the App's
+# key can reach every repository of the organization, the ones made later too.
+# Nothing on the server shows it: the agent's token is limited to this repository
+# either way, because github-token.sh asks for that. It happened on 2026-12-23 and
+# was found by reading the installation itself. So: read it, and do not go on
+# until it says "selected". Argument: installation id.
+need_narrow() {
+  local reach page="$WEB/organizations/$ORG/settings/installations/$1"
+  reach="$(reach_of "$1")"
+  if [[ "$reach" == selected ]]; then echo "the App is installed on selected repositories only"; return 0; fi
+  [[ "$reach" == all ]] || die "could not read what the App is installed on (gh must be signed in as an owner of $ORG)"
+  echo "The App is installed on ALL repositories of $ORG. It must reach $REPO_NAME only."
+  echo "Your browser: Repository access -> Only select repositories -> $REPO_NAME -> Save"
+  "$OPEN" "$page" >/dev/null 2>&1 || echo "open: $page"
+  for _ in $(seq 1 "${AWEBORN_NARROW_TRIES:-300}"); do
+    sleep "${AWEBORN_NARROW_SLEEP:-3}"
+    if [[ "$(reach_of "$1")" == selected ]]; then echo "now on selected repositories only"; return 0; fi
+  done
+  die "the App still reaches every repository of $ORG. Change it at $page, then run: infra/github/create-agent-app.sh $ROLE --finish"
+}
 
 if [[ "${1:-}" == --key-file ]]; then
   f="${2:?--key-file needs the path of the .pem file}"
@@ -84,6 +112,7 @@ if [[ "${1:-}" == --key-file ]]; then
     read -r app_id inst_id slug <<<"$found"
     [[ "$app_id" =~ ^[0-9]+$ && "$inst_id" =~ ^[0-9]+$ && "$slug" =~ ^[A-Za-z0-9-]+$ ]] || die "could not read the App's numbers from GitHub"
     echo "found: $slug (App id $app_id, installation id $inst_id)"
+    need_narrow "$inst_id"
   fi
   say "putting the new key on $SERVER (root only)"
   on_server "sudo install -o root -g root -m 400 /dev/stdin $DIR/$ROLE.pem" < "$f"
@@ -91,6 +120,20 @@ if [[ "${1:-}" == --key-file ]]; then
   rm -f "$f" && echo "deleted $f from this Mac"
   try_token
   echo "Done. Delete the OLD key on the App's page if it is still listed there."
+  exit 0
+fi
+if [[ "${1:-}" == --finish ]]; then
+  on_server "sudo test -e $DIR/$ROLE.pem" < /dev/null || die "the server holds no key for $ROLE. Make one on the App's page (\"Generate a private key\") and use --key-file."
+  found="$(find_app)" || die "could not list the Apps installed on $ORG (gh must be signed in as an owner of the organization)"
+  [[ -n "$found" ]] || die "no App named \"$APP_NAME\" is installed on $ORG (see $WEB/organizations/$ORG/settings/installations)"
+  read -r app_id inst_id slug <<<"$found"
+  [[ "$app_id" =~ ^[0-9]+$ && "$inst_id" =~ ^[0-9]+$ && "$slug" =~ ^[A-Za-z0-9-]+$ ]] || die "could not read the App's numbers from GitHub"
+  echo "found: $slug (App id $app_id, installation id $inst_id)"
+  need_narrow "$inst_id"
+  say "the App's numbers on $SERVER, and the agent's git name"
+  write_settings "$app_id" "$inst_id" "$slug"
+  try_token
+  echo "Done. $slug[bot] can open pull requests on $ORG/$REPO_NAME from the server, as agent-$ROLE."
   exit 0
 fi
 [[ $# -eq 0 ]] || die "unknown argument: $1"
@@ -177,6 +220,7 @@ for _ in $(seq 1 300); do
 done
 [[ "$INSTALLATION_ID" =~ ^[0-9]+$ ]] || die "did not see the App installed within 15 minutes. Install it, then finish by hand: ops/server/README.md -> GitHub for an agent."
 echo "installed (installation id $INSTALLATION_ID)"
+need_narrow "$INSTALLATION_ID"
 
 say "3/4 the App's numbers on $SERVER, and the agent's git name"
 write_settings "$APP_ID" "$INSTALLATION_ID" "$SLUG"

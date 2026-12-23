@@ -15,6 +15,11 @@ first, then the frontend). Don't leave finished work sitting uncommitted.
 - Exceptions: anything risky to prod data or infra (the `aweborn-vps` stack,
   migrations that can't be undone, secrets), or when Alex says to hold. Ask.
 - After pushing, check the run (`gh run list --workflow deploy.yml -L 1`).
+- **`main` is locked since 2026-12-23** ([HANDOFF.md](./HANDOFF.md#who-can-change-main)). Alex and the
+  Claude sessions that push as him are exempt and keep pushing straight to `main`; GitHub prints
+  "Bypassed rule violations" on such a push, which is the exemption at work. The engineering agent
+  is not exempt: it ships through a pull request that the checks merge
+  ([its role file](./ops/company/agents/engineering/AGENTS.md)).
 
 ## Notes live in the repo, not in chats (Alex, 2026-11-24)
 

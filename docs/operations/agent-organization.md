@@ -116,7 +116,7 @@ Updated 2026-12-18.
 - [x] Write the company package and the server scripts (2026-12-18).
 - [ ] Run [ops/server/](../../ops/server/README.md) on the server.
 - [ ] Decide how the agents reach the Drive folder, and as whom.
-- [x] Decide what engineering may merge by itself (question 3). Decided 2026-12-22: the checks merge it unless it touches a protected path or is labelled `needs-alex`. Not in force until the GitHub App and the ruleset exist ([engineering-setup.md](./engineering-setup.md)).
+- [x] Decide what engineering may merge by itself (question 3). Decided 2026-12-22: the checks merge it unless it touches a protected path or is labelled `needs-alex`. In force since 2026-12-23, when the GitHub App and the ruleset on `main` were set up and proved ([engineering-setup.md](./engineering-setup.md)).
 - [ ] Answer questions 1, 2 and 6 above. Record the answers in the Decisions table below.
 - [ ] Write the facts-and-terms file (one page).
 - [ ] Read the five draft [role files](../../ops/company/README.md) and correct them. Fill in each budget, schedule and access row.

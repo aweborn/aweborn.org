@@ -13,8 +13,10 @@
 - [Local dev (server services)](#local-dev-server-services)
 - [Useful commands](#useful-commands)
 - [VPS management](#vps-management)
+- [Who can change `main`](#who-can-change-main)
 - [CI server deploys](#ci-server-deploys)
 - [Backups](#backups)
+- [Insights service](#insights-service)
 - [Player identity](#player-identity)
 - [Infrastructure stacks](#infrastructure-stacks)
 - [Rebuilding the VPS / Tailnet auto-join](#rebuilding-the-vps--tailnet-auto-join)
@@ -36,6 +38,7 @@ User → CloudFront (CDN) → S3 (static Vite/React app)
      → api.aweborn.org  → Caddy, /health only (genai-service is cluster-internal; sync-service is its only caller)
                         ↘ API Gateway → Lambda → Stripe API (webhooks only)
      → Tailnet          → Lightsail VPS (k3s) → agent-runner (cron LLM agents, HTTP API)
+                        → Lightsail VPS (k3s) → insights-service (port 1240: the game's telemetry as private, read-only insights for the agents)
 ```
 
 - **Frontend**: Vite + React 19 + TypeScript + React Three Fiber (Three.js r185) + Stripe Elements
@@ -226,6 +229,16 @@ curl http://aweborn-vps:3002/agents
 sudo cat /var/log/aweborn-bootstrap.log
 ```
 
+## Who can change `main`
+
+Since 2026-12-23 `main` has a ruleset (Settings → Rules → Rulesets → `main`; the same rules as a file: [infra/github/ruleset-main.json](infra/github/ruleset-main.json)). It cannot be deleted or force-pushed, and a change arrives by pull request with two checks passed, `pr-check` and `paths`.
+
+- **Owners of the organization are exempt.** Alex, and the Claude sessions that push as him, keep pushing straight to `main` as [AGENTS.md](AGENTS.md) says. On such a push GitHub prints "Bypassed rule violations … Changes must be made through a pull request". That is the exemption at work, not an error.
+- **Everyone else goes through a pull request.** Today that is the engineering agent, which reaches GitHub as the App `aweborn` (`aweborn[bot]`). A pull request that passes `pr-check` and touches no protected path merges by itself once auto-merge has been asked for (`gh pr merge --auto --squash`), GitHub deletes its branch, and the merge is the deploy. One that touches a protected path fails `paths` and waits for Alex. The design, the protected paths and the proofs: [docs/operations/engineering-setup.md](docs/operations/engineering-setup.md), "The lock".
+- **A session may take the same road** when it wants the checks to run before a change lands: push a branch, open a pull request, ask for auto-merge. Pull request #3 went that way. `pr-check` took 48 seconds.
+- **The rules and the repository's settings are changed on GitHub's pages, by Alex or with him.** A session's own access to GitHub can read and push; it may not write rulesets or settings and cannot delete a branch. GitHub also asks for a passkey ("Confirm access") before the settings pages open.
+- **To prove the lock still holds** (after a change to the App, the rules or the workflows): [infra/github/prove-lock.sh](infra/github/prove-lock.sh), run on the operations server as the agent's user.
+
 ## CI server deploys
 
 `.github/workflows/deploy.yml` on push to `main`:
@@ -285,6 +298,41 @@ A failed or stale backup fails the workflow, and GitHub emails the admins. Check
 3. Reuses `TS_OAUTH_CLIENT_ID` / `TS_AUDIENCE` and the `tag:ci` → `tag:server:22` grant.
 
 GitHub disables scheduled workflows after 60 days without repo activity. If commits ever pause that long, re-enable it under Actions → Backup.
+
+## Insights service
+
+What the game's telemetry says about the game, for the company's agents: do people stay, do they come back, how did it run on their device. Private: none of it is in this repository, and the service has no public route. Fields, tables and the pipeline: [docs/telemetry](./docs/telemetry/README.md).
+
+| Piece | What | Where |
+|-------|------|-------|
+| CronJob `insights-build`, hourly at :17 UTC | `server/sync-service/src/insights-db.ts` in the sync-service image: reads the :07 snapshot (`latest.db.gz`), rebuilds the insights database with the player and session ids left behind, keeps each day's report and headline numbers | `/var/lib/aweborn/insights/insights.db` on the VPS |
+| Deployment `insights-service` | `insights-server.ts`, same image: read-only answers from that file | Port 1240 on the VPS, a hostPort. Tailnet only |
+
+Both are in `infra/k3s/sync-service-deployment.yaml`, so a sync-service deploy rolls them. Their pods are labelled `app=insights-service`; the deploy script's health check does not look at them, so they can never roll the game back.
+
+```bash
+curl -s http://aweborn-vps:1240/health          # from a device on the Tailnet: when it was built, is it stale
+curl -s http://aweborn-vps:1240/report          # the latest report
+ops/tools/staff-insights report                 # the same, as the agents read it
+sudo k3s kubectl -n aweborn get cronjob,jobs,pods -l app=insights-service     # on the VPS
+sudo k3s kubectl -n aweborn create job --from=cronjob/insights-build insights-now   # build now
+```
+
+**Why it is private.** Port 1240 is not among the ports `infra/cloudformation-vps.yml` opens (80 and 443), and Caddy has no route to it. Keep it that way. Check from outside the Tailnet after any firewall change: `curl -m 5 http://sync.aweborn.org:1240/health` must time out.
+
+**Who can reach it.** Alex's own devices, by the Tailnet policy's rule for members. The agents' server (`tag:ops`) cannot until this is added in the Tailscale admin console (Access controls), with its tests:
+
+```jsonc
+// acls: the agents' server may ask the insights service questions, and reach nothing else on the game server
+{ "action": "accept", "src": ["tag:ops"], "dst": ["tag:server:1240"] },
+// tests
+{ "src": "tag:ops", "accept": ["tag:server:1240"], "deny": ["tag:server:22", "tag:server:443", "tag:server:3002"] },
+{ "src": "tag:ci",  "deny": ["tag:server:1240"] },
+```
+
+**Not added yet (2026-12-23).** Until it is, `ops/tools/staff-insights` on the operations server says it cannot reach the service.
+
+**Not backed up.** The sessions in the insights database are rebuilt from the game's database every hour, so they need no backup. The history of daily reports and headline numbers exists only in that file: a rebuilt VPS starts that history again from the day it is rebuilt.
 
 ## Player identity
 

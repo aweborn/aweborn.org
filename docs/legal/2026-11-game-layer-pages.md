@@ -206,13 +206,14 @@
 | # | Section | Before → after |
 |---|---------|----------------|
 | S1 | Date | "December 22, 2026" → "December 23, 2026" |
-| S2 | What we collect | New item "How a session went" (`#sessions`): what the row holds, what it does not, that it is linked to the random player ID to tell whether people come back, that a visitor with no player gets a row with no ID, that it is read only as totals and averages, and that it is not part of the research records |
+| S2 | What we collect | New item "How a session went" (`#sessions`): what the row holds, what it does not, that it is linked to the random player ID to tell whether people come back, that a visitor with no player gets a row with no ID, that Aweborn studies it from a private copy with the player ID taken out and reports totals and averages, and that it is not part of the research records |
 | S3 | How long we keep it | New: "Records of how a session went are deleted after 400 days. If you delete your player, the ones linked to it are deleted then." |
 | S4 | Deleting your player → What is deleted | adds "the records of how your sessions went" |
 
 ### Where the pages and the product disagree
 
 - **No notice in the game.** Privacy's "Changes" says a significant change is announced in the game, and RESEARCH.md rule 1 says players are told in the game before anything new is recorded. There is still no way to show such a notice (question 5 above, unchanged). This shipped with the page updated and no notice, as the earlier recording changes did.
+- **The copy without IDs.** Every hour the rows are copied into a second, private database on the same server (the insights database) with the player ID replaced by a number that means something only inside that copy. Aweborn's software agents read that copy, row by row as well as in totals. A deleted player's rows leave it at the next hourly rebuild. Nothing from either database is published; Alex, 2026-12-23: *"ABSOLUTELY NO publishing of data to the public repo."*
 - **Rows with no player.** A visitor the game couldn't give a player still gets a row. It has no ID of any kind, so it can't be found to delete on request; it goes at 400 days.
 
 ### More questions for the lawyer
@@ -220,3 +221,4 @@
 25. Is a coarse device description (screen size, touch, pixel ratio, core count, memory, system and browser family) personal information where it sits beside a player ID? It is never used to recognise a device, and a row with no player has only these.
 26. These rows are used to improve the game and are outside the research filter (the 18+ switch): everyone's are counted, in totals only. Is "To improve the game … using information combined across many players" enough for that, for players who have not opened the 18+ door?
 27. Is 400 days a defensible length for this, given the flight path is kept 14?
+28. Is the copy with the player ID replaced by a per-copy number "de-identified" in the sense the page implies, given it keeps the device description and the time of each visit? Software agents read it; does Privacy need to name them as it does?

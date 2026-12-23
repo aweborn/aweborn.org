@@ -6,11 +6,12 @@ title: Engineer
 reportsTo: chief-of-staff
 skills:
   - aweborn-rules
+  - aweborn-insights
 ---
 
 # Role: Engineering
 
-**Status:** defined and paused in Paperclip; not running yet (needs a way to push branches; see Access). **Since:** 2026-12-08.
+**Status:** defined and paused in Paperclip. Everything it needs is in place since 2026-12-23: its own GitHub identity and the lock on `main`. It starts when Alex resumes it and assigns a task. **Since:** 2026-12-08.
 
 ## Purpose
 
@@ -21,7 +22,7 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 - [AGENTS.md](../../../../AGENTS.md), all of it: the design standard, the scale rules, notes in the repo
 - [phases/README.md](../../../../phases/README.md) → Session Protocol and Active Phase, then the active phase file
 - [PLAYTEST.md](../../../../phases/PLAYTEST.md): open items there come before new features
-- [docs/insights/latest.md](../../../../docs/insights/latest.md): the game's own numbers, written daily (do people stay, the first minute, how it ran on their device). Read it before choosing work; what the numbers mean and how to act on them is in [docs/telemetry](../../../../docs/telemetry/README.md) and [the telemetry-feedback note](../../../../docs/research/2026-12-telemetry-feedback/README.md). A change meant to move a number names it in the pull request
+- The insights, with `ops/tools/staff-insights report` (skill `aweborn-insights`): the game's own numbers, rebuilt hourly (do people stay, the first minute, how it ran on their device). Read them before choosing work; what they mean and how to act on them is in [docs/telemetry](../../../../docs/telemetry/README.md) and [the telemetry-feedback note](../../../../docs/research/2026-12-telemetry-feedback/README.md). They are private: a pull request names the number a change is meant to move, never its value
 
 ## Does on its own
 
@@ -32,7 +33,7 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 - Works one piece at a time, small enough to read in one sitting.
 - An item marked as an idea or a question (not decided) gets a short written proposal with options, in the phase file or PLAYTEST.md, and a question for Alex. It is not built.
 - Writes what it did, what it checked and what it did not check into PLAYTEST.md or the phase file in the same change, and updates the NEXT UP line when a piece is finished. Notes live in the repository, not in a task or a chat.
-- Works on a branch and opens a pull request that says what changed, how it was checked and what was not checked.
+- Works on a branch and opens a pull request that says what changed, how it was checked and what was not checked. Then it asks GitHub to merge the pull request once the checks pass (below).
 - Runs typecheck, tests and the phone-first checks in AGENTS.md.
 - Updates the public pages, Terms, Privacy and giving included, like any other file (Alex, 2026-12-22: *"They can update the public pages like giving, privacy, etc."*). They still have to say what the product does: when a change alters what is collected or how money moves, that change is Alex's (table below) and the pages move in the same pull request.
 - Updates the phase file's notes in the same pull request.
@@ -41,12 +42,31 @@ Moves the product forward on work Alex has approved, in pieces small enough for 
 
 | Item | Who | Why a person |
 | --- | --- | --- |
-| Merging to `main` | The checks, or Alex | Alex, 2026-12-22 (*"3. b"*): a pull request that passes `pr-check` and touches no protected path merges itself, and that merge is the deploy. One that touches a protected path, or carries the label `needs-alex`, waits for Alex. Protected: `ops/`, `infra/`, `.github/`, `ROADMAP.md`, `CONFIG.md`, `docs/governance/`, `docs/operations/`, `LICENSE`, `TRADEMARKS.md`, and any `AGENTS.md`, `CLAUDE.md`, `.claude/` or `.mcp.json` (the list itself is in `.github/workflows/pr-paths.yml`). **Not in force yet:** until the GitHub App and the ruleset on `main` exist ([engineering-setup.md](../../../../docs/operations/engineering-setup.md)), every pull request waits for Alex |
+| Merging to `main` | The checks, or Alex | Alex, 2026-12-22 (*"3. b"*): a pull request that passes `pr-check` and touches no protected path merges itself, and that merge is the deploy. One that touches a protected path, or carries the label `needs-alex`, waits for Alex. Protected: `ops/`, `infra/`, `.github/`, `ROADMAP.md`, `CONFIG.md`, `docs/governance/`, `docs/operations/`, `LICENSE`, `TRADEMARKS.md`, and any `AGENTS.md`, `CLAUDE.md`, `.claude/` or `.mcp.json` (the list itself is in `.github/workflows/pr-paths.yml`). **In force since 2026-12-23** ([engineering-setup.md](../../../../docs/operations/engineering-setup.md), "The lock"): proved that day with this role's own identity, a pull request off the protected paths merged itself and one under `infra/` stayed open |
 | Anything that touches a recorded decision | Alex | Decisions are not re-decided |
 | Anything that changes what the product collects or how money moves | Alex | Terms, Privacy and giving move in the same pull request. Editing those pages is not in this row (see "Does on its own") |
 | The `aweborn-vps` stack, migrations that can't be undone, secrets | Alex | AGENTS.md's own exceptions |
 
 For every row but the first, the agent puts the label `needs-alex` on its pull request and says why in the description. The label holds the pull request until Alex merges or closes it.
+
+## How a change reaches `main`
+
+In `$AWEBORN_REPO`, from an up-to-date `main`:
+
+```sh
+git switch -c <a-short-name>
+# ... the change, the notes in the same commit or commits ...
+git push -u origin <a-short-name>
+gh pr create --base main --title "<what changed>" --body "<what changed, how it was checked, what was not checked>"
+gh pr merge --auto --squash        # GitHub merges it when pr-check and paths have passed, and deletes the branch
+```
+
+- `gh pr create` has not been tried with this role's token yet. If it fails, the form that was proved on 2026-12-23 does the same: `gh api -X POST repos/aweborn/aweborn.org/pulls -f title="…" -f head=<a-short-name> -f base=main -f body="…"`. Say in the task which one worked.
+- The last line is what makes a pull request merge by itself; without it nothing merges. It was proved with this role's token. Leave it out for a pull request that waits for Alex (the label `needs-alex`, or a protected path): he merges or closes those.
+- A merge is a deploy. The checks take about a minute. Wait until the pull request has merged (`gh api repos/aweborn/aweborn.org/pulls/<number> --jq .merged`), then look at the deploy (`gh run list --workflow deploy.yml -L 1`) and say in the task how it ended.
+- GitHub refuses a push to `main` and any push that changes a file under `.github/workflows/`. Neither is a fault to work around. A change that needs one of them is Alex's.
+- The GitHub token of a run lasts about an hour. If a push or `gh` fails late in a long run because the token has run out, say so in the task and stop there; the next run gets a new one.
+- When `pr-check` fails, fix the branch and push again; the pull request picks the new commit up and the checks run again. Do not open a second pull request for the same change.
 
 ## Never
 
@@ -59,10 +79,11 @@ For every row but the first, the agent puts the label `needs-alex` on its pull r
 
 | Account or place | Level |
 | --- | --- |
-| This repository | Branches and pull requests, through a GitHub App named `aweborn` that is installed on this repository only, with Contents and Pull requests (read and write) and nothing else. Alex, 2026-12-22: *"just aweborn is fine if the name doesn't conflict"*; it does not, because GitHub lets an App carry the name of the organization that owns it. No push to `main`, no change to workflow files. **Not set up yet:** the App does not exist, so the server's clone can only read |
+| This repository | Branches and pull requests, through a GitHub App named `aweborn` that is installed on this repository only, with Contents and Pull requests (read and write) and nothing else. Alex, 2026-12-22: *"just aweborn is fine if the name doesn't conflict"*; it does not, because GitHub lets an App carry the name of the organization that owns it. No push to `main`, no change to workflow files: GitHub refuses both. **Set up 2026-12-23.** A run starts with a token in `GH_TOKEN`, limited to this repository and good for about an hour; `git push` and `gh` use it without anything else to do. Commits and pull requests show as `aweborn[bot]` |
 | The operations server | Runs as its own Linux user, `agent-engineering`, in its own copy of the repository (`$AWEBORN_REPO`, which is `/srv/aweborn/agents/engineering/aweborn.org`). It cannot read the other agents' files, the private folder, Paperclip's secrets or its database ([ops/server/README.md](../../../server/README.md), "Separate users"; checked in AWE-35, 2026-12-22) |
 | Tools on that server | Node 24, a compiler and make, `gh`, and Google Chrome at `/usr/bin/google-chrome`, which the scripts in `scripts/verify/rig/` find by themselves. The project's installs, typecheck, tests, lint and build all ran as this user on 2026-12-22. **The machine draws the 3D scene slowly.** `check-first-minute.mjs` took about 80 seconds there against 25 on a faster machine at the same commit, and three of its checks that measure time failed there and passed elsewhere. So when a check that measures time fails on this server, write in the pull request which one and that it may be the machine. Do not change the game or the check to make it pass here |
-| AWS, the VPS, the Tailnet's servers | None |
+| The insights service | **Read only**, through `ops/tools/staff-insights` and the `aweborn-insights` skill: port 1240 of the game server, over the Tailnet. Reports, headline numbers and sessions with no player in them. Nothing from it goes in the repository |
+| AWS, the rest of the VPS, the Tailnet's other servers | None |
 | Secrets | None |
 
 ## Budget and schedule
@@ -82,4 +103,5 @@ Pull requests. The chief of staff lists them in the digest with one line each.
 | 2026-12-08 | Drafted |
 | 2026-12-21 | Work comes from the repository: PLAYTEST.md, NEXT UP, then every open phase (Alex). First work: the 2026-12-21 playtest round |
 | 2026-12-22 | Alex's decisions: the checks merge a pull request unless it touches a protected path or is labelled `needs-alex`; the public pages are its own to update; a GitHub App named `aweborn`; at most 3 open pull requests; $20 a month; runs when a task is assigned. It runs as its own Linux user on the operations server |
-| 2026-12-23 | Reads the daily insights report first (Alex, 2026-12-22 and 23: telemetry as the game's own feedback, retention and performance first) |
+| 2026-12-23 | The GitHub App exists and `main` is locked; "How a change reaches `main`" added. Proved from the server with this role's identity: pushes to `main` and to workflow files refused, pull request #5 (protected path) held, pull request #6 merged itself and deployed |
+| 2026-12-23 | Reads the insights first, through the insights service on the game server (Alex, 2026-12-22 and 23: telemetry as the game's own feedback, retention and performance first; *"ABSOLUTELY NO publishing of data to the public repo. Make an insights database or something and give engineering access to it"*) |

@@ -1,6 +1,6 @@
 # Telemetry as the game's own feedback
 
-**Status (2026-12-23): the first loop is built and deployed.** Each opening of the game is recorded (how long people stay, first load, frames, the first minute), a report is computed from it, and the published form of that report is committed to the repository once a day where Engineering reads it: [docs/insights/latest.md](../../insights/latest.md). What each field means: [docs/telemetry](../../telemetry/README.md). There is almost no data yet, so nothing here has been concluded from players. Still open: definitions for creative, cooperative and exploratory behaviour, and the questions at the end.
+**Status (2026-12-23): the first loop is built; it is waiting to be merged and deployed.** Each opening of the game is recorded (how long people stay, first load, frames, the first minute). The **insights service** on the game server turns that into a private database every hour and answers the agents' questions over the Tailnet (`ops/tools/staff-insights`). **No figure from it goes in this repository.** What each field means, and the pipeline: [docs/telemetry](../../telemetry/README.md). There is almost no data yet, so nothing here has been concluded from players. Still open: definitions for creative, cooperative and exploratory behaviour, and the questions at the end.
 
 Alex, 2026-12-22:
 
@@ -15,6 +15,14 @@ Alex, 2026-12-23, after reading the first version of this note:
 > *"What I'd like you to do though is just break the problem down and figure it out yourself. If I gave this to a junior researcher they would figure it out themselves and give me the output to review and critique."*
 >
 > *"A really good starting baseline is just retention - tracking telemetry of fps data, does the user experience a lot of latency on their device? Do we need to tune the game a little or optimize the performance of the first load? Perhaps the first thing to track is how long players stay in the game over a session. And the engineering team might need to improve the first few seconds of play like introducing a tutorial mode they need to move through in a very directed and gentle manner."*
+
+Alex, 2026-12-23, on the first build, which committed a daily report to this repository:
+
+> *"ABSOLUTELY NO publishing of data to the public repo. Make an insights database or something and give engineering access to it. Eventually other agents will need the insights as well such as business, product, and marketing."*
+>
+> *"the insights should be closer to the aweborn-vps, not with ops"* … *"perhaps we spin up an insights service?"* … *"The insights service would read telemetry data and create insights"* … *"The telemetry data is created by the clients, but I think it would all be resolved and recorded in the server?"*
+
+Yes: the browser measures, the game server checks and records, and the insights service reads the server's record and makes the insights. That report was never generated or committed; the workflow that would have done it is removed.
 
 So the order is: **retention and performance first**, as the baseline every later change is judged against; the three behaviours after.
 
@@ -36,8 +44,9 @@ So the order is: **retention and performance first**, as the baseline every late
 
 - **The record.** One row per opening of the game, `play_sessions`, written from the browser. No positions, text or names. Kept 400 days, deleted with the player. Privacy was updated in the same push ("How a session went"); the changed sentences are listed for the lawyer in [docs/legal](../../legal/2026-11-game-layer-pages.md) (Addendum 4).
 - **The report.** `insights.ts`: staying, coming back, the first-minute funnel, performance by device, performance against staying, per build, per day, and a baseline from older tables. Counts and rates only; a test checks no id is in the output.
-- **The loop to Engineering.** A daily job runs the report on the hourly snapshot (a copy, never the live database) and commits the published form, with groups under five sessions withheld, to `docs/insights/`. Engineering's role now reads it first. This settles question 2 below as "aggregates only" unless Alex says otherwise.
-- **Checked** by unit tests and by a real browser opening the game twice (`scripts/verify/rig/check-session-telemetry.mjs`): the row, the load milestones in order, first touch and first movement, frame percentiles, the second visit as visit 2 for the same player, junk and other sites refused, scripted browsers left out. **Not checked:** on a real phone, and against production.
+- **The insights database and service** (decisions: Alex's words above). Every hour a job on the game server reads the latest snapshot (a copy, never the live database) and rebuilds a second, small database: the sessions with the player and session ids left behind, the day's report, and its headline numbers, with the history of both kept. A pod of its own answers read-only questions from it on a port only the Tailnet can reach. Engineering reads it with `ops/tools/staff-insights` and the `aweborn-insights` skill; another role gets it by adding that skill. It runs on the game server from the sync-service image and costs nothing new.
+- **A machine of its own, later.** Alex raised spending part of the coming AWS credit on this. The service is built so that it can move (it reads one file and serves it), but a separate instance means a new stack, a first-boot script, a Tailnet join, backups and a rebuild drill, as the operations server did. The agent's recommendation: start on the game server, and move it when the questions get heavy enough to show up in the game's frame of one core, or when it should hold more than the game's snapshot can give it.
+- **Checked** by unit tests and by a real browser opening the game twice (`scripts/verify/rig/check-session-telemetry.mjs`): the row, the load milestones in order, first touch and first movement, frame percentiles, the second visit as visit 2 for the same player, junk and other sites refused, scripted browsers left out. The build job and the service were run for real against a local database, and the tool against that service. **Not checked:** on a real phone, in the cluster on the game server, or over the Tailnet.
 
 ## What can be said before any player data
 
@@ -47,7 +56,7 @@ Measured in this repository on 2026-12-23, not from players:
 2. **The controls guide is a card of text.** `OnboardingHint.tsx` shows three steps (steer, fly, enter a world) in a corner while the whole HUD is live. It advances when the player does the thing or taps Next, and it can be closed at once. It does not hold anything back, point at the control, or point at a world. That matches what Alex saw in person: people did not know what to touch, and moving frightened them.
 3. **Until now nothing measured any of this.** The only record of a first minute was Alex watching it.
 
-## How Engineering should use the report (proposed rules, to argue with)
+## How Engineering should use the insights (proposed rules, to argue with)
 
 These are the agent's thresholds, chosen to be plain and to be corrected. Each needs at least 30 first visits in the window before it is acted on; below that the report marks the number ⚠︎.
 
@@ -60,7 +69,7 @@ These are the agent's thresholds, chosen to be plain and to be corrected. Each n
 | Choppy or slow-load sessions stay less than half as long as the others | Performance before the tutorial: people are leaving before any guide could help |
 | None of the above, and people still leave inside a minute | The game has nothing to do yet in the first minute. That is a design question for Alex, not a tuning one |
 
-After a change ships, the "By build" table a week later is the judge. A change that was meant to move a number and didn't is written up as such, not left in.
+After a change ships, the "By build" table a week later is the judge. The figures stay in the private folder; the pull request names the number, not its value. A change that was meant to move a number and didn't is written up as such, not left in.
 
 ## The tutorial (proposal; not built)
 
@@ -80,6 +89,7 @@ It would reuse the pointer-to-the-nearest-world idea already open in [PLAYTEST.m
 
 ## Next
 
+1. **Merge and deploy, then add the Tailnet line** so the agents' server can reach the service.
 1. **Read the first real numbers.** At the rate cards go out, 30 first visits is a few weeks away; the first week-long retention cohort is readable from about 2026-12-31.
 2. **Check it on a phone and in production** (see "Not checked").
 3. **Define the three behaviours** from what is already recorded (the starting points are in piece 2 of the build order below), add them to the report, and bring them to Alex as numbers to accept or change.
@@ -128,7 +138,7 @@ Pieces 1 to 3 change nothing about what is collected and need no new access, so 
    - *Cooperative:* worlds with more than one maker; matches finished against matches left; "play again together"; players who come back to the same people.
    - *Exploratory:* distinct worlds visited per session; distance flown from the start; time to the first world; first-time visits against repeats.
    - *And the first minute:* did the player move, how long until they did, did they reach a world, did they come back another day.
-3. **An insights script,** `scripts/insights/`, that runs those measures over a copy of the database and writes a dated report into the repository (`docs/insights/YYYY-MM-DD.md`): counts and rates only, split by game version, no IDs, nothing about one person. Humans and NPCs kept apart, and the load-test and check-script bots left out. It must run against a backup or a fixture, never as a heavy query on the live server.
+3. **An insights script,** `scripts/insights/`, that runs those measures over a copy of the database and writes a dated report into the repository *(struck 2026-12-23: no data in the repository)* (`docs/insights/YYYY-MM-DD.md`): counts and rates only, split by game version, no IDs, nothing about one person. Humans and NPCs kept apart, and the load-test and check-script bots left out. It must run against a backup or a fixture, never as a heavy query on the live server.
 4. **A daily summary the agent is allowed to read.** The game server runs the script and publishes only the aggregate (to the repository or a bucket). Engineering never sees a row about a person and still needs no server access. *Waits on question 2.*
 5. **The missing events,** each with Privacy updated in the same change: first-minute events from the client, which world a sample is in, movement inside worlds, the 9D rollups. *Changes what is collected, so each one is Alex's ([Engineering's role](../../../ops/company/agents/engineering/AGENTS.md), "Queues").*
 6. **The loop.** Each report ends with what moved, a guess at why, and proposed changes. A change that ships names the measure it expects to move; the next report says whether it did. Every such change is logged as a game version so the before and after can be compared.
@@ -144,12 +154,13 @@ Pieces 1 to 3 change nothing about what is collected and need no new access, so 
 ## Questions for the grill
 
 1. **The definitions.** Are the measures in piece 2 what Alex means by creative, cooperative and exploratory? Is there a fourth (connection, trust, coming back)?
-2. **Reach.** Aggregates only for Engineering (piece 4, recommended), or read access to a de-identified copy of the database? *Built as aggregates only, 2026-12-23; Alex can change it.*
+2. **Reach.** Aggregates only for Engineering (piece 4, recommended), or read access to a de-identified copy of the database? *Built 2026-12-23 as a private insights database with both: the reports, and the sessions with no player in them.*
 3. **Whose traces.** Research uses only players behind the 18+ switch. Product feedback under "improve the game" could use everyone's, in aggregate. Everyone, or the research filter here too? *Built as everyone, in totals only, and kept apart from the research records; Privacy says so. Question 26 for the lawyer.*
 4. **How far the loop goes alone.** Proposals for Alex (today's role), or may Engineering ship a change on its own when the measure it names supports it, within the protected paths?
 5. **When the goals pull apart.** A change that raises exploring and lowers cooperating: which wins, or does it stop and ask?
 6. **Order.** The first-minute items in PLAYTEST.md come before new features. Pieces 1 to 3 beside them, or after? *Done beside them: this is how the first-minute fixes get judged.*
-7. **The published report.** `docs/insights/latest.md` is public, like the rest of the repository, with groups under five sessions withheld. Is that the right line, or should it be private until there are more players?
+7. ~~The published report.~~ Answered by Alex, 2026-12-23: nothing is published. See the top of this note.
+8. **The Tailnet line.** The agents' server may reach the game server on port 1240 and nothing else there. Alex adds it to the Tailnet policy ([HANDOFF](../../../HANDOFF.md#insights-service)); until then only his own devices can read the insights.
 
 ## Related
 

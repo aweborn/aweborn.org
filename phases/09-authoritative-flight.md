@@ -79,7 +79,7 @@ Quake, Source (CS, Valorant), Overwatch, Rocket League, Fortnite: **server-autho
 - `[~]` Caps: max log length per upload, chunked processing, back-pressure *(30 min cap both sides, 60-tick chunks; no back-pressure)*
 
 ### 9D: Telemetry
-> **Note (2026-12-22):** Alex asked for telemetry to become feedback Engineering uses to steer the game. The rollups and missing samples below are part of that plan: [docs/research/2026-12-telemetry-feedback](../docs/research/2026-12-telemetry-feedback/README.md). **2026-12-23:** how each session went (length, load, frames) is recorded separately in `play_sessions` and reported daily: [docs/telemetry](../docs/telemetry/README.md). The items below are unchanged.
+> **Note (2026-12-22):** Alex asked for telemetry to become feedback Engineering uses to steer the game. The rollups and missing samples below are part of that plan: [docs/research/2026-12-telemetry-feedback](../docs/research/2026-12-telemetry-feedback/README.md). **2026-12-23:** how each session went (length, load, frames) is recorded separately in `play_sessions` and read through the insights service: [docs/telemetry](../docs/telemetry/README.md). The items below are unchanged.
 
 - `[~]` Store per character: input log segments + ~1–2 Hz authoritative samples (position, world, mode) *(0.5 Hz checked positions + mode while moving, in space only; no input segments, no world)*
 - `[~]` Retention window + rollups (heatmap tiles) so storage stays bounded *(14-day retention; no rollups)*

@@ -74,7 +74,7 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    30 fps on a ~3-year-old mid-range Android" target in [README.md](./README.md). Next
    step is finding out which devices and where, not a rewrite.
    *(2026-12-23: every session now records its frame times, freezes and kind of device, and
-   the daily report groups them: [docs/insights/latest.md](../docs/insights/latest.md) → "How it ran on their device".
+   the insights report groups them (`ops/tools/staff-insights report` → "How it ran on their device"; private, see [docs/telemetry](../docs/telemetry/README.md)).
    It says which kinds of device, not where in the game.)*
 9. ⬜ **A 2D mode.** Alex has been toying with it: the player stays on the xy plane, moves
    in 2D, sees only worlds made on that plane, and the radar shows only those; switching
@@ -99,7 +99,7 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
 **Measured from 2026-12-23:** the first minute no longer depends on Alex being in the room.
 Each first visit records how long until the first touch, the first real movement and the
 first world entered, how far the guide got, and how long the person stayed
-([docs/telemetry](../docs/telemetry/README.md)); the daily report shows it as a funnel.
+([docs/telemetry](../docs/telemetry/README.md)); the insights report shows it as a funnel.
 Items 1 to 4 above get their real check there as cards go out.
 
 **Also from the same conversation:** being watched changes how people play. A first session

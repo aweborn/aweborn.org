@@ -391,6 +391,9 @@ test("every table the service creates has a decision here", () => {
   const made = new Set<string>(["user", "session", "account", "passkey", "verification"]); // Better Auth's own
   for (const f of readdirSync(src)) {
     if (!f.endsWith(".ts") || f.endsWith(".test.ts")) continue;
+    // The insights database is another file, rebuilt hourly from a snapshot and holding no player id
+    // (insights-db.test.ts checks both); a deleted player's rows leave it at the next build.
+    if (f === "insights-db.ts") continue;
     for (const m of readFileSync(src + f, "utf8").matchAll(/CREATE TABLE IF NOT EXISTS (\w+)/g)) made.add(m[1]);
   }
   assert.deepEqual([...made].filter((t) => !(t in DECIDED)), [], "a table without a decision: say in erase-player.ts what deleting a player does to it");

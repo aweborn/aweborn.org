@@ -15,7 +15,7 @@ Asked for by Alex, 2026-12-23: *"A really good starting baseline is just retenti
 | Stored by | `server/sync-service/src/play-sessions.ts`, in `universe.db` (so the hourly backups cover it) |
 | Route | `POST /api/telemetry/session` (our own pages only; a session cookie is welcome, not required) |
 | Kept | 400 days. Deleted with the player |
-| Read by | `insights.ts`, in totals only |
+| Read by | `insights.ts`, and copied without its ids into the insights database (below) |
 | Never holds | Positions, text, names, the full browser description, an IP address |
 
 | Field | Meaning |
@@ -51,17 +51,50 @@ Asked for by Alex, 2026-12-23: *"A really good starting baseline is just retenti
 
 Frame times come from the page's own animation frames, so they include everything that makes the game feel slow, not just drawing. A gap over 2 s is taken as the tab coming back and not counted.
 
-## Reading it: insights
+## From telemetry to insights
 
-`server/sync-service/src/insights.ts` turns the table into counts, rates and percentiles. No id of any kind is in its output (a test checks this).
+```text
+the player's browser        measures the session (src/lib/sessionTelemetry.ts)
+        │  POST /api/telemetry/session
+sync-service                cleans it and records it in universe.db, linked to the character (play-sessions.ts)
+        │  the hourly snapshot (:07), a copy: the live database is never read for this
+insights-build  (:17)       rebuilds the insights database, leaving the ids behind (insights-db.ts)
+        │  /var/lib/aweborn/insights/insights.db, on the game server
+insights-service            answers read-only questions from it, on the Tailnet only (insights-server.ts)
+        │  http://aweborn-vps:1240
+the agents                  ops/tools/staff-insights (skill aweborn-insights)
+```
 
-| How | What you get |
+Alex, 2026-12-23: *"ABSOLUTELY NO publishing of data to the public repo. Make an insights database or something and give engineering access to it. Eventually other agents will need the insights as well such as business, product, and marketing."* And: *"the insights should be closer to the aweborn-vps, not with ops"*; *"The insights service would read telemetry data and create insights."*
+
+**Private, all of it.** No figure from the game's telemetry goes in this repository, a pull request, a commit message or a workflow log. The reports and numbers exist in two places: the game's database and the insights database, both on the game server.
+
+### The insights database
+
+A second SQLite file beside the game's. Rebuilt every hour; the report and metric history is kept, the sessions are replaced, so a deleted player's sessions are gone from it within the hour.
+
+| Table | Holds |
 | --- | --- |
-| [docs/insights/latest.md](../insights/latest.md) | The published form, committed once a day by `.github/workflows/insights.yml` from the latest hourly snapshot. Anything built on fewer than 5 sessions is withheld |
-| `GET /api/admin/insights?days=30` with the admin token | The full form, live |
-| `npm run insights -- --db <copy of universe.db> [--days 30] [--json] [--public]` in `server/sync-service` | Either form, from a copy. Never point it at the live file |
+| `sessions` | One row per opening of the game: every field above except `sid` and `player_id`. `player` is a number given in order of first visit, valid inside this file only; it answers "did they come back" and identifies no one |
+| `human_sessions` | The same without scripted browsers. Start here |
+| `daily_report` | The report for each day it was built, as JSON and as a page |
+| `metrics` | The headline numbers of each day's report, `(day, metric, value, n)`: a trend is one SELECT |
+| `dictionary` | What every table, column and metric means. `staff-insights tables` prints it |
+| `meta` | When it was built, and from which snapshot |
 
-What the report answers, and the thresholds it uses (constants at the top of `insights.ts`):
+### The insights service
+
+A pod of its own on the game server (`insights-service`, in `infra/k3s/sync-service-deployment.yaml`), from the sync-service image. It opens the file read-only and answers `/health`, `/report`, `/report.json`, `/metrics`, `/dictionary` and `POST /query` (one read-only statement, 5,000 rows at most). A heavy question slows that pod and not the game.
+
+- **Who can reach it:** port 1240 is not open in the server's firewall and has no public route, so only the Tailnet. Alex's own devices can already (`http://aweborn-vps:1240/report`). The agents' server needs one line in the Tailnet policy: [HANDOFF.md → Insights service](../../HANDOFF.md#insights-service).
+- **Giving another agent access** (business, product, marketing): add the `aweborn-insights` skill to its role file. Every agent on the operations server reaches the service the same way; the role file is what says it may.
+- **If it grows:** the service reads a file and serves it, so it can move to a machine of its own by moving that file's build and this pod. Nothing else knows where it lives but `INSIGHTS_URL` in the tool.
+
+### The report
+
+`insights.ts` computes it. Also available live to an admin, `GET /api/admin/insights?days=30` on the sync service, and from a copy of the database with `npm run insights -- --db <copy> [--days 30] [--json]` in `server/sync-service`. Both print real figures: keep the output out of the repository.
+
+What it answers, and the thresholds it uses (constants at the top of `insights.ts`):
 
 - **Do people stay.** Session length; the share gone within 10, 30 and 60 seconds; the share who stay five minutes; who comes back within a week, the next day, ever.
 - **The first minute**, first visits only: opened → app on screen → scene up → touched something → moved the star → entered a world, with the median time to each, and how far through the controls guide people got.
@@ -74,5 +107,5 @@ A group under 30 is marked ⚠︎: read it as an anecdote.
 
 ## Checks
 
-- `server/sync-service/src/play-sessions.test.ts`, `shared/session-report.test.ts`
+- `server/sync-service/src/play-sessions.test.ts`, `insights-db.test.ts` (no id reaches the insights database; history is kept; the service refuses every write), `shared/session-report.test.ts`
 - `scripts/verify/rig/check-session-telemetry.mjs`: a real browser opens the game twice and the row, the refusals and the insights route are checked

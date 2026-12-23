@@ -20,7 +20,7 @@ What replaces them is the two places every agent already reads, and a session ca
 ## What this costs
 
 - **Work waits for a check-in.** A request dropped at 4:30 pm is picked up at 8:05 the next morning. Urgent things still go through the dashboard.
-- **The repository now steers the agents directly.** A push to `main` changes what every role does at its next run, with no step in Paperclip. Only Alex and the sessions he runs can push to `main`; the engineering agent's role forbids it and it has no credential. If that ever changes, this has to be rethought first.
+- **The repository now steers the agents directly.** A push to `main` changes what every role does at its next run, with no step in Paperclip. Only Alex and the sessions he runs can push to `main`. *Until 2026-12-23 this line read: the engineering agent's role forbids it and it has no credential; if that ever changes, this has to be rethought first.* It changed that day and was rethought in [engineering-setup.md](./engineering-setup.md), "The lock": the engineering agent now has a GitHub credential, and what keeps it from steering the other agents is GitHub, not its role file. GitHub refuses its push to `main`, and a pull request of its that touches `ops/` (every role, rule, skill and tool), `infra/`, `.github/` or an instruction file fails a required check and waits for Alex. Both were tried with the agent's own identity.
 - **Requests are not proof of who wrote them.** Agents can write into the same folder, so a request carries the weight of a task and cannot change rules, access, budgets or schedules. Those stay in the repository (pushed by Alex) and the dashboard.
 
 ## Not done, and why

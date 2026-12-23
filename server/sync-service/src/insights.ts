@@ -13,10 +13,11 @@
  * still shown, marked `thin`, because early on every group is small; treat those as anecdotes.
  *
  *   GET /api/admin/insights?days=30          admin token; JSON
- *   npm run insights -- --db <path> [--days 30] [--json] [--public]     on a copy of the database
+ *   npm run insights -- --db <path> [--days 30] [--json]     on a copy of the database
  *
- * `--public` is the form committed to the repository each day by .github/workflows/insights.yml
- * (docs/insights/): small groups are withheld, see `publicInsights`.
+ * The figures are private. Each day insights-db.ts runs this on the hourly snapshot and files the
+ * result in the insights database (a private bucket), which is where the agents read it. Nothing
+ * this file computes is ever written to the repository, which is public.
  *
  * `baseline` is what could already be said before sessions were recorded, from tables that
  * existed (characters, flight samples, awe, the World Index): rough, and the only "before".
@@ -282,58 +283,6 @@ export function buildInsights(db: SqlDb, opts: { now?: number; days?: number } =
   };
 }
 
-// ── The form that may be published ───────────────────────────────────
-
-/** In the published form, a group with fewer sessions than this is counted and not described. */
-export const MIN_PUBLIC_GROUP = 5;
-
-/**
- * The same report with small groups withheld, for the copy that is committed to the (public)
- * repository. With a handful of sessions a "group" can be one person's afternoon: their device,
- * how long they stayed. Totals stay; any spread, device group, build group or day built on fewer
- * than `min` sessions is blanked or folded into a count.
- */
-export function publicInsights(i: Insights, min = MIN_PUBLIC_GROUP): Insights {
-  const blank: Spread = { n: 0, p25: null, p50: null, p75: null, p90: null };
-  const sp = (s: Spread): Spread => (s.n < min ? { ...blank, n: s.n } : s);
-  const rt = (r: Rate): Rate => (r.of < min ? { n: 0, of: r.of, rate: null, thin: true } : r);
-  const grp = (g: Group): Group => (g.sessions < min
-    ? { group: g.group, sessions: g.sessions, thin: true, loadSeconds: blank, fps: blank, choppy: rt({ ...g.choppy, of: 0 }), staySeconds: blank, moved: rt({ ...g.moved, of: 0 }) }
-    : { ...g, loadSeconds: sp(g.loadSeconds), fps: sp(g.fps), choppy: rt(g.choppy), staySeconds: sp(g.staySeconds), moved: rt(g.moved) });
-  const fold = (groups: Group[]): Group[] => {
-    const kept = groups.filter((g) => g.sessions >= min).map(grp);
-    const small = groups.filter((g) => g.sessions < min);
-    if (small.length) kept.push(grp({ ...small[0], group: `${small.length} smaller group${small.length === 1 ? "" : "s"}`, sessions: small.reduce((n, g) => n + g.sessions, 0) }));
-    return kept.map((g) => (g.group.includes("smaller group") ? { ...g, loadSeconds: blank, fps: blank, staySeconds: blank, choppy: { n: 0, of: 0, rate: null, thin: true }, moved: { n: 0, of: 0, rate: null, thin: true } } : g));
-  };
-  const steps = (f: Step[], of: number): Step[] => (of < min ? f.map((s) => ({ step: s.step, sessions: 0, rate: null, medianSeconds: null })) : f.map((s) => ({ ...s, medianSeconds: s.sessions < min ? null : s.medianSeconds })));
-  const days = i.byDay.filter((d) => d.sessions >= min);
-  const p = i.performance, ps = i.performanceAndStaying, g = i.firstMinute.guide;
-  return {
-    ...i,
-    stay: { seconds: sp(i.stay.seconds), under10s: rt(i.stay.under10s), under30s: rt(i.stay.under30s), under60s: rt(i.stay.under60s), over5min: rt(i.stay.over5min) },
-    retention: { ...i.retention, cameBackWithin7Days: rt(i.retention.cameBackWithin7Days), cameBackNextDay: rt(i.retention.cameBackNextDay), everCameBack: rt(i.retention.everCameBack) },
-    firstMinute: {
-      ...i.firstMinute,
-      arrivedInsideAWorldByLink: i.firstMinute.sessions < min ? 0 : i.firstMinute.arrivedInsideAWorldByLink,
-      funnel: steps(i.firstMinute.funnel, i.firstMinute.sessions),
-      guide: { step1: rt(g.step1), step2: rt(g.step2), step3: rt(g.step3), completed: rt(g.completed), dismissed: rt(g.dismissed) },
-    },
-    everyone: { funnel: steps(i.everyone.funnel, i.totals.sessions) },
-    performance: {
-      loadSeconds: sp(p.loadSeconds), fps: sp(p.fps), firstTenSecondsFps: sp(p.firstTenSecondsFps), choppy: rt(p.choppy), slowLoad: rt(p.slowLoad),
-      noWebgl: rt(p.noWebgl), crashed: rt(p.crashed), qualitySteppedDown: rt(p.qualitySteppedDown), roundTripMs: sp(p.roundTripMs), byDevice: fold(p.byDevice),
-    },
-    performanceAndStaying: { ...ps, smooth: grp(ps.smooth), choppy: grp(ps.choppy), fastLoad: grp(ps.fastLoad), slowLoad: grp(ps.slowLoad) },
-    byBuild: fold(i.byBuild),
-    byDay: days,
-    caveats: [
-      `Published form: anything built on fewer than ${min} sessions is withheld (shown as n/a), and ${i.byDay.length - days.length} day(s) with fewer than ${min} sessions are left out of the daily table.`,
-      ...i.caveats,
-    ],
-  };
-}
-
 // ── A page a person can read ─────────────────────────────────────────
 
 const pct = (r: Rate): string => (r.rate === null ? "n/a" : `${Math.round(r.rate * 100)}% (${r.n} of ${r.of})${r.thin ? " ⚠︎" : ""}`);
@@ -411,16 +360,17 @@ export function renderInsights(i: Insights): string {
 }
 
 // ── Command line: on a copy of the database, never as a heavy query against the live one ──
+// The output holds real figures: it is for a private place (the insights database, the private
+// Drive folder), never for this repository, a pull request or a log anyone can read.
 
 async function main(argv: string[]): Promise<void> {
   const arg = (name: string) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
   const path = arg("--db") ?? process.env.DB_PATH;
-  if (!path) { console.error("usage: npm run insights -- --db <universe.db> [--days 30] [--json] [--public]"); process.exit(2); }
+  if (!path) { console.error("usage: npm run insights -- --db <universe.db> [--days 30] [--json]"); process.exit(2); }
   const { default: Database } = await import("better-sqlite3");
   const db = new Database(path, { readonly: true, fileMustExist: true });
   const report = buildInsights(db, { days: Number(arg("--days") ?? 30) });
-  const out = argv.includes("--public") ? publicInsights(report) : report;
-  process.stdout.write(argv.includes("--json") ? JSON.stringify(out, null, 2) + "\n" : renderInsights(out));
+  process.stdout.write(argv.includes("--json") ? JSON.stringify(report, null, 2) + "\n" : renderInsights(report));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) void main(process.argv.slice(2));

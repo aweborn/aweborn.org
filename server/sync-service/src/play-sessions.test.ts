@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { PlaySessions, MIN_GAP_MS, RETENTION_MS, MAX_NEW_PER_MIN } from "./play-sessions.js";
-import { buildInsights, publicInsights, renderInsights } from "./insights.js";
+import { buildInsights, renderInsights } from "./insights.js";
 import { cleanSessionReport, type SessionReport } from "../../../shared/session-report.js";
 import type { SqlDb } from "./build-requests.js";
 
@@ -147,17 +147,6 @@ test("insights: staying, coming back, the first minute, and how the device did",
   for (const id of ["gone", "mover", "stayer", "00000000-0000-4000"]) assert.equal(text.includes(id), false, `${id} is in the output`);
   assert.match(renderInsights(i), /## The first minute \(first visits only, 4 ⚠︎\)/);
 
-  // The published form: with six sessions, nothing built on fewer than five is described
-  const pub = publicInsights(i);
-  assert.equal(pub.totals.sessions, 6);
-  assert.equal(pub.stay.seconds.p50, i.stay.seconds.p50); // six sessions: said
-  assert.equal(pub.firstMinute.funnel.every((s) => s.rate === null), true); // four first visits: withheld
-  assert.equal(pub.retention.cameBackWithin7Days.rate, null); // three players
-  assert.deepEqual(pub.performance.byDevice.map((g) => [g.group, g.sessions, g.staySeconds.p50]), [["2 smaller groups", 6, null]]);
-  assert.equal(pub.performanceAndStaying.choppy.staySeconds.p50, null); // one session: one person's afternoon
-  assert.deepEqual(pub.byDay, []);
-  assert.match(pub.caveats[0], /3 day\(s\) with fewer than 5 sessions/);
-  assert.ok(renderInsights(pub).includes("n/a"));
 });
 
 test("insights on a database with no sessions table: the baseline and a caveat, no error", () => {

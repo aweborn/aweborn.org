@@ -68,3 +68,5 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-18 | Roles moved to [ops/company/](../../ops/company/README.md) as a Paperclip company; [ops/server/](../../ops/server/README.md) runbook; [private-folder.md](./private-folder.md) |
 | 2026-12-21 | Inbox (paper mail, requests) and "working without the dashboard" added; counsel agent on; treasurer agent given read access to bank, Stripe and costs |
 | 2026-12-21 | [engineering-setup.md](./engineering-setup.md): what turning on the engineering agent needs, and three decisions for Alex. Nothing built |
+| 2026-12-22 | Paperclip moved to the Lightsail instance `aweborn-ops`; encrypted backups to S3 with a rebuild drill; the engineering agent on its own Linux user ([ops/server/README.md](../../ops/server/README.md)) |
+| 2026-12-23 | The engineering agent's GitHub identity (the App `aweborn`) and the lock on `main`: built and proved ([engineering-setup.md](./engineering-setup.md)). The agent is paused until Alex resumes it |
