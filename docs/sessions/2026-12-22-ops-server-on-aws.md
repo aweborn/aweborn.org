@@ -26,7 +26,7 @@ One long session, morning to evening. The runbook with every detail is [ops/serv
 
 ## The evening drill
 
-Run from 19:21 with the new step 5. The restore passed (backup of 19:23, counts and secrets key equal to live). The agents' self-test failed for all five roles on one thing: the two Drive mount points are open folders on a machine where Drive is not mounted. Fixed in the setup script (closed to all but `aweborn` while unmounted); the fix was tried in a sandbox, not yet on a machine. The same run showed Claude Code was not pinned; it is now. `KEEP=fail` left that run's test machine up. At about 19:56 Alex was given the command for a second run (`--fresh`, which deletes that machine first). When this was written it was not known whether that run had started or how it ended; the result belongs in [ops/server/README.md](../../ops/server/README.md), History.
+Run from 19:21 with the new step 5. The restore passed (backup of 19:23, counts and secrets key equal to live). The agents' self-test failed for all five roles on one thing: the two Drive mount points are open folders on a machine where Drive is not mounted. Fixed in the setup script (closed to all but `aweborn` while unmounted). The same run showed Claude Code was not pinned; it is now. `KEEP=fail` left that run's test machine up. Alex started a second run (`--fresh`, which deletes that machine first) at about 20:08, and it passed: first boot complete at 20:31 with both folders closed and the quick self-test passing for all five roles, the restore, the full self-test for each role, and the machine gone from the Tailnet at 20:35. Details in [ops/server/README.md](../../ops/server/README.md), History.
 
 ## Written and waiting for Alex
 
