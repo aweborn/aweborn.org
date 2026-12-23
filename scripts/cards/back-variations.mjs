@@ -13,6 +13,9 @@
  * Wordmarks are converted to vector outlines with fontkit (exactly what a
  * printer needs), so renders don't depend on installed fonts. All fonts in
  * cards/fonts/ are OFL / Ubuntu Font Licence (free for commercial print).
+ *
+ * NOTE (2026-12-23): a record of an October 2026 exploration, written for the trading-card size
+ * (63 × 88 mm). Cards are wallet size now (lib/format.mjs); its crops would need redoing to run it again.
  */
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import path from "node:path";

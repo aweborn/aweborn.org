@@ -11,6 +11,7 @@ import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { CANVAS, TRIM } from "./lib/format.mjs";
 import { renderBack, wordmarkContrast } from "./lib/back.mjs";
 import { outline } from "./lib/outline.mjs";
 
@@ -28,13 +29,13 @@ const variants = [
 
 const DPI = 200;
 const mm = (v) => Math.round((v / 25.4) * DPI);
-const [w, h, r, bleed, gap, labelH] = [mm(63), mm(88), mm(3), mm(3), mm(6), mm(9)];
+const [w, h, r, bleed, gap, labelH] = [mm(TRIM.w), mm(TRIM.h), mm(3), mm(3), mm(6), mm(9)];
 const mask = Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${r}" fill="#fff"/></svg>`);
 const cols = 3;
 
 const tiles = [];
 for (const [i, v] of variants.entries()) {
-  const png = await sharp(Buffer.from(renderBack(v.o)), { density: 144 }).resize(mm(69), mm(94)).png().toBuffer();
+  const png = await sharp(Buffer.from(renderBack(v.o)), { density: 144 }).resize(mm(CANVAS.w), mm(CANVAS.h)).png().toBuffer();
   const card = await sharp(png).extract({ left: bleed, top: bleed, width: w, height: h })
     .composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
   const [cx, cy] = [i % cols, Math.floor(i / cols)];

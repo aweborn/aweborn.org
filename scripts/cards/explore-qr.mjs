@@ -5,6 +5,9 @@
  * rotation), and write a comparison sheet.
  *
  *   node scripts/cards/explore-qr.mjs   →  cards/explore/qr-styles.png
+ *
+ * NOTE (2026-12-23): a record of an October 2026 exploration, written for the trading-card size
+ * (63 × 88 mm). Cards are wallet size now (lib/format.mjs); its crops would need redoing to run it again.
  */
 import { readFile, mkdir } from "node:fs/promises";
 import path from "node:path";

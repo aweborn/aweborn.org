@@ -17,6 +17,7 @@ import { readFile, mkdir } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
+import { CANVAS, TRIM } from "./lib/format.mjs";
 import { renderFront, C, contrast, TEXT_COLORS as TEXT } from "./lib/front.mjs";
 import { outline } from "./lib/outline.mjs";
 
@@ -37,7 +38,7 @@ const variants = [
 
 const DPI = 200;
 const mm = (v) => Math.round((v / 25.4) * DPI);
-const [w, h, r, bleed, gap, labelH] = [mm(63), mm(88), mm(3), mm(3), mm(6), mm(9)];
+const [w, h, r, bleed, gap, labelH] = [mm(TRIM.w), mm(TRIM.h), mm(3), mm(3), mm(6), mm(9)];
 const mask = Buffer.from(`<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${r}" fill="#fff"/></svg>`);
 const label = async (text, color = "#a1a1aa") => {
   const t = outline(text, { font: "jost", wght: 400, size: 2.3, x: 0, y: 4, fill: color, maxWidth: 62 });
@@ -49,7 +50,7 @@ for (const [i, v] of variants.entries()) {
   const pal = { ...C, ...v.colors };
   const min = Math.min(...TEXT.map((k) => contrast(pal[k], pal.bg)));
   const { svg } = renderFront(sample, { colors: v.colors, smallWght: v.smallWght, enforceAAA: false });
-  const png = await sharp(Buffer.from(svg), { density: 144 }).resize(mm(69), mm(94)).png().toBuffer();
+  const png = await sharp(Buffer.from(svg), { density: 144 }).resize(mm(CANVAS.w), mm(CANVAS.h)).png().toBuffer();
   const card = await sharp(png).extract({ left: bleed, top: bleed, width: w, height: h })
     .composite([{ input: mask, blend: "dest-in" }]).png().toBuffer();
   const print = await sharp(card).blur(0.7).modulate({ brightness: 0.85 })
