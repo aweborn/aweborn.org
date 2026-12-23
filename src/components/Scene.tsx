@@ -40,6 +40,7 @@ import { flightController } from '../systems/FlightController'
 import { cameraController } from '../systems/CameraController'
 import { gravitySystem } from '../systems/GravitySystem'
 import { warpSystem } from '../systems/WarpSystem'
+import { onScreen, pointerAngle } from '@aweborn/shared/targetPointer'
 import { MusicDriver } from './MusicDriver'
 import { sceneHints, setPickCamera } from '../systems/tapTargeting'
 import { teleportSystem } from '../systems/TeleportSystem'
@@ -136,7 +137,12 @@ function FlightSystem() {
 
   // Warp gate (M3c): charging opens at chapter 7. No progress (guest, outage) → open.
   useEffect(() => {
-    const sync = () => warpSystem.setAllowed(useProgressStore.getState().view?.warpUnlocked ?? true)
+    const sync = () => {
+      const view = useProgressStore.getState().view
+      warpSystem.setAllowed(view?.warpUnlocked ?? true)
+      // Until a player has visited a world, the lock skips Origin (shared/targetPointer.ts)
+      warpSystem.setNewcomer(view != null && view.stats.visits === 0)
+    }
     sync()
     warpSystem.onDenied = () =>
       useChatStore.getState().showNotice(
@@ -254,8 +260,16 @@ function FlightSystem() {
       } else {
         warpSystem.setTargetScreenPos(null)
       }
+      // Out of view (off the screen or behind): an arrow at the edge says which way to turn
+      if (onScreen(screenX, screenY, projected.z < 1)) {
+        warpSystem.setTargetPointerAngle(null)
+      } else {
+        const inCamera = projected.copy(warpLockPos).applyMatrix4(camera.matrixWorldInverse)
+        warpSystem.setTargetPointerAngle(pointerAngle(inCamera.x, inCamera.y))
+      }
     } else {
       warpSystem.setTargetScreenPos(null)
+      warpSystem.setTargetPointerAngle(null)
     }
 
     // ── Update stores ──

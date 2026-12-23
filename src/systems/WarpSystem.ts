@@ -15,6 +15,7 @@
  */
 
 import * as THREE from 'three'
+import { autoLockPick } from '@aweborn/shared/targetPointer'
 import { inputManager } from './InputManager'
 import { flightController } from './FlightController'
 import type { WorldEntry } from '@aweborn/shared/crdt-schema'
@@ -68,6 +69,13 @@ export interface WarpState {
   autoLock: boolean
   /** Screen-space position of the locked target (0-1 normalized, null if no lock). */
   targetScreenPos: { x: number; y: number } | null
+  /**
+   * The locked target is out of view: the screen angle to turn toward (radians, 0 = right,
+   * π/2 = down), for the arrow at the screen edge. Null while it is in view or there is no lock.
+   */
+  targetPointerAngle: number | null
+  /** The player has not visited a world yet: the lock skips Origin and its marker is larger. */
+  newcomer: boolean
 }
 
 // ── Warp System ──────────────────────────────────────────────────────
@@ -89,6 +97,12 @@ class WarpSystem {
    * Values are in CSS percentages (0-100).
    */
   private _targetScreenPos: { x: number; y: number } | null = null
+  private _targetPointerAngle: number | null = null
+
+  /** No world visited yet (set by Scene from the progress store). See shared/targetPointer.ts. */
+  private _newcomer = false
+  /** The current lock was picked by auto-lock, not by the player (tap, J, World Index). */
+  private _lockIsAuto = false
 
   /**
    * Auto-lock mode — when true, the system automatically locks onto
@@ -181,20 +195,18 @@ class WarpSystem {
 
         // Auto-lock: automatically lock onto nearest candidate when idle
         if (this._autoLock && this._autoLockCooldown <= 0 && this._candidates.length > 0) {
+          // A newcomer gets the nearest world that isn't Origin (they are already next to Origin).
+          const pick = autoLockPick(this._candidates, PORTAL_ENTRY.id, this._newcomer) ?? this._candidates[0]
           if (!this._firstSpawnDone) {
-            // First spawn → always lock onto the Aweborn Portal
+            // First spawn → lock onto the Aweborn Portal (unless a newcomer has a world to go to)
             const portalCandidate = this._candidates.find((c) => c.world.id === PORTAL_ENTRY.id)
-            if (portalCandidate) {
-              this._lockOn(portalCandidate)
-              this._firstSpawnDone = true
-            } else {
-              // Portal not in range yet (unlikely), fall back to nearest
-              this._lockOn(this._candidates[0])
-              this._firstSpawnDone = true
-            }
+            // Portal not in range yet (unlikely) → fall back to nearest
+            this._lockOn(this._newcomer || !portalCandidate ? pick : portalCandidate)
+            this._firstSpawnDone = true
           } else {
-            this._lockOn(this._candidates[0])
+            this._lockOn(pick)
           }
+          this._lockIsAuto = true
         }
         break
 
@@ -202,6 +214,15 @@ class WarpSystem {
         // J pressed again → cycle to next candidate
         if (lockOnPressed) {
           this._cycleTarget()
+        }
+        // The game locked a newcomer onto Origin (their progress loaded after the first
+        // lock, or no world was in range yet): move the lock to a world once there is one.
+        if (this._newcomer && this._lockIsAuto && this._lockedTarget?.id === PORTAL_ENTRY.id) {
+          const pick = autoLockPick(this._candidates, PORTAL_ENTRY.id, true)
+          if (pick && pick.world.id !== PORTAL_ENTRY.id) {
+            this._lockOn(pick)
+            this._lockIsAuto = true
+          }
         }
         // K pressed → start charging (once warp is unlocked)
         if (actions.warp && this._lockedTarget) {
@@ -295,6 +316,8 @@ class WarpSystem {
       candidates: this._candidates,
       autoLock: this._autoLock,
       targetScreenPos: this._targetScreenPos,
+      targetPointerAngle: this._targetPointerAngle,
+      newcomer: this._newcomer,
     }
   }
 
@@ -387,6 +410,16 @@ class WarpSystem {
     this._targetScreenPos = pos
   }
 
+  /** The locked target is out of view: which way to turn (see WarpState.targetPointerAngle). */
+  setTargetPointerAngle(angle: number | null): void {
+    this._targetPointerAngle = angle
+  }
+
+  /** Called by Scene each frame: true until the player has visited a world. */
+  setNewcomer(newcomer: boolean): void {
+    this._newcomer = newcomer
+  }
+
   // ── Private ──
 
   private _updateCandidates(playerPos: THREE.Vector3, worlds: Map<string, WorldEntry>): void {
@@ -416,6 +449,7 @@ class WarpSystem {
     this._phase = 'locked'
     this._chargeProgress = 0
     this._remote = false
+    this._lockIsAuto = false
   }
 
   private _cycleTarget(): void {

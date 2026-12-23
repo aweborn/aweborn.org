@@ -6,6 +6,7 @@ import { warpSystem } from '../systems/WarpSystem'
 import { starModSlots, MOD_LABELS } from '../systems/StarModSlots'
 import { useHudPrefsStore } from '../stores/hudPrefsStore'
 import { RadarMinimap } from './RadarMinimap'
+import { pointerBox, pointerSpot } from '@aweborn/shared/targetPointer'
 import { PlayerAccount } from './PlayerAccount'
 import { WorldIndexChip } from './WorldIndex'
 import { JourneyChip } from './Journey'
@@ -314,6 +315,31 @@ export function HUD() {
         </div>
       )}
 
+      {/* Locked world out of view: an arrow on the side to turn toward (playtest 2026-12-21, item 6) */}
+      {!isInWorld && isLocked && warp.lockedTarget && warp.targetPointerAngle != null && (() => {
+        const touch = document.documentElement.classList.contains('touch-ui')
+        const spot = pointerSpot(warp.targetPointerAngle, pointerBox(window.innerWidth, window.innerHeight, touch))
+        const label = spot.x < window.innerWidth / 3 ? 'left' : spot.x > (window.innerWidth * 2) / 3 ? 'right' : 'center'
+        return (
+          <div
+            id="hud-target-pointer"
+            className={`hud-target-pointer hud-target-pointer--${label}`}
+            style={{ left: `${spot.x}px`, top: `${spot.y}px` }}
+            aria-hidden="true"
+          >
+            <div className="hud-target-pointer-arrow" style={{ transform: `rotate(${warp.targetPointerAngle}rad)` }} />
+            <div className="hud-target-pointer-label">
+              <span className="hud-target-pointer-name">{warp.lockedTarget.name}</span>
+              {warp.lockedTargetPosition && (
+                <span className="hud-target-pointer-distance">
+                  {formatDistance(warp.lockedTargetPosition.distanceTo(flightController.position))} u
+                </span>
+              )}
+            </div>
+          </div>
+        )
+      })()}
+
       {/* Center — Crosshair (subtle) + Warp charge ring */}
       {!isInWorld && (
         <div
@@ -349,8 +375,8 @@ export function HUD() {
               </svg>
               <div className="hud-crosshair-dot hud-crosshair-dot--charging" />
             </div>
-          ) : isLocked ? (
-            <div className="hud-lock-indicator">
+          ) : isLocked && warp.targetPointerAngle == null ? (
+            <div className={`hud-lock-indicator${warp.newcomer ? ' hud-lock-indicator--newcomer' : ''}`}>
               <div className="hud-lock-diamond" />
             </div>
           ) : (

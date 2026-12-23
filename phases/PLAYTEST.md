@@ -110,6 +110,33 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    off screen, or show only until a player has entered their first world? (Engineering
    would keep it for everyone: it is small, and finding a locked world is the same problem
    on day 30. The "skip Origin" rule would apply to newcomers only, either way.)
+
+   **Built on a branch for Alex to look at (2026-12-23, pull request with the label
+   `needs-alex`, branch `nearest-world-arrow`; not merged, not deployed).** Option A as
+   written above:
+   - Until a player has visited a world, auto-lock takes the nearest world that is not
+     Origin (Origin alone is still a target). A lock the player chose (tap, radar, World
+     Index, cycling) is never changed.
+   - When the locked world is out of view, an arrow with the world's name and distance
+     sits on the side to turn toward, in the band of sky the HUD leaves free. It is there
+     for everyone, which is the open question above; making it newcomers-only is one line.
+   - Facing the world, a newcomer's lock marker is larger and brighter. The small marker
+     no longer floats in the middle of the screen when the world is behind the player.
+   - The rules are in `shared/targetPointer.ts` with `shared/targetPointer.test.ts`; the
+     walkthrough is `scripts/verify/rig/check-world-pointer.mjs`.
+   - **Checked in the rig** (software Chrome on the operations server, not a phone) at
+     390 × 844, 360 × 740, 844 × 390 and 1440 × 900: the lock, the arrow on the correct
+     side with the world behind, right and left, inside the screen and clear of the
+     radar, speed bar, target chip, guide, stick, THRUST, DRIVE, WARP and the desktop key
+     panel, and no arrow when facing the world. Screenshots looked at by eye.
+   - **Not checked:** a real phone; 1728 × 998; safe-area insets (notch, home bar); how it
+     feels while flying, since the rig draws 4 to 10 frames a second; a universe with
+     many worlds close together; the frame cost on a phone (the work per frame is one
+     matrix multiply and one small DOM node).
+   - **Seen while checking, not changed:** on a phone the controls guide covers the radar,
+     part of the target chip, and the place where a world dead ahead shows, so the marker
+     on the locked world is behind the guide until it is dismissed. That belongs with
+     item 10's tutorial (pull request #4).
 7. ⬜ **Keep new players inside the Living Frontier until a certain level?** Alex's question,
    not a decision. It touches a recorded design (Phase 05 → Living Frontier, and awe → XP /
    levels, which are deferred). Write the options and what each costs; Alex decides.

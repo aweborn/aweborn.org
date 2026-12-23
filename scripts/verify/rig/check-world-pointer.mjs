@@ -1,0 +1,116 @@
+// The pointer to the locked world (playtest 2026-12-21, item 6; a proposal on a branch).
+// A saved player plants a world near Origin; a first-time visitor then opens Origin's card.
+// Checked at four screen sizes: the visitor's lock goes to the world, not to Origin; with
+// the world out of view an arrow sits on the side to turn toward, inside the screen and
+// clear of the radar, the stick, THRUST, the target chip and the guide; facing the world
+// the arrow is gone and the larger marker is on it.
+// Run against the rig (`scripts/verify/rig/up.sh`) or `npm run dev` + the sync-service.
+import { launch, open, waitFor, sleep, savedPlayer, plantWorld, WEB, RIG_DIR } from "./browser.mjs";
+
+const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
+const WORLD_AT = { x: 45, y: 12, z: -40 };
+const SIZES = (process.env.VP ?? "phone,small,landscape,desktop").split(",");
+let failed = 0;
+const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
+
+/** Turn the star so the world is `where` relative to its nose, and stop it. */
+const face = (page, where) => page.evaluate(async (at, where) => {
+  const { flightController: f } = await import("/src/systems/FlightController.ts");
+  const V = f.position.constructor, Q = f.quaternion.constructor; // three's classes, without importing three here
+  const to = new V(at.x, at.y, at.z).sub(f.position).normalize();
+  const side = new V().crossVectors(to, new V(0, 1, 0)).normalize(); // the world's right when facing it
+  const nose = where === "ahead" ? to : where === "behind" ? to.clone().negate() : where === "right" ? side.clone().negate() : side;
+  f.reset(f.position.clone(), new Q().setFromUnitVectors(new V(0, 0, -1), nose)); // the star's nose is -z
+}, WORLD_AT, where);
+
+const hud = (page) => page.evaluate(async () => {
+  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
+  const w = warpSystem.getState();
+  const box = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r && r.width ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
+  const arrow = box(".hud-target-pointer-arrow"), label = box(".hud-target-pointer-label");
+  return {
+    locked: w.lockedTarget?.id ?? null, name: w.lockedTarget?.name ?? null, newcomer: w.newcomer, angle: w.targetPointerAngle,
+    arrow, label, labelText: document.querySelector(".hud-target-pointer-label")?.textContent ?? null,
+    labelFont: label ? parseFloat(getComputedStyle(document.querySelector(".hud-target-pointer-label")).fontSize) : null,
+    big: !!document.querySelector(".hud-lock-indicator--newcomer"), marker: box(".hud-lock-diamond"), diamond: !!document.querySelector(".hud-lock-diamond"),
+    others: {
+      radar: box("#radar"), stick: box(".touch-joystick-base"), thrust: box("#touch-btn-thrust"),
+      chip: box("#hud-target-chip"), guide: box("#onboarding-hint"), mode: box("#touch-btn-mode"), warp: box("#touch-btn-warp"),
+      speed: box(".hud-speed"), dock: box(".touch-dock"), keys: box(".hud-keyboard"),
+    },
+  };
+});
+/** The camera swings round after the star; software Chrome is slow, so wait until the arrow has stopped moving. */
+const settled = async (page) => {
+  let last = "x", same = 0, h = null;
+  for (let i = 0; i < 60 && same < 3; i++) {
+    await sleep(500);
+    h = await hud(page);
+    const now = h.angle == null ? "none" : h.angle.toFixed(1) + (h.arrow ? `${Math.round(h.arrow.l / 4)},${Math.round(h.arrow.t / 4)}` : "");
+    same = now === last ? same + 1 : 0;
+    last = now;
+  }
+  return h;
+};
+const overlap = (a, b) => a && b && a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+
+const browser = await launch();
+
+// A saved player plants the world the visitor should be pointed to
+const makerCtx = await browser.createBrowserContext();
+const maker = await open(browser, WEB, "phone", makerCtx);
+await savedPlayer(maker);
+const worldId = await plantWorld(maker, "Near World", WORLD_AT);
+console.log(`planted ${worldId} at ${JSON.stringify(WORLD_AT)} (${Math.hypot(WORLD_AT.x, WORLD_AT.y, WORLD_AT.z).toFixed(0)} u from Origin)`);
+await makerCtx.close();
+
+for (const size of SIZES) {
+  const ctx = await browser.createBrowserContext();
+  const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx);
+  const [vw, vh] = [page.viewport().width, page.viewport().height];
+  await waitFor(() => page.$(".canvas-container canvas"), 60000);
+
+  // The lock: a first-time visitor is pointed at the world, not at Origin beside them
+  const locked = await waitFor(async () => { const h = await hud(page); return h.name === "Near World" ? h : null; }, 60000);
+  let h = locked || (await hud(page));
+  check(`${size}: a first-time visitor's lock is the nearest world, not Origin`, h.name === "Near World" && h.newcomer, `(locked on ${h.name}, newcomer ${h.newcomer})`);
+
+  for (const where of ["behind", "right", "left"]) {
+    await face(page, where);
+    h = await settled(page);
+    const a = h.arrow;
+    check(`${size}: world ${where} → an arrow shows`, !!a && h.angle != null, a ? `(at ${Math.round((a.l + a.r) / 2)}, ${Math.round((a.t + a.b) / 2)})` : "(no arrow)");
+    if (!a) continue;
+    check(`${size}: world ${where} → arrow and label are inside the screen`,
+      a.l >= 0 && a.t >= 0 && a.r <= vw && a.b <= vh && h.label && h.label.l >= 0 && h.label.r <= vw && h.label.b <= vh,
+      `(arrow ${JSON.stringify(a)}, label ${JSON.stringify(h.label)})`);
+    const hits = Object.entries(h.others).filter(([, b]) => overlap(a, b) || overlap(h.label, b)).map(([k]) => k);
+    check(`${size}: world ${where} → clear of the rest of the HUD`, hits.length === 0, hits.length ? `(covers ${hits.join(", ")})` : "");
+    const cx = (a.l + a.r) / 2;
+    if (where === "right") check(`${size}: world right → the arrow is on the right edge`, cx > vw * 0.6, `(x ${Math.round(cx)} of ${vw})`);
+    if (where === "left") check(`${size}: world left → the arrow is on the left edge`, cx < vw * 0.4, `(x ${Math.round(cx)} of ${vw})`);
+    check(`${size}: world ${where} → no lock marker floats in the middle of the screen`, !h.diamond);
+    if (where === "behind") {
+      check(`${size}: the label names the world and its distance, 14 px or more`, /Near World/.test(h.labelText ?? "") && /\d/.test(h.labelText ?? "") && h.labelFont >= 14, `("${h.labelText}", ${h.labelFont} px)`);
+    }
+    await page.screenshot({ path: `${RIG_DIR}/world-pointer-${where}-${size}.png` });
+  }
+
+  await face(page, "ahead");
+  h = await settled(page);
+  const m = h.marker;
+  check(`${size}: facing the world → no arrow, and the larger marker is on it, inside the screen`,
+    !h.arrow && h.angle == null && h.big && m && m.l >= 0 && m.t >= 0 && m.r <= vw && m.b <= vh, `(arrow ${!!h.arrow}, marker ${JSON.stringify(m)})`);
+  // Not a failure of the pointer: the controls guide sits where a world dead ahead shows. Reported so it is seen.
+  if (overlap(m, h.others.guide)) console.log(`note ${size}: the controls guide covers the marker on the world ahead (guide ${JSON.stringify(h.others.guide)})`);
+  await page.screenshot({ path: `${RIG_DIR}/world-pointer-ahead-guide-${size}.png` });
+  await page.evaluate(() => document.querySelector('[aria-label="Dismiss controls guide"]')?.click());
+  await sleep(1500);
+  await page.screenshot({ path: `${RIG_DIR}/world-pointer-ahead-${size}.png` });
+
+  const errs = page.errors.filter((e) => !/Failed to load resource/.test(e));
+  check(`${size}: no page errors`, errs.length === 0, errs.slice(0, 2).join(" | "));
+  await ctx.close();
+}
+await browser.close();
+process.exit(failed ? 1 : 0);

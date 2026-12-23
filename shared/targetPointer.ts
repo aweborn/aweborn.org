@@ -1,0 +1,105 @@
+/**
+ * The pointer to the locked world (playtest 2026-12-21, item 6: "People can't find a world
+ * without being told to keep looking"). A proposal on a branch: phases/PLAYTEST.md.
+ *
+ * Two small rules, kept here so they can be tested without a browser:
+ *
+ *  1. Where the arrow sits. When the locked world is off screen (or behind the player) an
+ *     arrow sits on the edge of a box inside the screen, on the side to turn toward. The
+ *     box leaves room for the HUD (radar and chips above, stick and THRUST below).
+ *  2. What a newcomer's lock picks. Auto-lock takes the nearest thing, which at the start
+ *     is Origin: the object the player is already next to. Until a player has visited a
+ *     world, the lock skips Origin when any other world is in range.
+ */
+
+/** The target counts as on screen inside this margin (percent of the screen, each side). */
+export const ON_SCREEN_MARGIN = 6;
+
+/** Is a projected point (percent of the screen, in front of the camera) in plain view? */
+export function onScreen(xPct: number, yPct: number, inFront: boolean): boolean {
+  return (
+    inFront &&
+    xPct >= ON_SCREEN_MARGIN && xPct <= 100 - ON_SCREEN_MARGIN &&
+    yPct >= ON_SCREEN_MARGIN && yPct <= 100 - ON_SCREEN_MARGIN
+  );
+}
+
+/**
+ * The way to turn, as a screen angle in radians (0 = right, π/2 = down), from the
+ * target's position in the camera's own frame (x right, y up, z toward the viewer).
+ * Works for a target behind the camera too: left of the player stays left.
+ * Dead ahead or dead behind has no side, so it says "right" rather than nothing.
+ */
+export function pointerAngle(camX: number, camY: number): number {
+  if (Math.abs(camX) < 1e-6 && Math.abs(camY) < 1e-6) return 0;
+  return Math.atan2(-camY, camX);
+}
+
+export interface PointerBox {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+/**
+ * The box the arrow runs along, in CSS px: the open band of sky that the HUD leaves free,
+ * with room under the arrow for its label (about 45 px). Measured against the HUD on
+ * 2026-12-23; `scripts/verify/rig/check-world-pointer.mjs` holds it at four screen sizes.
+ *
+ *  - Portrait phone: below the radar, the target chip and the controls guide (to about
+ *    275 px); above the DRIVE chip, which starts 306 px from the bottom.
+ *  - Landscape phone: between the radar and stick on the left and the buttons on the
+ *    right; below the target chip and the controls guide, above the dock. A thin band.
+ *  - Desktop: inside the corner panels (radar bottom-left, keys bottom-right).
+ *
+ * A window too small for those margins gets a small box round its centre instead of
+ * an inside-out one.
+ */
+export function pointerBox(width: number, height: number, touch: boolean): PointerBox {
+  const m = !touch
+    ? { side: 200, top: 180, bottom: 240 }
+    : height < 500
+      ? { side: 180, top: 180, bottom: 150 }
+      : { side: 36, top: 290, bottom: 364 };
+  const cx = width / 2;
+  const cy = (m.top + height - m.bottom) / 2;
+  return {
+    left: Math.min(m.side, cx - 40),
+    right: Math.max(width - m.side, cx + 40),
+    top: Math.min(m.top, cy - 30),
+    bottom: Math.max(height - m.bottom, cy + 30),
+  };
+}
+
+/** Where a ray from the box's centre at `angle` meets the box's edge (CSS px). */
+export function pointerSpot(angle: number, box: PointerBox): { x: number; y: number } {
+  const cx = (box.left + box.right) / 2;
+  const cy = (box.top + box.bottom) / 2;
+  const hw = Math.max(1, (box.right - box.left) / 2);
+  const hh = Math.max(1, (box.bottom - box.top) / 2);
+  const dx = Math.cos(angle);
+  const dy = Math.sin(angle);
+  const t = Math.min(
+    Math.abs(dx) > 1e-9 ? hw / Math.abs(dx) : Infinity,
+    Math.abs(dy) > 1e-9 ? hh / Math.abs(dy) : Infinity,
+  );
+  return { x: cx + dx * t, y: cy + dy * t };
+}
+
+/**
+ * Which candidate auto-lock takes. `candidates` are sorted nearest first. A newcomer
+ * gets the nearest one that isn't Origin; if Origin is all there is, Origin.
+ */
+export function autoLockPick<T extends { world: { id: string } }>(
+  candidates: readonly T[],
+  originId: string,
+  newcomer: boolean,
+): T | null {
+  if (candidates.length === 0) return null;
+  if (newcomer) {
+    const other = candidates.find((c) => c.world.id !== originId);
+    if (other) return other;
+  }
+  return candidates[0];
+}
