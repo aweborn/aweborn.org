@@ -13,7 +13,7 @@ const MARK_Y = 41.5;
 export const MARK = ["#5b8cb8", "#a480b8", "#e8c860"]; // large r55, medium r34, small r21 (= public/favicon.svg)
 
 export const BACK_DEFAULTS = {
-  ink: "#a9c1da", // wordmark: steel blue (final 2026-10-04; was lavender #c9b7d6), 8.4:1 worst case
+  ink: "#cfdeee", // wordmark: a lighter steel blue (Alex, 2026-12-23: "a little more contrast"; was #a9c1da, 8.4:1), 11.4:1 worst case
   // Lines a little thicker and stronger, 2026-12-23 (Alex, on the first printed run). Before: frame #3a4064
   // at 0.2 mm, ring #2a2f50 at 0.15 mm, which all but vanished in print
   frame: "#565f94",

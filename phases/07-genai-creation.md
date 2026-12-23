@@ -834,6 +834,15 @@ The field's lesson (Fortnite devices, Horizon Code Blocks, Rec Room Circuits, Ma
 | `src/components/MediaObjects.tsx` | NEW | Pictures, sound orbs (positional audio), lore signs, world sound (M5) |
 | `src/vendor/input-switch-polyfill.js` | NEW | Vendored `<input switch>` polyfill, CSS inlined (M5) |
 
+### Changed 2026-12-23 (evening): 18+ worlds in the World Index
+
+Alex: *"can you make 18+ worlds in the world index show their name for an 18+ user in their world index? I don't think that needs to be obscured for users who enable the 18+. For anyone else, it shouldn't appear in the world index at all. The veiled nature obscures it from their vision and their index."*
+
+- **With Show 18+ on:** an 18+ world's card in the World Index carries the world's real name (it read "18+ world" before). The name comes from the server with the index and from the names the door already holds.
+- **With it off (or signed out):** the card is not in the index at all: not listed, not counted, not in what the server sends (`GET /api/player/me`). The discovery is kept on the server, so the card is back the moment the switch is turned on again; the game asks for the index again whenever the switch moves.
+- One rule for both sides: [`shared/index-door.ts`](../shared/index-door.ts) (`useIndexEntries` in the game; every view of the index reads through it). Checked in `check-adult-worlds.mjs` (on: real name on the server and on the card; off: gone from both; on again: back).
+- Unchanged: in space and on the radar an 18+ world is still a veiled orb for anyone without the switch.
+
 ## Session Log
 
 | Date | What was done | Next step |

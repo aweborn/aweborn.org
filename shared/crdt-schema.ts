@@ -522,6 +522,8 @@ export interface WorldIndexWorld {
   look?: string;
   /** Its card painting from the image model, if it has one (`WorldEntry.cardArt`). */
   cardArt?: string;
+  /** "adult" = an 18+ world: in the index only with *Show 18+* on (shared/index-door.ts). */
+  tier?: "adult";
 }
 
 // ── WebSocket Protocol ───────────────────────────────────────────────

@@ -581,13 +581,17 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
       // `adult`: may this player make and be shown 18+ content from here (the adult gate), beyond the switch itself
       door: { show: !session.isAnonymous && ageDoor.open(accountId), adult: !session.isAnonymous && adultGate.allows(accountId, clientIp(req)) },
       buildRequests: buildInbox(accountId),
-      worldIndex: worldIndex(accountId).map((e) => {
+      // 18+ worlds through the door (shared/index-door.ts): with Show 18+ on, under their real names; off, not in the index at all
+      worldIndex: worldIndex(accountId).flatMap((e) => {
         const w = rooms.lookupWorld(e.worldId);
-        return {
+        const adult = !!w && rooms.isAdultWorld(e.worldId);
+        if (adult && !door) return [];
+        return [{
           ...e,
           world: w
             ? {
-                name: w.name,
+                name: adult ? adultWorlds.names()[e.worldId] ?? w.name : w.name,
+                ...(adult ? { tier: "adult" as const } : {}),
                 color: w.color,
                 creator: w.creator,
                 position: w.resolvedPosition,
@@ -599,7 +603,7 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
                 ...(w.cardArt ? { cardArt: w.cardArt } : {}),
               }
             : null,
-        };
+        }];
       }),
     });
   }

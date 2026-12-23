@@ -101,6 +101,8 @@ export interface WorldLookup {
   look?: string
   /** Its card painting from the image model, if it has one. */
   cardArt?: string
+  /** "adult" = an 18+ world (its `name` here is the stand-in, never the real one). */
+  tier?: string
 }
 
 export interface TeleportNotice {

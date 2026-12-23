@@ -101,6 +101,21 @@ try {
   await enterWorld(ada, adult);
   check((await active(ada)) === adult, "Ada steps in");
   check((await store(ada, "stores/worldStore", "useWorldStore", (s) => s.meta?.name)) === REAL, "inside, the world carries its real name");
+  // Her World Index, through the door (2026-12-23): the card is there under the world's real name
+  const indexOf = (page) => api(page, "/api/player/me").then((r) => r.data.worldIndex.find((e) => e.worldId === adult) ?? null);
+  const indexNames = async (page) => {
+    await page.evaluate(async () => (await import("/src/stores/worldIndexStore.ts")).useWorldIndexStore.getState().setOpen(true));
+    await waitFor(() => page.$(".wi-grid"), 15000);
+    await sleep(600);
+    const names = await page.evaluate(() => [...document.querySelectorAll(".wi-grid .wc-name")].map((e) => e.textContent));
+    const count = await page.evaluate(() => document.querySelector(".wi-sub, .wi-counts, .wi-head p")?.textContent ?? "");
+    await page.evaluate(async () => (await import("/src/stores/worldIndexStore.ts")).useWorldIndexStore.getState().setOpen(false));
+    return { names, count };
+  };
+  const entryOn = await waitFor(() => indexOf(ada), 15000);
+  check(entryOn?.world?.name === REAL && entryOn.world.tier === "adult", "with Show 18+ on, her World Index has it under its real name (server)");
+  const shownOn = await indexNames(ada);
+  check(shownOn.names.includes(REAL) && !shownOn.names.includes("18+ world"), `and its card shows that name (${shownOn.names.join(", ")})`);
   r = await api(ada, "/api/player/world", { name: "Inner Room", color: "#334455", position: { x: 5, y: 0, z: 5 }, parentWorldId: adult });
   check(r.status === 200 && r.data.world.tier === "adult", "a world planted inside it is 18+ without asking");
   const child = r.data.world.id;
@@ -149,12 +164,18 @@ try {
   check(await waitFor(async () => (await active(ada)) === null, 8000), "Ada turns the switch off inside the world and is outside at once");
   const after = await worldOf(ada, adult);
   check(after?.name === "18+ world" && after.color === "#8d88a6", "and it is veiled for her again");
+  check((await indexOf(ada)) === null, "with the switch off it is not in her World Index at all (server)");
+  const shownOff = await indexNames(ada);
+  check(!shownOff.names.includes(REAL) && !shownOff.names.includes("18+ world") && shownOff.names.length === shownOn.names.length - 1, `nor on her screen (${shownOff.names.join(", ")})`);
   raw = await rawJoin(ada, adult);
   check(raw.closed === 4004 && !raw.got.includes(0x03), "her socket can't go back in");
   check((await api(ada, "/api/match/world?worldId=" + adult)).status === 403, "nor her requests");
   check(Object.keys((await api(ada, "/api/player/adult-worlds")).data.names).length === 0, "and the names are gone");
   r = await api(ada, "/api/player/world", { name: "Later", color: "#334455", position: { x: 500, y: 0, z: 500 }, adult: true });
   check(r.status === 403 && r.data.error === "door_closed", "she can't make another until it is on again");
+  await ada.evaluate(async () => (await import("/src/lib/door.ts")).setDoor(true));
+  const back = await waitFor(async () => ((await indexNames(ada)).names.includes(REAL) ? true : null), 15000);
+  check(back === true, "turning it on again brings the card back to her World Index, under its real name");
   for (const [who, page] of [["Ada", ada], ["Ben", ben]]) check(page.errors.filter((e) => /door|adult|tier/i.test(e)).length === 0, `no page errors for ${who}`);
 } finally {
   await browser.close();

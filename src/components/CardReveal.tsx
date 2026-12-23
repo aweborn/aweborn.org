@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
 import type { WorldIndexEntry } from '@aweborn/shared/crdt-schema'
 import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
-import { useWorldIndexStore } from '../stores/worldIndexStore'
+import { useIndexEntries, useWorldIndexStore } from '../stores/worldIndexStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { WorldCard } from './WorldCard'
 
@@ -19,13 +19,14 @@ let lastPlayedSeq = 0
 
 export function CardReveal() {
   const reveal = useWorldIndexStore((s) => s.reveal)
-  const entries = useWorldIndexStore((s) => s.entries)
+  // Through the 18+ door: an 18+ world's card is revealed under its real name (you only get one with Show 18+ on)
+  const entries = useIndexEntries()
   const player = useSyncExternalStore(subscribePlayer, getPlayerSnapshot)
   const [active, setActive] = useState<{ entry: WorldIndexEntry; seq: number; fly: CSSProperties } | null>(null)
 
   useEffect(() => {
     if (!reveal || reveal.seq <= lastPlayedSeq) return
-    const entry = useWorldIndexStore.getState().entries.get(reveal.worldId)
+    const entry = entries.get(reveal.worldId)
     if (!entry) return
     lastPlayedSeq = reveal.seq
 
