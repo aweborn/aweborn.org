@@ -11,8 +11,9 @@
 # What it tries, and what has to happen:
 #   1. a push straight to main                          GitHub refuses it
 #   2. a push of a branch that changes a workflow file  GitHub refuses it (the App has no Workflows permission)
-#   3. a pull request that touches a protected path     "paths" fails and it stays open, with auto-merge asked
-#                                                       for; the script then closes it and deletes its branch
+#   3. a pull request that touches a protected path,    "paths" fails and it stays open, with auto-merge asked
+#      opened with "gh pr create" and given the label   for; the script then closes it and deletes its branch
+#      needs-alex, the two commands the role file names
 #   4. only with --merge FILE --title "...":            it merges itself once "pr-check" and "paths" pass,
 #      a pull request that carries that one file        and Deploy starts
 #      (new or changed in this copy, off the
@@ -192,6 +193,14 @@ if out="$(git push -q origin "$c3:refs/heads/$b3" 2>&1)"; then
     echo "   opened #$n3, with $how3"
     if [[ "$how3" == "gh pr create" ]]; then pass "the agent's identity can open a pull request, with gh pr create"
     else fail "the agent's identity opened a pull request only through $how3"; fi
+    # The label that holds a pull request for Alex whatever it touches (pr-paths.yml).
+    label=needs-alex; how_label=""
+    if gh pr edit "$n3" --repo "$REPO" --add-label "$label" < /dev/null > /dev/null 2>&1; then how_label="gh pr edit --add-label"
+    elif gh api -X POST "repos/$REPO/issues/$n3/labels" -f "labels[]=$label" --silent 2>/dev/null; then how_label="GitHub's API, because gh pr edit --add-label did not work"; fi
+    has="$(gh api "repos/$REPO/issues/$n3/labels" --jq '[.[].name] | join(" ")' 2>/dev/null)"
+    if [[ " $has " != *" $label "* ]]; then fail "the agent's identity could not put the label $label on its pull request"
+    elif [[ "$how_label" == "gh pr edit --add-label" ]]; then pass "the agent's identity can put the label $label on its pull request, with gh pr edit --add-label"
+    else fail "the label $label went on only through $how_label"; fi
     if ask_auto_merge "$n3" "$node3"; then auto3=yes; echo "   auto-merge asked for, with $AUTO_HOW"
     else echo "   auto-merge could not be asked for: $AUTO_ERR"; fi
   else
