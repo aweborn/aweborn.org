@@ -60,7 +60,10 @@ agents:
     inputs:
       env:
         ANTHROPIC_API_KEY: { kind: secret, requirement: optional }
-        GH_TOKEN: { kind: secret, requirement: optional }
+        # No GH_TOKEN here, on purpose. On the server the agent gets a one-hour
+        # token of the GitHub App at the start of each run, from a script only
+        # root can read the key of (ops/server/README.md -> "GitHub for an agent").
+        # A long-lived token in Paperclip's secrets would be readable by the agent.
   treasurer-agent:
     capabilities: Keeps the books, prepares the accountant's pack, the finance review and the draft budget
     adapter:
