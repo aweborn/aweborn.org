@@ -21,6 +21,8 @@ One long session, morning to evening. The runbook with every detail is [ops/serv
 | Engineering as its own Linux user, `agent-engineering` | Works; the agent is paused | Task AWE-35: it ran as that user and could not read the secrets key, the Drive sign-ins, the private folder or the shared repository copy. The self-test passes for all five roles |
 | The infra check | Green since run 51193622357 | Drift detection on all eight stacks |
 | Pull request checks, `pr-check` and `paths` | In the repository; not required by anything yet | Pull request #1, closed without merging; 20 path cases against a stand-in |
+| Root's own copy of the repository for the setup script and the self-test (`sudo aweborn-setup`, `sudo aweborn-selftest`) | On the live machine since about 19:09 | Run there: handed over, exit 0, self-test passed, `aweborn` cannot write the copy, Paperclip not restarted |
+| The ruleset for `main` and the script that applies it; the script that gives an agent a GitHub token | Written, not applied, not installed | Each against a stand-in for GitHub |
 
 ## Written and waiting for Alex
 
@@ -31,7 +33,6 @@ One long session, morning to evening. The runbook with every detail is [ops/serv
 ## Open
 
 - Outside code that Engineering runs can read Engineering's own Claude sign-in and Paperclip key. Claude Code documents two protections (hiding credential variables from commands; a sandbox for commands); neither has been tried here.
-- The setup script and the self-test are run with sudo from the shared repository copy, which the user `aweborn` can edit. They should run from a copy only root can change.
 - The other four agents still share the user `aweborn`.
 - Chromium is not on the server, so Engineering cannot run the phone-first checks there.
 - The dollar budget does not limit an agent on the subscription sign-in; Paperclip counts those runs as $0.

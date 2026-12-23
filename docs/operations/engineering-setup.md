@@ -55,6 +55,10 @@ Protected paths, only Alex changes these: `ops/`, `infra/`, `.github/`, `ROADMAP
 
 **The label `needs-alex`.** Paths cannot tell that a change alters what the product collects, how money moves, or a recorded decision. For those the agent's role file tells it to label its own pull request, and the `paths` check then fails the same way. The label is a courtesy between the agent and Alex, not a lock: whoever can add it can remove it.
 
+**The ruleset is a file in this repository:** [infra/github/ruleset-main.json](../../infra/github/ruleset-main.json), applied with `infra/github/apply-ruleset.sh` on Alex's Mac (it shows what exists, asks once, creates or updates the ruleset by name, and turns on auto-merge). Written 2026-12-22 and tried against a stand-in for GitHub; **not applied.** In it: `main` cannot be deleted or force-pushed; a change needs a pull request with `pr-check` and `paths` passed, as reported by GitHub Actions and by nothing else; owners of the organization are exempt.
+
+**Try it on another branch first.** Every Claude session pushes to `main` as Alex, through a GitHub App that acts for him. Whether GitHub applies the owners' exemption to such a push is not known, and if it does not, every session's push to `main` would start failing. So: `infra/github/apply-ruleset.sh --proof` puts the same rules on a branch named `ruleset-proof` only; a session then pushes to that branch; if the push goes through, apply to `main` and run `--remove-proof`.
+
 Why a check and not a GitHub path rule: GitHub's own "restrict file paths" rule exists only for private and internal repositories, and this one is public. The check is written inside the workflow file itself, which the App cannot edit.
 
 Not checked: that a required check plus auto-merge behaves this way end to end on this repository. Try it with a throwaway pull request before the agent is turned on. The repository has auto-merge turned off and no ruleset (read from GitHub on 2026-12-22), so both are still to set.
@@ -80,7 +84,7 @@ All three are decided. 1: *checks merge it, except protected paths* (Alex, 2026-
 
 1. ~~`pr-check` workflow with the `paths` check.~~ Written 2026-12-22 as two workflows, `pr-check.yml` and `pr-paths.yml`: a label change must rerun `paths` without rerunning, or skipping, `pr-check`, and a skipped job counts as passed.
 2. The GitHub App; its key goes straight into Paperclip's secrets with a row in the [runbook](../../ops/server/README.md)'s reissue table. (Alex approves the App; a session can drive the pages on his Mac.)
-3. The ruleset on `main`, then a throwaway pull request to prove it.
+3. The ruleset on `main`, then a throwaway pull request to prove it. The ruleset and its script are written (2026-12-22); applying it starts with `--proof` (see "The lock").
 4. ~~Role file: the Access table, the merge row, the pull request cap, Alex's own parts, schedule.~~ Done 2026-12-22. Still to do: `.paperclip.yaml`, the App's secrets in place of `GH_TOKEN`; and the budget in the dashboard ($20), which the package file does not change on a running agent.
 5. On the server: ~~engineering's own checkout and user~~ (done 2026-12-22), ~~`gh`~~ (installed), Chromium, `npm ci`, the token helper.
 6. Resume the agent and assign it its first task (no routine: Alex, 2026-12-22, it runs when a task is assigned), and watch the first pull request through. Check first that its heartbeat is off in the dashboard; the package file gives it a daily one. Its first work is already named: the open items of the 2026-12-21 round in [PLAYTEST.md](../../phases/PLAYTEST.md).
