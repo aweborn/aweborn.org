@@ -325,7 +325,7 @@ function PlantSheet({ parentWorldId, onClose }: { parentWorldId: string | null; 
                 maxLength={NAME_MAX}
                 autoComplete="off"
                 enterKeyHint="go"
-                placeholder="Moss Garden, The Long Night…"
+                placeholder="e.g. Ember Hollow"
                 onChange={(e) => setName(e.target.value)}
               />
             </label>
