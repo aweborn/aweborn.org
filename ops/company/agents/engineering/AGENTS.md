@@ -61,8 +61,10 @@ gh pr create --base main --title "<what changed>" --body "<what changed, how it 
 gh pr merge --auto --squash        # GitHub merges it when pr-check and paths have passed, and deletes the branch
 ```
 
-- `gh pr create` has not been tried with this role's token yet. If it fails, the form that was proved on 2026-12-23 does the same: `gh api -X POST repos/aweborn/aweborn.org/pulls -f title="…" -f head=<a-short-name> -f base=main -f body="…"`. Say in the task which one worked.
-- The last line is what makes a pull request merge by itself; without it nothing merges. It was proved with this role's token. Leave it out for a pull request that waits for Alex (the label `needs-alex`, or a protected path): he merges or closes those.
+- All of these were tried with this role's own token on 2026-12-23.
+- The last line is what makes a pull request merge by itself; without it nothing merges.
+- **The label `needs-alex`** goes on with `gh api -X POST repos/aweborn/aweborn.org/issues/<number>/labels -f "labels[]=needs-alex"`. Put it on right after `gh pr create`, and do not ask for auto-merge on that pull request.
+- **The server's `gh` is an old one (2.45.0).** `gh pr edit` and a plain `gh pr view` fail on it with a GraphQL error about classic Projects, whatever the pull request. That is the tool, not you and not GitHub's rules. These work: `gh pr create`, `gh pr merge --auto --squash`, `gh pr view <number> --json state,mergedAt,title`, `gh pr checks <number>`, `gh pr list`, `gh run list`, and anything through `gh api`. Leave it out for a pull request that waits for Alex (the label `needs-alex`, or a protected path): he merges or closes those.
 - A merge is a deploy. The checks take about a minute. Wait until the pull request has merged (`gh api repos/aweborn/aweborn.org/pulls/<number> --jq .merged`), then look at the deploy (`gh run list --workflow deploy.yml -L 1`) and say in the task how it ended.
 - GitHub refuses a push to `main` and any push that changes a file under `.github/workflows/`. Neither is a fault to work around. A change that needs one of them is Alex's.
 - The GitHub token of a run lasts about an hour. If a push or `gh` fails late in a long run because the token has run out, say so in the task and stop there; the next run gets a new one.

@@ -71,7 +71,10 @@ Each was read back from GitHub by this session afterwards, and they agree. The r
 
 Not tried: a pull request labelled `needs-alex` from the agent's identity (the label was tried on pull request #1 on 2026-12-22), and a run of the agent itself. The agent is still paused.
 
-**One thing changed after that run and has not been run against GitHub.** The run opened its two pull requests through GitHub's API. The role file tells the agent to use `gh pr create`, so the script was changed to open them that way, to fall back to the API, and to count the fallback as wrong. The second run that would have shown it did not happen: Alex's Chrome, which the session's shell on the server runs through, stopped answering at about 10:50. Until someone runs `infra/github/prove-lock.sh` on the server again, `gh pr create` with the agent's token is untried, and the role file says so and gives the form that was proved.
+**Two more runs, at 12:18 and 12:22**, after Alex's Chrome, which the session's shell on the server runs through, had been away from about 10:50 to 12:08. The first run had opened its pull requests through GitHub's API; the role file tells the agent to use `gh pr create`, so the script was changed to open them that way.
+
+- **`gh pr create` works with the agent's token** (pull request #7: opened, held under its protected path, closed by the script).
+- **The label `needs-alex` goes on through GitHub's API, not through `gh pr edit --add-label`** (pull request #8). The cause is the server's `gh`, version 2.45.0 from Ubuntu's archive: on every `gh pr edit` and plain `gh pr view` it asks GitHub for classic Projects, and GitHub now answers that with an error. With the agent's token these work there: `gh pr create`, `gh pr merge --auto --squash`, `gh pr view --json`, `gh pr checks`, `gh pr list`, `gh run list`, `gh api`. The role file names the command that works, and the script tries that one. The label was taken off #8 again.
 
 ## Three things from yesterday, settled
 

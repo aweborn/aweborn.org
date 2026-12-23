@@ -211,6 +211,7 @@ Paperclip assumes an agent is the same Linux user as itself. Each row was found 
 
 ## Not solved yet
 
+- **The server's `gh` is old (2.45.0, from Ubuntu's archive).** `gh pr edit` and a plain `gh pr view` fail on it for any pull request, with "Projects (classic) is being deprecated … (repository.pullRequest.projectCards)": that version asks GitHub for something GitHub no longer answers. Found 2026-12-23 when the engineering agent's identity could not label a pull request that way. Everything the agent is told to use works (`gh pr create`, `gh pr merge --auto --squash`, `gh pr view --json`, `gh pr checks`, `gh api`; the role file has the list), so nothing was changed. The fix, when wanted: have the setup script install `gh` from GitHub's own package source instead, the way it installs Chrome, and run the rebuild drill.
 - **Separate Linux users for the other four agents**, and the limits listed under "Separate users" above. Engineering has its own user.
 - **Controlling Paperclip or this machine from a cloud session** without Alex's Chrome ([working-without-the-dashboard.md](../../docs/operations/working-without-the-dashboard.md)).
 - **What the engineering agent needs here:** [engineering-setup.md](../../docs/operations/engineering-setup.md). The tools are in place since 2026-12-22 (`gh`, a compiler and make, Google Chrome) and GitHub's side since 2026-12-23 (the App, the lock on `main`). The agent is paused until Alex resumes it and assigns a task.
