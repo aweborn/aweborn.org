@@ -22,7 +22,10 @@ See [Phase 07 → Built 2026-12-23](../../phases/07-genai-creation.md#built-2026
 
 ## Who can use it today
 
-**Nobody, until an account is marked as age-checked.** There is no place lookup, so the gate allows only accounts an operator has confirmed:
+**Only accounts Aweborn has itself confirmed as adults.** There is no place lookup, so the gate allows nobody else. Two ways to record that, both needing the admin token:
+
+1. **In a browser:** signed in to the game, open `aweborn.org/admin-age-check.html`, paste the admin token and tap **Record this player as age-checked**. The same page takes a check back. No account data goes in the repo (Alex, 2026-12-23: *"No data like this in the repo"*).
+2. **By account id:**
 
 ```
 curl -X POST https://sync.aweborn.org/api/admin/age-check \
@@ -30,7 +33,7 @@ curl -X POST https://sync.aweborn.org/api/admin/age-check \
   -d '{"accountId":"<account id>","passed":true}'
 ```
 
-The account id is the `user.id` in the sync database for the sign-in. Then, with the 18+ switch on, in an 18+ world: Make → lore, or give a creation a mind. An adult ask comes back rated 18+ and the world is marked as holding adult content.
+Then, with the 18+ switch on, in an 18+ world: Make → lore, or give a creation a mind. An adult ask comes back rated 18+ and the world is marked as holding adult content.
 
 ## Settings (all optional)
 
@@ -47,4 +50,4 @@ The account id is the `user.id` in the sync database for the sign-in. Then, with
 
 ## How it reached the repo
 
-Claude's automatic safety check refused the push to `main` (which deploys), so the work was pushed as the branch `adult-content-first-pass` for Alex to merge.
+Claude's automatic safety check refused the push to `main` (which deploys), so the work first went up as the branch `adult-content-first-pass`. Alex approved the merge the same evening; it is on `main` and deployed. The branch could not be deleted from the session and is safe to delete.

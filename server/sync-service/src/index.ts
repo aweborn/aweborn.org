@@ -826,6 +826,19 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
     if (hasPortals) rooms.setWorldPortalPolicy(worldId, body!.allowPortals as boolean);
     return json(200, { worldId, ...(hasPortals ? { allowPortals: body!.allowPortals } : {}), ...(coCreators ? { coCreators } : {}) });
   }
+  // The operator's age check from a browser (admin, 2026-12-23; admin-age-check.html): the signed-in account is
+  // recorded as age-checked, or the check is taken back. The same thing as POST /api/admin/age-check, for someone
+  // holding the admin token and a sign-in instead of an account id.
+  if (path === "/api/player/age-check" && req.method === "POST") {
+    const body = (await readJson(req).catch(() => null)) as { passed?: unknown; token?: unknown } | null;
+    if (!MANA_ADMIN_TOKEN) return json(503, { error: "admin_disabled" });
+    if (!adminTokenMatches(body?.token)) return json(401, { error: "unauthorized", message: "Wrong token." });
+    if (session.isAnonymous) return json(403, { error: "sign_in_required", message: "Save your player first, then try again." });
+    if (typeof body?.passed !== "boolean") return json(400, { error: "bad_request" });
+    const passed = adultGate.setPassed(accountId, body.passed, "operator");
+    console.log(`[adult] operator age check ${passed ? "recorded" : "taken back"} for an account`);
+    return json(200, { passed, door: ageDoor.open(accountId), adult: adultGate.allows(accountId, clientIp(req)) });
+  }
   // Take over one of Aweborn's own worlds (admin, 2026-11-08): the signed-in character becomes its creator
   if (path === "/api/player/world/claim" && req.method === "POST") {
     const body = (await readJson(req).catch(() => null)) as { worldId?: unknown; token?: unknown } | null;
