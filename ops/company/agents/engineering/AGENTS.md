@@ -11,7 +11,7 @@ skills:
 
 # Role: Engineering
 
-**Status:** defined and paused in Paperclip. Everything it needs is in place since 2026-12-23: its own GitHub identity and the lock on `main`. It starts when Alex resumes it and assigns a task. **Since:** 2026-12-08.
+**Status:** running since 2026-12-23, when Alex had it resumed and given its first task (AWE-47, from the 2026-12-21 playtest round). It runs when a task is assigned. **Since:** 2026-12-08.
 
 ## Purpose
 
@@ -107,3 +107,4 @@ Pull requests. The chief of staff lists them in the digest with one line each.
 | 2026-12-22 | Alex's decisions: the checks merge a pull request unless it touches a protected path or is labelled `needs-alex`; the public pages are its own to update; a GitHub App named `aweborn`; at most 3 open pull requests; $20 a month; runs when a task is assigned. It runs as its own Linux user on the operations server |
 | 2026-12-23 | The GitHub App exists and `main` is locked; "How a change reaches `main`" added. Proved from the server with this role's identity: pushes to `main` and to workflow files refused, pull request #5 (protected path) held, pull request #6 merged itself and deployed |
 | 2026-12-23 | Reads the insights first, through the insights service on the game server (Alex, 2026-12-22 and 23: telemetry as the game's own feedback, retention and performance first; *"ABSOLUTELY NO publishing of data to the public repo. Make an insights database or something and give engineering access to it"*) |
+| 2026-12-23 | Resumed at 12:28 and given its first task, AWE-47 (Alex: *"let's do it!"*): the proposals for playtest items 6 and 7 merged themselves as pull requests #9 and #10; item 6's arrow is pull request #11, with `needs-alex` |
