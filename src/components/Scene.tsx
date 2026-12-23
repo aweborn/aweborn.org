@@ -16,7 +16,8 @@ import { PortalBeacon } from './PortalBeacon'
 import { WorldInterior } from './WorldInterior'
 import { MakingOfStone } from './MakingOfStone'
 import { useUniverseStore } from '../stores/universeStore'
-import { RETURN_PORTAL_XZ } from '@aweborn/shared/crdt-schema'
+import { RETURN_PORTAL_XZ, ORIGIN_POSITION, isAdultWorld } from '@aweborn/shared/crdt-schema'
+import { doorOpen } from '../lib/door'
 import { canEditHere } from '../lib/worldActor'
 import { useChatStore } from '../stores/chatStore'
 import { useWorldStore, kickObject, settleObject, moveObject, duplicateObject, recolorObject } from '../stores/worldStore'
@@ -40,7 +41,7 @@ import { flightController } from '../systems/FlightController'
 import { cameraController } from '../systems/CameraController'
 import { gravitySystem } from '../systems/GravitySystem'
 import { warpSystem } from '../systems/WarpSystem'
-import { onScreen, pointerAngle } from '@aweborn/shared/targetPointer'
+import { newcomerCanGo, onScreen, pointerAngle } from '@aweborn/shared/targetPointer'
 import { MusicDriver } from './MusicDriver'
 import { sceneHints, setPickCamera } from '../systems/tapTargeting'
 import { teleportSystem } from '../systems/TeleportSystem'
@@ -149,6 +150,20 @@ function FlightSystem() {
         document.documentElement.classList.contains('touch-ui')
           ? 'Warp opens at chapter 7. See Your journey in ••• More.'
           : 'Warp opens at chapter 7. See Your journey (the Level chip, top left).',
+      )
+    // …and only for a world they can enter (not 18+ behind a closed door) and reach (inside the cradle)
+    warpSystem.newcomerCanGo = (w) =>
+      newcomerCanGo(
+        {
+          adult: isAdultWorld(w),
+          distanceFromOrigin: Math.hypot(
+            w.resolvedPosition.x - ORIGIN_POSITION.x,
+            w.resolvedPosition.y - ORIGIN_POSITION.y,
+            w.resolvedPosition.z - ORIGIN_POSITION.z,
+          ),
+        },
+        doorOpen(),
+        leashRadius(),
       )
     const unsub = useProgressStore.subscribe(sync)
     return () => {

@@ -1,14 +1,17 @@
 // The pointer to the locked world (playtest 2026-12-21, item 6; a proposal on a branch).
 // A saved player plants a world near Origin; a first-time visitor then opens Origin's card.
-// Checked at four screen sizes: the visitor's lock goes to the world, not to Origin; with
-// the world out of view an arrow sits on the side to turn toward, inside the screen and
-// clear of the radar, the stick, THRUST, the target chip and the guide; facing the world
-// the arrow is gone and the larger marker is on it.
+// A second saved player, with 18+ content on, plants an 18+ world nearer to Origin than that.
+// Checked at four screen sizes: the visitor's lock goes to the world they can enter, not to
+// Origin and not to the nearer 18+ world; with the world out of view an arrow sits on the
+// side to turn toward, inside the screen and clear of the rest of the HUD; facing the world
+// the arrow is gone and the larger marker is on it; and with the star stopped and turning by
+// a drag, the arrow and the marker on the page keep up with the lock, frame by frame.
 // Run against the rig (`scripts/verify/rig/up.sh`) or `npm run dev` + the sync-service.
-import { launch, open, waitFor, sleep, savedPlayer, plantWorld, WEB, RIG_DIR } from "./browser.mjs";
+import { launch, open, waitFor, sleep, savedPlayer, plantWorld, api, WEB, RIG_DIR } from "./browser.mjs";
 
 const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
 const WORLD_AT = { x: 45, y: 12, z: -40 };
+const ADULT_AT = { x: -20, y: 6, z: 18 }; // nearer to Origin than the world above
 const SIZES = (process.env.VP ?? "phone,small,landscape,desktop").split(",");
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
@@ -68,6 +71,64 @@ const worldId = await plantWorld(maker, "Near World", WORLD_AT);
 console.log(`planted ${worldId} at ${JSON.stringify(WORLD_AT)} (${Math.hypot(WORLD_AT.x, WORLD_AT.y, WORLD_AT.z).toFixed(0)} u from Origin)`);
 await makerCtx.close();
 
+// An 18+ world, nearer: a first-time visitor's door is shut, so it must be passed over
+const adaCtx = await browser.createBrowserContext();
+const ada = await open(browser, WEB, "phone", adaCtx);
+await savedPlayer(ada);
+const door = await api(ada, "/api/player/door", { show: true });
+const adult = await api(ada, "/api/player/world", { name: "Velvet Rig", color: "#aa3366", position: ADULT_AT, adult: true });
+check("an 18+ world is planted nearer to Origin", door.data?.show === true && adult.status === 200 && adult.data?.world?.tier === "adult",
+  `(${adult.status}, ${Math.hypot(ADULT_AT.x, ADULT_AT.y, ADULT_AT.z).toFixed(0)} u from Origin)`);
+await adaCtx.close();
+
+/**
+ * Star stopped, turning by a drag: every frame, compare what the lock system says with what
+ * the page shows (the arrow's rotate(), the marker's left / top), allowing one frame.
+ */
+const startCompare = (page) => page.evaluate(async () => {
+  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
+  const want = () => {
+    const w = warpSystem.getState();
+    const shown = (w.phase === "locked" || w.phase === "charging") && w.targetScreenPos;
+    return { arrow: w.targetPointerAngle == null ? null : [w.targetPointerAngle], marker: shown ? [w.targetScreenPos.x, w.targetScreenPos.y] : null };
+  };
+  // The browser rounds what it stores in a style, so compare numbers, not text
+  const nums = (text) => (text.match(/-?\d+(\.\d+)?(e-?\d+)?/g) ?? []).map(Number);
+  const same = (a, b) => (a == null || b == null ? a == null && b == null : a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 0.01));
+  const c = (window.__cmp = { frames: 0, arrowBad: 0, markerBad: 0, arrowRun: 0, markerRun: 0, arrowFrames: 0, markerFrames: 0, stop: false });
+  let prev = want(), aRun = 0, mRun = 0;
+  const tick = () => {
+    if (c.stop) return;
+    const now = want();
+    const a = document.querySelector(".hud-target-pointer-arrow");
+    const m = document.querySelector(".hud-crosshair");
+    const arrow = a ? nums(a.style.transform) : null;
+    const marker = m && m.style.left ? [...nums(m.style.left), ...nums(m.style.top)] : null;
+    c.frames++;
+    if (now.arrow) c.arrowFrames++;
+    if (now.marker) c.markerFrames++;
+    if (same(arrow, now.arrow) || same(arrow, prev.arrow)) aRun = 0; else { c.arrowBad++; c.arrowRun = Math.max(c.arrowRun, ++aRun); }
+    if (same(marker, now.marker) || same(marker, prev.marker)) mRun = 0; else { c.markerBad++; c.markerRun = Math.max(c.markerRun, ++mRun); }
+    prev = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+});
+const stopCompare = (page) => page.evaluate(() => { window.__cmp.stop = true; return window.__cmp; });
+/** Drag on open sky, left then right, about `ms` in all. Touch where there is touch, the mouse on a desktop. */
+const dragTurn = async (page, vw, vh, touch, ms = 5000) => {
+  const y = Math.round(vh * 0.5), x0 = Math.round(vw * 0.5), reach = Math.round(Math.min(vw * 0.3, 160));
+  const steps = 24, pause = ms / (steps * 2);
+  if (touch) await page.touchscreen.touchStart(x0, y); else { await page.mouse.move(x0, y); await page.mouse.down(); }
+  for (let i = 1; i <= steps * 2; i++) {
+    const t = i <= steps ? -i / steps : -1 + (2 * (i - steps)) / steps; // out to the left, then across to the right
+    const x = x0 + Math.round(t * reach);
+    if (touch) await page.touchscreen.touchMove(x, y); else await page.mouse.move(x, y);
+    await sleep(pause);
+  }
+  if (touch) await page.touchscreen.touchEnd(); else await page.mouse.up();
+};
+
 for (const size of SIZES) {
   const ctx = await browser.createBrowserContext();
   const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx);
@@ -77,7 +138,7 @@ for (const size of SIZES) {
   // The lock: a first-time visitor is pointed at the world, not at Origin beside them
   const locked = await waitFor(async () => { const h = await hud(page); return h.name === "Near World" ? h : null; }, 60000);
   let h = locked || (await hud(page));
-  check(`${size}: a first-time visitor's lock is the nearest world, not Origin`, h.name === "Near World" && h.newcomer, `(locked on ${h.name}, newcomer ${h.newcomer})`);
+  check(`${size}: a first-time visitor's lock is the nearest world they can enter: not Origin, not the nearer 18+ world`, h.name === "Near World" && h.newcomer, `(locked on ${h.name}, newcomer ${h.newcomer})`);
 
   for (const where of ["behind", "right", "left"]) {
     await face(page, where);
@@ -111,6 +172,22 @@ for (const size of SIZES) {
   await page.evaluate(() => document.querySelector('[aria-label="Dismiss controls guide"]')?.click());
   await sleep(1500);
   await page.screenshot({ path: `${RIG_DIR}/world-pointer-ahead-${size}.png` });
+
+  // Stopped and turning: the page keeps up with the lock. Once from facing the world (the
+  // marker, then the arrow as it leaves the view), once from facing away (the arrow).
+  const touch = await page.evaluate(() => document.documentElement.classList.contains("touch-ui"));
+  for (const from of ["ahead", "behind"]) {
+    await face(page, from);
+    await settled(page);
+    await startCompare(page);
+    await dragTurn(page, vw, vh, touch);
+    await sleep(600);
+    const c = await stopCompare(page);
+    check(`${size}: stopped and turning from ${from} → the arrow on the page follows the lock, frame by frame`,
+      c.frames >= 8 && c.arrowBad === 0, `(${c.arrowBad} of ${c.frames} frames wrong, ${c.arrowRun} in a row at most; an arrow was due on ${c.arrowFrames})`);
+    check(`${size}: stopped and turning from ${from} → the marker on the page follows the lock, frame by frame`,
+      c.frames >= 8 && c.markerBad === 0, `(${c.markerBad} of ${c.frames} frames wrong, ${c.markerRun} in a row at most; a marker was due on ${c.markerFrames})`);
+  }
 
   const errs = page.errors.filter((e) => !/Failed to load resource/.test(e));
   check(`${size}: no page errors`, errs.length === 0, errs.slice(0, 2).join(" | "));

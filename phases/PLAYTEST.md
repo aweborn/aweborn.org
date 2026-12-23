@@ -59,15 +59,15 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
 
 **Ideas, not decided (design first, then ask Alex; do not build from this):**
 
-6. ⬜ **People can't find a world without being told to keep looking.** *"Maybe the radar or
+6. 🟡 *(2026-12-23: decided by Alex, option A below, the arrow for everyone; built in pull request #11, which his session looks at and releases. Not yet seen on a phone.)* **People can't find a world without being told to keep looking.** *"Maybe the radar or
    some pointer indicator could help guide them toward the closest world?"* A pointer to
    the nearest world on the radar (`src/components/RadarMinimap.tsx`) or at the screen
    edge. Small, and it does not change the rules of the universe, so it can be proposed
    with a build behind a branch.
 
-   **Proposal (Engineering, 2026-12-23; nothing built, waiting for Alex's answer).**
+   **Proposal (Engineering, 2026-12-23). Answered by Alex the same day, below.**
 
-   *What the code says today* (read on 2026-12-23, not seen on a phone):
+   *What the code said before the build* (read on 2026-12-23, not seen on a phone):
    - The game already picks a target by itself: auto-lock takes the nearest thing within
      200 u (`WarpSystem.ts`, `LOCK_ON_RANGE`, `_autoLock`). On a first visit, and after an
      Origin card (which lands 14 u from Origin), that nearest thing is **Origin itself**.
@@ -111,41 +111,58 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    would keep it for everyone: it is small, and finding a locked world is the same problem
    on day 30. The "skip Origin" rule would apply to newcomers only, either way.)
 
-   **Built on a branch for Alex to look at (2026-12-23, pull request with the label
-   `needs-alex`, branch `nearest-world-arrow`; not merged, not deployed).** Option A as
-   written above:
+   **Decided (Alex, 2026-12-23, 12:47, through his Claude session):** *"yeah, keep the
+   arrow for everyone"*. So: option A, the arrow for everyone, the skip-Origin rule for
+   newcomers only.
+
+   **Built (2026-12-23, pull request #11, branch `nearest-world-arrow`, label
+   `needs-alex`: Alex's session looks at it in the rig and releases it).**
    - Until a player has visited a world, auto-lock takes the nearest world that is not
-     Origin (Origin alone is still a target). A lock the player chose (tap, radar, World
-     Index, cycling) is never changed.
+     Origin **and that they can enter and reach**: not an 18+ world behind a closed door,
+     not a world outside the beginner cradle (item 7). When there is none, Origin, as
+     before. A lock the player chose (tap, radar, World Index, cycling) is never changed.
    - When the locked world is out of view, an arrow with the world's name and distance
-     sits on the side to turn toward, in the band of sky the HUD leaves free. It is there
-     for everyone, which is the open question above; making it newcomers-only is one line.
+     sits on the side to turn toward, in the band of sky the HUD leaves free. It steps
+     aside while a first card is being revealed.
    - Facing the world, a newcomer's lock marker is larger and brighter. The small marker
      no longer floats in the middle of the screen when the world is behind the player.
+   - The arrow and the lock marker follow the camera every frame, also while the star is
+     stopped and turning. Before, the HUD redrew only when the speed, the keys or the FPS
+     number changed, so both lagged by up to seconds; for the marker that was older than
+     this build. Their positions are now written straight to the elements, without a
+     React redraw per frame.
    - The rules are in `shared/targetPointer.ts` with `shared/targetPointer.test.ts`; the
      walkthrough is `scripts/verify/rig/check-world-pointer.mjs`.
    - **Checked in the rig** (software Chrome on the operations server, not a phone) at
-     390 × 844, 360 × 740, 844 × 390 and 1440 × 900: the lock, the arrow on the correct
-     side with the world behind, right and left, inside the screen and clear of the
-     radar, speed bar, target chip, guide, stick, THRUST, DRIVE, WARP and the desktop key
-     panel, and no arrow when facing the world. Screenshots looked at by eye.
-   - `check-first-minute.mjs` on this branch: every step passed except "letting go stops
+     390 × 844, 360 × 740, 844 × 390 and 1440 × 900: with an 18+ world planted nearer to
+     Origin than an ordinary one, a first-time visitor's lock goes to the ordinary one;
+     the arrow is on the correct side with the world behind, right and left, inside the
+     screen and clear of the radar, speed bar, target chip, guide, stick, THRUST, DRIVE,
+     WARP and the desktop key panel; no arrow when facing the world; and with the star
+     stopped and turning by a drag, the arrow and the marker on the page match the lock
+     on every frame, allowing one. That last step fails against the first version of
+     this build, as it should. Screenshots looked at by eye.
+   - **Found by the review of pull request #11** (Alex's Claude session, on a machine with
+     a steady frame rate) and fixed on the branch: the lag above, which this server's
+     uneven frame rate hid; the lock going to an 18+ world a visitor cannot enter; the
+     arrow's label across the first-card reveal.
+   - `check-first-minute.mjs` on this server: every step passed except "letting go stops
      the star", which failed on some runs and passed on others with the same code. It
-     measures time, and this server draws 4 to 10 frames a second, so it may be the
-     machine. It was not run on `main` the same hour to compare.
+     measures time, and this server draws 4 to 10 frames a second. The review ran it and
+     `check-card-link.mjs` on a faster machine with this branch: 18 of 18 and 6 of 6.
    - **Not checked:** a real phone; 1728 × 998; safe-area insets (notch, home bar); how it
-     feels while flying, since the rig draws 4 to 10 frames a second; a universe with
-     many worlds close together; the frame cost on a phone (the work per frame is one
-     matrix multiply and one small DOM node).
+     feels while flying; a universe with many worlds close together; the frame cost on a
+     phone (per frame: one matrix multiply and a few style writes); the world outside
+     the cradle in the rig (it is a case in the test, from the code).
    - **Seen while checking, not changed:** on a phone the controls guide covers the radar,
      part of the target chip, and the place where a world dead ahead shows, so the marker
      on the locked world is behind the guide until it is dismissed. That belongs with
-     item 10's tutorial (pull request #4).
-7. ⬜ **Keep new players inside the Living Frontier until a certain level?** Alex's question,
+     item 10's tutorial.
+7. ✅ *(2026-12-23, answered, nothing to build: the hold already exists, and Alex leaves it as it is. His words are at the end of this item.)* **Keep new players inside the Living Frontier until a certain level?** Alex's question,
    not a decision. It touches a recorded design (Phase 05 → Living Frontier, and awe → XP /
    levels, which are deferred). Write the options and what each costs; Alex decides.
 
-   **Proposal (Engineering, 2026-12-23; nothing built, waiting for Alex's answer).**
+   **Proposal (Engineering, 2026-12-23). Answered by Alex the same day, at the end.**
 
    *What the code says today* (read on 2026-12-23, not seen on a phone): **this hold is
    already in the game.** It shipped on 2026-10-27 as the "beginner cradle"
@@ -198,6 +215,11 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    second, it exists and Engineering would leave it (A). If it is the first, say roughly
    where they ended up, because the hold should have turned them back at about 100 u and
    that would be a fault to find, not a rule to add.
+
+   **Answered (Alex, 2026-12-23, through his Claude session):** he asked how long the
+   cradle lasts (answered from the list above) and said *"I don't know if I saw someone
+   fly past or not."* So option A stands: the hold stays as it is, nothing is built. The
+   unsaved player held for good is still the open question in ROUGH_DRAFT.md.
 8. ⬜ **Choppy frames on some people's devices (Thanksgiving break).** One device is known
    (Alex, 2026-12-21): an iPhone a few generations old, *"probably like 4 years old or more"*,
    handed down. Where in the game was not recorded. That is iOS Safari on an older Apple

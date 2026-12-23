@@ -604,6 +604,8 @@ html, body, #root {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
   white-space: nowrap;
 }
+/* The first-card reveal owns the middle of the screen while it plays (CardReveal.tsx) */
+html.card-revealing .hud-target-pointer { visibility: hidden; }
 .hud-target-pointer--left .hud-target-pointer-label { left: -14px; }
 .hud-target-pointer--right .hud-target-pointer-label { right: -14px; }
 .hud-target-pointer--center .hud-target-pointer-label { left: 0; transform: translateX(-50%); }

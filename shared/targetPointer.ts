@@ -9,7 +9,8 @@
  *     box leaves room for the HUD (radar and chips above, stick and THRUST below).
  *  2. What a newcomer's lock picks. Auto-lock takes the nearest thing, which at the start
  *     is Origin: the object the player is already next to. Until a player has visited a
- *     world, the lock skips Origin when any other world is in range.
+ *     world, the lock skips Origin for the nearest world they can enter and reach: not
+ *     an 18+ world behind a closed door, not a world outside the beginner cradle.
  */
 
 /** The target counts as on screen inside this margin (percent of the screen, each side). */
@@ -88,17 +89,34 @@ export function pointerSpot(angle: number, box: PointerBox): { x: number; y: num
 }
 
 /**
+ * Can a newcomer get into this world? Not when it is an 18+ world and their 18+ door is
+ * shut (entering is refused), and not when its centre lies outside the beginner cradle
+ * (`cradleRadius` from Origin; null = no cradle), where the pull would turn them back.
+ */
+export function newcomerCanGo(
+  world: { adult: boolean; distanceFromOrigin: number },
+  doorOpen: boolean,
+  cradleRadius: number | null,
+): boolean {
+  if (world.adult && !doorOpen) return false;
+  if (cradleRadius != null && world.distanceFromOrigin > cradleRadius) return false;
+  return true;
+}
+
+/**
  * Which candidate auto-lock takes. `candidates` are sorted nearest first. A newcomer
- * gets the nearest one that isn't Origin; if Origin is all there is, Origin.
+ * gets the nearest one that isn't Origin and that `canGo` allows; when there is none,
+ * the nearest of all, as for everyone else (at the start that is Origin).
  */
 export function autoLockPick<T extends { world: { id: string } }>(
   candidates: readonly T[],
   originId: string,
   newcomer: boolean,
+  canGo: (candidate: T) => boolean = () => true,
 ): T | null {
   if (candidates.length === 0) return null;
   if (newcomer) {
-    const other = candidates.find((c) => c.world.id !== originId);
+    const other = candidates.find((c) => c.world.id !== originId && canGo(c));
     if (other) return other;
   }
   return candidates[0];

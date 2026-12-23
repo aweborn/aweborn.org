@@ -101,6 +101,11 @@ class WarpSystem {
 
   /** No world visited yet (set by Scene from the progress store). See shared/targetPointer.ts. */
   private _newcomer = false
+  /**
+   * Can a newcomer enter and reach this world? Set by Scene, which knows the 18+ door and
+   * the beginner cradle. A newcomer's lock skips Origin only for a world this allows.
+   */
+  newcomerCanGo: (world: WorldEntry) => boolean = () => true
   /** The current lock was picked by auto-lock, not by the player (tap, J, World Index). */
   private _lockIsAuto = false
 
@@ -196,7 +201,7 @@ class WarpSystem {
         // Auto-lock: automatically lock onto nearest candidate when idle
         if (this._autoLock && this._autoLockCooldown <= 0 && this._candidates.length > 0) {
           // A newcomer gets the nearest world that isn't Origin (they are already next to Origin).
-          const pick = autoLockPick(this._candidates, PORTAL_ENTRY.id, this._newcomer) ?? this._candidates[0]
+          const pick = autoLockPick(this._candidates, PORTAL_ENTRY.id, this._newcomer, (c) => this.newcomerCanGo(c.world)) ?? this._candidates[0]
           if (!this._firstSpawnDone) {
             // First spawn → lock onto the Aweborn Portal (unless a newcomer has a world to go to)
             const portalCandidate = this._candidates.find((c) => c.world.id === PORTAL_ENTRY.id)
@@ -218,7 +223,7 @@ class WarpSystem {
         // The game locked a newcomer onto Origin (their progress loaded after the first
         // lock, or no world was in range yet): move the lock to a world once there is one.
         if (this._newcomer && this._lockIsAuto && this._lockedTarget?.id === PORTAL_ENTRY.id) {
-          const pick = autoLockPick(this._candidates, PORTAL_ENTRY.id, true)
+          const pick = autoLockPick(this._candidates, PORTAL_ENTRY.id, true, (c) => this.newcomerCanGo(c.world))
           if (pick && pick.world.id !== PORTAL_ENTRY.id) {
             this._lockOn(pick)
             this._lockIsAuto = true
@@ -415,7 +420,7 @@ class WarpSystem {
     this._targetPointerAngle = angle
   }
 
-  /** Called by Scene each frame: true until the player has visited a world. */
+  /** Called by Scene when the progress store changes: true until the player has visited a world. */
   setNewcomer(newcomer: boolean): void {
     this._newcomer = newcomer
   }
