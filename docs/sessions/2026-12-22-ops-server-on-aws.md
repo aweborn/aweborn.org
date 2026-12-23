@@ -31,7 +31,7 @@ Run from 19:21 with the new step 5. The restore passed (backup of 19:23, counts 
 ## Written and waiting for Alex
 
 - Applied by Alex at about 19:20, per his terminal log: `infra/apply-stack.sh aweborn-ci aweborn-backups` (the wider read access for the infra check, and the alarm `aweborn-ops-backup-missing`). The check that followed (run 51207149270) was in sync. The log of the backup at 19:23 has no line saying its report to CloudWatch was refused. Whether the alarm's emails arrived was not seen from here.
-- Still to apply: `infra/apply-stack.sh aweborn-ci` once more, for the five staff users, whose path `/staff/` the first version left out.
+- Applied by Alex at about 20:08: `infra/apply-stack.sh aweborn-ci` once more, for the five staff users, whose path `/staff/` the first version left out. The check after it (run 51215581501, started by this session) found all eight stacks in sync and read the staff users; only the six Lambda functions stay unchecked.
 - The GitHub App `aweborn`: `infra/github/create-agent-app.sh engineering`. The ruleset on `main` and auto-merge: `infra/github/apply-ruleset.sh --proof` first. Both are in [engineering-setup.md](../operations/engineering-setup.md), "Order of work"; neither script has been run against GitHub.
 
 ## Open
