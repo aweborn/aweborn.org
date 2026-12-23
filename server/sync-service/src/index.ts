@@ -122,6 +122,7 @@ const matchHost = new MatchHost({
 rooms.onMatchIntent = (_ws, worldId, playerId, intent) => matchHost.intent(worldId, playerId, intent);
 rooms.onLeftWorld = (worldId, playerId) => matchHost.left(worldId, playerId);
 rooms.terrainLocks = (worldId) => matchHost.terrainLocks(worldId);
+rooms.playingIn = (worldId, playerId) => matchHost.playing(worldId, playerId);
 setInterval(() => matchHost.tick(), MATCH_TICK_MS);
 // The game Library (Phase 10, slice 7): games travel between worlds, versioned and credited (game-library.ts).
 const gameLibrary = new GameLibrary(getDb() as unknown as SqlDb);

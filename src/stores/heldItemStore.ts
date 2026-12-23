@@ -22,8 +22,9 @@ import type { SoundMedia } from '../lib/soundKinds'
 import { adoptWhenPlaced } from '../lib/minds'
 import { useChatStore } from './chatStore'
 import { inBounds, stageOf } from '@aweborn/shared/game'
-import { TERRAIN_LOCK_NOTICE } from '@aweborn/shared/arena'
+import { MATCH_BUILD_NOTICE, TERRAIN_LOCK_NOTICE } from '@aweborn/shared/arena'
 import { matchLocksCell } from '../lib/arenaCopy'
+import { useMatchStore } from '../lib/match'
 import { ownsCurrentWorld } from '../lib/worldActor'
 
 export type HeldItem =
@@ -198,6 +199,11 @@ export function placeEquippedItem(playerId: string): string | null {
   const item = useHeldItemStore.getState().item
   const doc = useUniverseStore.getState().activeWorldDoc
   if (!item || !doc) return null
+  // A match changes only its own copy of the arena: nothing is built in the live world from inside one (the server refuses it too)
+  if (useMatchStore.getState().playing) {
+    useChatStore.getState().showNotice(MATCH_BUILD_NOTICE)
+    return null
+  }
   if (item.kind === 'terrain') {
     const t = useWorldStore.getState().voxelTerrain
     const c = computeTerrainTarget(item, interiorController.state)

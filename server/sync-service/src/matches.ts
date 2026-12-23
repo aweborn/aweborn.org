@@ -315,6 +315,18 @@ export class MatchHost {
     return out;
   }
 
+  /**
+   * Is this player in a match in this world right now (seated and present, until the server
+   * puts them back in the lobby)? The world authority then refuses whatever they send for
+   * the live world: a match changes only its own copy (Alex, 2026-12-23).
+   */
+  playing(worldId: string, playerId: string): boolean {
+    for (const id of this.lobbies.get(worldId)?.matches ?? []) {
+      if (this.matches.get(id)?.seats.get(playerId)?.state === "in") return true;
+    }
+    return false;
+  }
+
   stats(): { lobbies: number; matches: number; pooled: number } {
     let pooled = 0;
     for (const l of this.lobbies.values()) pooled += l.pool.size;

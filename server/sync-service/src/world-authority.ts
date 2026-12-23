@@ -42,6 +42,8 @@ export interface ApplyResult {
   details: string[];
   /** Terrain changes refused because a match is running on that ground (Phase 10; owners included). */
   locked: number;
+  /** Changes refused because the actor is playing a match (Phase 10; owners included). */
+  playing: number;
 }
 
 /** The terrain's size in cells from the stored `terrain.voxel` JSON, or null. */
@@ -142,8 +144,12 @@ export class WorldAuthority {
    * running in this world right now. A match keeps its own copy of the stage's objects, but
    * not of the ground, so while it runs nobody (owners included) digs or fills there, and
    * the whole ground is not reshaped.
+   *
+   * `playing` (Alex, 2026-12-23): the actor is in a running match. A match changes only its
+   * own copy of the arena, so nothing they send changes the live world: every object, map
+   * and terrain change in the update is reverted, owners included.
    */
-  apply(update: Uint8Array, origin: unknown, actor: WorldActor, allowCreate: () => boolean = () => true, terrainLocks: readonly Bounds[] = []): ApplyResult {
+  apply(update: Uint8Array, origin: unknown, actor: WorldActor, allowCreate: () => boolean = () => true, terrainLocks: readonly Bounds[] = [], playing = false): ApplyResult {
     this.acceptDirty();
     Y.applyUpdate(this.doc, update, origin);
 
@@ -160,6 +166,7 @@ export class WorldAuthority {
     let nudges = 0;
     let locked = 0;
     let groundRefused = false;
+    let inMatch = 0;
     // The stage (Phase 10): the arena's spot belongs to the owners. Read from the accepted meta (server-written).
     const stage = actor.owner ? null : stageOf(this.maps.get("meta")?.game);
 
@@ -167,7 +174,8 @@ export class WorldAuthority {
       const before = this.objects.get(id);
       const after = this.currentObject(id);
       if (sameValue(before, after)) continue;
-      let verdict = judgeObjectChange(actor, before, after, stage);
+      let verdict = playing ? "revert" : judgeObjectChange(actor, before, after, stage);
+      if (playing) inMatch++;
       // Words on a placed object must be ones the server checked (signs come from /api/player/lore)
       if (verdict === "ok" && after && typeof after.text === "string" && after.text !== before?.text && !isApprovedText(after.text)) verdict = "revert";
       if (verdict === "ok" && before === undefined && !allowCreate()) verdict = "revert";
@@ -212,8 +220,10 @@ export class WorldAuthority {
       for (const key of keys) {
         // Reshaping the ground reshapes the arena's ground too: not while a match runs on it
         const groundLocked = name === "terrain" && key === "voxel" && terrainLocks.length > 0 && !sameValue(before[key], after[key]);
-        if (!groundLocked && judgeMapChange(actor, name, key, before[key], after[key]) === "ok") continue;
-        if (groundLocked) { locked++; groundRefused = true; }
+        if (playing && sameValue(before[key], after[key])) continue;
+        if (!playing && !groundLocked && judgeMapChange(actor, name, key, before[key], after[key]) === "ok") continue;
+        if (playing) inMatch++;
+        else if (groundLocked) { locked++; groundRefused = true; }
         details.push(`${name}.${key}`);
         const prev = before[key];
         fixes.push(() => {
@@ -232,7 +242,8 @@ export class WorldAuthority {
         const before = this.edits.get(key);
         const after = this.editsType.get(key);
         if (before === after) continue;
-        let ok = actor.owner;
+        let ok = actor.owner && !playing;
+        if (playing) inMatch++;
         // A refused reshape keeps its edits too (the reshape clears them all in the same update)
         if (ok && groundRefused) ok = false;
         if (ok && ground) {
@@ -266,7 +277,7 @@ export class WorldAuthority {
     for (const k of editKeys) this.dirtyEdits.add(k);
     this.acceptDirty();
 
-    return { reverted: fixes.length - nudges, nudged: nudges, details, locked };
+    return { reverted: fixes.length - nudges, nudged: nudges, details, locked, playing: inMatch };
   }
 }
 
