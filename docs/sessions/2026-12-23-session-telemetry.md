@@ -38,5 +38,11 @@
 
 - On a real phone. Safari's handling of a request sent as the page closes is the thing to watch: if phone sessions all show a length that is a multiple of 30 s, the closing report is being lost.
 - In the cluster on the game server: that the deploy creates the table, the hourly job finds the snapshot and can write `/var/lib/aweborn/insights`, and the pod answers on port 1240 over the Tailnet and not from the internet.
-- From the agents' server, which cannot reach it until the Tailnet line is added.
+- From the agents' server itself. The Tailnet grant was added the same day and its tests passed on save; `ops/tools/staff-insights health` on that server is the remaining check.
+
+## After the merge (same day)
+
+- Merged as pull request #4; the deploy run was green for the server and the frontend.
+- The insights service answers `/health` over the Tailnet from Alex's Mac. Its database had not been built yet at that moment (the job runs at :17).
+- The Tailnet policy now lets `tag:ops` reach `tag:server:1240` (HANDOFF → Insights service).
 - No UI changed, so the four-viewport pass in AGENTS.md was not run.

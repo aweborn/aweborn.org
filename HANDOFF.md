@@ -272,7 +272,7 @@ Since 2026-12-23 `main` has a ruleset (Settings → Rules → Rulesets → `main
    ]
    ```
    Keep the allow-all rule scoped to `"src": ["autogroup:member"]`; tagged devices aren't members, so it gives them nothing.
-   **Added 2026-12-21 for the operations server** (saved in the admin console; the policy's tests passed): `"tag:ops": ["autogroup:admin"]` in `tagOwners`; an `ssh` rule `{ "action": "accept", "src": ["autogroup:member"], "dst": ["tag:ops"], "users": ["aweborn", "ubuntu"] }` so Alex's own devices (the home server included) can use Tailscale SSH to it without a browser re-check; and three tests: `tag:ci` and `tag:server` are denied `tag:ops:22` and `tag:ops:3100`, and `tag:ops` is denied `tag:server:22`, `tag:ci:22` and `tag:ops:22`. No grant has `tag:ops` as a source. Its OAuth client (Settings → Trust credentials, "aweborn ops server first boot join tag ops": Auth Keys write, tag `tag:ops`) feeds `infra/create-ops.sh`.
+   **Added 2026-12-21 for the operations server** (saved in the admin console; the policy's tests passed): `"tag:ops": ["autogroup:admin"]` in `tagOwners`; an `ssh` rule `{ "action": "accept", "src": ["autogroup:member"], "dst": ["tag:ops"], "users": ["aweborn", "ubuntu"] }` so Alex's own devices (the home server included) can use Tailscale SSH to it without a browser re-check; and three tests: `tag:ci` and `tag:server` are denied `tag:ops:22` and `tag:ops:3100`, and `tag:ops` is denied `tag:server:22`, `tag:ci:22` and `tag:ops:22`. One grant has `tag:ops` as a source, since 2026-12-23: port 1240 of `tag:server`, the [insights service](#insights-service). Its OAuth client (Settings → Trust credentials, "aweborn ops server first boot join tag ops": Auth Keys write, tag `tag:ops`) feeds `infra/create-ops.sh`.
 2. Settings → Trust credentials → add **OpenID Connect** for GitHub: issuer `https://token.actions.githubusercontent.com`, subject `repo:aweborn@261697435/aweborn.org@1329275111:ref:refs/heads/main`, scope **auth_keys (write)**, tag `tag:ci`. The repo uses GitHub's **immutable subject** format (numeric owner/repo IDs). Check it with `gh api repos/aweborn/aweborn.org/actions/oidc/customization/sub` (`sub_claim_prefix`). The plain `repo:aweborn/aweborn.org:...` form gets a 403.
 3. Its client ID and audience go in plaintext in `deploy.yml` / `backup.yml` (not secret).
 4. Server auto-join: Settings → OAuth clients → scope **Auth Keys (write)**, tag **`tag:server`** only. Store its secret on the stack with `infra/set-stack-key.sh tailscale` (never anywhere else). See [Rebuilding the VPS](#rebuilding-the-vps--tailnet-auto-join).
@@ -320,17 +320,17 @@ sudo k3s kubectl -n aweborn create job --from=cronjob/insights-build insights-no
 
 **Why it is private.** Port 1240 is not among the ports `infra/cloudformation-vps.yml` opens (80 and 443), and Caddy has no route to it. Keep it that way. Check from outside the Tailnet after any firewall change: `curl -m 5 http://sync.aweborn.org:1240/health` must time out.
 
-**Who can reach it.** Alex's own devices, by the Tailnet policy's rule for members. The agents' server (`tag:ops`) cannot until this is added in the Tailscale admin console (Access controls), with its tests:
+**Who can reach it.** Alex's own devices, by the Tailnet policy's rule for members, and the agents' server (`tag:ops`), by a grant of its own. **Added 2026-12-23** in the Tailscale admin console (Access controls → JSON editor); the policy's tests passed on save:
 
 ```jsonc
-// acls: the agents' server may ask the insights service questions, and reach nothing else on the game server
-{ "action": "accept", "src": ["tag:ops"], "dst": ["tag:server:1240"] },
+// grants: the agents' server may ask the insights service questions, and reach nothing else on the game server
+{ "src": ["tag:ops"], "dst": ["tag:server"], "ip": ["tcp:1240"] },
 // tests
 { "src": "tag:ops", "accept": ["tag:server:1240"], "deny": ["tag:server:22", "tag:server:443", "tag:server:3002"] },
 { "src": "tag:ci",  "deny": ["tag:server:1240"] },
 ```
 
-**Not added yet (2026-12-23).** Until it is, `ops/tools/staff-insights` on the operations server says it cannot reach the service.
+It is the only grant with `tag:ops` as a source. Checked 2026-12-23: the service answers `/health` from Alex's Mac over the Tailnet. Not yet run from the operations server itself (the browser SSH console asked for Alex's Google sign-in): `ops/tools/staff-insights health` there is the check.
 
 **Not backed up.** The sessions in the insights database are rebuilt from the game's database every hour, so they need no backup. The history of daily reports and headline numbers exists only in that file: a rebuilt VPS starts that history again from the day it is rebuilt.
 

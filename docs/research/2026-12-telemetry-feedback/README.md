@@ -1,6 +1,6 @@
 # Telemetry as the game's own feedback
 
-**Status (2026-12-23): the first loop is built; it is waiting to be merged and deployed.** Each opening of the game is recorded (how long people stay, first load, frames, the first minute). The **insights service** on the game server turns that into a private database every hour and answers the agents' questions over the Tailnet (`ops/tools/staff-insights`). **No figure from it goes in this repository.** What each field means, and the pipeline: [docs/telemetry](../../telemetry/README.md). There is almost no data yet, so nothing here has been concluded from players. Still open: definitions for creative, cooperative and exploratory behaviour, and the questions at the end.
+**Status (2026-12-23): the first loop is built and deployed.** Each opening of the game is recorded (how long people stay, first load, frames, the first minute). The **insights service** on the game server turns that into a private database every hour and answers the agents' questions over the Tailnet (`ops/tools/staff-insights`). **No figure from it goes in this repository.** What each field means, and the pipeline: [docs/telemetry](../../telemetry/README.md). There is almost no data yet, so nothing here has been concluded from players. Still open: definitions for creative, cooperative and exploratory behaviour, and the questions at the end.
 
 Alex, 2026-12-22:
 
@@ -89,7 +89,6 @@ It would reuse the pointer-to-the-nearest-world idea already open in [PLAYTEST.m
 
 ## Next
 
-1. **Merge and deploy, then add the Tailnet line** so the agents' server can reach the service.
 1. **Read the first real numbers.** At the rate cards go out, 30 first visits is a few weeks away; the first week-long retention cohort is readable from about 2026-12-31.
 2. **Check it on a phone and in production** (see "Not checked").
 3. **Define the three behaviours** from what is already recorded (the starting points are in piece 2 of the build order below), add them to the report, and bring them to Alex as numbers to accept or change.
@@ -160,7 +159,7 @@ Pieces 1 to 3 change nothing about what is collected and need no new access, so 
 5. **When the goals pull apart.** A change that raises exploring and lowers cooperating: which wins, or does it stop and ask?
 6. **Order.** The first-minute items in PLAYTEST.md come before new features. Pieces 1 to 3 beside them, or after? *Done beside them: this is how the first-minute fixes get judged.*
 7. ~~The published report.~~ Answered by Alex, 2026-12-23: nothing is published. See the top of this note.
-8. **The Tailnet line.** The agents' server may reach the game server on port 1240 and nothing else there. Alex adds it to the Tailnet policy ([HANDOFF](../../../HANDOFF.md#insights-service)); until then only his own devices can read the insights.
+8. ~~The Tailnet line.~~ Added 2026-12-23 at Alex's word (*"please establish the connection to the insights service for the agents"*): the agents' server may reach the game server on port 1240 and nothing else there ([HANDOFF](../../../HANDOFF.md#insights-service)).
 
 ## Related
 
