@@ -59,6 +59,8 @@ Why a check and not a GitHub path rule: GitHub's own "restrict file paths" rule 
 
 Not checked: that a required check plus auto-merge behaves this way end to end on this repository. Try it with a throwaway pull request before the agent is turned on. The repository has auto-merge turned off and no ruleset (read from GitHub on 2026-12-22), so both are still to set.
 
+Checked on 2026-12-22 with pull request #1, opened for this and closed without merging: `pr-check` passed on GitHub (lint, build, 243 sync-service tests, 17 genai-service tests, 313 shared tests); `paths` passed, failed when the label `needs-alex` was added, and passed again when it was removed; the label change did not rerun `pr-check`. The path rules themselves were tested against 20 cases with a stand-in for GitHub, not on a real pull request. The label `needs-alex` now exists in the repository.
+
 > **2026-12-22:** decision 3 is settled by events: Paperclip moved to AWS that day ([paperclip-to-aws.md](./paperclip-to-aws.md)), so the engineering agent is first turned on there. Gap 6 (its own Linux user) is still open on the new machine; gap 7 now reads: `gh` is installed, Chromium is not.
 
 ## Decisions for Alex
