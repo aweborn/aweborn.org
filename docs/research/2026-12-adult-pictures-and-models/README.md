@@ -2,11 +2,13 @@
 
 Alex, 2026-12-23: *"I hope to see the ability to use an 18+ model that enables the creation of scandalous details - including model creation. If that means creating a new service to hit AWS bedrock or something like that, so be it. I don't know how to run or host 18+ models but I feel like openrouter might have something out of the box?"*
 
+> **Changed the same evening (Alex, 2026-12-23): no Venice, no second provider. Aweborn runs its own models for every kind of file** → [the plan](../2026-12-self-hosted-models/README.md). The provider survey below stands as a record; the two "Recommendation" lines are replaced by that plan. [What has to exist before adult pictures are switched on](#what-has-to-exist-before-adult-pictures-are-switched-on-steps-2-and-3-of-the-18-order-for-files) still stands, with item 6 now "our own model".
+
 Short answers, then the detail. Builds on [the Nov 2026 report](../2026-11-adult-models/reports/Adult%20capable%20models%20for%20Aweborn.md) and [its follow-up](../2026-11-adult-models/gaps-followup.md). Not legal advice.
 
 | Kind | Out of the box? | Where |
 |---|---|---|
-| **Text** (lore, signs, characters and what they say) | **Yes, on OpenRouter.** Built 2026-12-23. | Open-weight models on DeepInfra and Parasail ([Phase 07 → Built 2026-12-23](../../phases/07-genai-creation.md#built-2026-12-23-the-rater-the-adult-gate-and-adult-text)) |
+| **Text** (lore, signs, characters and what they say) | **Yes, on OpenRouter.** Built 2026-12-23. | Open-weight models on DeepInfra and Parasail ([Phase 07 → Built 2026-12-23](../../../phases/07-genai-creation.md#built-2026-12-23-the-rater-the-adult-gate-and-adult-text)) |
 | **Pictures** | **Not on OpenRouter or Bedrock. Yes on Venice** (one API key). | Venice's image API with `safe_mode: false`; Runware as the second choice |
 | **3D models** | **No hosted provider found.** | A model Aweborn runs itself (TripoSR), fed by an adult picture; or a host's written yes |
 | **Voice** | Probably ElevenLabs, unconfirmed | Ask in writing; adult characters are silent until then |
@@ -32,7 +34,7 @@ So OpenRouter has no picture model to rely on for explicit work today.
 
 **Running our own (the Nov plan).** One GPU on Vast.ai with Illustrious-XL and Chroma. Still the route with the most control and no one else's terms; costs $75 to $170 a month whether used or not. Worth it only once there is steady use.
 
-**Recommendation:** start pictures on Venice, behind a setting, with Runware as the fallback and self-hosting later. It needs one thing from Alex: a Venice API key (an account in Aweborn's name).
+**Recommendation (replaced 2026-12-23, see the top):** ~~start pictures on Venice, behind a setting, with Runware as the fallback and self-hosting later.~~ Alex chose our own models; no Venice key is needed.
 
 ## 3D models
 
@@ -41,7 +43,7 @@ Meshy and Rodin ban pornographic models, and no hosted 3D provider was found who
 2. **Picture → 3D with a model we run.** TripoSR (MIT licence) turns one picture into a mesh in seconds on a small GPU. Fed by an adult picture from the route above, it gives explicit 3D with nobody's terms in the way. Needs the GPU box.
 3. **A host's written yes.** Replicate hosts open 3D models and its terms are narrower than most; ask in writing.
 
-**Recommendation:** route 1 now, route 2 when the GPU box exists. Explicit 3D stays deferred, as decided on Nov 7.
+**Recommendation:** route 1 now, route 2 when the GPU box exists (now with TRELLIS.2 as the first pick over TripoSR: [the plan](../2026-12-self-hosted-models/README.md#the-models-kind-by-kind)). Explicit 3D stays deferred, as decided on Nov 7.
 
 ## What has to exist before adult pictures are switched on (steps 2 and 3 of the 18+ order, for files)
 
@@ -52,7 +54,7 @@ Text was simple because words live inside the world's own document, which the do
 3. **Placement refused before it is kept.** The world authority reverts an object whose file is adult in a world for everyone, as it now does for adult words.
 4. **Gated delivery.** The app asks the sync service for an adult file; the service checks the door and the adult gate and answers with a link signed for a few minutes; the genai service serves it from `adult/` with "don't store" headers. The app's loaders for pictures (and later models and sounds) learn to ask this way.
 5. **The output check in rating mode** for the finished picture (built: `checkImage(..., { adult: true })`, with the apparent-age, real-person and photo-real rules).
-6. **The provider.** A Venice provider in the genai service, used only for requests the rater called adult.
+6. **The provider.** ~~A Venice provider~~ Our own model on the GPU box (2026-12-23), reached through the genai service, used only for requests the rater called adult.
 7. **Before real use:** CSAM hash matching on anything uploaded, NCMEC registration and the reporting runbook, and the quarantine path for a hard-line hit (Phase 07 → "Not built", step 1). Generated pictures of apparent minors are refused by the rater; a hit must be preserved and reported, not just dropped.
 
 ## For the counsel agent and Stief (none of this blocks text)
@@ -60,7 +62,7 @@ Text was simple because words live inside the world's own document, which the do
 - **NCMEC:** register Aweborn as an electronic service provider (CyberTipline), and write the reporting runbook.
 - **Hash matching:** apply for PhotoDNA Cloud; the alternative is NCMEC's hash lists through ROOST's HMA.
 - **Age check vendor:** ask k-ID and Yoti for nonprofit quotes (facial estimation, on-device or deleted at once; listed places only).
-- **In writing:** Venice (adult pictures passed on to our players; retention), ElevenLabs (adult speech), Anthropic (classifying adult text with Haiku), DeepInfra and Parasail (adult fiction; the Nov follow-up read their terms as allowing it).
+- **In writing:** ~~Venice (adult pictures passed on to our players; retention), ElevenLabs (adult speech),~~ (not needed once our own models make pictures and voice) Anthropic (classifying adult text with Haiku), DeepInfra and Parasail (adult fiction; the Nov follow-up read their terms as allowing it).
 - **The lawyer list** grew by questions 29 to 32 and 35 to 37 in [docs/legal/2026-11-game-layer-pages.md](../../legal/2026-11-game-layer-pages.md).
 
 ## Sources (2026-12-23)
