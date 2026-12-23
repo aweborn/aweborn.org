@@ -990,7 +990,11 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
     return startAnimate(rooms, session.playerId, accountId, (await readJson(req, 450_000).catch(() => null)) as Record<string, unknown> | null, json);
   }
   if (path === "/api/player/mind" && req.method === "POST") {
-    return createMind(rooms, session.playerId, accountId, (await readJson(req).catch(() => null)) as Record<string, unknown> | null, json);
+    const mindBody = (await readJson(req).catch(() => null)) as Record<string, unknown> | null;
+    // In an 18+ world, for a player the adult gate allows, a character is rated, not refused (minds.ts)
+    const mindWorld = typeof mindBody?.worldId === "string" ? mindBody.worldId.toLowerCase() : "";
+    const adultMind = !!mindWorld && rooms.isAdultWorld(mindWorld) && adultGate.allows(accountId, clientIp(req));
+    return createMind(rooms, session.playerId, accountId, mindBody, json, adultMind ? { gate: adultGate } : undefined);
   }
   // Minds you keep (2026-11-06): history, save to the Library, give a saved mind, the shelf
   if (path === "/api/player/mind/history" && req.method === "GET") return mindHistory(rooms, session.playerId, accountId, req, json);

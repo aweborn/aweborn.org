@@ -147,3 +147,90 @@ test("minds are cumulative: asking again grows the same character and keeps ever
   const { forgetMind } = (await import("./minds.js")) as Record<string, unknown>;
   assert.equal(forgetMind, undefined, "there is no way to forget a mind");
 });
+
+test("in an 18+ world an adult character is rated, written by the adult model, not voiced, and marks the world", async () => {
+  const { ADULT_TEXT_MODEL } = await import("./creations.js");
+  const { rooms: base, lines, add } = world();
+  add("obj-siren", { prompt: "a lava siren" });
+  let rechecked = 0;
+  const rooms = { ...base, isAdultWorld: () => true, recheckAdultWorld: () => (rechecked++, 0) } as unknown as RoomManager;
+  // The rater: adult asks and adult words are rated adult; outside an 18+ world the same words are refused
+  setClassifierForTests(async (_ref, texts, _rid, adult) => {
+    const racy = /seduc|undress/i.test(texts.join(" "));
+    if (!adult) return { verdict: racy ? { allowed: false, category: "sexual", suggestion: "" } : { allowed: true }, costUsd: 0 };
+    return { verdict: { allowed: true, rating: racy ? "adult" : "everyone" }, costUsd: 0 };
+  });
+  const sent: { model?: string; adult?: boolean; system: string }[] = [];
+  const tts: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    const body = JSON.parse(String(init?.body ?? "{}")) as { model?: string; adult?: boolean; text?: string; messages?: { content: string }[] };
+    if (u.endsWith("/llm")) {
+      sent.push({ model: body.model, adult: body.adult, system: body.messages?.[0]?.content ?? "" });
+      return new Response(JSON.stringify({ content: llmReply, costUsd: 0.0004 }), { status: 200 });
+    }
+    if (u.endsWith("/tts")) {
+      tts.push(String(body.text ?? ""));
+      return new Response(JSON.stringify({ asset: "c".repeat(64) + ".mp3", costUsd: 0.003 }), { status: 200 });
+    }
+    return new Response("{}", { status: 404 });
+  }) as typeof fetch;
+  try {
+    const persona = {
+      name: "Vessa", epithet: "the Ember Siren", description: "A siren of cooling glass who seduces sailors of the lava sea.",
+      personality: ["sultry"], speech: "low and slow", verbosity: "normal", goals: ["be adored"],
+      knowledge: [], boundaries: [], greeting: "Come closer, traveller.", voice: "brian", size: "human", spoken: true,
+    };
+    llmReply = JSON.stringify(persona);
+    // Outside the adult gate (no adult context): refused, as in any world
+    let status = 0, out: Record<string, unknown> = {};
+    await createMind(rooms, "alice", null, { worldId: W, objectId: "obj-siren", prompt: "a siren who seduces sailors" }, (s, b) => { status = s; out = b as Record<string, unknown>; });
+    assert.equal(status, 422);
+    assert.equal(sent.length, 0);
+
+    const marked: string[] = [];
+    const gate = { markWorld: (id: string) => (marked.push(id), marked.length === 1) };
+    await createMind(rooms, "alice", null, { worldId: W, objectId: "obj-siren", prompt: "a siren who seduces sailors" }, (s, b) => { status = s; out = b as Record<string, unknown>; }, { gate });
+    assert.equal(status, 200, JSON.stringify(out));
+    assert.equal(out.rating, "adult");
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].model, ADULT_TEXT_MODEL);
+    assert.equal(sent[0].adult, true);
+    assert.match(sent[0].system, /18\+ world/);
+    assert.doesNotMatch(sent[0].system, /all-ages|family game/);
+    assert.ok(!tts.includes("Come closer, traveller."), "the greeting of an adult mind is not voiced");
+    assert.equal((out.mind as { greetingVoice?: string }).greetingVoice, undefined);
+    assert.deepEqual(marked, [W]);
+    assert.equal(rechecked, 1);
+    assert.equal((getDb().prepare("SELECT tier FROM minds WHERE object_id = 'obj-siren'").get() as { tier: string }).tier, "adult");
+
+    // It answers through the adult model under the adult rules, and what it says isn't voiced
+    sent.length = 0;
+    tts.length = 0;
+    const host = new MindHost(rooms);
+    llmReply = JSON.stringify({ say: "Stay a while, and let me undress that armour.", anim: "talk", face: true, remember: "" });
+    host.heard(W, "bob", "hello Vessa", { x: 1, y: 0, z: 1 });
+    for (let i = 0; i < 50 && !lines.length; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].voice, undefined);
+    assert.equal(lines[0].text, "Stay a while, and let me undress that armour.");
+    assert.equal(sent[0].model, ADULT_TEXT_MODEL);
+    assert.equal(sent[0].adult, true);
+    assert.match(sent[0].system, /You are a fictional character in an 18\+ world/);
+    assert.match(sent[0].system, /under 18/);
+    assert.match(sent[0].system, /988/);
+    assert.equal(tts.length, 0);
+
+    // Growing it later stays with the adult model even when the new words are tame (one mind, one tier)
+    sent.length = 0;
+    llmReply = JSON.stringify({ ...persona, description: "A siren of cooling glass who also keeps bees." });
+    await createMind(rooms, "alice", null, { worldId: W, objectId: "obj-siren", prompt: "she also keeps bees" }, (s, b) => { status = s; out = b as Record<string, unknown>; }, { gate });
+    assert.equal(status, 200, JSON.stringify(out));
+    assert.equal(sent[0].model, ADULT_TEXT_MODEL);
+    assert.equal(out.rating, "adult");
+  } finally {
+    globalThis.fetch = realFetch;
+    setClassifierForTests(async () => ({ verdict: { allowed: true }, costUsd: 0.00007 }));
+  }
+});
