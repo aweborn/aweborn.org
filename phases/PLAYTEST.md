@@ -6,6 +6,15 @@ idea. Status: ⬜ open · 🟡 in progress · ✅ fixed (with commit).
 
 Earlier playtest rounds are in the Phase 07 session log (2026-11-02, 2026-11-06).
 
+## 2026-12-23 · Alex play-testing the game layer on his phone (aweborn.org, the world "Beware")
+
+Alex: *"It's really good by the way, nice!"*
+
+1. 🟡 *(2026-12-23: fix written, see the commit that adds this entry. Checked by the test suites on the pull request, not on a phone.)* **Blocks placed during a match showed up in the live arena afterwards.** Alex, playing a match in his own world, opened Make, chose a block (stone) and placed it: *"nothing seemed to place. Then I left the match, and when I appeared back in the lobby, the blocks were there!! That's not intended."*
+   **Why:** placing writes to the live world, wherever the player is. While playing, the screen shows the match's own copy of the stage (`src/lib/arenaCopy.ts`), so the new block was hidden. Alex is the world's creator, so the stage rule let him place there; and only the *ground* under a match was locked (`terrainLock`), not objects.
+   **Fix:** a player in a match changes nothing in the live world. The server's world authority reverts every object, ground and settings change sent by a player who is seated in a running match, owners included (`world-authority.ts` `playing`, `MatchHost.playing`, wired in `rooms.ts`), and tells them why at most once every few seconds. On the phone, placing from Make during a match now says *"You're in a match. Building is off until it ends."* and places nothing (`placeEquippedItem`).
+   **Left for later:** the Make, KICK and GRAB buttons still show during a match (kick and grab are refused by the server); hiding or repurposing them is a design choice. Building *inside* a match (the "build together" template) has to write to the match's copy, not the world: not built. The blocks from this test are still on the stage in Beware; Alex can remove them from the lobby.
+
 ## 2026-12-21 · Alex watching 20+ first-time players open the game from a card (holidays, in person)
 
 Alex has handed out over 20 of the first batch of cards and watched people open the game.

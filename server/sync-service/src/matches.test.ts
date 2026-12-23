@@ -839,6 +839,21 @@ test("the ground under a running match is locked, from the match's own arena, un
   assert.deepEqual(r.host.terrainLocks(W), []);
 });
 
+test("a player counts as in a match from its start until the server puts them back in the lobby", () => {
+  const r = rig();
+  r.enter("zed");
+  assert.equal(r.host.playing(W, "ann"), false);
+  const id = r.play("ann", "ben");
+  assert.equal(r.host.playing(W, "ann"), true);
+  assert.equal(r.host.playing(W, "ben"), true);
+  assert.equal(r.host.playing(W, "zed"), false);
+  assert.equal(r.host.playing("another-world", "ann"), false);
+  r.on.add("owner");
+  r.say("owner", { t: "host-end", matchId: id });
+  r.run(AGAIN_MS + 400);
+  assert.equal(r.host.playing(W, "ann"), false);
+});
+
 // ── Positions are checked, not just trusted (shared/match-sanity.ts) ──
 
 test("a teleport to the goal is refused: it doesn't score, the player is sent back, and the record says so and still verifies", () => {

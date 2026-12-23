@@ -124,5 +124,12 @@ export function cellLocked(lock: Bounds | null, size: readonly [number, number, 
   return x >= lock.minX && x <= lock.maxX && y <= lock.maxY && z >= lock.minZ && z <= lock.maxZ;
 }
 
+/**
+ * What a player is told when they try to build, move or remove something while playing a
+ * match (Alex, 2026-12-23): a match changes only its own copy, so nothing a player does in
+ * one reaches the live world. The server's world authority refuses it, owners included.
+ */
+export const MATCH_BUILD_NOTICE = "You're in a match. Building is off until it ends.";
+
 /** What an owner is told when the lock refuses them. */
 export const TERRAIN_LOCK_NOTICE = "A match is running here. The arena's ground can be changed when it ends, or hold the queue first.";

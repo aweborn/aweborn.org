@@ -48,7 +48,7 @@ import { touchesChat } from "./chat-guard.js";
 import { scrubUniverseDoc, scrubWorldDoc } from "./erase-player.js";
 import { FORMER_PLAYER_ID } from "../../../shared/names.js";
 import { WorldAuthority, CreateLimiter } from "./world-authority.js";
-import { TERRAIN_LOCK_NOTICE } from "../../../shared/arena.js";
+import { TERRAIN_LOCK_NOTICE, MATCH_BUILD_NOTICE } from "../../../shared/arena.js";
 import type { Bounds } from "../../../shared/game.js";
 import { listCharacters } from "./identity.js";
 import { isWorldOwnerId, canEditObject, coCreatorsField, sameValue, type WorldActor } from "../../../shared/world-policy.js";
@@ -956,6 +956,9 @@ export class RoomManager {
   onLeftWorld: ((worldId: string, playerId: string) => void) | null = null;
   /** Phase 10: the ground locked by the matches running in a world right now (index.ts wires the match host). */
   terrainLocks: ((worldId: string) => Bounds[]) | null = null;
+  /** Is this player in a match in this world right now? Set by index.ts (the match host). Their world updates are then refused whole. */
+  playingIn: ((worldId: string, playerId: string) => boolean) | null = null;
+  private matchBuildNoticeAt = new WeakMap<WebSocket, number>();
 
   /** Phase 10: a world's gravity (the match host's position check needs to know how fast a fall can be), or null without a live room. */
   worldGravity(worldId: string): { x: number; y: number; z: number } | null {
@@ -1327,12 +1330,21 @@ export class RoomManager {
   /** Apply a client's world update through the authority (reverting what they may not change). */
   private applyWorldUpdate(authority: WorldAuthority, update: Uint8Array, ws: WebSocket, worldId: string): void {
     const actor = this.actorFor(ws, worldId);
-    const { reverted, details, locked } = authority.apply(update, ws, actor, () => this.createLimiter.take(ws), this.terrainLocks?.(worldId) ?? []);
+    const inMatch = actor.id !== null && (this.playingIn?.(worldId, actor.id) ?? false);
+    const { reverted, details, locked, playing } = authority.apply(update, ws, actor, () => this.createLimiter.take(ws), this.terrainLocks?.(worldId) ?? [], inMatch);
     if (reverted) {
       console.warn(`[rooms] reverted ${reverted} change(s) in ${worldId} by ${actor.id ?? "guest"}: ${details.slice(0, 6).join(", ")}`);
     }
     // The ground under a running match is locked (shared/arena.ts): tell whoever tried, owners included
     if (locked && actor.id) this.sendMatchTo(actor.id, worldId, { t: "error", message: TERRAIN_LOCK_NOTICE });
+    // A player in a match changes nothing in the live world (2026-12-23): say so, at most once every few seconds
+    if (playing && actor.id) {
+      const now = Date.now();
+      if (now - (this.matchBuildNoticeAt.get(ws) ?? 0) > 4000) {
+        this.matchBuildNoticeAt.set(ws, now);
+        this.sendMatchTo(actor.id, worldId, { t: "error", message: MATCH_BUILD_NOTICE });
+      }
+    }
   }
 
   private getWorldEntry(worldId: string): WorldEntry | null {

@@ -335,3 +335,38 @@ test("terrain lock: while a match runs, nobody digs under its arena or reshapes 
   assert.deepEqual(act((d) => d.getMap("terrain").set("voxel", ground(2)), []), { reverted: 0, locked: 0 });
   assert.equal(server.getMap("terrain").get("voxel"), ground(2));
 });
+
+// ── A player in a match changes nothing in the live world (Alex, 2026-12-23) ──
+
+test("in a match: whatever the player sends for the live world is reverted, owners included", () => {
+  const { server, client, authority, obj } = setup();
+  const act = (edit: (doc: Y.Doc) => void, playing: boolean) => {
+    const updates: Uint8Array[] = [];
+    const h = (u: Uint8Array, origin: unknown) => { if (origin !== "server") updates.push(u); };
+    client.on("update", h);
+    edit(client);
+    client.off("update", h);
+    let reverted = 0, inMatch = 0;
+    for (const u of updates) { const r = authority.apply(u, "client", alice, undefined, [], playing); reverted += r.reverted; inMatch += r.playing; }
+    return { reverted, inMatch };
+  };
+  // The world's creator, playing: a new block does not reach the world, and leaves their screen too
+  assert.deepEqual(act((d) => addObject(d, "mid-match", ALICE, { x: 3 }), true), { reverted: 1, inMatch: 1 });
+  assert.equal(obj(server, "mid-match"), undefined);
+  assert.equal(obj(client, "mid-match"), undefined);
+  // Moving, kicking or removing what stands in the live world: the same
+  assert.deepEqual(act((d) => (d.getMap("objects").get("a1") as Y.Map<unknown>).set("x", 9), true), { reverted: 1, inMatch: 1 });
+  assert.equal(obj(server, "a1")?.x, 0);
+  assert.equal(obj(client, "a1")?.x, 0);
+  assert.deepEqual(act((d) => d.getMap("objects").delete("a1"), true), { reverted: 1, inMatch: 1 });
+  assert.equal(obj(server, "a1")?.placedBy, ALICE);
+  // The ground and the world's settings too
+  assert.deepEqual(act((d) => edits(d).set("6,2,6", 0), true), { reverted: 1, inMatch: 1 });
+  assert.equal(edits(server).has("6,2,6"), false);
+  assert.deepEqual(act((d) => d.getMap("meta").set("name", "Renamed mid-match"), true), { reverted: 1, inMatch: 1 });
+  assert.equal(server.getMap("meta").get("name"), "Garden");
+  assert.equal(client.getMap("meta").get("name"), "Garden");
+  // Back in the lobby, the same player builds as always
+  assert.deepEqual(act((d) => addObject(d, "after", ALICE, { x: 3 }), false), { reverted: 0, inMatch: 0 });
+  assert.equal(obj(server, "after")?.x, 3);
+});
