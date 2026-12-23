@@ -33,6 +33,8 @@ if [[ "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)" != "$TRUSTED/ops/server
 fi
 
 PAPERCLIP_VERSION=2026.1214.0     # the pin. Change it on purpose (ops/server/README.md -> Day to day)
+CLAUDE_CODE_VERSION=2.1.354       # the pin: what the live machine runs and what the switch was proven on.
+                                  # Unpinned, the rebuilt machine of 2026-12-22 got 2.1.356 by itself.
 OPS_USER=aweborn
 say() { printf '\n== %s\n' "$*"; }
 export DEBIAN_FRONTEND=noninteractive
@@ -66,7 +68,7 @@ fi
 node --version
 
 say "3/7 Claude Code (the program each agent runs as)"
-command -v claude >/dev/null || npm install -g @anthropic-ai/claude-code   # after any later npm update of it, run this script again: step 7 puts the switch back
+command -v claude >/dev/null || npm install -g "@anthropic-ai/claude-code@$CLAUDE_CODE_VERSION"   # after any later npm update of it, run this script again: step 7 puts the switch back
 claude --version || true
 
 say "4/7 the agents' user, its folders and its systemd session"
@@ -76,9 +78,13 @@ chown "$OPS_USER:$OPS_USER" /srv/aweborn
 # The two Drive mount points. Once mounted they belong to the user aweborn
 # alone and even root may not look at them, so leave a mounted one untouched
 # (found on the first run on the live machine, 2026-12-22).
+# Not mounted, each is a plain folder, and it is closed to everyone but aweborn
+# (700): on a machine whose Drive is not connected yet, or whose mount has
+# stopped, an agent's user must not be able to walk in or find what a shared
+# agent wrote there meanwhile. The rebuild drill of 2026-12-22 found them open.
 for d in /srv/aweborn/drive /srv/aweborn/ops-write; do
   findmnt -n "$d" >/dev/null 2>&1 && continue
-  mkdir -p "$d"; chown "$OPS_USER:$OPS_USER" "$d"
+  mkdir -p "$d"; chown "$OPS_USER:$OPS_USER" "$d"; chmod 700 "$d"
 done
 loginctl enable-linger "$OPS_USER"          # its services run with nobody signed in
 OPS_UID="$(id -u "$OPS_USER")"

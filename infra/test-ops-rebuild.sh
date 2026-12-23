@@ -5,6 +5,8 @@
 #   AWS_PROFILE=aweborn infra/test-ops-rebuild.sh
 #   KEEP=fail ...   keep the test machine if the drill does not pass, to look at it
 #   KEEP=1 ...      keep it whatever happens
+#   ... --fresh     first delete a test machine that an earlier drill kept, then run
+#   ... --delete    only delete a kept test machine
 #
 #   1. Creates the stack aweborn-ops-test from the SAME template as the live
 #      server: same first boot, same install. Its Tailnet device is ephemeral.
@@ -39,13 +41,30 @@ cleanup() {
   if [[ -n "$why" ]]; then
     echo
     echo "$why: leaving $TEST up. After a restore it holds a copy of the company's secrets, so delete it when done:"
-    echo "  AWS_PROFILE=aweborn aws cloudformation delete-stack --region $AWS_REGION --stack-name $TEST"
+    echo "  AWS_PROFILE=aweborn infra/test-ops-rebuild.sh --delete        (or --fresh, to delete it and run the drill again)"
     return
   fi
-  say "cleanup: deleting $TEST"
-  tssh "ubuntu@$TEST" 'sudo tailscale logout' >/dev/null 2>&1 || true
-  aws cloudformation delete-stack --stack-name "$TEST" && aws cloudformation wait stack-delete-complete --stack-name "$TEST" && echo "deleted"
+  delete_test
 }
+# Takes the machine off the Tailnet first, so its name is free for the next one,
+# then deletes the stack and waits until it is gone.
+delete_test() {
+  say "deleting $TEST"
+  tssh "ubuntu@$TEST" 'sudo tailscale logout' < /dev/null >/dev/null 2>&1 || true
+  aws cloudformation delete-stack --stack-name "$TEST"
+  aws cloudformation wait stack-delete-complete --stack-name "$TEST"
+  echo "deleted"
+}
+test_exists() { aws cloudformation describe-stacks --stack-name "$TEST" >/dev/null 2>&1; }
+case "${1:-}" in
+  "") ;;
+  --delete)
+    if test_exists; then delete_test; else echo "There is no $TEST to delete."; fi
+    exit 0 ;;
+  --fresh)
+    if test_exists; then echo "A test machine from an earlier drill is still up. Removing it first."; delete_test; fi ;;
+  *) die "usage: infra/test-ops-rebuild.sh [--fresh | --delete]" ;;
+esac
 
 say "1/6 creating the test stack $TEST"
 OPS_NAME="$TEST" infra/create-ops.sh --yes
