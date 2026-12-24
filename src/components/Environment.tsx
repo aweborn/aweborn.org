@@ -1,10 +1,22 @@
-import { useRef, useMemo } from 'react'
+import { Suspense, useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Stars, Cloud } from '@react-three/drei'
+import { Stars, Cloud, Clouds } from '@react-three/drei'
 import * as THREE from 'three'
 import type { PoolBand } from '@aweborn/shared/mana-level'
 import { useQualityTier } from '../stores/qualityStore'
 import { useSkyBand, useSkyStore } from '../stores/skyStore'
+import cloudSprite from '../assets/cloud.webp'
+import { Quiet } from './Quiet'
+
+/**
+ * The nebula is decoration: it must never hold the sky back, and never take it down.
+ * Until 2026-12-23 its sprite came from another site (drei's default, 92 KB from
+ * rawcdn.githack.com). The whole scene waited for it behind the HUD (black space on a weak
+ * signal), and when that site couldn't be reached the canvas fell over to the "no 3D graphics"
+ * page. Now the sprite is our own (src/assets/cloud.webp, 15 KB, made by
+ * scripts/dev/make-cloud-sprite.py), and the clouds sit behind their own Suspense and their
+ * own error boundary (Quiet): the stars and Origin are drawn first, the clouds join when they can.
+ */
 
 /**
  * Cosmic nebula environment — ambient backdrop for the universe view.
@@ -225,11 +237,20 @@ export function Environment() {
 
       {/* Volumetric clouds / nebula */}
       {look.cloud > 0.2 && (
-        <>
-          <Cloud opacity={0.15 * look.cloud} speed={0.1} color="#6b3fa0" position={[0, 5, -20]} scale={[30, 5, 5]} />
-          <Cloud opacity={0.1 * look.cloud} speed={0.08} color="#2d5fa8" position={[-10, -3, -15]} scale={[25, 4, 4]} />
-          <Cloud opacity={0.08 * look.cloud} speed={0.12} color="#a84073" position={[12, 8, -25]} scale={[20, 3, 3]} />
-        </>
+        <Quiet what="the nebula">
+          <Suspense fallback={null}>
+            {/* One <Clouds> each, as a lone <Cloud> makes for itself; only the sprite is ours */}
+            <Clouds texture={cloudSprite}>
+              <Cloud opacity={0.15 * look.cloud} speed={0.1} color="#6b3fa0" position={[0, 5, -20]} scale={[30, 5, 5]} />
+            </Clouds>
+            <Clouds texture={cloudSprite}>
+              <Cloud opacity={0.1 * look.cloud} speed={0.08} color="#2d5fa8" position={[-10, -3, -15]} scale={[25, 4, 4]} />
+            </Clouds>
+            <Clouds texture={cloudSprite}>
+              <Cloud opacity={0.08 * look.cloud} speed={0.12} color="#a84073" position={[12, 8, -25]} scale={[20, 3, 3]} />
+            </Clouds>
+          </Suspense>
+        </Quiet>
       )}
 
       {/* Orbital particle fields */}

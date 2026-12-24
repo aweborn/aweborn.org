@@ -1,6 +1,26 @@
 import * as THREE from 'three'
 import { create } from 'zustand'
-import { MeshoptSimplifier } from 'meshoptimizer'
+import type { MeshoptSimplifier as Simplifier } from 'meshoptimizer'
+
+/**
+ * The simplifier (WebAssembly, about 140 KB of the game's code) is only needed once a model
+ * is on its way, so it is fetched then, not with the game. `simplifier()` resolves when it is
+ * loaded and ready; the functions below that use it run only after that.
+ */
+let MeshoptSimplifier: typeof Simplifier
+let simplifierReady: Promise<void> | null = null
+function simplifier(): Promise<void> {
+  simplifierReady ??= import('meshoptimizer') // (lib/lateCode.ts fetches it ahead of need once the scene is up)
+    .then(async (m) => {
+      await m.MeshoptSimplifier.ready
+      MeshoptSimplifier = m.MeshoptSimplifier
+    })
+    .catch((err) => {
+      simplifierReady = null // no signal: the next model tries again
+      throw err
+    })
+  return simplifierReady
+}
 import type { Box } from '@aweborn/shared/sim/interior'
 import type { PlacedObject } from '@aweborn/shared/crdt-schema'
 
@@ -537,7 +557,7 @@ export function prepareModelAsset(asset: string, rawScene: THREE.Object3D, maxTr
       fitted.add(root)
       registerModelShape(asset, fitted)
 
-      await MeshoptSimplifier.ready
+      await simplifier()
       await nextFrame()
 
       fitted.updateMatrixWorld(true)

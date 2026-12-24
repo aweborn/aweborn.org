@@ -34,7 +34,7 @@ Asked for by Alex, 2026-12-23: *"A really good starting baseline is just retenti
 | `visible_ms` | Time the page was visible. **This is "how long they stayed".** A phone locking its screen stops the clock |
 | `t_ttfb` | ms from the start of the page load to the first byte |
 | `t_app` | …to the app's first render |
-| `t_scene` | …to the loading screen going away: the 3D scene is up. **This is "first load"** |
+| `t_scene` | …to the loading screen going away: the 3D scene is up. **This is "first load"**. Until 2026-12-23 the canvas could still be black at this moment (the sky waited for a sprite from another site), so earlier values can be seconds short of when a player saw space: [what first load is made of](../research/2026-12-first-load/README.md#in-seconds-on-three-connections) |
 | `t_input` | …to the first touch, click or key |
 | `t_move` | …to the star (or the player's body inside a world) being 3 units from where it was at that first touch |
 | `t_world` | …to first being inside a world. A card for a world lands inside it, so insights count an *entry* only when this comes after `t_input` |

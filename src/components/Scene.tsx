@@ -1,8 +1,9 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { loadInterior, loadSceneEffects } from '../lib/lateCode'
+import { Quiet } from './Quiet'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { serverNow } from '../lib/serverClock'
 import { PerformanceMonitor, Preload } from '@react-three/drei'
-import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing'
 import * as THREE from 'three'
 import { Environment } from './Environment'
 import { DonationPortal } from './DonationPortal'
@@ -13,8 +14,6 @@ import { WarpEffect } from './WarpEffect'
 import { GravityFieldLines } from './GravityFieldLines'
 import { SlingshotArc } from './SlingshotArc'
 import { PortalBeacon } from './PortalBeacon'
-import { WorldInterior } from './WorldInterior'
-import { MakingOfStone } from './MakingOfStone'
 import { useUniverseStore } from '../stores/universeStore'
 import { RETURN_PORTAL_XZ, ORIGIN_POSITION, isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { doorOpen } from '../lib/door'
@@ -68,6 +67,14 @@ import { leashRadius, noteLeashed } from '../systems/leash'
 // Slingshot impulse multiplier (scales the velocity burst on slingshot exit,
 // applied once per pass) now lives in the shared sim; imported for the log line.
 import { SLINGSHOT_IMPULSE_MULTIPLIER } from '@aweborn/shared/sim/flight'
+
+// Bloom and vignette: their library loads after the scene is up (SceneEffects.tsx)
+const SceneEffects = lazy(loadSceneEffects)
+// Everything inside a world (terrain, models, pictures and sounds, matches, the story stone) and
+// the model loader it needs: a chunk of its own, since a player who starts in space needs none of
+// it to see space. Asked for on stepping into a world; App warms it once the scene is up.
+const WorldInterior = lazy(() => loadInterior().then((m) => ({ default: m.WorldInterior })))
+const MakingOfStone = lazy(() => loadInterior().then((m) => ({ default: m.MakingOfStone })))
 
 // ── Module-level slingshot visual state ──
 // Shared between FlightSystem (writer) and SlingshotArc/UniverseView (reader)
@@ -973,21 +980,23 @@ function SceneContent({ onPortalActivate }: { onPortalActivate: () => void }) {
       {!isInWorld && <UniverseView onPortalActivate={onPortalActivate} playerColor={playerColor} />}
 
       {/* World interior — inside a world (shown when entered) */}
-      {isInWorld && <WorldInterior />}
-      {/* The story stone: how this world was made, readable by every visitor */}
-      {isInWorld && <MakingOfStone />}
+      {isInWorld && (
+        <Quiet what="the inside of the world">
+          <Suspense fallback={null}>
+            <WorldInterior />
+            {/* The story stone: how this world was made, readable by every visitor */}
+            <MakingOfStone />
+          </Suspense>
+        </Quiet>
+      )}
 
       {/* Post-processing (off on Low) */}
       {tier.bloom && (
-        <EffectComposer multisampling={0}>
-          <Bloom
-            luminanceThreshold={0.35}
-            luminanceSmoothing={0.9}
-            intensity={isInWorld ? 0.8 : 1.2}
-            mipmapBlur
-          />
-          <Vignette eskil={false} offset={0.15} darkness={isInWorld ? 0.6 : 0.8} />
-        </EffectComposer>
+        <Quiet what="bloom">
+          <Suspense fallback={null}>
+            <SceneEffects isInWorld={isInWorld} />
+          </Suspense>
+        </Quiet>
       )}
 
       <Preload all />

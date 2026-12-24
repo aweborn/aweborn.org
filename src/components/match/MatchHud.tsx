@@ -4,7 +4,7 @@ import { MATCH_TICK_MS, judgesBuild } from '@aweborn/shared/match'
 import { sendMatch, useMatchGame, useMatchStore, type Snap } from '../../lib/match'
 import { usePlayStore } from '../../lib/matchPlay'
 import { teamName } from '../GamePanel'
-import { TEAM_COLORS } from '../GameOutlines'
+import { TEAM_COLORS } from './teamColor'
 import './MatchPlay.css'
 
 /**

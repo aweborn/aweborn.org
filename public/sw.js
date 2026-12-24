@@ -36,16 +36,20 @@ self.addEventListener('activate', (event) => {
 })
 
 // Warm the current build's hashed JS/CSS right after first registration so
-// the very first visit is enough to boot offline on the next card tap.
+// the very first visit is enough to boot offline on the next card tap. The page sends
+// the list again once the code that loads after the scene has arrived (src/lib/lateCode.ts),
+// with the fonts and the sky's sprite. A file already kept is skipped, and the browser's own
+// copy is used where it has one ('force-cache'), so on a weak signal nothing is fetched twice.
 self.addEventListener('message', (event) => {
   const data = event.data
   if (data && data.type === 'WARM_SHELL' && Array.isArray(data.urls)) {
     event.waitUntil(
       caches.open(ASSET_CACHE).then((cache) =>
         Promise.all(
-          data.urls.map((u) =>
-            fetch(u, { credentials: 'same-origin' })
-              .then((res) => (res.ok ? cache.put(u, res) : undefined))
+          data.urls.slice(0, 200).map((u) =>
+            cache
+              .match(u)
+              .then((hit) => hit || fetch(u, { credentials: 'same-origin', cache: 'force-cache' }).then((res) => (res.ok ? cache.put(u, res) : undefined)))
               .catch(() => {}),
           ),
         ),

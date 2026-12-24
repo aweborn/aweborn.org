@@ -9,7 +9,7 @@ import { useWorldStore } from '../../stores/worldStore'
 import { interiorController } from '../../systems/InteriorController'
 import { useMatchStore } from '../../lib/match'
 import { liveFrame, replayClock, replayFrameAt, useViewStore, type ViewFrame } from '../../lib/matchView'
-import { TEAM_COLORS } from '../GameOutlines'
+import { teamColor } from './teamColor'
 import './Watch.css'
 
 /**
@@ -25,12 +25,10 @@ import './Watch.css'
  * positions so it can move things every frame without React re-rendering.
  */
 
-const UNKNOWN = '#cfd3e6'
 const PICKUP = '#ffe08a'
 const PIECE = '#7fd6ff'
 const HOLO = '#9fe8ff'
 const noRaycast = () => null
-export const teamColor = (team: number | undefined) => (team && team > 0 ? TEAM_COLORS[(team - 1) % TEAM_COLORS.length] : UNKNOWN)
 
 export interface MatchDrawingProps {
   /** Who is in each slot (names, teams, NPC or human). Null while a watched match's roster is still loading. */

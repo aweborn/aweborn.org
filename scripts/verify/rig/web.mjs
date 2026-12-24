@@ -26,7 +26,7 @@ for (const [k, v] of Object.entries(process.env)) if (k.startsWith("VITE_")) env
 
 const MIME = {
   ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json",
-  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json",
+  ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp", ".ico": "image/x-icon", ".webmanifest": "application/manifest+json",
   ".glb": "model/gltf-binary", ".mp3": "audio/mpeg", ".wav": "audio/wav", ".woff2": "font/woff2", ".wasm": "application/wasm",
 };
 const CODE = [".ts", ".tsx", ".js", ".jsx", ".mjs"];
@@ -95,6 +95,21 @@ function rewriteImports(code, file) {
   return code;
 }
 
+/**
+ * A stylesheet as one text the page can put in a <style>: its own `@import './x.css'` files
+ * are folded in, and paths relative to the file (fonts in node_modules) are made absolute,
+ * since a <style> has no file of its own to be relative to. What Vite's CSS step does.
+ */
+function cssText(file, seen = new Set()) {
+  if (seen.has(file)) return "";
+  seen.add(file);
+  const dir = dirname(file);
+  const abs = (rel) => "/" + resolve(dir, rel).slice(ROOT.length + 1).split("\\").join("/");
+  return readFileSync(file, "utf8")
+    .replace(/@import\s+['"](\.{1,2}\/[^'"]+\.css)['"];?/g, (_m, rel) => cssText(resolve(dir, rel), seen))
+    .replace(/url\((['"]?)(\.{1,2}\/[^'")]+)\1\)/g, (_m, _q, rel) => `url('${abs(rel)}')`);
+}
+
 const cache = new Map();
 function compile(file) {
   const mtime = statSync(file).mtimeMs;
@@ -124,7 +139,7 @@ http.createServer((req, res) => {
       if (CODE.includes(ext)) return send(200, "text/javascript", compile(file));
       if (url.searchParams.has("inline") || url.searchParams.has("raw")) return send(200, "text/javascript", `export default ${JSON.stringify(readFileSync(file, "utf8"))}`);
       if (url.searchParams.has("import")) {
-        if (ext === ".css") return send(200, "text/javascript", `const s=document.createElement("style");s.dataset.rig=${JSON.stringify(path)};s.textContent=${JSON.stringify(readFileSync(file, "utf8"))};document.head.appendChild(s);export default s.textContent`);
+        if (ext === ".css") return send(200, "text/javascript", `const s=document.createElement("style");s.dataset.rig=${JSON.stringify(path)};s.textContent=${JSON.stringify(cssText(file))};document.head.appendChild(s);export default s.textContent`);
         if (ext === ".json") return send(200, "text/javascript", `export default ${readFileSync(file, "utf8")}`);
         return send(200, "text/javascript", `export default ${JSON.stringify(path)}`);
       }

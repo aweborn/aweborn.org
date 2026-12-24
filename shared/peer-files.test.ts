@@ -69,7 +69,20 @@ function wire(x: PeerFiles, y: PeerFiles): Wire {
   return w;
 }
 
-const settled = async <T>(p: Promise<T>, ms = 400): Promise<T | "pending"> => Promise.race([p, tick(ms).then(() => "pending" as const)]);
+/**
+ * A promise's value, or "pending" if it hasn't one after `ms`. The default is long on purpose:
+ * it only bounds a test that is failing. (At 400 ms a busy CI runner once called a transfer
+ * "pending" that was merely slow.) Tests that expect "pending" pass a short wait of their own.
+ */
+const settled = async <T>(p: Promise<T>, ms = 5000): Promise<T | "pending"> => {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<"pending">((r) => (timer = setTimeout(() => r("pending"), ms)));
+  try {
+    return await Promise.race([p, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 test("a model comes from the phone that loaded it, checked against the server's hash", async () => {
   const host = node(), joiner = node();
@@ -355,9 +368,8 @@ test("a load that is over at once asks nobody: not a peer, not the server", asyn
   joiner.digests.set(MODEL, sha(copy));
   const w = wire(joiner.files, host.files);
   const quick = joiner.files.want(MODEL)!;
-  await tick(10);
-  quick.cancel(); // its own cache answered
-  await tick(120);
+  quick.cancel(); // its own cache answered before the wait was over
+  await tick(150);
   assert.equal(joiner.digestCalls, 0);
   assert.equal(w.log.length, 0);
   // A load that is still running after that does ask

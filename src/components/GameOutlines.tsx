@@ -1,3 +1,4 @@
+import { TEAM_COLORS } from './match/teamColor'
 import { useMatchStore } from '../lib/match'
 import { useEffect, useMemo } from 'react'
 import * as THREE from 'three'
@@ -19,7 +20,6 @@ const ARENA = '#ffd27a'
 const LOBBY = '#9fe8ff'
 const GOAL = '#7fe0a0'
 const KEEP_OUT = '#ff6b5a'
-export const TEAM_COLORS = ['#ff5a5a', '#5aa0ff', '#5ad08a', '#ffc94a', '#b98cff', '#4ad0c8', '#ff9a4a', '#ff8ad0']
 
 /** Never a tap or kick target. */
 const noRaycast = () => null

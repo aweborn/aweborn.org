@@ -321,3 +321,23 @@ Alex chose to run Aweborn's own models for pictures, 3D, music, sounds, voice an
 44. Other GPU hosts, if one is used for 18+ files: Google Cloud's Acceptable Use Policy (last changed 2026-10-12) names child sexual exploitation and non-consensual explicit imagery and has no clause against legal adult content; Vast.ai's terms ban "obscene" content. Is Google's reading right, and is anything short of Vast.ai's written yes enough?
 
 **The private path (2026-12-23, night; no page changed).** 18+ pictures and sounds now have private storage and gated delivery ([Phase 07](../../phases/07-genai-creation.md#built-2026-12-23-night-the-private-path-for-18-files)). No page changed because no 18+ file can be made in production: the only maker is a stand-in that is switched off. Nothing new is kept about a player: the pass that opens 18+ files lives in memory for 5 minutes, and the new list holds file names only. When the first real 18+ maker is switched on, Privacy and Terms say in the same push where 18+ files are kept and who can open them.
+
+## Addendum 9: no fonts from Google; when Stripe's script loads (2026-12-23)
+
+**What changed in the product:** (1) the game, the legal pages and the prototype page now serve their fonts from aweborn.org, and the game's nebula sprite too, so opening the site no longer contacts Google Fonts or rawcdn.githack.com. (2) Stripe's payment script used to load on every opening of the game. Since pull request #16 the same day it loads when the player comes within sight of Origin, or when the donation sheet reaches its payment step (Alex: *"I definitely want it separated from the initial load. Can it load when the player sights the origin?"*). Not reviewed by a lawyer.
+
+### Every sentence added or changed (`public/privacy.html`)
+
+| # | Section | Before → after |
+|---|---------|----------------|
+| S1 | Who else is involved → Google | "…only if you choose “Continue with Google”. Our pages also load fonts from Google Fonts, which sees your IP address." → "…only if you choose “Continue with Google”." |
+| S2 | Who else is involved → Stripe | "only if you donate or order cards." → "if you donate or order cards. Stripe’s payment script is also loaded when you come within sight of Origin, where giving happens, so the form is ready when you open it. Loading it lets Stripe see your IP address and details of your browser, which it uses to prevent fraud." |
+
+### Where the pages and the product disagree
+
+- **Before today the page said Stripe was involved "only if you donate or order cards", while Stripe's script loaded for every visitor.** S2 makes the page true for how it works now.
+- **Most new players start at Origin**, so for them "within sight of Origin" is a few seconds after the game appears. A player who arrives by another world's card is not shown to Stripe until they fly to Origin or open the donation sheet.
+
+### More questions for the lawyer
+
+45. Stripe's script, once loaded, gathers browser details for its fraud scoring even if the player never gives. Is the S2 sentence enough notice, or should the script wait for the donation sheet in places with cookie-consent rules (the EU, the UK)?

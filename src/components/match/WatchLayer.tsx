@@ -12,7 +12,7 @@ import {
 import { teamName } from '../GamePanel'
 import { cycleFollow, enterGhost, leaveGhost } from './GhostCamera'
 import { Scores, resultText } from './WatchChip'
-import { teamColor } from './WatchWorld'
+import { teamColor } from './teamColor'
 import './Watch.css'
 
 /**

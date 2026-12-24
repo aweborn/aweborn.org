@@ -7,7 +7,7 @@ import { useMatchGame, useMatchStore } from '../../lib/match'
 import { usePlayStore } from '../../lib/matchPlay'
 import { useOwnsCurrentWorld } from '../../lib/worldActor'
 import { interiorController } from '../../systems/InteriorController'
-import { TEAM_COLORS } from '../GameOutlines'
+import { TEAM_COLORS } from './teamColor'
 import './MatchWorld.css'
 
 /**
