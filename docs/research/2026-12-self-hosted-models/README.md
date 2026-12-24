@@ -10,6 +10,7 @@ Alex, 2026-12-23: *"I want us to self host. and I want us to figure out the priv
 
 1. **Yes to our own models for every kind of file** (pictures, 3D, music, sounds, voice, later video). Open models under permissive licences now exist for each one.
 2. **Rent the GPU from AWS, in Aweborn's own account, switched off when idle.** AWS's Acceptable Use Policy is the cleanest GPU host policy read so far: it says nothing about adult, "obscene" or "indecent" content. It adds no new vendor, it is defined in `infra/` like every other stack, and the TechSoup credit, once it arrives, pays for it. An idle box costs only its disk.
+   **Changed 2026-12-23 (night), Alex:** Vast.ai is out (*"a no go as it bans obscene content"*), and a long first wait is *"off the table"*. That points at Google Cloud Run, to be confirmed by measuring it. See [The first wait decides](#the-first-wait-decides-alex-2026-12-23-night).
 3. **One box, one worker, one model in memory at a time.** The genai service keeps its job table and gains one provider, "ours", per kind. Each kind switches over on its own setting after a side-by-side test against today's provider.
 4. **The private path comes first and needs no GPU.** It can be built and proven now with a harmless stand-in file.
 5. **Safety moves in-house with the models.** A hosted provider's filter was a second net. With our own models, our checks are the only net, so they run on the box before a file is kept anywhere. See [What moves in-house](#what-moves-in-house-with-the-models).
@@ -82,7 +83,23 @@ They exist. A managed service starts a GPU when a request arrives and removes it
 
 - **What a managed service saves:** the start-and-stop code, the operating system, the disk rent.
 - **What it doesn't:** money per hour (an awake hour on Cloud Run costs about what EC2's does), or a dependency (it is a second cloud, bill and set of keys).
-- **Recommendation, unchanged:** AWS EC2, stopped when idle. The credit pays for it, the terms are clean, and the start-and-stop code is small. Cloud Run is the fallback if AWS refuses the GPU limit, and the one to pick if Alex would rather have nothing to maintain. Vast.ai is for batch work for everyone, and for an always-on card later.
+- ~~**Recommendation, unchanged:** AWS EC2, stopped when idle.~~ Replaced the same night; see below.
+
+### The first wait decides (Alex, 2026-12-23, night)
+
+Alex: Vast.ai is *"a no go as it bans obscene content"*. On the first wait after a quiet spell: *"that's off the table"* if it is long. He asked whether SageMaker is slow to start too. It is, and it is the slowest of the three.
+
+| Host | From asleep to the first file | Why |
+|---|---|---|
+| **Google Cloud Run** | An instance with its GPU and drivers in about 5 seconds, then the model loads. Google's own example: about 19 seconds from zero to the first words of a small text model. Our picture models are several times larger, so expect tens of seconds, perhaps a minute **[Measure]** | The platform keeps the container image ready; only the weights have to move |
+| **AWS EC2**, stopped | 2 to 3 minutes **[Measure]** | A whole machine boots, then the model loads from its disk |
+| **AWS SageMaker Asynchronous Inference**, from zero | AWS's own words: "a cold start penalty of a few minutes" | Each start is a new instance that pulls the container and downloads the model again; nothing is kept between starts |
+
+- **So: Cloud Run first.** It has the shortest first wait by a wide margin, terms with no clause against legal adult content, and nothing to maintain. The price is cash instead of the AWS credit (≈ $16 to $63 a month at today's traffic) and a second cloud.
+- **Loading is the part to engineer.** Google's guidance: keep the weights in the container image, or copy them from a bucket in parallel at start; a mounted bucket is the slow way. Waking the service when a player opens Make hides most of what is left.
+- **Measure before the rest is built on it:** Z-Image-Turbo on Cloud Run, asleep to first picture, warm picture time, cost per picture. If the first wait is over about a minute, look again.
+- **Needs from Alex:** a Google Cloud project with billing, on Aweborn's Google account.
+- **AWS stays** for everything else it runs today. EC2 remains the fallback if Cloud Run disappoints; the worker is the same container.
 
 - **The cost of off-when-idle is the first wait.** After a quiet spell the first file takes 2 to 3 minutes longer (start the box, load the model) **[Measure]**. Warm, a picture takes seconds. Meshy models already take minutes; pictures don't. Softened by waking the box when a player opens Make or the planner, before they finish typing.
 - **When to change:** once the box is awake more than about 3 to 5 hours a day, an always-on RTX 3090 on Vast.ai (≈ $100 to $160 a month) costs less than AWS by the hour; for a 4090 (≈ $225 to $360) the line is about 8 to 12 hours a day. That is the moment to add an always-on card or commit to AWS for a year, not before.
@@ -168,7 +185,7 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 
 ## For Alex to decide
 
-1. **The GPU host.** AWS EC2, stopped when idle (recommended: the credit pays, the terms are clean); or Google Cloud Run (managed, nothing to maintain, a second cloud paid in cash); or Vast.ai (cheapest by the hour, but its terms ban "obscene" content, so not for 18+ files without its written yes). [The comparison](#where-the-gpu-lives).
+1. **The GPU host.** ~~AWS EC2, stopped when idle (recommended); or Google Cloud Run; or Vast.ai.~~ **Alex, 2026-12-23 (night): not Vast.ai; no long first wait.** That leaves Google Cloud Run, [to be measured first](#the-first-wait-decides-alex-2026-12-23-night). Open: Alex's yes to a Google Cloud project with billing. [The comparison](#where-the-gpu-lives).
 2. **Text stays where it is for now** (recommended).
 3. **Chroma first for 18+ pictures; Illustrious held back** until measured (recommended).
 4. **The first wait.** Accept 2 to 3 minutes after a quiet spell, or keep today's providers as the fast path for worlds for everyone until use is steady.
@@ -189,5 +206,5 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 - Video: [VRAM floors](https://ltx.io/blog/open-video-model-vram-requirements); [models compared](https://www.thundercompute.com/blog/best-open-source-ai-video-generation-models)
 - Text and checks: [open LLM table](https://computingforgeeks.com/open-source-llm-comparison/); [self-hosted moderation](https://www.spheron.network/blog/self-host-ai-content-moderation-pipeline-gpu-cloud/)
 - Reporting: [18 U.S.C. § 2258A](https://uscode.house.gov/us/usc/t18/s2258A/)
-- Hosts and managed services (night): Cloud Run [pricing](https://cloud.google.com/run/pricing) and [GPU support](https://docs.cloud.google.com/run/docs/configuring/services/gpu); [Google Cloud Acceptable Use Policy](https://cloud.google.com/terms/aup); Vast.ai [pricing](https://docs.vast.ai/guides/pricing), [serverless pricing](https://docs.vast.ai/guides/serverless/pricing), [billing](https://docs.vast.ai/instances/billing); 4090 and 3090 prices from [getdeploying](https://getdeploying.com/gpus/nvidia-rtx-4090), [computeprices](https://computeprices.com/providers/vast/gpus/rtx4090) and [markaicode](https://markaicode.com/pricing/vast-ai-pricing/); [SageMaker Asynchronous Inference](https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html)
+- Hosts and managed services (night): Cloud Run [pricing](https://cloud.google.com/run/pricing) and [GPU support](https://docs.cloud.google.com/run/docs/configuring/services/gpu); [Google Cloud Acceptable Use Policy](https://cloud.google.com/terms/aup); Cloud Run [GPU best practices](https://docs.cloud.google.com/run/docs/configuring/services/gpu-best-practices) and [GPUs generally available](https://cloud.google.com/blog/products/serverless/cloud-run-gpus-are-now-generally-available); [SageMaker Asynchronous Inference, the announcement](https://aws.amazon.com/about-aws/whats-new/2021/08/amazon-sagemaker-asynchronous-new-inference-option); Vast.ai [pricing](https://docs.vast.ai/guides/pricing), [serverless pricing](https://docs.vast.ai/guides/serverless/pricing), [billing](https://docs.vast.ai/instances/billing); 4090 and 3090 prices from [getdeploying](https://getdeploying.com/gpus/nvidia-rtx-4090), [computeprices](https://computeprices.com/providers/vast/gpus/rtx4090) and [markaicode](https://markaicode.com/pricing/vast-ai-pricing/); [SageMaker Asynchronous Inference](https://docs.aws.amazon.com/sagemaker/latest/dg/async-inference.html)
 - Most model facts above come from roundups, not the makers' own pages. Read each model card and licence file when its stage starts.
