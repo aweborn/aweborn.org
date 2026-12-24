@@ -15,7 +15,7 @@ Measured in seconds on held-down connections the same evening ([In seconds](#in-
 - **A card for a world with no models (Origin): nothing else heavy is downloaded.**
 - **A world with models: the models outweigh the code from the first one.** One web copy of a model is about 1.2 MB. Models from a nearby phone are built ([Phase 06 → Build](../../../phases/06-offline-mesh.md#build)).
 
-**What was left was the 600 KB.** Every 50 KB less is a second less on a weak signal. A fifth of it now loads behind the scene: [Less code before the scene](#less-code-before-the-scene). The CDN could take off another fifth: [For the deploy](#for-the-deploy-not-done-it-changes-githubworkflowsdeployyml).
+**What was left was the 600 KB.** Every 50 KB less is a second less on a weak signal. A fifth of it now loads behind the scene: [Less code before the scene](#less-code-before-the-scene). The deploy now compresses the rest harder, an eighth less again: [For the deploy](#for-the-deploy).
 
 ## In seconds, on three connections
 
@@ -94,14 +94,17 @@ Code a player waits for: 606 KB → **483 KB**. Another 166 KB of code arrives b
 
 **What is still in the first chunk, and why:** React and React Three Fiber (about a third), three.js, Yjs (the universe is a shared document from the first frame), and the game's own code for space, flight, the HUD and sync. The account panel (sign-in, passkeys, the device-link QR) could go next, about 15 KB; it needs its always-visible chip separated from the rest.
 
-## For the deploy (not done: it changes `.github/workflows/deploy.yml`)
+## For the deploy
 
-Two things the measurements turned up that no code change can reach:
+Two things the measurements turned up that no code change can reach.
 
-1. **The CDN compresses lightly.** The live site sent the main chunk as 470 KB; that is what brotli at level 4 gives. At level 11 it is 376 KB. Compressing the code at build time and uploading it with `Content-Encoding: br` would take about a fifth off every byte a player waits for, on top of everything above (roughly 2 seconds more on a weak signal). CloudFront passes a pre-compressed file through as it is.
-2. **Each deploy deletes the last build's files at once** (`aws s3 sync --delete`), and the files carry no `Cache-Control`. A player whose page loaded just before a deploy can ask for a file that is gone. The code above recovers (it reloads once, early in a visit), but the tidy fix is in the deploy: mark `/assets/*` as `immutable`, and leave old builds' files in place for a day or more.
+**1. The CDN compresses lightly. Built 2026-12-23, night** (Alex: *"please build the code compression. I approve a github workflow PR and merge"*). CloudFront compresses on the fly at about brotli level 5. The deploy now compresses the code and styles itself at level 11 (`scripts/deploy/precompress.mjs`, each file checked by decompressing it again) and uploads those copies over the plain ones with `Content-Encoding: br` and a year's `immutable` caching (Vite names them by content). If that step fails the deploy still succeeds, with CloudFront's compression as before.
 
-Both are small changes to the upload step. They are not made here because a mistake in that step takes the live site down for everyone, and it can't be tried from a sandbox.
+- The gain is an eighth, not the fifth first written here: the 2,645 KB of code and styles are 707 KB at level 5 and 625 KB at 11. (The fifth came from one earlier reading of the main chunk that matched level 4.)
+- A browser that doesn't accept brotli would get it anyway. Every browser that can run the game accepts it.
+- To undo: revert the workflow step; the next deploy uploads the plain copies again.
+
+**2. Each deploy deletes the last build's files at once** (`aws s3 sync --delete`). A player whose page loaded just before a deploy can ask for a file that is gone. The code recovers (it reloads once, early in a visit; later pieces are fetched ahead and kept by the service worker). Keeping old builds' files for a while needs a prune step too. Not built.
 
 ## Code
 
