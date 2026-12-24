@@ -164,14 +164,21 @@
   outline-offset: 2px;
 }
 
-/* Two balanced columns on wide screens; groups never split across columns. */
+/* The list scrolls; the columns live on an inner element of free height. Columns on the
+   height-limited scroller itself push groups that don't fit into extra columns off to the
+   right, out of sight (Building and Panels went missing that way, 2026-12-23). */
 .keybindings-list {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* Two balanced columns on wide screens; groups never split across columns. */
+.keybindings-columns {
   columns: 2 280px;
   column-gap: var(--space-xl, 28px);
-  padding-right: 4px;
 }
 
 .keybindings-group {

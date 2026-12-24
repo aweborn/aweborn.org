@@ -237,6 +237,7 @@ export function KeybindingsPanel() {
           </div>
 
           <div id="keybindings-list" className="keybindings-list" role="tabpanel" aria-labelledby={`keybindings-tab-${tab}`}>
+            <div className="keybindings-columns">
             {groups.map(({ group, defs }) => (
               <section key={group} className="keybindings-group" aria-label={GROUP_LABEL[group]}>
                 <h3 className="keybindings-group-title">{GROUP_LABEL[group]}</h3>
@@ -289,6 +290,7 @@ export function KeybindingsPanel() {
                 </span>
               </div>
             </section>
+            </div>
           </div>
 
           <footer className="keybindings-foot">
