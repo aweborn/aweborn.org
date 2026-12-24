@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { ManaLedger } from "./mana.js";
 import { CardOrders, ORDERS_PER_HOUR, PENDING_TTL_MS } from "./cards.js";
-import { cardCreativeBase, clampQuantity, isCardOrderId, jpegSize, cardPhotoFits, CARD_MAX_QUANTITY, CARD_PHOTO } from "../../../shared/cards.js";
+import { cardCreativeBase, clampQuantity, isCardOrderId, jpegSize, cardPhotoFits, CARD_MAX_QUANTITY } from "../../../shared/cards.js";
 
 const WORLD = "11111111-2222-4333-8444-555555555555";
 const GHOST = "33333333-2222-4333-8444-555555555555";
@@ -20,7 +20,7 @@ const dataUrl = (b: Buffer) => `data:image/jpeg;base64,${b.toString("base64")}`;
 /** An 18+ world: no cards are made for it (Phase 07, decision 9). */
 const ADULT = "5c1d7e2a-9b3f-4a6c-8d2e-7f1a3b5c9d0e";
 
-function setup(opts: { unsafe?: boolean; unsafePhoto?: boolean } = {}) {
+function setup(opts: { unsafe?: boolean } = {}) {
   const db = new Database(":memory:");
   const mana = new ManaLedger(db);
   let now = 1_800_000_000_000;
@@ -32,7 +32,6 @@ function setup(opts: { unsafe?: boolean; unsafePhoto?: boolean } = {}) {
       : id === ADULT ? { id, name: "18+ world", resolvedAt: 1, tier: "adult" as const } : null),
     nameOf: (p) => (p === "named" ? "Alex" : null),
     check: async () => (opts.unsafe ? { ok: false, message: "no" } : { ok: true }),
-    checkImage: async () => (opts.unsafePhoto ? { ok: false, message: "no" } : { ok: true }),
     email: async (to, subject, text) => { mails.push({ to, subject, text }); },
     now: () => now,
   });
@@ -185,51 +184,39 @@ test("photo art: JPEG size check, the art window's shape", () => {
   assert.ok(!cardPhotoFits(440, 360), "too small to print");
 });
 
-test("photo art: stored with the order, served by its id, refused when wrong", async () => {
-  const { cards } = setup();
-  const r = await cards.create("p", { worldId: WORLD, photo: dataUrl(fakeJpeg(1100, 900, 2000)) });
-  if (!r.ok) return assert.fail(JSON.stringify(r));
-  assert.equal(r.order.art, "photo");
-  assert.deepEqual(cards.photo(r.order.id) && { w: cards.photo(r.order.id)!.width, h: cards.photo(r.order.id)!.height }, { w: 1100, h: 900 });
-  assert.equal(cards.photo("nope"), null);
-
-  const plain = await cards.create("p", { worldId: WORLD });
-  if (!plain.ok) return assert.fail();
-  assert.equal(plain.order.art, "card");
-  assert.equal(cards.photo(plain.order.id), null);
-
-  const other = setup().cards;
-  for (const photo of [
-    "data:image/png;base64,iVBORw0KGgo=",
-    dataUrl(Buffer.from("hello")),
-    dataUrl(fakeJpeg(1000, 1000)),
-    dataUrl(fakeJpeg(1100, 900, CARD_PHOTO.maxBytes + 10)),
-    "data:image/jpeg;base64,!!!",
-  ]) {
-    const bad = await other.create("q", { worldId: WORLD, photo });
-    assert.equal((bad as { error: string }).error, "bad_photo", photo.slice(0, 40));
+test("no photos on cards: a photo sent by an older app is ignored and the order prints the world's painting", async () => {
+  const { cards, db } = setup();
+  for (const photo of [dataUrl(fakeJpeg(1100, 900, 2000)), "data:image/png;base64,iVBORw0KGgo=", 42]) {
+    const r = await cards.create("p", { worldId: WORLD, photo });
+    if (!r.ok) return assert.fail(JSON.stringify(r));
+    assert.equal(r.order.art, "card");
+    assert.equal(cards.photo(r.order.id), null);
   }
-  assert.equal(other.list("pending").length, 0, "a refused photo makes no order");
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM card_order_photos").get() as { n: number }).n, 0);
 });
 
-test("photo art: dropped when the order can't print anymore", async () => {
-  const { cards, tick } = setup();
-  const photo = dataUrl(fakeJpeg(1100, 900));
-  const cancelled = await cards.create("p", { worldId: WORLD, photo });
-  const refunded = await cards.create("p", { worldId: WORLD, photo });
-  const swept = await cards.create("p", { worldId: WORLD, photo });
-  if (!cancelled.ok || !refunded.ok || !swept.ok) return assert.fail();
-  assert.ok(cards.advance(cancelled.order.id, { status: "cancelled" }).ok);
-  assert.equal(cards.photo(cancelled.order.id), null);
-  await cards.markPaid({ orderId: refunded.order.id, ref: "pi_photo", netDollars: 8.44 });
-  assert.ok(cards.photo(refunded.order.id), "paid orders keep it for printing");
+test("a photo kept with an order from before 2026-12-23 is dropped when the order can't print anymore", async () => {
+  const { cards, db, tick } = setup();
+  const withPhoto = async () => {
+    const r = await cards.create("p", { worldId: WORLD });
+    if (!r.ok) throw new Error("no order");
+    db.prepare("UPDATE card_orders SET art = 'photo' WHERE id = ?").run(r.order.id);
+    db.prepare("INSERT INTO card_order_photos (order_id, jpeg, width, height, created_at) VALUES (?, ?, 1100, 900, 0)").run(r.order.id, fakeJpeg(1100, 900));
+    return r.order.id;
+  };
+  const cancelled = await withPhoto();
+  const refunded = await withPhoto();
+  const swept = await withPhoto();
+  assert.ok(cards.advance(cancelled, { status: "cancelled" }).ok);
+  assert.equal(cards.photo(cancelled), null);
+  await cards.markPaid({ orderId: refunded, ref: "pi_photo", netDollars: 8.44 });
+  assert.ok(cards.photo(refunded), "kept while the order is live");
   cards.markRefunded("pi_photo");
-  assert.equal(cards.photo(refunded.order.id), null);
+  assert.equal(cards.photo(refunded), null);
   tick(PENDING_TTL_MS + 1);
   cards.sweep();
-  assert.equal(cards.photo(swept.order.id), null);
-  // Paid after the sweep: prints the World Index picture instead
-  const late = await cards.markPaid({ orderId: swept.order.id, ref: "pi_late_photo", netDollars: 8.44 });
+  assert.equal(cards.photo(swept), null);
+  const late = await cards.markPaid({ orderId: swept, ref: "pi_late_photo", netDollars: 8.44 });
   assert.ok(late.ok && late.order.art === "card");
 });
 
@@ -304,15 +291,6 @@ test("event orders: Origin is allowed even though it never resolves", () => {
   });
   const r = cards.createEvent({ worldIds: [ORIGIN], quantity: 60, note: "Community night" });
   assert.ok(r.ok && r.orders[0].worldName === "Origin");
-});
-
-test("photo art: a photo that fails the image check makes no order", async () => {
-  const { cards } = setup({ unsafePhoto: true });
-  const r = await cards.create("p", { worldId: WORLD, photo: dataUrl(fakeJpeg(1100, 900, 2000)) });
-  assert.equal((r as { error: string }).error, "unsafe_photo");
-  assert.equal(cards.list("pending").length, 0);
-  // Without a photo the same order goes through
-  assert.ok((await cards.create("p", { worldId: WORLD })).ok);
 });
 
 test("no cards from 18+ worlds: checkout and event orders both refuse", async () => {

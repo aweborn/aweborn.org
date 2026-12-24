@@ -1,14 +1,14 @@
 /**
  * Card orders (Rough Draft M6; Phase 08 8D): "Get this card" for any world.
  *
- *   player  POST /api/player/cards/checkout { worldId, quantity, arrival, showName, photo? } → { orderId }
- *           (photo: a photo-mode shot as a data:image/jpeg URL, M6b)
+ *   player  POST /api/player/cards/checkout { worldId, quantity, arrival, showName } → { orderId }
+ *           (a `photo` from an older app is ignored: every card carries the world's painting, 2026-12-23)
  *           then the browser asks the payment Lambda for a Stripe Checkout URL
  *           (POST $VITE_API_ENDPOINT/create-card-checkout { orderId }).
  *   Lambda  GET  /api/cards/checkout-info/:id   (Bearer inflow/admin) → what to charge for (pending orders only)
  *   webhook POST /api/cards/paid { orderId, ref, netDollars, email?, at? }  (Bearer inflow/admin)
  *   public  GET  /cards/orders/:id                → status page data (no email, player or payment ids)
- *           GET  /cards/orders/:id/photo          → the order's photo art (image/jpeg), if it has one
+ *           GET  /cards/orders/:id/photo          → the photo of an order made before 2026-12-23, if it has one
  *   admin   GET  /api/admin/cards?status=         → orders, newest first
  *           POST /api/admin/cards/:id { status, costDollars?, tracking?, note? }
  *           POST /api/admin/cards/event { worldIds | setId, quantity, note, netDollars?, email? }
@@ -22,16 +22,16 @@
  *
  * Printed cards are permanent, so a person approves every order before it
  * prints (`paid → approved`), after the automatic safety check of the world
- * name at checkout. A photo gets the automatic image check too (2026-11-10),
- * and that person sees it before it prints. The Stripe Lambda holds the shipping address; we keep
+ * name at checkout. The art is the world's painting (no player photos since
+ * 2026-12-23). The Stripe Lambda holds the shipping address; we keep
  * only the buyer's email, to tell them about their order (Privacy).
  */
 import { randomBytes } from "node:crypto";
 import type Database from "better-sqlite3";
 import type { ManaLedger } from "./mana.js";
 import {
-  CARD_NEXT, CARD_ORDER_STATUSES, CARD_PHOTO, CARD_PRICE_CENTS, cardCreativeBase, cardOrderUrl, cardPhotoFits, clampQuantity,
-  isCardOrderId, jpegSize,
+  CARD_NEXT, CARD_ORDER_STATUSES, CARD_PHOTO, CARD_PRICE_CENTS, cardCreativeBase, cardOrderUrl, clampQuantity,
+  isCardOrderId,
   type CardArrival, type CardArt, type CardEdition, type CardOrderPublic, type CardOrderStatus,
 } from "../../../shared/cards.js";
 import { ORIGIN_WORLD_ID, isWorldId } from "../../../shared/crdt-schema.js";
@@ -67,8 +67,6 @@ export interface CardDeps {
   nameOf: (playerId: string) => string | null;
   /** Safety check of what will be printed. */
   check: (playerId: string, texts: string[], ref: string) => Promise<{ ok: true } | { ok: false; message: string }>;
-  /** The image check for a photo (2026-11-10). Optional so older tests keep working; production always sets it. */
-  checkImage?: (playerId: string, dataUrl: string, ref: string) => Promise<{ ok: true } | { ok: false; message: string }>;
   /** Order notices (never throws). */
   email: (to: string, subject: string, text: string) => Promise<void>;
   now?: () => number;
@@ -80,23 +78,12 @@ const newOrderId = (): string => `o${randomBytes(12).toString("hex")}`;
 const cleanEmail = (v: unknown): string | null =>
   typeof v === "string" && v.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? v : null;
 
-const PHOTO_PREFIX = "data:image/jpeg;base64,";
-/** Upload body limit for a checkout with a photo (base64 is 4/3 of the bytes, plus the JSON around it). */
+/**
+ * Upload body limit for a checkout. Until 2026-12-23 a checkout could carry a photo-mode shot
+ * for the card's art window; a card now always carries the world's painting, and a photo sent
+ * by a browser still running the older app is read and ignored, so the limit stays roomy.
+ */
 export const CHECKOUT_BODY_LIMIT = Math.ceil(CARD_PHOTO.maxBytes * 4 / 3) + 4096;
-
-/** A photo-mode shot from the checkout body, checked: a JPEG, the art window's shape, not too big. */
-function readPhoto(v: unknown): { ok: true; jpeg: Buffer; width: number; height: number } | { ok: false; message: string } {
-  if (typeof v !== "string" || !v.startsWith(PHOTO_PREFIX)) return { ok: false, message: "The photo has to be a JPEG from photo mode." };
-  const b64 = v.slice(PHOTO_PREFIX.length);
-  if (b64.length > Math.ceil(CARD_PHOTO.maxBytes * 4 / 3) + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) {
-    return { ok: false, message: "That photo is too big. Take it again." };
-  }
-  const jpeg = Buffer.from(b64, "base64");
-  const size = jpegSize(jpeg);
-  if (!size) return { ok: false, message: "The photo has to be a JPEG from photo mode." };
-  if (!cardPhotoFits(size.width, size.height)) return { ok: false, message: "That photo doesn't fit the card. Take it again in photo mode." };
-  return { ok: true, jpeg, ...size };
-}
 
 function toPublic(r: OrderRow): CardOrderPublic {
   return {
@@ -172,7 +159,7 @@ export class CardOrders {
 
   /** Start an order for a world (any world that exists, Card Invariant #3). */
   async create(playerId: string, body: unknown): Promise<{ ok: true; order: CardOrderPublic } | Fail> {
-    const b = (body ?? {}) as { worldId?: unknown; quantity?: unknown; arrival?: unknown; showName?: unknown; photo?: unknown };
+    const b = (body ?? {}) as { worldId?: unknown; quantity?: unknown; arrival?: unknown; showName?: unknown };
     const worldId = typeof b.worldId === "string" ? b.worldId.toLowerCase() : "";
     if (!isWorldId(worldId)) return { ok: false, status: 400, error: "bad_world" };
     const w = this.deps.world(worldId);
@@ -183,8 +170,6 @@ export class CardOrders {
     // URL is just /w/<id>, so there is nothing to choose. The column stays for older rows.
     const arrival: CardArrival = "enter";
     const quantity = clampQuantity(b.quantity);
-    const photo = b.photo === undefined || b.photo === null ? null : readPhoto(b.photo);
-    if (photo && !photo.ok) return { ok: false, status: 400, error: "bad_photo", message: photo.message };
 
     this.sweep();
     const now = this.now();
@@ -196,24 +181,15 @@ export class CardOrders {
     // Printed forever: the name goes through the same check as everything players make
     const safe = await this.deps.check(playerId, [w.name], `card:${worldId}`);
     if (!safe.ok) return { ok: false, status: 422, error: "unsafe", message: "This world's name can't be printed. Rename the world first." };
-    if (photo && this.deps.checkImage) {
-      const pic = await this.deps.checkImage(playerId, PHOTO_PREFIX + photo.jpeg.toString("base64"), `card-photo:${worldId}`);
-      if (!pic.ok) return { ok: false, status: 422, error: "unsafe_photo", message: "That photo can't be printed. Take another one, or order without a photo." };
-    }
 
     const showName = b.showName === true;
     const id = newOrderId();
-    this.db.transaction(() => {
-      this.db.prepare(`INSERT INTO card_orders (id, world_id, world_name, quantity, arrival, art, edition, status, player_id, show_name, public_name, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?, ?, ?)`)
-        .run(id, worldId, w.name.slice(0, 60), quantity, arrival, photo?.ok ? "photo" : "card", w.solidified === false ? "dreamt" : "solid",
-          playerId, showName ? 1 : 0,
-          showName ? this.deps.nameOf(playerId) : null, now, now);
-      if (photo?.ok) {
-        this.db.prepare("INSERT INTO card_order_photos (order_id, jpeg, width, height, created_at) VALUES (?, ?, ?, ?, ?)")
-          .run(id, photo.jpeg, photo.width, photo.height, now);
-      }
-    })();
+    // art is always "card": the world's painting (Alex, 2026-12-23: no player photos on cards)
+    this.db.prepare(`INSERT INTO card_orders (id, world_id, world_name, quantity, arrival, art, edition, status, player_id, show_name, public_name, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, 'card', ?, 'pending', ?, ?, ?, ?, ?)`)
+      .run(id, worldId, w.name.slice(0, 60), quantity, arrival, w.solidified === false ? "dreamt" : "solid",
+        playerId, showName ? 1 : 0,
+        showName ? this.deps.nameOf(playerId) : null, now, now);
     return { ok: true, order: toPublic(this.row(id)!) };
   }
 

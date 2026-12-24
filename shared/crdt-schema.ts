@@ -125,6 +125,20 @@ export interface WorldEntry {
   ambientSound?: string;
 
   /**
+   * What the world looks like inside, for its card painting: one small JSON string
+   * (shared/world-look.ts), mirrored by the server from the world's own doc
+   * (2026-12-23). Absent = nobody has shaped the world yet, or an 18+ world. Server-written.
+   */
+  look?: string;
+
+  /**
+   * The world's card painting from the image model: a file in the asset store
+   * (`<sha256>.webp`, shared/card-painting.ts). Absent = its card shows the
+   * built-in painting made from `look`. Server-written (card-art.ts).
+   */
+  cardArt?: string;
+
+  /**
    * `"adult"` = an 18+ world (absent = for everyone). Chosen when the world is made and
    * never changed (Alex, 2026-11-24); a world planted inside an 18+ world is 18+ too.
    * Only players behind the 18+ door can make, enter, see into or change one.
@@ -144,6 +158,11 @@ export const isAdultWorld = (w: { tier?: unknown } | null | undefined): boolean 
 /** `{ tier }` from an untrusted value. */
 export function worldTierField(tier: unknown): { tier?: "adult" } {
   return tier === "adult" ? { tier } : {};
+}
+
+/** `{ look }` from an untrusted value: a short string or nothing (shared/world-look.ts parses it). */
+export function worldLookField(look: unknown): { look?: string } {
+  return typeof look === "string" && look.length > 0 && look.length <= 400 ? { look } : {};
 }
 
 /** Fixed interior XZ coordinates of the Return Portal inside any nested child world (right behind the `(0, 10)` spawn). */
@@ -499,6 +518,10 @@ export interface WorldIndexWorld {
   parentWorldId?: string;
   /** Its builders (co-creators), so you can manage them from the World Index. */
   coCreators?: string[];
+  /** What it looks like inside, for the card painting (`WorldEntry.look`). */
+  look?: string;
+  /** Its card painting from the image model, if it has one (`WorldEntry.cardArt`). */
+  cardArt?: string;
 }
 
 // ── WebSocket Protocol ───────────────────────────────────────────────

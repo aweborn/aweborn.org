@@ -144,7 +144,7 @@
           'order ' + o.id,
           o.eventId ? 'event ' + o.eventId : null,
           o.edition === 'dreamt' ? 'edition: Dreamt (ordered while a Ghost: ghost art)' : null,
-          'art: ' + (o.art === 'photo' ? 'buyer\u2019s photo (check it)' : 'World Index picture'),
+          'art: ' + (o.art === 'photo' ? 'ordered with a photo (before Dec 23, 2026): prints the world\u2019s painting' : 'the world\u2019s painting'),
           'created ' + when(o.createdAt),
           o.paidAt ? 'paid ' + when(o.paidAt) : null,
           o.netDollars != null ? 'net $' + o.netDollars.toFixed(2) : null,
@@ -174,7 +174,7 @@
           img.width = 220
           img.height = 180
           img.loading = 'lazy'
-          img.onerror = () => link.replaceChildren('photo missing: print the World Index picture')
+          img.onerror = () => link.replaceChildren('photo missing')
           link.append(img)
           li.append(link)
         }

@@ -20,7 +20,10 @@ import {
   ORIGIN_WORLD_ENTRY,
   worldSoundFields,
   worldTierField,
+  worldLookField,
 } from "../../../shared/crdt-schema.js";
+import { worldLookOf } from "../../../shared/world-look.js";
+import { cardArtField } from "../../../shared/card-painting.js";
 import { loadDoc, saveDoc } from "./persistence.js";
 
 const UNIVERSE_DOC_ID = "__universe__";
@@ -178,6 +181,22 @@ export function copyWorldSound(entry: Y.Map<unknown>, meta: Y.Map<unknown>): voi
   }
 }
 
+// ── World look mirror (2026-12-23) ──────────────────────────────────
+
+/** The look to mirror for a world's doc: null for an unshaped world. */
+export function lookOfDoc(doc: Y.Doc): string | null {
+  const terrain = doc.getMap("terrain");
+  return worldLookOf(terrain.get("voxel"), terrain.get("sky"), doc.getMap("objects").size);
+}
+
+/** Set (or clear) a universe entry's `look`. False when it already says that. */
+export function copyWorldLook(entry: Y.Map<unknown>, look: string | null): boolean {
+  if ((entry.get("look") ?? null) === look) return false;
+  if (look) entry.set("look", look);
+  else entry.delete("look");
+  return true;
+}
+
 // Mana state: see ManaLedger.state() in mana.ts (server-authoritative).
 
 // ── Internal helpers ─────────────────────────────────────────────────
@@ -215,5 +234,7 @@ function ymapToWorldEntry(m: Y.Map<unknown>): WorldEntry {
     ...coCreatorsField(m.get("coCreators")),
     ...worldSoundFields(m.get("music"), m.get("ambientSound")),
     ...worldTierField(m.get("tier")),
+    ...worldLookField(m.get("look")),
+    ...cardArtField(m.get("cardArt")),
   };
 }

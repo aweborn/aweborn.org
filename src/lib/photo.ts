@@ -1,12 +1,12 @@
 import { CARD_PHOTO } from '@aweborn/shared/cards'
 
 /**
- * Photo mode, pixels side (Rough Draft M6b; Phase 08 "Card Art").
+ * Photo mode, pixels side (Rough Draft M6b).
  *
  * The scene canvas keeps its drawing buffer (Scene.tsx: preserveDrawingBuffer),
  * so a shot is a crop of what's on screen, bloom and all: the 11:9 frame the
- * player composed, scaled to at most 1100 × 900 and saved as JPEG. That is the
- * card's 55 × 45 mm art window, the same shape the server checks.
+ * player composed, scaled to at most 1100 × 900 and saved as JPEG. (The frame
+ * is the shape of a card's art window; photos no longer go on cards, 2026-12-23.)
  */
 
 export interface Shot {
@@ -62,15 +62,6 @@ export async function captureFrame(frame: DOMRect): Promise<Omit<Shot, 'url' | '
     if (blob.size <= CARD_PHOTO.maxBytes) return { blob, width: outW, height: outH, soft }
   }
   return null
-}
-
-export function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const r = new FileReader()
-    r.onload = () => resolve(String(r.result))
-    r.onerror = () => reject(r.error ?? new Error('read failed'))
-    r.readAsDataURL(blob)
-  })
 }
 
 const stamp = () => new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')

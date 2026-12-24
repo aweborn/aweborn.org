@@ -145,6 +145,16 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
      number changed, so both lagged by up to seconds; for the marker that was older than
      this build. Their positions are now written straight to the elements, without a
      React redraw per frame.
+   - **Fixed 2026-12-23, evening** (Alex, from a desktop browser: *"the arrow guide's unit
+     value doesn't update unless I hit a new key"*). The distance under the arrow, and the
+     one on the target chip, were still drawn only when React redrew the HUD. In DRIVE the
+     speed under THRUST is one fixed number (12 u/s), so with a control held nothing in a
+     store changes and the number stood still until the next key press. Both distances are
+     now written from the HUD's frame loop, like the arrow's position, and only when the
+     text changes. The walkthrough has a step for it: THRUST held for 4 s, the distance on
+     the page against the real one on every frame. It fails against the code before the fix
+     (184 frames in a row out of step) and passes at all four sizes. Checked in the rig
+     only (software Chrome in a Claude session's sandbox), not on a phone.
    - The rules are in `shared/targetPointer.ts` with `shared/targetPointer.test.ts`; the
      walkthrough is `scripts/verify/rig/check-world-pointer.mjs`.
    - **Checked in the rig** (software Chrome on the operations server, not a phone) at

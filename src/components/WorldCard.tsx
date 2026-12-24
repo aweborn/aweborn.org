@@ -1,99 +1,76 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import type { WorldIndexEntry } from '@aweborn/shared/crdt-schema'
 import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
-import { creatorLabel, formatCoords, isDreamtEdition, isFaceUp } from '../stores/worldIndexStore'
-import {
-  ART_H,
-  ART_W,
-  cancelStill,
-  cardArtAvailable,
-  hash01,
-  requestStill,
-  startLive,
-  type CardLook,
-} from '../lib/cardArt'
+import { parseWorldLook } from '@aweborn/shared/world-look'
+import { creatorLabel, formatCoords, isDreamtEdition, isFaceUp, liveWorldArt } from '../stores/worldIndexStore'
+import { ART_LARGE, ART_SMALL, ORIGIN_ART_URL, cardArtUrl, cancelPainting, paintingKey, requestPainting, type CardPaintingSpec } from '../lib/cardArt'
 import type { CardSetLabel } from '../lib/cardSets'
+import { useUniverseStore } from '../stores/universeStore'
 
 /**
  * A World Index card. Face-up = an HTML replica of the printed front
- * template (scripts/cards/lib/front.mjs: 63 × 88 mm trim, Jost, same
- * palette and layout, positions in card millimetres via container units).
- * Face-down = the real printed back (public/cards/back.svg).
+ * template (scripts/cards/lib/front.mjs: wallet-size 53.98 × 85.6 mm trim,
+ * Jost, same palette and layout, positions in card millimetres via container
+ * units). Face-down = the real printed back (public/cards/back.svg).
  *
- * Worlds have no art yet, so the art window shows a mini-render of the world
- * (lib/cardArt.ts: the scene's own orb shaders). Still in the grid, animated
- * when `live` or hovered. Without WebGL it falls back to CSS orb art.
+ * The art window holds a painting of the world (lib/cardPainting.ts), in the
+ * style of the printed Origin card: a view into the world's interior for a
+ * world someone has shaped, a core of its own colour otherwise, and the same
+ * painting veiled in mist for a Dreamt (Ghost) card. A world whose makers had
+ * the image model paint its card shows that picture instead. Origin shows its
+ * own printed painting.
  */
 
-/** The mini-render: one canvas, drawn by the shared card renderer. */
-function RenderedArt({ look, live }: { look: CardLook; live: boolean }) {
+/** The painting: one canvas, painted once when it first comes on screen, again only if the world's look changes. */
+function PaintedArt({ spec, large }: { spec: CardPaintingSpec; large: boolean }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const drawn = useRef<string | null>(null)
-  const { id, color, solidified } = look
+  const key = paintingKey(spec)
+  const size = large ? ART_LARGE : ART_SMALL
   useEffect(() => {
     const canvas = ref.current
     if (!canvas) return
-    const l = { id, color, solidified }
-    const key = `${id}|${color}|${solidified}`
-    if (live) {
-      drawn.current = key
-      return startLive(canvas, l)
-    }
-    if (drawn.current === key) return // keep the last live frame
-    // Grid cards: render once, when first on screen.
     const io = new IntersectionObserver(([e]) => {
       if (!e?.isIntersecting) return
-      drawn.current = key
-      requestStill(canvas, l)
+      requestPainting(canvas, spec)
       io.disconnect()
     })
     io.observe(canvas)
     return () => {
       io.disconnect()
-      cancelStill(canvas)
+      cancelPainting(canvas)
     }
-  }, [id, color, solidified, live])
-  return <canvas ref={ref} className="wc-art-canvas" width={ART_W} height={ART_H} />
+    // `key` stands for `spec`: same key, same painting
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, size.w])
+  return <canvas ref={ref} className="wc-art-canvas" width={size.w} height={size.h} />
 }
 
-function CardArt({ entry, live }: { entry: WorldIndexEntry; live: boolean }) {
-  if (entry.worldId === ORIGIN_WORLD_ID) {
-    return (
-      <div className="wc-art wc-art--portal" aria-hidden="true">
-        <span className="wc-portal-halo" />
-        <span className="wc-portal-ring" />
-        <span className="wc-portal-core" />
-      </div>
-    )
-  }
-  const id = entry.worldId
+function CardArt({ entry, large }: { entry: WorldIndexEntry; large: boolean }) {
+  const w = entry.world
   const dreamt = isDreamtEdition(entry)
-  if (cardArtAvailable()) {
-    const look: CardLook = {
-      id,
-      color: entry.world?.color ?? '#8b8fa8',
-      solidified: !dreamt,
-    }
+  // The world as it is now if it's nearby, else as it was when this card last heard of it
+  // Subscribed, so a new painting or a reshaped world repaints the card where it lies
+  useUniverseStore((s) => s.worlds.get(entry.worldId))
+  const live = liveWorldArt(entry.worldId)
+  const rawLook = live ? live.look : w?.look
+  const artUrl = cardArtUrl(live ? live.cardArt : w?.cardArt)
+  const look = useMemo(() => parseWorldLook(rawLook), [rawLook])
+  const isOrigin = entry.worldId === ORIGIN_WORLD_ID
+  // Origin's painting is a file; if it can't load (offline, first visit), paint its golden core instead
+  const [originArtFailed, setOriginArtFailed] = useState(false)
+  if (isOrigin && !originArtFailed) {
     return (
-      <div className="wc-art" aria-hidden="true">
-        <RenderedArt look={look} live={live} />
+      <div className="wc-art wc-art--image" aria-hidden="true">
+        <img src={ORIGIN_ART_URL} alt="" draggable={false} onError={() => setOriginArtFailed(true)} />
       </div>
     )
   }
-  const style = {
-    '--wc-light-x': `${25 + hash01(id, 1) * 30}%`,
-    '--wc-light-y': `${20 + hash01(id, 2) * 25}%`,
-    '--wc-orb-x': `${38 + hash01(id, 3) * 24}%`,
-    '--wc-orb-y': `${42 + hash01(id, 4) * 16}%`,
-    '--wc-tilt': `${-25 + hash01(id, 5) * 50}deg`,
-    '--wc-stars-x': `${Math.round(hash01(id, 6) * 40)}px`,
-  } as CSSProperties
-  const ringed = hash01(id, 7) > 0.55
+  const spec: CardPaintingSpec = isOrigin
+    ? { id: entry.worldId, name: 'Origin', color: '#e8b94a', ghost: false, look: null }
+    : { id: entry.worldId, name: w?.name ?? '', color: w?.color ?? '#8b8fa8', ghost: dreamt, look, artUrl }
   return (
-    <div className="wc-art" style={style} aria-hidden="true">
-      <span className="wc-stars" />
-      <span className="wc-nebula" />
-      <span className="wc-orb">{ringed && <span className="wc-ring" />}</span>
+    <div className="wc-art" aria-hidden="true">
+      <PaintedArt spec={spec} large={large} />
     </div>
   )
 }
@@ -116,18 +93,15 @@ interface WorldCardProps {
   tilt?: boolean
   /** Force a face (CardReveal flips between them). */
   face?: 'front' | 'back'
-  /** Animate the art (detail view, reveal). Tilt cards also animate while hovered. */
+  /** A large card (detail view, reveal): paint the art at full size. */
   live?: boolean
-  /** A photo in the art window instead of the rendered orb (photo-mode card art, M6b). */
-  artUrl?: string
   /** The card's set (M6d): name in the footer, number top-right. Default: "World Index". */
   setLabel?: CardSetLabel
   className?: string
 }
 
-export function WorldCard({ entry, myCharacters, tilt = false, face, live = false, artUrl, setLabel, className }: WorldCardProps) {
+export function WorldCard({ entry, myCharacters, tilt = false, face, live = false, setLabel, className }: WorldCardProps) {
   const ref = useRef<HTMLDivElement>(null)
-  const [hovered, setHovered] = useState(false)
   const showFront = face ? face === 'front' : isFaceUp(entry)
   const w = entry.world
   const color = w?.color ?? '#8b8fa8'
@@ -145,14 +119,10 @@ export function WorldCard({ entry, myCharacters, tilt = false, face, live = fals
     el.style.setProperty('--wc-gy', `${y * 100}%`)
   }, [])
   const onLeave = useCallback(() => {
-    setHovered(false)
     const el = ref.current
     if (!el) return
     el.style.removeProperty('--wc-rx')
     el.style.removeProperty('--wc-ry')
-  }, [])
-  const onEnter = useCallback((e: PointerEvent<HTMLDivElement>) => {
-    if (e.pointerType !== 'touch') setHovered(true)
   }, [])
 
   return (
@@ -161,7 +131,6 @@ export function WorldCard({ entry, myCharacters, tilt = false, face, live = fals
       className={`wc${tilt ? ' wc--tilt' : ''}${dreamt ? ' wc--dreamt' : ''}${className ? ` ${className}` : ''}`}
       style={{ '--wc-color': color } as CSSProperties}
       onPointerMove={tilt ? onMove : undefined}
-      onPointerEnter={tilt ? onEnter : undefined}
       onPointerLeave={tilt ? onLeave : undefined}
     >
       {showFront ? (
@@ -173,13 +142,7 @@ export function WorldCard({ entry, myCharacters, tilt = false, face, live = fals
               ◇ Dreamt
             </span>
           )}
-          {artUrl ? (
-            <div className="wc-art wc-art--photo" aria-hidden="true">
-              <img src={artUrl} alt="" draggable={false} />
-            </div>
-          ) : (
-            <CardArt entry={entry} live={live || hovered} />
-          )}
+          <CardArt entry={entry} large={live} />
           <span className="wc-by">
             by <strong>{creatorLabel(w?.creator, myCharacters)}</strong>
           </span>

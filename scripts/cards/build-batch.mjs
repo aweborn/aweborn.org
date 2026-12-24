@@ -14,8 +14,8 @@
  *   --api <url>        sync-service (default https://sync.aweborn.org)
  *   --site <url>       site with /card-art.html (default https://aweborn.org). Its build talks to
  *                      its own sync-service, so pair them: --site http://localhost:5173 --api http://localhost:1234
- *   --out <dir>        default cards/batches/<YYYY-MM-DD-HHMM> (git-ignored: may hold buyers' photos)
- *   --ghost <id,…>     draw these worlds in the Dreamt ghost look. Orders already carry their edition
+ *   --out <dir>        default cards/batches/<YYYY-MM-DD-HHMM> (git-ignored)
+ *   --ghost <id,…>     paint these worlds as Dreamt cards (the painting veiled in mist). Orders already carry their edition
  *                      (ordered while the world was a Ghost → Dreamt); --worlds/--set use the world as it is now
  *   --creator-names    print the creator's character name (default "a fellow explorer"; see Phase 08)
  *   --dry-run          check worlds and write the manifests only (no art, no fronts)
@@ -27,10 +27,10 @@
  * name must be printable in the card font. Problems go to skipped.csv; the rest print.
  *
  * Output (in --out)
- *   fronts/NN-<world>.svg   self-contained 69 × 94 mm front (3 mm bleed): send these to the printer
+ *   fronts/NN-<world>.svg   self-contained wallet-size front, 59.98 × 91.6 mm with its 3 mm bleed: send these to the printer
  *   fronts/NN-<world>.png   300 dpi render of the same, for a look
  *   back.svg                the one static back (cards/templates/back.svg)
- *   proof.png               every front trimmed to 63 × 88 mm, side by side: approve from this
+ *   proof.png               every front trimmed to the card (53.98 × 85.6 mm), side by side: approve from this
  *   manifest.csv            one row per front: order, world, quantity, URL, art, files, QR check
  *   encode.csv              one row per physical card: the URL its NFC tag gets (then lock the tag)
  *   skipped.csv             worlds that can't print, and why
@@ -42,14 +42,15 @@ import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import jsQR from "jsqr";
 import * as fontkit from "fontkit";
-import { renderFront, worldUrl } from "./lib/front.mjs";
+import { renderFront, worldUrl, qrTileBox } from "./lib/front.mjs";
+import { BLEED, CANVAS, TRIM } from "./lib/format.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const require = createRequire(path.join(root, "package.json"));
 
 // Same QR as the Origin card (render-preview.mjs, explore-qr.mjs variant C): round dots, brand eyes, 12 mm.
 const QR = { qrStyle: { shape: "dot", dot: 0.92, eyeOuter: "#2c5a86", eyeInner: "#5e3f7a" }, qrSize: 12 };
-const ART = { w: 1100, h: 900 }; // 55 × 45 mm art window at ~508 dpi (photo-mode shots are this size too)
+const ART = { w: 1100, h: 900 }; // the 46 × 37.64 mm art window (11 : 9) at ~600 dpi
 const DPI = 300;
 const ORIGIN_ID = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7"; // Alex's own print run (render-preview.mjs)
 const WORLD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -196,16 +197,17 @@ if (!ready.length && !originOrders.length) {
   process.exit(1);
 }
 
-// ── 3. Art: the order's photo, else the World Index picture (/card-art.html) ──
+// ── 3. Art: the world's painting, the same one its in-game card shows (/card-art.html) ──
+// Photos no longer print (Alex, 2026-12-23): an older order that carried one prints the painting.
 let browser = null;
 async function worldIndexArt(worldId, dreamt) {
   if (!browser) {
     const puppeteer = require("puppeteer-core");
-    browser = await puppeteer.launch({ executablePath: CHROME, headless: "new", args: ["--enable-webgl", "--ignore-gpu-blocklist"] });
+    browser = await puppeteer.launch({ executablePath: CHROME, headless: "new" });
   }
   const page = await browser.newPage();
   try {
-    // true → Dreamt (ghost) look; false → solid; undefined → the world as it is now
+    // true → Dreamt (veiled in mist); false → solid; undefined → the world as it is now
     const ghost = dreamt === undefined ? "" : `&ghost=${dreamt ? 1 : 0}`;
     await page.goto(`${SITE}/card-art.html?w=${worldId}&size=${ART.w}x${ART.h}${ghost}`, { waitUntil: "load", timeout: 30_000 });
     await page.waitForFunction(() => document.body.dataset.ready, { timeout: 30_000 });
@@ -216,19 +218,14 @@ async function worldIndexArt(worldId, dreamt) {
     await page.close();
   }
 }
-async function photoArt(orderId) {
-  const res = await fetch(`${API}/cards/orders/${encodeURIComponent(orderId)}/photo`);
-  if (!res.ok) return null;
-  return `data:image/jpeg;base64,${Buffer.from(await res.arrayBuffer()).toString("base64")}`;
-}
-
 // ── 4. Fronts, QR check, manifests ─────────────────────────────────────
 const mm = (v, dpi = DPI) => Math.round((v / 25.4) * dpi);
 async function qrDecodes(png, url) {
+  const tile = qrTileBox(QR.qrSize);
   for (const dpi of [300, 150]) {
     const { data, info } = await sharp(png)
-      .resize(mm(69, dpi), mm(94, dpi))
-      .extract({ left: mm(47, dpi), top: mm(73, dpi), width: mm(16, dpi), height: mm(16, dpi) })
+      .resize(mm(CANVAS.w, dpi), mm(CANVAS.h, dpi))
+      .extract({ left: mm(tile.x - 2, dpi), top: mm(tile.y - 2, dpi), width: mm(tile.size + 4, dpi), height: mm(tile.size + 4, dpi) })
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });
@@ -255,13 +252,13 @@ for (const [i, r] of ready.entries()) {
   let pngFile = "";
   let qrOk = "";
   if (!DRY) {
-    let artHref = art === "photo" ? await photoArt(r.orderId) : null;
-    if (art === "photo" && !artHref) {
-      console.warn(`! ${r.orderId}: the photo is gone; printing the World Index picture`);
+    if (art === "photo") {
+      console.warn(`! ${r.orderId}: ordered with a photo; cards carry the world's painting now, so that prints`);
       art = "card";
     }
+    let artHref;
     try {
-      artHref ??= await worldIndexArt(r.worldId, r.dreamt);
+      artHref = await worldIndexArt(r.worldId, r.dreamt);
     } catch (err) {
       console.error(`✗ ${r.orderId || r.worldId}: couldn't render the art (${err.message}). Is ${SITE}/card-art.html deployed?`);
       skipped.push([r.orderId, r.worldId, r.name, `art failed: ${err.message}`]);
@@ -281,8 +278,8 @@ for (const [i, r] of ready.entries()) {
       },
       QR,
     );
-    // librsvg maps mm → px and sharp scales by density/72: oversample, then size to 69 × 94 mm at DPI.
-    const png = await sharp(Buffer.from(svg), { density: 144 }).resize(mm(69), mm(94)).png().toBuffer();
+    // librsvg maps mm → px and sharp scales by density/72: oversample, then size to the canvas at DPI.
+    const png = await sharp(Buffer.from(svg), { density: 144 }).resize(mm(CANVAS.w), mm(CANVAS.h)).png().toBuffer();
     svgFile = `fronts/${base}.svg`;
     pngFile = `fronts/${base}.png`;
     await writeFile(path.join(OUT, svgFile), svg);
@@ -295,8 +292,8 @@ for (const [i, r] of ready.entries()) {
     }
     trimmed.push(
       await sharp(png)
-        .extract({ left: mm(3), top: mm(3), width: mm(63), height: mm(88) })
-        .composite([{ input: Buffer.from(`<svg width="${mm(63)}" height="${mm(88)}"><rect width="100%" height="100%" rx="${mm(3)}" fill="#fff"/></svg>`), blend: "dest-in" }])
+        .extract({ left: mm(BLEED), top: mm(BLEED), width: mm(TRIM.w), height: mm(TRIM.h) })
+        .composite([{ input: Buffer.from(`<svg width="${mm(TRIM.w)}" height="${mm(TRIM.h)}"><rect width="100%" height="100%" rx="${mm(TRIM.radius)}" fill="#fff"/></svg>`), blend: "dest-in" }])
         .png()
         .toBuffer(),
     );
@@ -322,7 +319,7 @@ if (!DRY) {
   if (trimmed.length) {
     const cols = Math.min(4, trimmed.length);
     const rows = Math.ceil(trimmed.length / cols);
-    const [w, h, gap] = [mm(63), mm(88), mm(6)];
+    const [w, h, gap] = [mm(TRIM.w), mm(TRIM.h), mm(6)];
     await sharp({ create: { width: cols * w + (cols + 1) * gap, height: rows * h + (rows + 1) * gap, channels: 4, background: "#0b0b0d" } })
       .composite(trimmed.map((input, i) => ({ input, left: gap + (i % cols) * (w + gap), top: gap + Math.floor(i / cols) * (h + gap) })))
       .png()

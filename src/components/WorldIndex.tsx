@@ -18,10 +18,10 @@ import { showNotice } from '../systems/TeleportSystem'
 import { WorldCard } from './WorldCard'
 import { matchesBinding, keyLabel, useKeyLabel } from '../stores/keybindingStore'
 import { useProgressStore } from '../stores/progressStore'
+import { CardPaintingControl } from './CardPaintingControl'
 import { CardCheckout } from './CardCheckout'
 import { CARD_CHECKOUT_ON } from '../lib/cardCheckout'
-import { CARD_PRICE_CENTS, type CardArt } from '@aweborn/shared/cards'
-import { usePhotoStore } from '../stores/photoStore'
+import { CARD_PRICE_CENTS } from '@aweborn/shared/cards'
 import { groupBySet, refreshCardSets, setLabels, useCardSets, type CardSetLabel } from '../lib/cardSets'
 import { announceTitle, refreshBuildRequests, useBuildRequestsStore } from '../lib/builders'
 import { AskRow, WorldBuilders } from './BuildersPanel'
@@ -124,7 +124,7 @@ export function WorldIndex() {
     showNotice({ kind: 'arrived', title: announceTitle(announce.fresh), detail: 'Answer in your World Index (M).', color: announce.fresh[0]?.worldColor })
   }, [announce])
 
-  // Opened on one world (photo mode → "Use on a card"): show it, maybe on its checkout.
+  // Opened on one world: show it, maybe on its checkout.
   useEffect(() => {
     if (!open || !focus) return
     setSelectedId(focus.worldId)
@@ -389,10 +389,6 @@ function WorldDetail({
   const pos = useUniverseStore.getState().playerPosition // a snapshot is enough (updates every frame)
   const [copied, setCopied] = useState(false)
   const [buying, setBuying] = useState(startBuying)
-  // Card art (M6b): your photo-mode shot of this world, if you kept one; else the World Index picture
-  const shot = usePhotoStore((s) => s.byWorld[entry.worldId] ?? null)
-  const [artChoice, setArtChoice] = useState<CardArt>(() => (usePhotoStore.getState().byWorld[entry.worldId] ? 'photo' : 'card'))
-  const art: CardArt = artChoice === 'photo' && shot ? 'photo' : 'card'
   const w = entry.world
   const isOrigin = entry.worldId === ORIGIN_WORLD_ID
   const target = worldEntryFor(entry)
@@ -430,6 +426,9 @@ function WorldDetail({
   const parentWorld = parentId ? useUniverseStore.getState().worlds.get(parentId) : undefined
   // Cards of worlds you've been inside, that are still in the universe (Origin is Alex's own card)
   const canBuy = CARD_CHECKOUT_ON && !isOrigin && isFaceUp(entry) && !!target
+  // A world's makers can have the image model paint its card (not 18+ worlds: they have no cards)
+  const iMakeIt = !!w && (characters.includes(w.creator) || (w.coCreators ?? []).some((c) => characters.includes(c)))
+  const canPaint = iMakeIt && !isOrigin && isFaceUp(entry) && !!target && target.tier !== 'adult'
 
   return (
     <div className="wi-detail">
@@ -438,21 +437,11 @@ function WorldDetail({
       </button>
       <div className={`wi-detail-body${buying ? ' wi-detail-body--buying' : ''}`}>
         <div className="wi-detail-card">
-          <WorldCard entry={entry} myCharacters={characters} tilt live setLabel={setLabel} artUrl={buying && art === 'photo' ? shot?.url : undefined} />
+          <WorldCard entry={entry} myCharacters={characters} tilt live setLabel={setLabel} />
         </div>
         {buying ? (
           <div className="wi-detail-info">
-            <CardCheckout
-              entry={entry}
-              onBack={() => setBuying(false)}
-              art={art}
-              photo={shot}
-              onArt={setArtChoice}
-              onTakePhoto={() => {
-                onWarp() // closes the index
-                usePhotoStore.getState().open(entry.worldId)
-              }}
-            />
+            <CardCheckout entry={entry} onBack={() => setBuying(false)} />
           </div>
         ) : (
         <div className="wi-detail-info">
@@ -545,6 +534,7 @@ function WorldDetail({
               canAsk={entry.state === 'visited' && !isOrigin}
             />
           )}
+          {canPaint && <CardPaintingControl worldId={entry.worldId} />}
           {canBuy && (
             <button type="button" id="wi-get-card" className="wi-get-card" onClick={() => setBuying(true)}>
               <span className="wi-get-card-label">Get this card</span>

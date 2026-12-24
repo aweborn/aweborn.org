@@ -5,7 +5,9 @@
 // Origin and not to the nearer 18+ world; with the world out of view an arrow sits on the
 // side to turn toward, inside the screen and clear of the rest of the HUD; facing the world
 // the arrow is gone and the larger marker is on it; and with the star stopped and turning by
-// a drag, the arrow and the marker on the page keep up with the lock, frame by frame.
+// a drag, the arrow and the marker on the page keep up with the lock, frame by frame; and
+// flying at a steady speed with one control held, the distance under the arrow and on the
+// target chip keeps counting (2026-12-23: it stood still until the next key press).
 // Run against the rig (`scripts/verify/rig/up.sh`) or `npm run dev` + the sync-service.
 import { launch, open, waitFor, sleep, savedPlayer, plantWorld, api, WEB, RIG_DIR } from "./browser.mjs";
 
@@ -143,6 +145,42 @@ const dragTurn = async (page, vw, vh, touch, ms = 5000) => {
   if (touch) await page.touchscreen.touchEnd(); else await page.mouse.up();
 };
 
+/**
+ * Flying at a steady speed: every frame, compare the distance the page shows (under the
+ * arrow, and on the target chip) with the real distance to the lock, as the HUD words it,
+ * for this frame or the one before. In DRIVE the speed under THRUST is one fixed number, so
+ * no store changes while the control is held: a HUD that waits for a React redraw shows the
+ * same distance until the next key press. More than 2 frames in a row out of step is that fault.
+ */
+const startDistanceCompare = (page) => page.evaluate(async () => {
+  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
+  const { flightController: f } = await import("/src/systems/FlightController.ts");
+  const real = () => { const p = warpSystem.getState().lockedTargetPosition; return p ? p.distanceTo(f.position) : null; };
+  const words = (d) => (d == null ? null : `${d < 1000 ? d.toFixed(1) : Math.round(d).toLocaleString()} u`); // HUD.tsx formatDistance
+  const d0 = real();
+  const c = (window.__dist = { frames: 0, from: d0, to: d0, speeds: [], arrow: { seen: 0, bad: 0, run: 0, first: null, last: null }, chip: { seen: 0, bad: 0, run: 0, first: null, last: null }, stop: false });
+  const runs = { arrow: 0, chip: 0 };
+  let prev = words(d0);
+  const tick = () => {
+    if (c.stop) return;
+    const d = real(), now = words(d);
+    c.frames++; c.to = d;
+    const speed = f.getState().speed.toFixed(3);
+    if (!c.speeds.includes(speed)) c.speeds.push(speed);
+    for (const [k, sel] of [["arrow", ".hud-target-pointer-distance"], ["chip", "#hud-target-chip .hud-target-distance"]]) {
+      const text = document.querySelector(sel)?.textContent?.trim() ?? null;
+      if (text == null) continue;
+      c[k].seen++; c[k].first ??= text; c[k].last = text;
+      if (text === now || text === prev) runs[k] = 0;
+      else { c[k].bad++; c[k].run = Math.max(c[k].run, ++runs[k]); }
+    }
+    prev = now;
+    requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+});
+const stopDistanceCompare = (page) => page.evaluate(() => { window.__dist.stop = true; return window.__dist; });
+
 for (const size of SIZES) {
   const ctx = await browser.createBrowserContext();
   const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx);
@@ -230,6 +268,27 @@ for (const size of SIZES) {
     check(`${size}: stopped and turning from ${from} → the marker on the page follows the lock, frame by frame`,
       c.frames >= 8 && c.markerLong === 0, `(${c.markerBad} of ${c.frames} frames out of step, ${c.markerRun} in a row and ${c.markerMs} ms at most; a marker was due on ${c.markerFrames})`);
   }
+
+  // Flying away from the world with one control held: the distance keeps counting. The speed
+  // is steady and no key changes, so nothing but the HUD's own frame loop can move the number.
+  await face(page, "behind");
+  await settled(page);
+  const thrust = touch ? await page.evaluate(() => { const r = document.querySelector("#touch-btn-thrust").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }) : null;
+  if (touch) await page.touchscreen.touchStart(thrust.x, thrust.y); else await page.keyboard.down("KeyW");
+  await sleep(1500); // under way, and the redraw that the key press itself causes is over
+  await startDistanceCompare(page);
+  await sleep(4000);
+  const d = await stopDistanceCompare(page);
+  if (touch) await page.touchscreen.touchEnd(); else await page.keyboard.up("KeyW");
+  const flown = Math.abs((d.to ?? 0) - (d.from ?? 0));
+  check(`${size}: flying at a steady speed with THRUST held → the star moved and its speed did not change`,
+    d.frames >= 8 && flown > 3 && d.speeds.length === 1, `(${flown.toFixed(1)} u over ${d.frames} frames, speed ${d.speeds.join(" / ")} u/s)`);
+  for (const [k, what] of [["arrow", "the distance under the arrow"], ["chip", "the distance on the target chip"]]) {
+    check(`${size}: flying at a steady speed with THRUST held → ${what} keeps counting, frame by frame`,
+      d[k].seen >= 8 && d[k].run <= 2 && d[k].first !== d[k].last,
+      `("${d[k].first}" → "${d[k].last}"; ${d[k].bad} of ${d[k].seen} frames out of step, ${d[k].run} in a row at most)`);
+  }
+  await sleep(600);
 
   const errs = page.errors.filter((e) => !/Failed to load resource/.test(e));
   check(`${size}: no page errors`, errs.length === 0, errs.slice(0, 2).join(" | "));

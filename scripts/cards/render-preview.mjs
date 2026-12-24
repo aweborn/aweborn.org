@@ -14,7 +14,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 import jsQR from "jsqr";
-import { renderFront, assertSelfContained } from "./lib/front.mjs";
+import { renderFront, assertSelfContained, qrTileBox } from "./lib/front.mjs";
+import { BLEED, CANVAS, TRIM } from "./lib/format.mjs";
 import { originArt } from "./lib/art/origin.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -64,17 +65,17 @@ async function main() {
   for (const [name, svg] of Object.entries({ front, back })) {
     await writeFile(path.join(outDir, `${name}.svg`), svg);
     // librsvg already maps mm → px and sharp then scales by density/72, so
-    // oversample and resize to the exact 69 × 94 mm canvas at DPI.
+    // oversample and resize to the exact canvas (trim + bleed) at DPI.
     pngs[name] = await sharp(Buffer.from(svg), { density: 144 })
-      .resize(Math.round((69 / 25.4) * DPI), Math.round((94 / 25.4) * DPI))
+      .resize(Math.round((CANVAS.w / 25.4) * DPI), Math.round((CANVAS.h / 25.4) * DPI))
       .png()
       .toBuffer();
     await writeFile(path.join(outDir, `${name}.png`), pngs[name]);
   }
 
-  // Side-by-side, trimmed to the 63 × 88 mm cut line with rounded corners.
+  // Side-by-side, trimmed to the cut line with rounded corners.
   const mm = (v) => Math.round((v / 25.4) * DPI);
-  const [w, h, r, bleed, gap] = [mm(63), mm(88), mm(3), mm(3), mm(8)];
+  const [w, h, r, bleed, gap] = [mm(TRIM.w), mm(TRIM.h), mm(TRIM.radius), mm(BLEED), mm(8)];
   const mask = Buffer.from(
     `<svg width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${r}" fill="#fff"/></svg>`,
   );
@@ -97,11 +98,12 @@ async function main() {
 
   // Scan the QR straight off the rendered front, at print (300 dpi) and a
   // low-res 150 dpi pass, and make sure it decodes to the exact card URL.
+  const tile = qrTileBox(QR_SIZE);
   for (const dpi of [300, 150]) {
     const px = (v) => Math.round((v / 25.4) * dpi);
     const { data, info } = await sharp(pngs.front)
-      .resize(px(69), px(94))
-      .extract({ left: px(47), top: px(73), width: px(16), height: px(16) })
+      .resize(px(CANVAS.w), px(CANVAS.h))
+      .extract({ left: px(tile.x - 2), top: px(tile.y - 2), width: px(tile.size + 4), height: px(tile.size + 4) })
       .ensureAlpha()
       .raw()
       .toBuffer({ resolveWithObject: true });

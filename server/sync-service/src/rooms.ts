@@ -25,6 +25,7 @@ import {
   ORIGIN_WORLD_ID,
   RETURN_PORTAL_XZ,
   worldSoundFields,
+  worldLookField,
 } from "../../../shared/crdt-schema.js";
 import {
   initUniverseDoc,
@@ -35,7 +36,10 @@ import {
   updateResolvedPosition,
   worldSoundDiffers,
   copyWorldSound,
+  lookOfDoc,
+  copyWorldLook,
 } from "./universe.js";
+import { cardArtField, isCardArtFile } from "../../../shared/card-painting.js";
 import { saveDoc, loadDoc, listDocIds, getDb } from "./persistence.js";
 import { ManaLedger } from "./mana.js";
 import { ManaAdmission } from "./admission.js";
@@ -416,6 +420,10 @@ export class RoomManager {
       // The world's music / ambient sound sings in space too: keep its universe entry in step
       this.mirrorWorldSound(worldId, doc);
       doc.getMap("meta").observe(() => this.mirrorWorldSound(worldId, doc));
+      // Its card painting is made from its look: sky, ground, how much stands there
+      this.mirrorWorldLook(worldId, doc);
+      doc.getMap("terrain").observe(() => this.mirrorWorldLook(worldId, doc));
+      doc.getMap("objects").observe(() => this.mirrorWorldLook(worldId, doc)); // shallow: placing and removing, not moving
     }
 
     room.clients.add(ws);
@@ -1156,8 +1164,24 @@ export class RoomManager {
     const out = fn(doc);
     saveDoc(worldId, Y.encodeStateAsUpdate(doc), "world", this.getWorldEntry(worldId)?.sector);
     this.mirrorWorldSound(worldId, doc);
+    this.mirrorWorldLook(worldId, doc);
     doc.destroy();
     return out;
+  }
+
+  /**
+   * Copy what a world looks like inside (shared/world-look.ts: sky, ground
+   * colours, terrain features, how much has been made) to its universe entry,
+   * so its card can be painted without loading its doc (2026-12-23). Cheap
+   * no-op when nothing changed. An 18+ world's look stays inside it.
+   */
+  mirrorWorldLook(worldId: string, doc: Y.Doc): void {
+    if (worldId === ORIGIN_WORLD_ID) return;
+    const worldMap = this.universeDoc.getMap("worlds").get(worldId) as Y.Map<unknown> | undefined;
+    if (!worldMap) return;
+    const look = worldMap.get("tier") === "adult" ? null : lookOfDoc(doc);
+    if ((worldMap.get("look") ?? null) === look) return;
+    this.universeDoc.transact(() => copyWorldLook(worldMap, look), "server");
   }
 
   /**
@@ -1188,8 +1212,25 @@ export class RoomManager {
   }
 
   /**
-   * Once per boot: mirror every saved world's sound into the universe (worlds
-   * that got a sound before the mirror existed). Batched so it never blocks.
+   * Server-only: set (or clear) a world's card painting from the image model (card-art.ts).
+   * It lives on the universe entry alone, so every card of the world shows it. Never for an 18+ world.
+   */
+  setWorldCardArt(worldId: string, asset: string | null): boolean {
+    if (worldId === ORIGIN_WORLD_ID) return false;
+    const worldMap = this.universeDoc.getMap("worlds").get(worldId) as Y.Map<unknown> | undefined;
+    if (!worldMap) return false;
+    if (asset !== null && (!isCardArtFile(asset) || worldMap.get("tier") === "adult")) return false;
+    if ((worldMap.get("cardArt") ?? null) === asset) return true;
+    this.universeDoc.transact(() => {
+      if (asset) worldMap.set("cardArt", asset);
+      else worldMap.delete("cardArt");
+    }, "server");
+    return true;
+  }
+
+  /**
+   * Once per boot: mirror every saved world's sound and look into the universe (worlds
+   * that got them before the mirrors existed). Batched so it never blocks.
    */
   sweepWorldSounds(batch = 5): void {
     const ids = [...this.universeDoc.getMap("worlds").keys()].filter((id) => id !== ORIGIN_WORLD_ID);
@@ -1204,6 +1245,7 @@ export class RoomManager {
         try {
           Y.applyUpdate(doc, saved);
           this.mirrorWorldSound(id, doc);
+          this.mirrorWorldLook(id, doc);
         } catch (err) {
           console.warn(`[rooms] sound mirror skipped ${id}: ${(err as Error).message}`);
         } finally {
@@ -1415,6 +1457,8 @@ export class RoomManager {
       ...(allowPortals !== undefined ? { allowPortals } : {}),
       ...coCreatorsField(worldMap.get("coCreators")),
       ...worldTierField(worldMap.get("tier")),
+      ...worldLookField(worldMap.get("look")),
+      ...cardArtField(worldMap.get("cardArt")),
     };
   }
 

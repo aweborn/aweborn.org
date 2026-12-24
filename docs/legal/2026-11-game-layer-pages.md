@@ -306,7 +306,20 @@
 36. Obscenity: decision 7's hard lines don't name extreme categories (for example sexual violence, incest, bestiality in text). Should any be refused outright, given hosts' terms and US obscenity law?
 37. Does text alone make an 18+ world "material harmful to minors" under the state laws, and does rated text count toward a site's share?
 
-## Addendum 8: no fonts from Google; when Stripe's script loads (2026-12-23)
+## Addendum 8: our own models (2026-12-23; a plan, no page changed)
+
+Alex chose to run Aweborn's own models for pictures, 3D, music, sounds, voice and later video ([the plan](../research/2026-12-self-hosted-models/README.md)). Nothing is built and no public page changed. When a kind switches, Privacy's list of AI providers changes in the same push: that kind is then made on Aweborn's own server and sent to nobody.
+
+### More questions for the lawyer
+
+38. AWS: does making and serving legal adult content from EC2 fit AWS's Acceptable Use Policy and Service Terms? The policy (July 1, 2021) has no clause on sexual, "obscene" or "indecent" content; the Service Terms were not read.
+39. A picture over the hard line made by Aweborn's own model and caught by Aweborn's own check before any player saw it: must it be reported to NCMEC, may it be kept (how long, how secured, who may look), or must it be destroyed? Does 18 U.S.C. § 2258A reach a stylised picture, given § 1466A is not on its list? May a software agent prepare or file the report?
+40. Does running the generator ourselves change Aweborn's own exposure, as the maker, compared with passing a player's ask to a hosted provider: for obscenity (§ 1466A and state law) and for a real person's likeness?
+41. Licences inside TRELLIS.2 as ComfyUI runs it: the DINOv3 picture encoder's licence and acceptable-use terms, and BiRefNet weights trained on a non-commercial dataset. Usable in a free nonprofit game that takes gifts?
+42. May Llama Guard 4 (Meta's licence) and ShieldGemma 2 (Google's Gemma terms) be used to rate adult content, and do their use policies reach what is rated?
+43. Music and voice from open models (ACE-Step, Kokoro): who owns the output, and does a sung track or a fixed voice carry a claim from the training data, which the licences don't speak to?
+
+## Addendum 9: no fonts from Google; when Stripe's script loads (2026-12-23)
 
 **What changed in the product:** (1) the game, the legal pages and the prototype page now serve their fonts from aweborn.org, and the game's nebula sprite too, so opening the site no longer contacts Google Fonts or rawcdn.githack.com. (2) Stripe's payment script used to load on every opening of the game. Since pull request #16 the same day it loads when the player comes within sight of Origin, or when the donation sheet reaches its payment step (Alex: *"I definitely want it separated from the initial load. Can it load when the player sights the origin?"*). Not reviewed by a lawyer.
 
@@ -324,5 +337,4 @@
 
 ### More questions for the lawyer
 
-38. Stripe's script, once loaded, gathers browser details for its fraud scoring even if the player never gives. Is the S2 sentence enough notice, or should the script wait for the donation sheet in places with cookie-consent rules (the EU, the UK)?
-
+44. Stripe's script, once loaded, gathers browser details for its fraud scoring even if the player never gives. Is the S2 sentence enough notice, or should the script wait for the donation sheet in places with cookie-consent rules (the EU, the UK)?

@@ -1,0 +1,154 @@
+# Our own models: one GPU service for pictures, 3D, sound, music, voice and video (2026-12-23)
+
+Alex, 2026-12-23: *"I want us to self host. and I want us to figure out the private path for 18+ content."* *"Instead of disparate solutions for this, I think it's time we make a plan to host our own models. I would like to limit the dependencies and I think renting and hosting our own models is the best way at this rate. So, let's lump that altogether - sound, music, video, voice, 3d models, pictures."* *"We might even want to move the text to self-hosted as well, lemme know."*
+
+**A plan. Nothing here is built.** It replaces the "start pictures on Venice" recommendation in [the pictures note](../2026-12-adult-pictures-and-models/README.md) (no Venice key is needed) and builds on [the Nov follow-up](../2026-11-adult-models/gaps-followup.md). Not legal advice.
+
+**Markers:** **[Unverified]** = a secondary source, a search snippet or an estimate. **[Measure]** = try it on our own box before relying on it. **[Lawyer]** = counsel must answer. Everything was read on 2026-12-23; models and prices move monthly.
+
+## The short answer
+
+1. **Yes to our own models for every kind of file** (pictures, 3D, music, sounds, voice, later video). Open models under permissive licences now exist for each one.
+2. **Rent the GPU from AWS, in Aweborn's own account, switched off when idle.** AWS's Acceptable Use Policy is the cleanest GPU host policy read so far: it says nothing about adult, "obscene" or "indecent" content. It adds no new vendor, it is defined in `infra/` like every other stack, and the TechSoup credit, once it arrives, pays for it. An idle box costs only its disk.
+3. **One box, one worker, one model in memory at a time.** The genai service keeps its job table and gains one provider, "ours", per kind. Each kind switches over on its own setting after a side-by-side test against today's provider.
+4. **The private path comes first and needs no GPU.** It can be built and proven now with a harmless stand-in file.
+5. **Safety moves in-house with the models.** A hosted provider's filter was a second net. With our own models, our checks are the only net, so they run on the box before a file is kept anywhere. See [What moves in-house](#what-moves-in-house-with-the-models).
+6. **Text: not yet.** It is the one kind where our own model costs more, answers worse and is riskier. It moves last, and only in part. See [Text](#text-should-it-move).
+
+## What this removes, and what it doesn't
+
+| | Today | After |
+|---|---|---|
+| Pictures | OpenRouter → Microsoft MAI Image (stops when the prepaid balance runs low, as on 2026-12-23) | ours |
+| 3D, remesh, rig, animation | Meshy (subscription credits; bans adult models) | ours; rig and animation last |
+| Music, sounds | ElevenLabs | ours |
+| Voice | OpenRouter → ElevenLabs (adult speech unconfirmed) | ours, on the game server's CPU |
+| 18+ pictures | Venice (planned) | ours |
+| Text | OpenRouter (Anthropic, Google, DeepSeek on DeepInfra / Parasail) | unchanged for now |
+
+**What is left:** AWS (which already holds everything), the model files (kept in our own bucket with their licence and hash, so a model withdrawn upstream can't break a rebuild), and open-source runtimes. **What is new:** a GPU stack to keep working, and the whole safety burden.
+
+## Where the GPU lives
+
+**AWS EC2, account 285037497167, us-east-1.** The AUP (last updated July 1, 2021) bars illegal or fraudulent activity, violating others' rights, inciting violence or serious harm, "any content or activity that promotes child sexual exploitation or abuse", attacks on systems, and spam. It has no clause on sexual, "obscene" or "indecent" content. Compare the Nov table: RunPod, Hetzner, Together and fal ban it in words; Modal and Lambda say "indecent"; Vast.ai says "obscene". AWS's separate Service Terms were not read **[Unverified]**; **[Lawyer]** to confirm.
+
+| Instance | GPU | Memory on the card | On-demand, per hour | Use |
+|---|---|---|---|---|
+| `g6.2xlarge` | 1 × NVIDIA L4 | 24 GB | $0.98 | **Start here.** Pictures, 3D, music, sounds, short video |
+| `g5.2xlarge` | 1 × A10G | 24 GB | $1.21 | Same, a little faster; the fallback when `g6` has no capacity |
+| `g6e.xlarge` | 1 × L40S | 48 GB | $1.86 | When video with sound or a text model needs more than 24 GB |
+
+Prices from third-party trackers **[Unverified]**; spot is roughly half. The type is one parameter in the template.
+
+**Off when idle.** EC2 bills by the second and a stopped instance costs only its disk. The genai service starts the box when a job arrives and stops it after about 10 quiet minutes.
+
+| | Per month |
+|---|---|
+| Disk for the models (200 GB) + our copy of the weights in S3 | ≈ $20, always |
+| GPU time at today's traffic (awake 30 minutes to 2 hours a day) | ≈ $15 to $60 **[Unverified estimate]** |
+| For comparison: the same box always on | ≈ $714 |
+| For comparison: one always-on card on Vast.ai Secure Cloud (the Nov plan) | $75 to $170 |
+
+- **The cost of off-when-idle is the first wait.** After a quiet spell the first file takes 2 to 3 minutes longer (start the box, load the model) **[Measure]**. Warm, a picture takes seconds. Meshy models already take minutes; pictures don't. Softened by waking the box when a player opens Make or the planner, before they finish typing.
+- **When to change:** once the box is awake more than about 3 to 6 hours a day, an always-on card costs less. That is the moment to add Vast.ai or commit to AWS for a year, not before.
+- **First step:** a new AWS account's limit for G instances is 0. Ask for 8 vCPUs ("Running On-Demand G and VT instances", quota `L-DB2E81BA`). Low-usage accounts are sometimes refused at first, so ask early. If AWS won't grant it, Vast.ai Secure Cloud is plan B.
+- **The box:** stack `aweborn-gpu`, on the Tailnet only, no public port, encrypted disk, a role that can hand files to the genai service and nothing else, no prompts in its logs. Built, rebuilt and tested by script like `aweborn-vps` and `aweborn-ops`.
+- **The runtime:** ComfyUI without its screen (GPL-3.0, its own process, called over HTTP). It runs picture, video, music and 3D models natively, so one program covers most kinds and each recipe is a JSON file in this repo. Sounds and voice get small runners of their own.
+
+## The models, kind by kind
+
+First picks are permissively licensed (Apache 2.0 or MIT) with no revenue line, no territory carve-out and no rule against hosting. **Every one is a candidate until it has been tried beside today's provider [Measure].**
+
+| Kind | First pick | Licence | Needs | Notes |
+|---|---|---|---|---|
+| **Pictures, everyone** | Z-Image-Turbo (Alibaba, 6B) | Apache 2.0 | 16 GB | 8 steps, fast. Runner-up: Qwen-Image-2512 (20B, Apache 2.0), the best open model at text inside pictures |
+| **Pictures, 18+** | Chroma1-HD (8.9B) | Apache 2.0 | 24 GB | The Nov pick, still current: no built-in filter, takes style direction. Illustrious-XL v1.1 only after the check below has been measured on it |
+| **3D** | a picture from our own model → TRELLIS.2-4B (Microsoft) | MIT | ~24 GB **[Unverified]** | One picture in, a mesh with PBR materials out, then the optimizer we already have. See the note below |
+| **Rig and animation** | UniRig (skeleton and skinning) | MIT | 8 GB | Clips are the open part: UniMate (MIT, research, one source **[Unverified]**) or a fixed clip library. The least proven piece; Meshy keeps this job longest |
+| **Music** | ACE-Step 1.5 | MIT | under 4 GB (XL: 12 to 20 GB) | Whole songs up to 10 minutes, instrumental or sung. Not ACE Music v1 Flash (music apps need a written licence) or MusicGen (non-commercial) |
+| **Sounds** | MOSS-SoundEffect v2.0 (1.3B) | Apache 2.0 | small | 30 seconds at 48 kHz. Looping needs our own crossfade. Stable Audio 3 is free under $1M revenue, but Stability's policy bars explicit content, so worlds for everyone only |
+| **Voice** | Kokoro-82M | Apache 2.0 | **a CPU** | 54 fixed voices, 8 languages. Runs on the game server with no GPU, and could later run in the player's browser. No voice cloning, so no real person's voice. Less expressive than ElevenLabs |
+| **Video** (new) | Wan 2.2 TI2V-5B | Apache 2.0 | 24 GB | 720p, minutes per 5-second clip **[Measure]**. LTX-2.5 makes video with sound but needs 32 GB and its licence (free under $10M revenue) wasn't read |
+| **Checks** | Llama Guard 4 (12B, words and pictures) + a vision model as judge | Meta's licence, not read | 12 to 24 GB | ShieldGemma 2 (4B, pictures) is the smaller option, under Google's Gemma terms |
+| **Text** | Qwen4-35B-A3B or Gemma 4 31B | Apache 2.0 | 24 to 48 GB | Not now; see [Text](#text-should-it-move) |
+
+**What changed since November for 3D.** TRELLIS was ruled out then because it needed NVIDIA libraries licensed for research only. ComfyUI has since rebuilt TRELLIS.2 natively, with nvdiffrast and nvdiffrec removed, which makes it the first pick over TripoSR. Two licences inside it still need reading **[Lawyer]**: the DINOv3 picture encoder has its own licence with acceptable-use terms, and the BiRefNet background remover's weights were trained on a non-commercial dataset. Fallbacks: TripoSG and TripoSR (MIT), Step1X-3D (Apache 2.0). **Not Hunyuan3D 2.1:** its licence excludes the EU, the UK and South Korea, which a game for everyone can't honour.
+
+**What we may lose.** Meshy's model quality and its rig-and-animate in one call; ElevenLabs' expressive voices and seamless loops. Each is a side-by-side test Alex looks at or listens to before that kind switches. Today's providers stay behind their settings until then.
+
+## What moves in-house with the models
+
+Today a provider's own filter sits behind ours, and OpenRouter screens everything for CSAM. With our own models there is nobody behind us.
+
+1. **The ask is refused before the GPU sees it.** The rater's hard lines (decision 7) already do this. Refusing the ask matters more than catching the output, because with our own model it is Aweborn's machine that would have made the picture.
+2. **The server writes the fixed part of every 18+ picture prompt:** the stylised look decision 6 requires, adult subjects, and what to steer away from. The player's words are added to it and can't remove it.
+3. **Every output is checked on the box before it is stored anywhere:** apparent age, real person, photoreal (the three rules `checkImage(..., { adult: true })` already has). Today that check is a vision call to Claude Haiku through OpenRouter. For 18+ files it should run beside the generator, so an explicit picture never leaves Aweborn's machines unrated. That also closes the open question about Anthropic's terms. Fails closed.
+4. **The model is a safety choice.** Illustrious and its relatives were trained on anime art and tend to draw young-looking characters. Under a hard line on apparent age "in any art style" that means many refusals and the worst kind of miss. So: Chroma1-HD first, in painterly and sculpted styles; Illustrious only once the apparent-age check has been measured against it, or not at all.
+5. **Hash matching does not cover generated files.** PhotoDNA and NCMEC's lists recognise known pictures; a generated picture is new and can never match. Hash matching is still required for what players upload (thumbnails and card photos today, imports in the creative studio later). For what our models make, the checks in 1 to 3 are the control.
+6. **No real people's likeness or voice as input at first:** no picture-to-picture from an upload, no uploaded reference, no voice cloning in 18+ worlds.
+7. **A hard-line hit** is never delivered and is locked away from every public path. What the law then requires when our own model made it and no player saw it (report, preserve, or destroy) is **[Lawyer]**, before 18+ pictures go on. Known today: a provider reports apparent CSAM to NCMEC's CyberTipline once it knows of it, and keeps what it reported for one year (18 U.S.C. § 2258A as amended by the REPORT Act).
+8. **3D and video inherit the picture check:** a model is built from a picture that already passed; a clip is checked frame by sampled frame, which is one reason video is last.
+
+## The private path for 18+ files
+
+The seven items are in [the pictures note](../2026-12-adult-pictures-and-models/README.md#what-has-to-exist-before-adult-pictures-are-switched-on-steps-2-and-3-of-the-18-order-for-files): a private `adult/` home, the tag, placement refused before it is kept, gated delivery by short-lived signed links, the output check, the provider, the reporting setup. What this plan changes:
+
+- **Item 6, the provider, is ours.** The box never publishes. It hands the finished file to the genai service, which stores it by its rating.
+- **Items 1 to 4 need no GPU and no paperwork.** Build them first and prove them with the stand-in provider that already exists (it draws a gradient card): a "pretend 18+" file made, tagged, refused in a world for everyone, served only through the gate, never on the CDN, never passed between phones.
+- **The same path carries every kind.** Pictures first; sounds, music, voice lines and models use the same tag and the same gate.
+- **Add a quarantine home** beside `adult/`: no CDN, its own key, one role, every read logged.
+
+## Text: should it move?
+
+**Not yet, and when it does, only part of it.**
+
+- **Cost.** 18+ text already runs on an open model (DeepSeek V4.1 Flash on DeepInfra or Parasail) for well under a dollar per million tokens; a mind's reply costs about $0.0002. A mind has to answer within a second or two, so our own text model must be loaded all day: about $714 a month on AWS, or $75 to $170 on a rented card, to replace a few dollars.
+- **Quality.** The planner uses a top model by Alex's own decision (2026-10-16: "the calls where quality shows"). What fits on one card is good, and is not that.
+- **Safety.** The rater is a text model and it is what holds the hard lines. It should not be swapped for a smaller one without a test set that shows the smaller one catches the same things.
+- **Dependency.** OpenRouter is the thinnest dependency Aweborn has: one key, many hosts, and the 18+ model is already open-weight, so it can move in a day when there is a reason.
+- **When to look again:** when the GPU box is awake most of the day anyway. Then 18+ text, the small calls and a rater candidate ride on it for almost nothing, measured with the planner's existing model comparison.
+- **What does move now:** the checks on 18+ files (point 3 above).
+
+This plan covers what the game makes. The company's agents (Paperclip) stay on Claude.
+
+## The build, in stages
+
+A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.md). Privacy and Terms move in the same push as each switch (the standing rule): Privacy names every AI provider today.
+
+| # | Stage | Needs | Ends with |
+|---|---|---|---|
+| 0 | **Paperwork, in parallel:** the GPU limit request; NCMEC registration and runbook; the hash-matching application; the lawyer questions | Alex's yes on AWS | — |
+| 1 | **The private path**, proven with a stand-in file | nothing | 18+ files have a home, a tag and a gate |
+| 2 | **The GPU service:** the stack, the worker, the model list (name, source, hash, licence) with our copy of every file. First model: Z-Image-Turbo beside today's pictures | the GPU limit | pictures for everyone on our own box, if Alex prefers them |
+| 3 | **18+ pictures:** Chroma1-HD, the on-box checks, quarantine | stages 1 and 2, NCMEC registration, lawyer's answer on a hit | the first 18+ picture; Venice never needed |
+| 4 | **Voice, music, sounds:** Kokoro on the game server; ACE-Step and MOSS-SoundEffect on the box. 18+ characters get a voice | stage 2 (Kokoro: nothing) | `ELEVENLABS_API_KEY` retired |
+| 5 | **3D:** picture → TRELLIS.2 → optimizer. Explicit 3D follows from stage 3. Rig and animation after | stage 2, the two licence reads | `MESHY_API_KEY` retired, last |
+| 6 | **Video**, when a feature asks for it (replays for Social Publication, the creative studio) | a 48 GB card for sound | a new kind |
+| 7 | **Text**, looked at again | the box busy most of the day | — |
+
+**Mana.** A draw is still real cost × 100. For our own models the cost is GPU seconds at the hourly rate, measured per job; whether idle time is shared out is a choice for stage 2 ([MANA_COSTS.md](../../../MANA_COSTS.md) changes then).
+
+## For Alex to decide
+
+1. **AWS as the GPU host, off when idle** (recommended), or an always-on card on Vast.ai.
+2. **Text stays where it is for now** (recommended).
+3. **Chroma first for 18+ pictures; Illustrious held back** until measured (recommended).
+4. **The first wait.** Accept 2 to 3 minutes after a quiet spell, or keep today's providers as the fast path for worlds for everyone until use is steady.
+
+## For the counsel agent and Stief
+
+- **Still needed:** NCMEC registration and the runbook; hash matching for uploads; the age check vendor.
+- **No longer needed for this path:** written answers from Venice (pictures) and ElevenLabs (adult speech). Anthropic's is only needed while Haiku rates 18+ content.
+- **New questions for the lawyer** (38 to 43 in [docs/legal/2026-11-game-layer-pages.md](../../legal/2026-11-game-layer-pages.md#addendum-8-our-own-models-2026-12-23-a-plan-no-page-changed)).
+
+## Sources (2026-12-23)
+
+- AWS: [Acceptable Use Policy](https://aws.amazon.com/aup/); [EC2 instance quotas](https://docs.aws.amazon.com/ec2/latest/instancetypes/ec2-instance-quotas.html); prices from [doit.com](https://www.doit.com/compute/spot/us-east-1/g6.xlarge) and [holori](https://calculator.holori.com/aws/ec2/g6e.xlarge/us-east-1)
+- Pictures: [Chroma1-HD](https://huggingface.co/lodestones/Chroma1-HD); [licence survey](https://effoma.com/blog/open-weights-image-generation-licenses-2026/); [Z-Image](https://arxiv.org/pdf/2511.22699v3)
+- 3D: [ComfyUI: Trellis.2 and Pixal3D are now native](https://blog.comfy.org/p/trellis2-and-pixal3d-are-now-native); [3D models and licences](https://threejsresources.com/ai/models); [UniRig](https://github.com/VAST-AI-Research/UniRig)
+- Music and sounds: [music models tested](https://www.it-jim.com/blog/best-open-source-ai-music-generator/); [ACE Music v1 Flash's licence](https://boppy.me/blog/ace-music-v1-flash); [MOSS-SoundEffect v2.0](https://studio.aifilms.ai/blog/moss-soundeffect-v2-open-source-sound-design); [local sound models](https://freakyjolly.com/best-local-text-to-sfx-ai-models/)
+- Voice: [open TTS compared](https://www.beam.cloud/blog/open-source-tts); [Kokoro and others](https://micdrop.dev/blog/top-open-source-text-to-speech-models)
+- Video: [VRAM floors](https://ltx.io/blog/open-video-model-vram-requirements); [models compared](https://www.thundercompute.com/blog/best-open-source-ai-video-generation-models)
+- Text and checks: [open LLM table](https://computingforgeeks.com/open-source-llm-comparison/); [self-hosted moderation](https://www.spheron.network/blog/self-host-ai-content-moderation-pipeline-gpu-cloud/)
+- Reporting: [18 U.S.C. § 2258A](https://uscode.house.gov/us/usc/t18/s2258A/)
+- Most model facts above come from roundups, not the makers' own pages. Read each model card and licence file when its stage starts.
