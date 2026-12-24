@@ -33,7 +33,7 @@ Not decided: whether Cloud Run holds up when measured, whether text ever moves, 
 ## For Alex
 
 1. **A Google Cloud project with billing**, on Aweborn's Google account, so the first wait on Cloud Run can be measured.
-2. **Apply `infra/cloudformation-assets.yml`** before 18+ files are made in production: the genai writer may now delete under `adult/*`.
+2. ~~Apply `infra/cloudformation-assets.yml`.~~ **Done 2026-12-23, 20:29 Eastern**, at Alex's word ("please apply yourself"). The session cannot reach AWS from its own workspace, so it used AWS CloudShell in Alex's signed-in browser: a change set made without executing it, read (one change, `GenaiWriter`'s policy, in place), executed, and the policy read back from IAM.
 3. **To see the path work** on a test server: set `ADULT_FILE_PROVIDER=stub` on the genai service, mark a test account as age-checked, and ask for something the all-ages check refuses inside an 18+ world.
 
 ## Checked, and not

@@ -610,7 +610,7 @@ Alex: *"start the private path"*. Items 1 to 4 of [the pictures note](../docs/re
 - **Pictures and sounds only.** A model has derived files (the optimized copy, rigs, animations) that must live in the private home too; that comes with the 3D stage.
 - **An 18+ sound isn't offered as the world's music.** The music player doesn't load through the gate yet.
 
-**For Alex before 18+ files are made in production:** apply `infra/cloudformation-assets.yml`. It now lets the genai writer delete under `adult/*`, which a blocked 18+ file leaving the private home needs. Until then the delete is refused, logged, and tried again at each start; the file is already refused everywhere.
+**Applied 2026-12-23 (20:29 Eastern), at Alex's word:** `aweborn-assets` now lets the genai writer delete under `adult/*`, which a blocked 18+ file leaving the private home needs. One change, in place: the `GenaiWriter` user's policy. Read back from IAM afterwards: delete on `models/*`, `media/*`, `adult/*`.
 
 **Not built:** a real 18+ maker, the checks on the GPU box and the quarantine home with its own key and read log ([the plan](../docs/research/2026-12-self-hosted-models/README.md), stage 3); 18+ models, rigs and animations; the music player and minds' voice lines through the gate; putting a stand-in where an object's file was re-rated adult after it was placed in a world for everyone (today it stops loading); the mesh door token.
 
