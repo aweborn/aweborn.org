@@ -7,7 +7,7 @@ import { useSheetStore } from '../../stores/sheetStore'
 import { sendMatch, useMatchStore } from '../../lib/match'
 import { agoOf, closeReplay, loadWatchLists, openReplay, tuneIn, tuneOut, useViewStore, type WatchTab } from '../../lib/matchView'
 import { teamName } from '../GamePanel'
-import { teamColor } from './WatchWorld'
+import { teamColor } from './teamColor'
 import './Watch.css'
 
 /**

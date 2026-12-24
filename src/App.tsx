@@ -1,48 +1,71 @@
-import { CreatePanel } from './components/CreatePanel'
-import { PlannerPanel } from './components/PlannerPanel'
-import { GamePanel } from './components/GamePanel'
-import { MatchBar } from './components/match/MatchBar'
-import { MakingOfPanel } from './components/MakingOfPanel'
 import { ManaTracker } from './components/ManaTracker'
-import { LibraryPanel } from './components/LibraryPanel'
-import { HeldItemBar } from './components/HeldItemBar'
 import { ChatPanel } from './components/ChatPanel'
-import { PlayerActions } from './components/PlayerActions'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
 import { Scene } from './components/Scene'
 import { LoadingScreen } from './components/LoadingScreen'
 import { HUD } from './components/HUD'
 import { WorldTransition } from './components/WorldTransition'
-import { DonationModal } from './components/DonationModal'
-import { MoreSheet } from './components/MoreSheet'
 import { OPEN_GIVE_EVENT } from './stores/hudPrefsStore'
 import { stripeSceneUp } from './lib/stripe'
+import { loadLateUi, warmLateCode } from './lib/lateCode'
+import { Quiet } from './components/Quiet'
 import { SyncBridge } from './components/SyncBridge'
 import { PlantWorldPanel } from './components/PlantWorldPanel'
 import { TouchDock } from './components/TouchDock'
-import { LifePanel } from './components/LifePanel'
-import { MadeFromPanel } from './components/MadeFromPanel'
 import { TeleportToast } from './components/TeleportToast'
 import { OnboardingHint } from './components/OnboardingHint'
 import { teleportSystem } from './systems/TeleportSystem'
-import { WorldIndex } from './components/WorldIndex'
-import { CardReveal } from './components/CardReveal'
-import { PhotoMode } from './components/PhotoMode'
 import { MeshPanelGate } from './components/MeshPanelGate'
 import { startWorldIndex } from './stores/worldIndexStore'
-import { Journey, ProgressToast } from './components/Journey'
 import { startProgress } from './stores/progressStore'
 import { startLocationPersistence } from './stores/locationStore'
 import { startWaveWatcher } from './stores/waveStore'
-import { WaveBanner } from './components/WaveBanner'
-import { SteerBanner } from './components/SteerBanner'
 import { startAudio } from './audio/startAudio'
 import { startSky } from './stores/skyStore'
-import { StarCaption } from './components/StarCaption'
 
 import { CanvasErrorBoundary } from './components/CanvasErrorBoundary'
 import { FallbackScene } from './components/FallbackScene'
 import { markSession, noteGl } from './lib/sessionTelemetry'
+
+// ── The interface that loads after the scene (components/LateUi.tsx) ──
+// One chunk, asked for when the first of these renders (the scene is up by then). Each keeps
+// its own place in the page and its own Suspense, so the order things are stacked in is the
+// same as when they were all part of the first chunk, and none can hide another while it loads.
+type LateUi = typeof import('./components/LateUi')
+/** The component `name` of LateUi, typed as itself, loading with that chunk. */
+function late<K extends keyof LateUi>(name: K): LateUi[K] {
+  const Loaded = lazy(() => loadLateUi().then((m) => ({ default: m[name] as ComponentType<object> })))
+  function Late(props: object) {
+    return (
+      <Quiet what={name}>
+        <Suspense fallback={null}>
+          <Loaded {...props} />
+        </Suspense>
+      </Quiet>
+    )
+  }
+  return Late as unknown as LateUi[K]
+}
+const CreatePanel = late('CreatePanel')
+const PlannerPanel = late('PlannerPanel')
+const GamePanel = late('GamePanel')
+const MatchBar = late('MatchBar')
+const MakingOfPanel = late('MakingOfPanel')
+const LibraryPanel = late('LibraryPanel')
+const HeldItemBar = late('HeldItemBar')
+const PlayerActions = late('PlayerActions')
+const DonationModal = late('DonationModal')
+const MoreSheet = late('MoreSheet')
+const LifePanel = late('LifePanel')
+const MadeFromPanel = late('MadeFromPanel')
+const WorldIndex = late('WorldIndex')
+const CardReveal = late('CardReveal')
+const PhotoMode = late('PhotoMode')
+const WaveBanner = late('WaveBanner')
+const SteerBanner = late('SteerBanner')
+const StarCaption = late('StarCaption')
+const Journey = late('Journey')
+const ProgressToast = late('ProgressToast')
 
 /** Proactively detect WebGL support instead of relying on error boundaries,
  *  which can't catch imperative THREE.WebGLRenderer context-creation errors. */
@@ -111,6 +134,11 @@ export default function App() {
   useEffect(() => {
     if (webglSupported) startSky()
   }, [webglSupported])
+
+  // The rest of the game's code, fetched a few seconds after the scene is up (lib/lateCode.ts)
+  useEffect(() => {
+    if (isLoaded && webglSupported) return warmLateCode()
+  }, [isLoaded, webglSupported])
 
   const handlePortalActivate = useCallback(() => {
     setShowDonationModal(true)
@@ -208,11 +236,13 @@ export default function App() {
       {/* Tap a shooting star: what that mana paid for */}
       {isLoaded && webglSupported && <StarCaption />}
 
-      {/* Donation modal */}
-      <DonationModal
-        isOpen={showDonationModal}
-        onClose={handleCloseDonation}
-      />
+      {/* Donation modal (with the late interface: not mounted before the scene, or it would ask for that code early) */}
+      {isLoaded && (
+        <DonationModal
+          isOpen={showDonationModal}
+          onClose={handleCloseDonation}
+        />
+      )}
 
       {/* Sync connection (universe/world rooms, presence, chat) + offline chip.
           Replaced the backtick dev panel on 2026-10-21. */}

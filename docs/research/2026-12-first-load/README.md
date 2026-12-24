@@ -15,7 +15,7 @@ Measured in seconds on held-down connections the same evening ([In seconds](#in-
 - **A card for a world with no models (Origin): nothing else heavy is downloaded.**
 - **A world with models: the models outweigh the code from the first one.** One web copy of a model is about 1.2 MB. Models from a nearby phone are built ([Phase 06 → Build](../../../phases/06-offline-mesh.md#build)).
 
-**What is left is the 600 KB.** Every 50 KB less is a second less on a weak signal. See [Less code before the scene](#less-code-before-the-scene).
+**What was left was the 600 KB.** Every 50 KB less is a second less on a weak signal. A fifth of it now loads behind the scene: [Less code before the scene](#less-code-before-the-scene). The CDN could take off another fifth: [For the deploy](#for-the-deploy-not-done-it-changes-githubworkflowsdeployyml).
 
 ## In seconds, on three connections
 
@@ -55,7 +55,53 @@ The old sprite was drei's default, fetched from `rawcdn.githack.com`. Its reposi
 
 ## Less code before the scene
 
-Not started. The game's code is one 1.57 MB chunk (plus three.js). By source: post-processing effects 18%, React and React Three Fiber 24%, Yjs 9%, the model simplifier 3%, and the game's own code 34%, much of it panels nobody opens in the first minute and the game layer. What can load after the scene is up: the panels, the effects (a phone on the lowest quality tier never uses them), the model simplifier and loader (only inside a world with models).
+Built 2026-12-23 (a second pull request, on top of the first). The game's code was one chunk; now the first chunk holds what it takes to show space and its HUD, and the rest follows:
+
+| Piece | When it is fetched | Compressed |
+|---|---|---|
+| The sheets, toasts and banners (`LateUi`: Make, Library, Game, World Index, donation sheet, match bar…) | As the scene appears | 56 KB |
+| Bloom and vignette (`SceneEffects`) | As the scene appears, on quality tiers that have them | 22 KB |
+| Everything drawn inside a world, with the model loader (`Interior`) | On stepping into a world; fetched ahead a few seconds after the scene | 40 KB + 14 KB shared |
+| The model simplifier (`meshoptimizer`) | With the first model; fetched ahead | 38 KB |
+| Play nearby (`MeshPanel`, already separate) | On opening it; now fetched ahead, so it is there with no connection | 51 KB |
+
+Anything visible the moment the scene is (the HUD, the dock, the mana pill, the chat and Plant buttons) stays in the first chunk, so nothing pops in late.
+
+All three builds, same lab, median of 2 runs:
+
+| Connection | | This morning | Splash, fonts, sprite | + code split |
+|---|---|---|---|---|
+| Weak signal (400 kbit/s, 400 ms) | First paint | 13.4 s | 0.5 s | 0.5 s |
+| | Game starts | 13.4 s | 13.5 s | **11.0 s** |
+| | Space drawn | 20.3 s | 14.2 s | **11.6 s** |
+| Slow mobile (1.6 Mbit/s, 150 ms) | First paint | 3.6 s | 0.2 s | 0.2 s |
+| | Game starts | 3.6 s | 3.6 s | **3.0 s** |
+| | Space drawn | 5.8 s | 4.3 s | **3.6 s** |
+| Good mobile (9 Mbit/s, 60 ms) | First paint | 0.9 s | 0.1 s | 0.1 s |
+| | Game starts | 0.9 s | 0.9 s | **0.7 s** |
+| | Space drawn | 1.9 s | 1.6 s | **1.4 s** |
+
+Code a player waits for: 606 KB → **483 KB**. Another 166 KB of code arrives behind the scene.
+
+**What keeps late code from costing anything later** (`src/lib/lateCode.ts`):
+
+- The pieces nobody has asked for yet are fetched a few seconds after the scene is up, so stepping into a world or opening Play nearby never waits on the network.
+- Every file the page loaded is then handed to the service worker's cache (`public/sw.js`), fonts and sprite included, so the next visit has all of it with no connection. Before this, Play nearby was only there offline if it had been opened online first.
+- A piece that can't be fetched is tried three times. The parts of the page that wait on one sit behind `Quiet` (`src/components/Quiet.tsx`): a failure costs that part and is logged, where an error used to climb to the top and take the canvas or the whole page down.
+- If code can't be fetched in the first 30 seconds of a visit, the page reloads once. That is the case of a deploy landing between the page and its code.
+
+**Checked:** `scripts/perf/smoke.mjs` (new) opens the *built* game: the late pieces arrive, the World Index and the donation sheet open, a link into a world draws its inside, the service worker ends up holding every piece, and a second visit with the network cut still starts and opens a sheet. The rig's walkthroughs on the same code: first-minute, card-link, space-look, creator-path, plan-sheet, game-tab, game-setup, make-on-ground, library-live, play, view, door, world-pointer, play-live, view-live, templates-live, match-more, stripe-load, peer-files, none failing. `check-arena-copy` fails 3 of its 52 checks here, the same 3 as on `main` in this sandbox (waits of 8 to 20 seconds that software rendering misses).
+
+**What is still in the first chunk, and why:** React and React Three Fiber (about a third), three.js, Yjs (the universe is a shared document from the first frame), and the game's own code for space, flight, the HUD and sync. The account panel (sign-in, passkeys, the device-link QR) could go next, about 15 KB; it needs its always-visible chip separated from the rest.
+
+## For the deploy (not done: it changes `.github/workflows/deploy.yml`)
+
+Two things the measurements turned up that no code change can reach:
+
+1. **The CDN compresses lightly.** The live site sent the main chunk as 470 KB; that is what brotli at level 4 gives. At level 11 it is 376 KB. Compressing the code at build time and uploading it with `Content-Encoding: br` would take about a fifth off every byte a player waits for, on top of everything above (roughly 2 seconds more on a weak signal). CloudFront passes a pre-compressed file through as it is.
+2. **Each deploy deletes the last build's files at once** (`aws s3 sync --delete`), and the files carry no `Cache-Control`. A player whose page loaded just before a deploy can ask for a file that is gone. The code above recovers (it reloads once, early in a visit), but the tidy fix is in the deploy: mark `/assets/*` as `immutable`, and leave old builds' files in place for a day or more.
+
+Both are small changes to the upload step. They are not made here because a mistake in that step takes the live site down for everyone, and it can't be tried from a sandbox.
 
 ## Code
 

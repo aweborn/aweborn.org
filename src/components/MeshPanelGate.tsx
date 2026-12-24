@@ -1,8 +1,9 @@
 import { lazy, Suspense } from 'react'
 import { useMeshStore } from '../lib/mesh'
+import { loadMeshPanel } from '../lib/lateCode'
 
 // The panel (QR drawing + camera scanning) loads only when someone opens it
-const MeshPanel = lazy(() => import('./MeshPanel'))
+const MeshPanel = lazy(loadMeshPanel)
 
 /** Play nearby (M7b): mounts the dialog while it's open. */
 export function MeshPanelGate() {

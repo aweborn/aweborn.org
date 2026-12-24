@@ -1,4 +1,4 @@
-import { Component, Suspense, useRef, useMemo, type ReactNode } from 'react'
+import { Suspense, useRef, useMemo } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Stars, Cloud, Clouds } from '@react-three/drei'
 import * as THREE from 'three'
@@ -6,6 +6,7 @@ import type { PoolBand } from '@aweborn/shared/mana-level'
 import { useQualityTier } from '../stores/qualityStore'
 import { useSkyBand, useSkyStore } from '../stores/skyStore'
 import cloudSprite from '../assets/cloud.webp'
+import { Quiet } from './Quiet'
 
 /**
  * The nebula is decoration: it must never hold the sky back, and never take it down.
@@ -14,20 +15,8 @@ import cloudSprite from '../assets/cloud.webp'
  * signal), and when that site couldn't be reached the canvas fell over to the "no 3D graphics"
  * page. Now the sprite is our own (src/assets/cloud.webp, 15 KB, made by
  * scripts/dev/make-cloud-sprite.py), and the clouds sit behind their own Suspense and their
- * own error boundary: the stars and Origin are drawn first, the clouds join when they can.
+ * own error boundary (Quiet): the stars and Origin are drawn first, the clouds join when they can.
  */
-class Optional extends Component<{ children: ReactNode }, { failed: boolean }> {
-  state = { failed: false }
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-  componentDidCatch(err: unknown) {
-    console.warn('[sky] the nebula could not be drawn; the sky goes on without it:', err)
-  }
-  render() {
-    return this.state.failed ? null : this.props.children
-  }
-}
 
 /**
  * Cosmic nebula environment — ambient backdrop for the universe view.
@@ -248,7 +237,7 @@ export function Environment() {
 
       {/* Volumetric clouds / nebula */}
       {look.cloud > 0.2 && (
-        <Optional>
+        <Quiet what="the nebula">
           <Suspense fallback={null}>
             {/* One <Clouds> each, as a lone <Cloud> makes for itself; only the sprite is ours */}
             <Clouds texture={cloudSprite}>
@@ -261,7 +250,7 @@ export function Environment() {
               <Cloud opacity={0.08 * look.cloud} speed={0.12} color="#a84073" position={[12, 8, -25]} scale={[20, 3, 3]} />
             </Clouds>
           </Suspense>
-        </Optional>
+        </Quiet>
       )}
 
       {/* Orbital particle fields */}

@@ -7,9 +7,13 @@ import { takeJoinLink } from './lib/mesh'
 import { takeDeviceLinkUrl } from './lib/deviceLink'
 import { markSession, startSessionTelemetry } from './lib/sessionTelemetry'
 import { installPeerAssets } from './lib/peerAssets'
+import { recoverFromMissingCode } from './lib/lateCode'
 
 // How this opening of the game goes: load time, frames, time spent (Privacy: "How a session went")
 startSessionTelemetry()
+
+// A deploy can replace this build between the page and its code arriving: reload once for the new one
+recoverFromMissingCode()
 
 // Models and sounds may come from a phone on the same network that already has them (Phase 06 →
 // Assets from a nearby device). Before anything loads one.

@@ -20,9 +20,11 @@
 // other, not these seconds with a phone's.
 //
 // The columns: "first paint" = something on screen that isn't background (the boot splash,
-// or before it existed, React's first render); "code in" = the last of the game's code has
-// arrived; "game starts" = React has drawn; "loading screen gone" = the HUD is up; "space
-// drawn" = the 3D canvas shows something (it can stay black after the HUD is up).
+// or before it existed, React's first render); "game starts" = React has drawn, which takes
+// all the code the page asks for up front; "space drawn" = the 3D canvas shows something;
+// "loading screen gone" = the HUD is up (before 2026-12-23 that could be seconds before space
+// was drawn). The kilobytes are split at "game starts": what a player waited for, and what
+// came in behind the scene.
 import http from "node:http";
 import zlib from "node:zlib";
 import { readFileSync, existsSync, statSync } from "node:fs";
@@ -113,17 +115,23 @@ async function once(profile) {
   const cdp = await page.createCDPSession();
   await cdp.send("Network.enable");
   await cdp.send("Network.emulateNetworkConditions", cond);
+  // Bytes on the wire per request, from Chrome itself. Once the service worker is in charge
+  // it does the fetching (what loads after the scene), so its requests are counted too; the
+  // page's own record of those shows no bytes, so nothing is counted twice.
+  const wire = new Map();
+  const count = (session, tag) => {
+    const urls = new Map();
+    session.on("Network.requestWillBeSent", (e) => urls.set(e.requestId, { url: e.request.url, start: e.timestamp, wall: e.wallTime * 1000 }));
+    session.on("Network.loadingFinished", (e) => { const r = urls.get(e.requestId); if (r) wire.set(tag + e.requestId, { ...r, bytes: e.encodedDataLength, end: e.timestamp }); });
+  };
+  count(cdp, "page:");
   // A service worker is its own target: hold it to the same connection
+  let workers = 0;
   const onTarget = async (t) => {
     if (t.type() !== "service_worker" || t.browserContext() !== ctx) return;
-    try { const s = await t.createCDPSession(); await s.send("Network.enable"); await s.send("Network.emulateNetworkConditions", cond); } catch { /* gone already */ }
+    try { const s = await t.createCDPSession(); count(s, `sw${++workers}:`); await s.send("Network.enable"); await s.send("Network.emulateNetworkConditions", cond); } catch { /* gone already */ }
   };
   browser.on("targetcreated", onTarget);
-  // Bytes on the wire per request, from Chrome itself
-  const wire = new Map();
-  const urls = new Map();
-  cdp.on("Network.requestWillBeSent", (e) => urls.set(e.requestId, { url: e.request.url, start: e.timestamp }));
-  cdp.on("Network.loadingFinished", (e) => { const r = urls.get(e.requestId); if (r) wire.set(e.requestId, { ...r, bytes: e.encodedDataLength, end: e.timestamp }); });
   await page.setRequestInterception(true);
   page.on("request", (req) => {
     const u = req.url();
@@ -161,8 +169,6 @@ async function once(profile) {
     }).observe(document, { childList: true, subtree: true });
   });
   const t0 = Date.now();
-  let navStart = null;
-  cdp.once("Network.requestWillBeSent", (e) => (navStart = e.timestamp));
   await page.goto(ORIGIN + PATH, { waitUntil: "domcontentloaded", timeout: 240000 }).catch(() => {});
   const deadline = Date.now() + 240000;
   let t = { paint: null, app: null, scene: null, space: null };
@@ -174,19 +180,21 @@ async function once(profile) {
   // Let what was still arriving finish, and what loads after the scene load too (the rest of
   // the game's code, Stripe at Origin)
   await new Promise((r) => setTimeout(r, Math.min(25000, 6000 + 1200000 / profile.down)));
-  // Sorted by when each request was sent: before the scene was up, or after
-  const sceneAt = t.scene === null ? Infinity : navStart + t.scene / 1000;
+  // Sorted by when each request was sent: before the game started (React's first render,
+  // which needs every piece of code the page asks for up front), or after
+  // (the page's clock and Chrome's are lined up through wall-clock time)
+  const origin = await page.evaluate(() => performance.timeOrigin).catch(() => 0);
+  const startAt = t.app === null ? Infinity : origin + t.app - 5;
   const by = {};
   const after = {};
-  let codeDone = 0;
   for (const r of wire.values()) {
     const k = kind(r.url);
-    if (r.start <= sceneAt) { by[k] = (by[k] ?? 0) + r.bytes; if (k === "code") codeDone = Math.max(codeDone, r.end - navStart); }
+    if (r.wall <= startAt) by[k] = (by[k] ?? 0) + r.bytes;
     else after[k] = (after[k] ?? 0) + r.bytes;
   }
   browser.off("targetcreated", onTarget);
   await ctx.close();
-  return { paint: t.paint, app: t.app, scene: t.scene, space: t.space, codeDone: codeDone * 1000, by, after, wall: Date.now() - t0 };
+  return { paint: t.paint, app: t.app, scene: t.scene, space: t.space, by, after, wall: Date.now() - t0 };
 }
 
 const kb = (n) => (n ? Math.round(n / 1024) : 0);
@@ -194,7 +202,8 @@ const s1 = (ms) => (ms === null || !isFinite(ms) ? "  —  " : (ms / 1000).toFix
 const median = (xs) => { const a = xs.filter((x) => x !== null && isFinite(x)).sort((x, y) => x - y); return a.length ? a[Math.floor((a.length - 1) / 2)] : null; };
 
 console.log(`\n${LABEL}  (${DIST}, path ${PATH}, ${RUNS} run${RUNS > 1 ? "s" : ""} each, median shown)`);
-console.log("connection                           | first paint | code in | game starts | loading screen gone | space drawn || before the scene, KB on the wire: code  fonts  stripe  world  other || after: code  fonts  stripe");
+const col = (n, w) => String(kb(n)).padStart(w);
+console.log("connection                           | first paint | game starts | space drawn | loading screen gone || KB before the game starts: code  fonts  other || KB after: code  fonts  stripe  world  other");
 const out = [];
 for (const key of WANT) {
   const p = PROFILES[key];
@@ -202,9 +211,13 @@ for (const key of WANT) {
   const runs = [];
   for (let i = 0; i < RUNS; i++) runs.push(await once(p));
   const m = (f) => median(runs.map(f));
-  const row = { profile: key, paint: m((r) => r.paint), codeIn: m((r) => r.codeDone), app: m((r) => r.app), space: m((r) => r.space), afterFonts: m((r) => r.after.fonts ?? 0), scene: m((r) => r.scene), code: m((r) => r.by.code ?? 0), fonts: m((r) => r.by.fonts ?? 0), stripe: m((r) => r.by.stripe ?? 0), world: m((r) => r.by["world files"] ?? 0), other: m((r) => r.by.other ?? 0), afterCode: m((r) => r.after.code ?? 0), afterStripe: m((r) => r.after.stripe ?? 0) };
+  const row = {
+    profile: key, paint: m((r) => r.paint), app: m((r) => r.app), space: m((r) => r.space), scene: m((r) => r.scene),
+    code: m((r) => r.by.code ?? 0), fonts: m((r) => r.by.fonts ?? 0), other: m((r) => (r.by.other ?? 0) + (r.by.stripe ?? 0) + (r.by["world files"] ?? 0)),
+    afterCode: m((r) => r.after.code ?? 0), afterFonts: m((r) => r.after.fonts ?? 0), afterStripe: m((r) => r.after.stripe ?? 0), afterWorld: m((r) => r.after["world files"] ?? 0), afterOther: m((r) => r.after.other ?? 0),
+  };
   out.push(row);
-  console.log(`${p.name.padEnd(36)} | ${s1(row.paint)} s     | ${s1(row.codeIn)} s | ${s1(row.app)} s     | ${s1(row.scene)} s             | ${s1(row.space)} s     || ${String(kb(row.code)).padStart(38)} ${String(kb(row.fonts)).padStart(6)} ${String(kb(row.stripe)).padStart(7)} ${String(kb(row.world)).padStart(6)} ${String(kb(row.other)).padStart(6)} || ${String(kb(row.afterCode)).padStart(11)} ${String(kb(row.afterFonts)).padStart(6)} ${String(kb(row.afterStripe)).padStart(7)}`);
+  console.log(`${p.name.padEnd(36)} | ${s1(row.paint)} s     | ${s1(row.app)} s     | ${s1(row.space)} s     | ${s1(row.scene)} s             || ${col(row.code, 31)} ${col(row.fonts, 6)} ${col(row.other, 6)} || ${col(row.afterCode, 14)} ${col(row.afterFonts, 6)} ${col(row.afterStripe, 7)} ${col(row.afterWorld, 6)} ${col(row.afterOther, 6)}`);
 }
 if (process.env.JSON_OUT) (await import("node:fs")).writeFileSync(process.env.JSON_OUT, JSON.stringify({ label: LABEL, path: PATH, rows: out }, null, 1));
 await browser.close();
