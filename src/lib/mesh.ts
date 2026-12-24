@@ -48,6 +48,8 @@ const CHUNK_BYTES = 16 * 1024;
 /** A reassembled message may be at most 8 MB (a large world's full state). */
 const MAX_PARTS = 512;
 const GATHER_MS = 2500;
+/** The automatic link sends its description this long after its last local address (see gather). */
+const AUTO_QUIET_MS = 300;
 const CONNECT_MS = 30_000;
 /** The joiner shows its code until the host has scanned it. */
 const ANSWER_WAIT_MS = 180_000;
@@ -396,16 +398,35 @@ function fail(message: string): void {
   useMeshStore.setState({ phase: "failed", code: null, error: message });
 }
 
-function gather(pc: RTCPeerConnection): Promise<void> {
+/**
+ * Wait until this side's addresses are in its description. `quietMs`: also stop once an address
+ * is known and none has followed for that long. Chrome, when it makes the offer, keeps its
+ * gathering "open" until the link is up even though its one local address came in half a second,
+ * so waiting for "complete" cost the whole of GATHER_MS before the offer left (measured
+ * 2026-12-23: two browsers linked 4.3 s after stepping in, 2.5 s of it this wait).
+ */
+function gather(pc: RTCPeerConnection, quietMs = 0): Promise<void> {
   return new Promise((resolve) => {
     if (pc.iceGatheringState === "complete") return resolve();
-    const t = setTimeout(resolve, GATHER_MS);
-    pc.addEventListener("icegatheringstatechange", () => {
-      if (pc.iceGatheringState === "complete") {
-        clearTimeout(t);
-        resolve();
-      }
-    });
+    let quiet: ReturnType<typeof setTimeout> | null = null;
+    const done = () => {
+      clearTimeout(cap);
+      if (quiet) clearTimeout(quiet);
+      pc.removeEventListener("icegatheringstatechange", onState);
+      pc.removeEventListener("icecandidate", onCandidate);
+      resolve();
+    };
+    const onState = () => {
+      if (pc.iceGatheringState === "complete") done();
+    };
+    const onCandidate = (e: RTCPeerConnectionIceEvent) => {
+      if (!quietMs || !e.candidate) return;
+      if (quiet) clearTimeout(quiet);
+      quiet = setTimeout(done, quietMs);
+    };
+    const cap = setTimeout(done, GATHER_MS);
+    pc.addEventListener("icegatheringstatechange", onState);
+    pc.addEventListener("icecandidate", onCandidate);
   });
 }
 
@@ -556,7 +577,7 @@ function newAutoLink(peer: string): MeshLink | null {
 }
 
 async function sendLocal(link: MeshLink, peer: string, kind: "offer" | "answer"): Promise<void> {
-  await gather(link.pc);
+  await gather(link.pc, AUTO_QUIET_MS);
   const sdp = link.pc.localDescription?.sdp;
   if (autoLinks.get(peer) !== link || !sdp) return;
   if (parseSdp(sdp, kind).candidates.length === 0) return onLinkClosed(link); // no local network to share

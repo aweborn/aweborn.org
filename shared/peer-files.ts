@@ -27,6 +27,8 @@
  *   {t:"want", w, f, d}   give me file f of world w; I expect hash d
  *   {t:"head", f, id, n}  here it comes: n bytes, as transfer id
  *   {t:"miss", f}         I don't have it, or won't give it
+ *   {t:"wait", f}         you'll get it, after the ones ahead of it (it is in my queue)
+ *   {t:"busy", f}         my queue is full: ask again in a moment
  *   {t:"cancel", f}       stop: I have it from elsewhere
  * and binary for the bytes: [u32 id][u32 offset] then up to 16 KB, in order.
  */
@@ -71,6 +73,10 @@ export interface PeerDeps {
 export interface PeerOptions {
   /** A peer that hasn't started answering a want in this time is passed over. */
   headWaitMs?: number;
+  /** ...unless it said the file is in its queue: then it has this long to start. */
+  queueWaitMs?: number;
+  /** A peer whose queue was full is asked again after this long. */
+  busyRetryMs?: number;
   /** A transfer with no bytes for this long is dropped. */
   stallMs?: number;
   maxPerPeer?: number;
@@ -146,6 +152,8 @@ export class PeerFiles {
   private queue: Job[] = [];
   private sending = 0;
   private headWaitMs: number;
+  private queueWaitMs: number;
+  private busyRetryMs: number;
   private stallMs: number;
   private maxPerPeer: number;
   private askAfterMs: number;
@@ -155,6 +163,8 @@ export class PeerFiles {
   constructor(deps: PeerDeps, opts: PeerOptions = {}) {
     this.deps = deps;
     this.headWaitMs = opts.headWaitMs ?? 4000;
+    this.queueWaitMs = opts.queueWaitMs ?? 120_000;
+    this.busyRetryMs = opts.busyRetryMs ?? 2000;
     this.stallMs = opts.stallMs ?? 8000;
     this.maxPerPeer = opts.maxPerPeer ?? PEER_MAX_PER_PEER;
     this.askAfterMs = opts.askAfterMs ?? 0;
@@ -308,12 +318,11 @@ export class PeerFiles {
     if (!next) return w.giveUp(); // everyone here was asked; a later peer is still asked (addPort)
     w.tried.add(next);
     w.current = next;
-    const port = next;
-    w.timer = setTimeout(() => {
-      if (w.current !== port) return;
-      if (this.ports.has(port)) port.text(JSON.stringify({ t: "cancel", f: w.file }));
-      this.passOver(w);
-    }, this.headWaitMs);
+    this.ask(w, next);
+  }
+
+  private ask(w: Want, port: PeerPort): void {
+    this.arm(w, port, this.headWaitMs);
     port.text(JSON.stringify({ t: "want", w: w.place, f: w.file, d: w.expect }));
   }
 
@@ -338,6 +347,25 @@ export class PeerFiles {
     const w = this.wants.get(f);
     if (m.t === "miss") {
       if (w && w.current === port) this.passOver(w);
+      return;
+    }
+    // The file is in the peer's queue behind others (it sends two at a time). Without this word a
+    // world's third model and on were given up after headWaitMs whenever the first two took longer.
+    // The network load goes on meanwhile, so a long wait costs nothing.
+    if (m.t === "wait") {
+      if (w && w.current === port) this.arm(w, port, this.queueWaitMs);
+      return;
+    }
+    // The peer's queue is full (a world of many models): it may have the file, so it is asked
+    // again shortly, where a "miss" would have crossed it off.
+    if (m.t === "busy") {
+      if (!w || w.current !== port) return;
+      if (w.timer) clearTimeout(w.timer);
+      w.timer = setTimeout(() => {
+        if (w.done || w.current !== port || !this.ports.has(port)) return;
+        if (this.deps.place() !== w.place) return this.passOver(w);
+        this.ask(w, port);
+      }, this.busyRetryMs);
       return;
     }
     if (m.t === "head") {
@@ -418,15 +446,20 @@ export class PeerFiles {
       typeof world === "string" && typeof expect === "string" && HEX64.test(expect) &&
       place !== null && place === world && // the world we are both in, and not an 18+ one
       this.asked.get(world)?.has(file) === true && // something this page loaded here itself
-      !st.active.has(file) && st.waiting < MAX_WAITING && st.taken < this.maxPerPeer;
+      !st.active.has(file) && st.taken < this.maxPerPeer;
     if (!ok) {
       this.stats.refused++;
       return port.text(JSON.stringify({ t: "miss", f: file }));
     }
+    // Nothing wrong with the ask, only no room for it now. (A build from before "busy" ignores
+    // the word and passes this phone over after its headWaitMs, as a "miss" made it do at once.)
+    if (st.waiting >= MAX_WAITING) return port.text(JSON.stringify({ t: "busy", f: file }));
     st.waiting++;
     st.active.add(file);
-    this.queue.push({ port, file, place: world as string, expect: expect as string });
+    const job: Job = { port, file, place: world as string, expect: expect as string };
+    this.queue.push(job);
     this.drain();
+    if (this.queue.includes(job)) port.text(JSON.stringify({ t: "wait", f: file }));
   }
 
   private drain(): void {
