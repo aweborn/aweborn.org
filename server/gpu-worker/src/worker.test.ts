@@ -1,0 +1,164 @@
+// The worker against a pretend ComfyUI (a small HTTP server that answers the
+// five calls the worker makes). No GPU and no model is involved: what is
+// proven here is the worker's own behaviour, not that a recipe makes a picture.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { Server } from "node:http";
+import { mkdtempSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { comfyClient } from "./comfy.ts";
+import { fakeComfy } from "./fake-comfy.ts";
+import { fill, loadRecipes, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
+import { workerServer } from "./server.ts";
+import { createWorker } from "./worker.ts";
+
+const RECIPES = fileURLToPath(new URL("../recipes", import.meta.url));
+const TOKEN = "t".repeat(32);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const listen = (s: Server) => new Promise<string>((r) => s.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${(s.address() as { port: number }).port}`)));
+
+async function rig(opts: { runMs?: number; fail?: boolean; idleMs?: number; onIdle?: () => void; extra?: Recipe } = {}) {
+  const outputDir = mkdtempSync(join(tmpdir(), "aw-comfy-out-"));
+  const fake = fakeComfy(outputDir, opts);
+  const comfyUrl = await listen(fake.server);
+  const recipes = loadRecipes(RECIPES);
+  if (opts.extra) recipes.set(opts.extra.name, opts.extra);
+  const lines: string[] = [];
+  const worker = createWorker({ comfy: comfyClient(comfyUrl, { outputDir, pollMs: 10 }), recipes, idleMs: opts.idleMs ?? 60_000, onIdle: opts.onIdle, log: (l) => lines.push(l) });
+  const http = workerServer(worker, TOKEN);
+  const url = await listen(http);
+  const call = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
+  const until = async (id: string) => {
+    for (let i = 0; i < 300; i++) {
+      const j = (await (await call(`/jobs/${id}`)).json()) as { status: string; error?: string; seconds?: number; bytes?: number };
+      if (j.status === "done" || j.status === "failed") return j;
+      await sleep(10);
+    }
+    throw new Error("job never finished");
+  };
+  const close = () => { worker.stop(); http.close(); fake.server.close(); };
+  return { fake, worker, url, call, until, lines, outputDir, close };
+}
+
+test("the shipped recipes load, and a graph is filled with typed values", () => {
+  const recipes = loadRecipes(RECIPES);
+  const z = recipes.get("z-image-turbo")!;
+  assert.ok(z, "z-image-turbo is there");
+  const inputs = resolveInputs(z, { prompt: "a red door", seed: 7 });
+  assert.deepEqual({ w: inputs.width, h: inputs.height, steps: inputs.steps }, { w: 1024, h: 1024, steps: 8 });
+  const g = fill(z, inputs);
+  assert.equal(g["27"].inputs.text, "a red door");
+  assert.equal(g["3"].inputs.seed, 7, "a seed stays a number");
+  assert.equal(g["13"].inputs.width, 1024);
+  assert.ok(!JSON.stringify(g).includes("{{"), "no placeholder is left");
+  assert.equal(z.workflow["27"].inputs.text, "{{prompt}}", "the recipe itself is untouched");
+  const random = resolveInputs(z, { prompt: "x" }).seed;
+  assert.ok(Number.isInteger(random) && (random as number) >= 0, "a seed is drawn when none is given");
+});
+
+test("inputs outside the recipe's limits are refused", () => {
+  const z = loadRecipes(RECIPES).get("z-image-turbo")!;
+  assert.throws(() => resolveInputs(z, {}), RecipeError);
+  assert.throws(() => resolveInputs(z, { prompt: "x".repeat(2001) }), RecipeError);
+  assert.throws(() => resolveInputs(z, { prompt: "x", width: 4096 }), RecipeError);
+  assert.throws(() => resolveInputs(z, { prompt: "x", steps: 1.5 }), RecipeError);
+  assert.throws(() => resolveInputs(z, { prompt: "x", sampler: "other" }), RecipeError, "a key the recipe does not list");
+});
+
+test("a job runs through ComfyUI and its bytes come back; nothing is left behind", async () => {
+  const r = await rig();
+  try {
+    const made = await r.call("/jobs", { method: "POST", body: JSON.stringify({ id: "job-1", recipe: "z-image-turbo", inputs: { prompt: "a lighthouse SECRETWORD", seed: 3 } }) });
+    assert.equal(made.status, 202);
+    const j = await r.until("job-1");
+    assert.equal(j.status, "done");
+    assert.ok(typeof j.seconds === "number" && j.bytes === "PNG for p1".length);
+    const file = await r.call("/jobs/job-1/file");
+    assert.equal(file.headers.get("content-type"), "image/png");
+    assert.equal(await file.text(), "PNG for p1");
+
+    const sent = r.fake.calls.find((c) => c.path === "/prompt")!.body as { prompt: Record<string, { inputs: Record<string, unknown> }> };
+    assert.equal(sent.prompt["27"].inputs.text, "a lighthouse SECRETWORD", "ComfyUI got the filled graph");
+    assert.deepEqual(r.fake.calls.find((c) => c.path === "/history" && c.body)?.body, { delete: ["p1"] }, "ComfyUI's record of the prompt is deleted");
+    assert.ok(!existsSync(join(r.outputDir, "aweborn_p1.png")), "the file is gone from ComfyUI's output folder");
+    assert.ok(!r.lines.join("\n").includes("SECRETWORD"), "no log line carries the prompt");
+    assert.ok(r.lines.some((l) => l.includes("job-1") && l.includes("done")));
+
+    assert.equal((await r.call("/jobs/job-1", { method: "DELETE" })).status, 200);
+    assert.equal((await r.call("/jobs/job-1/file")).status, 404, "collected: the bytes are forgotten");
+  } finally { r.close(); }
+});
+
+test("jobs run one at a time, and asking twice with the same id starts nothing new", async () => {
+  const r = await rig({ runMs: 40 });
+  try {
+    for (const id of ["a", "b", "c"]) await r.call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe: "z-image-turbo", inputs: { prompt: "x" } }) });
+    const again = (await (await r.call("/jobs", { method: "POST", body: JSON.stringify({ id: "a", recipe: "z-image-turbo", inputs: { prompt: "y" } }) })).json()) as { id: string };
+    assert.equal(again.id, "a");
+    for (const id of ["a", "b", "c"]) assert.equal((await r.until(id)).status, "done");
+    assert.equal(r.fake.maxConcurrent(), 1, "ComfyUI never held two graphs at once");
+    assert.equal(r.fake.calls.filter((c) => c.path === "/prompt").length, 3);
+  } finally { r.close(); }
+});
+
+test("the card is cleared when the next job needs different weights, and only then", async () => {
+  const other: Recipe = { ...loadRecipes(RECIPES).get("z-image-turbo")!, name: "other-model", models: ["other.safetensors"] };
+  const r = await rig({ extra: other });
+  try {
+    const run = async (id: string, recipe: string) => { await r.call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe, inputs: { prompt: "x" } }) }); await r.until(id); };
+    await run("1", "z-image-turbo");
+    await run("2", "z-image-turbo");
+    assert.equal(r.fake.calls.filter((c) => c.path === "/free").length, 0, "same weights: nothing unloaded");
+    await run("3", "other-model");
+    assert.equal(r.fake.calls.filter((c) => c.path === "/free").length, 1, "different weights: the card is cleared once");
+  } finally { r.close(); }
+});
+
+test("a failure in ComfyUI is reported on the job, and the worker carries on", async () => {
+  const r = await rig({ fail: true });
+  try {
+    await r.call("/jobs", { method: "POST", body: JSON.stringify({ id: "bad", recipe: "z-image-turbo", inputs: { prompt: "x" } }) });
+    const j = await r.until("bad");
+    assert.equal(j.status, "failed");
+    assert.match(j.error ?? "", /error/);
+    assert.equal((await r.call("/jobs/bad/file")).status, 404);
+    const h = (await (await r.call("/health")).json()) as { ok: boolean; busy: boolean };
+    assert.deepEqual({ ok: h.ok, busy: h.busy }, { ok: true, busy: false });
+  } finally { r.close(); }
+});
+
+test("every call needs the token; bad asks get a plain refusal", async () => {
+  const r = await rig();
+  try {
+    assert.equal((await fetch(`${r.url}/health`)).status, 401);
+    assert.equal((await fetch(`${r.url}/jobs`, { method: "POST", headers: { Authorization: "Bearer wrong" }, body: "{}" })).status, 401);
+    const post = (body: unknown) => r.call("/jobs", { method: "POST", body: JSON.stringify(body) });
+    assert.equal((await post({ id: "x", recipe: "no-such" })).status, 404);
+    assert.equal((await post({ id: "../x", recipe: "z-image-turbo", inputs: { prompt: "x" } })).status, 400);
+    assert.equal((await post({ id: "x", recipe: "z-image-turbo", inputs: {} })).status, 400);
+    assert.equal((await r.call("/jobs/none")).status, 404);
+    assert.throws(() => workerServer(r.worker, "short"), /24 characters/);
+  } finally { r.close(); }
+});
+
+test("a quiet box asks to sleep once; work and \"a player is here\" push that back", async () => {
+  let slept = 0;
+  const r = await rig({ idleMs: 200, onIdle: () => slept++, runMs: 150 });
+  try {
+    await r.call("/jobs", { method: "POST", body: JSON.stringify({ id: "w", recipe: "z-image-turbo", inputs: { prompt: "x" } }) });
+    await sleep(120);
+    await r.call("/awake", { method: "POST" });
+    await sleep(120);
+    await r.call("/awake", { method: "POST" });
+    await sleep(120);
+    assert.equal(slept, 0, "busy, then kept awake: no sleep yet");
+    const h = (await (await r.call("/health")).json()) as { sleepsInMs: number };
+    assert.ok(h.sleepsInMs > 0 && h.sleepsInMs <= 200);
+    await sleep(400);
+    assert.equal(slept, 1, "quiet for the whole idle time: asked to sleep, once");
+    await sleep(300);
+    assert.equal(slept, 1);
+  } finally { r.close(); }
+});

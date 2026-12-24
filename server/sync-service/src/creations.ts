@@ -34,6 +34,20 @@ export function setGenaiFetchForTests(fn: typeof fetch | null): void {
   genai = fn ?? ((...a) => fetch(...a));
 }
 
+/**
+ * "A player is here": asks the genai service to have Aweborn's own GPU box awake
+ * before anyone asks for a file (genai gpu.ts). Called when a player enters a
+ * world. At most one call a minute; off unless GPU_WAKE_ON_ARRIVAL=1.
+ */
+const GPU_WAKE_EVERY_MS = 60_000;
+let lastGpuWake = 0;
+export function wakeGpuForArrival(now = Date.now(), on = process.env.GPU_WAKE_ON_ARRIVAL === "1"): boolean {
+  if (!on || now - lastGpuWake < GPU_WAKE_EVERY_MS) return false;
+  lastGpuWake = now;
+  void genai(`${GENAI_URL}/gpu/wake`, { method: "POST", signal: AbortSignal.timeout(5000) }).catch(() => {});
+  return true;
+}
+
 /** Meshy preview + texture refine ≈ $0.60 (30 credits × $0.02) × K = 100 → 60 mana. */
 export const MODEL_ESTIMATE_MANA = 60;
 

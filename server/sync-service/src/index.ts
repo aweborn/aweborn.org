@@ -27,7 +27,7 @@ import type { BuildRequestView, MyBuildRequest } from "../../../shared/build-req
 import { cleanPlayerName } from "../../../shared/names.js";
 import { timingSafeEqual, randomInt } from "node:crypto";
 import { MANA_FUNCTIONS, MANA_PURPOSES, INFLOW_SOURCES } from "./mana.js";
-import { startCreation, creationStatus, handleAssets, handleAdultAssets, handleLibrary, manaStatus, writeLore, sweepCreations, type CreateRequest } from "./creations.js";
+import { startCreation, creationStatus, handleAssets, handleAdultAssets, handleLibrary, manaStatus, writeLore, sweepCreations, type CreateRequest, wakeGpuForArrival } from "./creations.js";
 import { AdultPasses } from "./adult-files.js";
 import { MindHost, startAnimate, createMind, mindHistory, saveMind, adoptMind, removeSavedMind, mindShelf, handleMindLibrary } from "./minds.js";
 import { planTurn, plannerModels, planResume, planManifest, planRedo, planEdit, planVersions, planRestore, hookWorldMusic, forgetPlannerPlayers } from "./planner.js";
@@ -1582,6 +1582,7 @@ wss.on("connection", (ws: WebSocket, req: IncomingMessage, identity: Identity | 
       ws.close(4004, "World not found");
       return;
     }
+    wakeGpuForArrival(); // Make lives inside worlds: have our own GPU box awake before it is opened
   }
 
   ws.on("message", (data) => {

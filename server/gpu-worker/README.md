@@ -1,0 +1,92 @@
+# The GPU worker
+
+Aweborn's own models run on one machine with a graphics card: the stack `aweborn-gpu` ([infra/cloudformation-gpu.yml](../../infra/cloudformation-gpu.yml)). This folder is what runs on it. The plan and why: [docs/research/2026-12-self-hosted-models](../../docs/research/2026-12-self-hosted-models/README.md).
+
+**State, 2026-12-23: written, not created.** The account's GPU limit was 0; the request to raise it is filed. Nothing here has run on a real box or made a real picture. What is proven is listed under [Checked, and not](#checked-and-not).
+
+## How it fits together
+
+```
+player enters a world ─► sync service ─► genai service ──ec2:StartInstances──► the box (stopped)
+                                             │                                    │ boots, joins the Tailnet
+player asks for a picture ─► genai job ─► POST /jobs ─────── Tailnet ──────────► worker ─► ComfyUI ─► the card
+                                             ◄──────────── the bytes ──────────────┘
+                                             │ stores the file by its rating
+                              15 quiet minutes later the worker shuts the machine down; EC2 stops it
+```
+
+- **The box stops itself.** Nothing outside has to be alive for it to stop, and a schedule in the stack stops it once a day whatever happens.
+- **The genai service starts it**, with a key that can start this one machine and nothing else.
+- **One job at a time, one set of large weights on the card.** A job for a different model clears the card first.
+- **Nothing is kept on the box.** A result lives in memory until it is collected; its file and ComfyUI's record of the prompt are deleted as soon as the bytes are read. No log line carries what a player wrote.
+- **The worker never publishes.** It hands bytes to the genai service, which decides where a file lives (the public library, or the private home for 18+ files).
+
+## What is here
+
+| Path | What |
+|---|---|
+| `src/worker.ts`, `server.ts`, `main.ts` | The worker: a queue, the HTTP calls below, the idle clock |
+| `src/comfy.ts` | The five ComfyUI calls it makes. ComfyUI (GPL-3.0) runs as its own process on 127.0.0.1; the worker links none of its code |
+| `src/recipes.ts`, `recipes/*.json` | One file per thing the box can make: a ComfyUI graph with `{{placeholders}}`, the inputs a caller may set and their limits, the weights it needs |
+| `models.json` | Every weight file: where it goes, its source, its SHA-256, its licence |
+| `box/setup.sh` | First boot: driver check, ComfyUI, weights, the two services, a test picture |
+| `box/fetch-weights.sh` | Fetches weights (our own copy first) and refuses a wrong hash |
+| `box/smoke.sh` | Two real pictures through the worker, with times: the first measurement of the first wait |
+| `src/fake-comfy.ts` | A pretend ComfyUI for tests |
+
+```
+GET    /health          is ComfyUI up, is it busy, when will the box sleep
+POST   /awake           "a player is here": push the sleep time back
+POST   /jobs            { id, recipe, inputs }  →  202 { id, status }
+GET    /jobs/:id        status, seconds on the card, size
+GET    /jobs/:id/file   the bytes
+DELETE /jobs/:id        collected; forget them
+```
+
+Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
+
+## Adding a model
+
+1. Add its files to `models.json` with source, SHA-256 and licence. Read the model card and the licence file first.
+2. Add `recipes/<name>.json`: export the graph from ComfyUI in API form, replace what a caller may set with `{{placeholders}}`, list them under `inputs` with limits.
+3. Push. The box takes it at its next wake (the worker's service pulls `main` when it starts); run `box/fetch-weights.sh` on the box for new weights.
+
+## Before the box is created (Alex, or a session at his word)
+
+1. **The GPU limit** must be at least 8 vCPUs (filed 2026-12-23; `infra/create-gpu.sh` checks).
+2. **Tailnet policy** (Tailscale admin → Access controls), as was done for `tag:ops` ([HANDOFF](../../HANDOFF.md), "Added 2026-12-21 for the operations server"):
+   - `"tag:gpu": ["autogroup:admin"]` in `tagOwners`;
+   - a grant: `tag:server` may reach `tag:gpu` on TCP 8190;
+   - the `ssh` rule for admins extended to `tag:gpu`.
+3. **A Tailscale OAuth client** for the box: scope `auth_keys`, tag `tag:gpu` → `~/keys/AWEBORN_TAILSCALE_GPU_OAUTH_SECRET.txt`.
+4. `AWS_PROFILE=aweborn infra/create-gpu.sh`. It makes the worker's token if there is none.
+
+## After the box exists
+
+1. Read `/var/log/aweborn-gpu-setup.log` on the box. It ends with two test pictures and their times. **Write the times down** in the plan: they are the first real numbers for the first wait.
+2. Make the keeper's key straight into `~/keys` (never a stack output), as for the asset writer:
+   `aws iam create-access-key --user-name aweborn-gpu-keeper` → `AWEBORN_GPU_AWS_ACCESS_KEY_ID.txt`, `AWEBORN_GPU_AWS_SECRET_ACCESS_KEY.txt`.
+3. `infra/set-secret.sh push GPU_WORKER_TOKEN GPU_AWS_ACCESS_KEY_ID GPU_AWS_SECRET_ACCESS_KEY`
+4. In `infra/k3s/genai-service-deployment.yaml`: `GPU_WORKER_URL` (the box's Tailnet address, port 8190), `GPU_INSTANCE_ID` (the stack's output), and the three secrets. **Check that the genai pod can reach a Tailnet address at all**; nothing on the game server has needed that before.
+5. Pin `ComfyRef` in the stack to the ComfyUI version that made the test pictures, and add `aweborn-gpu` to `ORDER` in `infra/cfn-preview.sh`.
+6. Compare pictures side by side with today's provider. Only then: `IMAGE_PROVIDER=ours` on the genai service, and `GPU_WAKE_ON_ARRIVAL=1` on the sync service. Privacy's list of AI providers changes in the same push.
+
+## Settings
+
+| Setting | Where | Default | What |
+|---|---|---|---|
+| `WORKER_TOKEN` | box | required | Shared with the genai service (24+ characters) |
+| `IDLE_MINUTES`, `SLEEP_WHEN_IDLE` | box | 15, `1` (set by the stack) | Quiet time before the box sleeps |
+| `GPU_WORKER_URL` | genai | unset = no box | Where the worker is |
+| `GPU_WORKER_TOKEN` | genai | — | The same token |
+| `GPU_INSTANCE_ID`, `GPU_AWS_ACCESS_KEY_ID`, `GPU_AWS_SECRET_ACCESS_KEY`, `GPU_REGION` | genai | — | What to start, and the key that may start it |
+| `GPU_USD_PER_HOUR` | genai | `0.98` | An awake hour's price; a draw is the card's seconds at this rate × 100 |
+| `IMAGE_PROVIDER` | genai | unset = today's provider | `ours`: pictures for everyone are made on the box |
+| `GPU_IMAGE_RECIPE` | genai | `z-image-turbo` | Which recipe makes them |
+| `GPU_WAKE_ON_ARRIVAL` | sync | unset = off | `1`: a player entering a world wakes the box (at most one call a minute) |
+
+## Checked, and not
+
+- **Checked, with no GPU:** the worker against a pretend ComfyUI (`npm test` here: queueing one at a time, the same id twice, clearing the card between models, failures, the token, the idle clock, that nothing is left on disk or in a log); the genai service with a pretend EC2 and this real worker (`server/genai-service/src/gpu.test.ts`: asleep → started → job → bytes → stored WebP → cost; a job lost to a sleep is sent again); the sync service's wake call (`gpu-wake.test.ts`); the template with `cfn-lint`; the scripts with `shellcheck`.
+- **Not checked, and cannot be until there is a box:** that the stack creates; that `box/setup.sh` runs through; that the Z-Image-Turbo recipe makes a picture (the graph is ComfyUI's own published template, transcribed); the hashes in `models.json` against the real bytes (they are from Hugging Face's file listing); the first wait and the time per picture; that the genai pod can reach the Tailnet.
+- **Not built:** the on-box safety checks, 18+ models, sounds, music, voice and 3D recipes, mana for an awake box's idle time, an alarm when the box has been awake too long.

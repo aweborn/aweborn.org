@@ -177,6 +177,7 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 |   | *2026-12-23 (night): the counsel agent was asked for the NCMEC registration, the runbook, the hash-matching application and the lawyer questions, each prepared for one approval by Alex. The GPU limit request waits for Alex's choice of host.* | | |
 | 1 | **The private path**, proven with a stand-in file. **Built 2026-12-23 (night)** for pictures and sounds | nothing | 18+ files have a home, a tag and a gate |
 | 2 | **The GPU service:** the stack, the worker, the model list (name, source, hash, licence) with our copy of every file. First model: Z-Image-Turbo beside today's pictures | the GPU limit | pictures for everyone on our own box, if Alex prefers them |
+|   | *2026-12-23 (late): the stack, the worker, the genai service's side and the first recipe (Z-Image-Turbo) are written and tested without a GPU. Not created: the GPU limit is still 0. [server/gpu-worker](../../../server/gpu-worker/README.md).* | | |
 | 3 | **18+ pictures:** Chroma1-HD, the on-box checks, quarantine | stages 1 and 2, NCMEC registration, lawyer's answer on a hit | the first 18+ picture; Venice never needed |
 | 4 | **Voice, music, sounds:** Kokoro on the game server; ACE-Step and MOSS-SoundEffect on the box. 18+ characters get a voice | stage 2 (Kokoro: nothing) | `ELEVENLABS_API_KEY` retired |
 | 5 | **3D:** picture → TRELLIS.2 → optimizer. Explicit 3D follows from stage 3. Rig and animation after | stage 2, the two licence reads | `MESHY_API_KEY` retired, last |
