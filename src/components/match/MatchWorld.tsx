@@ -13,8 +13,9 @@ import './MatchWorld.css'
 /**
  * What a player sees of the game in the 3D world (Phase 10, play layer).
  *
- * In the lobby, for everyone: the ring glowing on the floor (brighter while you stand
- * in it), a label floating over it, and a soft outline of the lobby. Slice 1 drew
+ * In the lobby, for everyone: the lobby's floor (solid, also when the lobby floats), the
+ * ring glowing on it (brighter while you stand in it), a label floating over it, and a
+ * soft outline of the lobby. Slice 1 drew
  * outlines for owners only; players need the ring to know where to stand.
  *
  * While playing: the arena's walls fade in as you come near an edge (so the boundary
@@ -61,6 +62,9 @@ function LobbyMarks({ lobby, showBox }: { lobby: GameLobby; showBox: boolean }) 
   const disc = useRef<THREE.MeshBasicMaterial>(null)
   const { at, radius } = lobby.ring
   const color = inRing ? RING_ON : RING
+  const [fw, , fd] = lobby.size
+  const floorEdges = useMemo(() => new THREE.EdgesGeometry(new THREE.PlaneGeometry(fw, fd)), [fw, fd])
+  useEffect(() => () => floorEdges.dispose(), [floorEdges])
 
   useFrame(({ clock }) => {
     const pulse = 0.5 + 0.5 * Math.sin(clock.elapsedTime * 2.4)
@@ -77,6 +81,16 @@ function LobbyMarks({ lobby, showBox }: { lobby: GameLobby; showBox: boolean }) 
   return (
     <group>
       {showBox && <Edges box={lobby} color={RING} opacity={0.22} />}
+      {/* The floor is solid (Scene's colliders); drawn so it reads as one, from above and from under a floating lobby */}
+      <group position={[lobby.at[0], lobby.at[1] + 0.03, lobby.at[2]]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh raycast={noRaycast} renderOrder={3}>
+          <planeGeometry args={[lobby.size[0], lobby.size[2]]} />
+          <meshBasicMaterial color={RING} transparent opacity={0.16} depthWrite={false} side={THREE.DoubleSide} fog={false} />
+        </mesh>
+        <lineSegments geometry={floorEdges} raycast={noRaycast}>
+          <lineBasicMaterial color={RING} transparent opacity={0.7} fog={false} />
+        </lineSegments>
+      </group>
       <group position={[at[0], at[1] + 0.08, at[2]]} rotation={[-Math.PI / 2, 0, 0]}>
         <mesh raycast={noRaycast} renderOrder={4}>
           <circleGeometry args={[Math.max(0.1, radius - 0.2), 48]} />

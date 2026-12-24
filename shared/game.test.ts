@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  GAME_LIMITS, GAME_TEMPLATES, TEMPLATE_DEFAULTS, boundsOf, boxesOverlap, defaultSettings, gameMissing, inBox, lobbySpotBeside, newGame,
+  GAME_LIMITS, GAME_TEMPLATES, LOBBY_FLOOR_THICK, TEMPLATE_DEFAULTS, boundsOf, boxesOverlap, defaultSettings, gameMissing, inBox, lobbyFloor, lobbySpotBeside, newGame,
   parseGame, sameGame, stageOf, type Game,
 } from "./game.ts";
 
@@ -144,6 +144,15 @@ test("the lobby's ring and arrival point always sit inside it", () => {
   const plain = ok({ template: "race", lobby: { at: [0, 10, 40], size: [10, 6, 10] } }).value.lobby!;
   assert.deepEqual(plain.ring.at, [0, 10, 40]);
   assert.deepEqual(plain.arrival, [0, 10, 40]);
+});
+
+test("the lobby has a solid floor, and its ring and arrival point sit on it", () => {
+  // Marked while hovering inside a floating lobby: both come down to the floor
+  const l = ok({ template: "race", lobby: { at: [0, 20, 40], size: [12, 6, 12], ring: { at: [1, 23.5, 41], radius: 2 }, arrival: [-2, 25, 38] } }).value.lobby!;
+  assert.deepEqual(l.ring.at, [1, 20, 41]);
+  assert.deepEqual(l.arrival, [-2, 20, 38]);
+  // The floor: the whole footprint, its top at the box's base, hanging below it
+  assert.deepEqual(lobbyFloor(l), { minX: -6, maxX: 6, minZ: 34, maxZ: 46, minY: 20 - LOBBY_FLOOR_THICK, maxY: 20 });
 });
 
 test("a lobby on the stage is kept, with a warning, and the game isn't ready", () => {

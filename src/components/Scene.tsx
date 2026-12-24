@@ -24,6 +24,9 @@ import { useWorldStore, kickObject, settleObject, moveObject, duplicateObject, r
 import { interiorController } from '../systems/InteriorController'
 import { useModelShapes, modelColliders } from '../stores/modelShapes'
 import { cleanLife } from '@aweborn/shared/life'
+import { lobbyFloor } from '@aweborn/shared/game'
+import { useLobbyBox } from '../lib/game'
+import { useMatchStore } from '../lib/match'
 import { collidersFor, carryTarget, kickTarget, kickVelocity, trajectoryAt, KICK_SETTLE_SEC, KICK_ORPHAN_SEC, type Box } from '@aweborn/shared/sim/interior'
 import { aimAt, kickPath, livePosition, localCarry, roamOffset, roams } from '../stores/livePosition'
 import { usePlannerStore } from '../stores/plannerStore'
@@ -481,6 +484,9 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
   const turnKeys = useRef({ z: false, x: false, r: false, f: false })
   // Dig/fill edits (M5d) change the chunks' colliders
   const editsRev = useTerrainEditsRev((s) => s.rev)
+  // The game's lobby: the draft while its creator is marking it (so they can stand in it before saving), else the saved one
+  const lobbyBox = useLobbyBox(activeWorldId)
+  const inMatch = useMatchStore((s) => s.playing !== null)
   const boxes = useMemo(() => {
     const near = (t: NonNullable<typeof refTerrain>) => chunksAround(t, pcx, pcz, COLLIDE_RADIUS).flatMap((c) => c.colliders)
     const real = voxelTerrain ? near(voxelTerrain) : NO_BOXES
@@ -497,9 +503,13 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       }
       else out.push(...collidersFor([o]))
     }
+    // The lobby's floor holds people up (a lobby may float above the arena). Not during a match:
+    // the players are on the stage, and a floor just over its ceiling is not theirs to bump.
+    // `step`: a lobby marked a little above the ground is walked into, not jumped into.
+    if (lobbyBox && !inMatch) out.push({ ...lobbyFloor(lobbyBox), step: true })
     return [...out, ...real, ...ghost]
     // eslint-disable-next-line react-hooks/exhaustive-deps -- editsRev: chunksAround reads the edit overlay
-  }, [objects, ghostVisible, ghostTerrain, voxelTerrain, heldId, shapes, pcx, pcz, editsRev])
+  }, [objects, ghostVisible, ghostTerrain, voxelTerrain, heldId, shapes, pcx, pcz, editsRev, lobbyBox, inMatch])
 
   /** Stop carrying (set down, deleted, or the server refused our moves). */
   const endCarry = () => {

@@ -68,6 +68,22 @@ export function inRing(game: Game | null | undefined, x: number, y: number, z: n
   return dx * dx + dz * dz <= r.radius * r.radius && y >= r.at[1] - 1 && y <= r.at[1] + 3
 }
 
+/** Is the point in the lobby (on its floor or anywhere in the box above it)? */
+export function inLobby(game: Game | null | undefined, x: number, y: number, z: number): boolean {
+  return !!game?.lobby && inBounds(boundsOf(game.lobby), x, y + 0.05, z)
+}
+
+/**
+ * Put the player at the lobby's arrival point, facing the arena: the way back for anyone
+ * who is in the world but not in its lobby (they returned to a saved spot, or stepped off
+ * the edge of a lobby that floats).
+ */
+export function goToLobby(game: Game | null | undefined): void {
+  if (!game?.lobby) return
+  const [x, y, z] = game.lobby.arrival
+  interiorController.arriveAt({ x, y, z }, game.arena ? { x: game.arena.at[0], z: game.arena.at[2] } : undefined, 1)
+}
+
 /** A match's movement rules as step modifiers (traits always; the box only when the edge is a wall). */
 export function matchMods(game: Game): InteriorMods {
   const t = game.settings.traits

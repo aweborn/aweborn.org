@@ -263,6 +263,19 @@ export function boxesOverlap(a: GameBox, b: GameBox): boolean {
   return p.minX < q.maxX && q.minX < p.maxX && p.minY < q.maxY && q.minY < p.maxY && p.minZ < q.maxZ && q.minZ < p.maxZ;
 }
 
+/** How thick the lobby's floor is (m): it hangs below the box, so the box's inside keeps its height. */
+export const LOBBY_FLOOR_THICK = 0.3;
+
+/**
+ * The lobby's floor as a solid slab: its whole footprint, top at the box's base. A lobby may
+ * float (the theater box above the arena), and until 2026-12-23 nothing held anyone up in one:
+ * arrivals fell straight through and the ring could not be stood in.
+ */
+export function lobbyFloor(lobby: GameBox): Bounds {
+  const b = boundsOf(lobby);
+  return { ...b, minY: b.minY - LOBBY_FLOOR_THICK, maxY: b.minY };
+}
+
 /**
  * Where a lobby box should sit so it is off the stage: `at` unchanged when it doesn't overlap
  * the arena, otherwise slid out sideways the shortest way (toward the side the creator stands
@@ -352,6 +365,9 @@ function pointInside(p: Vec3 | null, outer: GameBox, margin: number): Vec3 {
   return [round2(clamp(at[0], o.minX + m, o.maxX - m)), round2(clamp(at[1], o.minY, o.maxY)), round2(clamp(at[2], o.minZ + m, o.maxZ - m))];
 }
 
+/** The ring and the arrival point sit on the lobby's floor, wherever in its height they were marked. */
+const onFloor = (p: Vec3, lobby: GameBox): Vec3 => [p[0], lobby.at[1], p[2]];
+
 export function parseSettings(raw: unknown, template: GameTemplate): GameSettings {
   const s = isObj(raw) ? raw : {};
   const D = defaultSettings(template);
@@ -431,8 +447,8 @@ export function parseGame(raw: unknown): Parsed<Game> {
     const radius = round2(Math.min(num(r.radius, L.ringRadius[0], L.ringRadius[1], 2), lb.size[0] / 2, lb.size[2] / 2));
     lobby = {
       ...lb,
-      ring: { at: pointInside(vec3(r.at), lb, radius), radius },
-      arrival: pointInside(vec3(raw.lobby.arrival), lb, 0.5),
+      ring: { at: onFloor(pointInside(vec3(r.at), lb, radius), lb), radius },
+      arrival: onFloor(pointInside(vec3(raw.lobby.arrival), lb, 0.5), lb),
     };
     if (arena && boxesOverlap(lb, arena)) warnings.push("the lobby overlaps the arena: move it beside or above the stage");
   }

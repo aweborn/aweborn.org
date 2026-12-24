@@ -4,7 +4,8 @@ import { useUniverseStore } from '../../stores/universeStore'
 import { useWorldStore } from '../../stores/worldStore'
 import { useNameStore, displayName } from '../../stores/nameStore'
 import { sendMatch, useMatchStore } from '../../lib/match'
-import { usePlayStore } from '../../lib/matchPlay'
+import { goToLobby, inLobby, usePlayStore } from '../../lib/matchPlay'
+import { interiorController } from '../../systems/InteriorController'
 import { useOwnsCurrentWorld } from '../../lib/worldActor'
 import { MatchStrip, clock } from './MatchHud'
 import './MatchPlay.css'
@@ -49,6 +50,8 @@ function LobbySheet({ game, worldId, onClose }: { game: Game; worldId: string; o
   const owner = useOwnsCurrentWorld()
   const [level, setLevel] = useState(3)
   const [asked, setAsked] = useState(false)
+  // Read once: the sheet is modal, so the player stands still while it is open
+  const [away] = useState(() => { const s = interiorController.state; return !inLobby(game, s.x, s.y, s.z) })
 
   useEffect(() => {
     const d = ref.current
@@ -93,6 +96,11 @@ function LobbySheet({ game, worldId, onClose }: { game: Game; worldId: string; o
           <p className="lobby-how">
             <strong>To play:</strong> stand in the glowing ring. You are matched when enough players are waiting; step out to leave the pool.
           </p>
+          {away && game.lobby && (
+            <button id="lobby-go" type="button" className="lobby-cta" onClick={() => { goToLobby(game); onClose() }}>
+              Take me to the lobby
+            </button>
+          )}
           <p id="lobby-status" className={`lobby-status${lobby?.queued ? ' is-on' : ''}`} role="status">{status}</p>
           {running > 0 && <p className="lobby-note">{running === 1 ? 'One match is' : `${running} matches are`} being played right now.</p>}
           {!ready && owner && (

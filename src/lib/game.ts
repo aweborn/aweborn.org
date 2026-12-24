@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import { parseGame, type Game, type GameCredit, type GameTemplate, type Vec3 } from '@aweborn/shared/game'
+import { parseGame, type Game, type GameCredit, type GameLobby, type GameTemplate, type Vec3 } from '@aweborn/shared/game'
 import { AUTH_URL } from './player'
+import { useWorldStore } from '../stores/worldStore'
 
 /**
  * The world's game, client side (Phase 10, slice 1). The saved game arrives through the
@@ -37,6 +38,16 @@ export const useGameDraftStore = create<GameDraftState>((set, get) => ({
   saved: (game) => set({ draft: game, dirty: false }),
   clear: () => set({ worldId: null, draft: null, dirty: false }),
 }))
+
+/**
+ * The lobby as it stands in a world right now: the draft's while this world's game is being
+ * edited (a creator can stand in a lobby they have just marked), else the saved game's.
+ */
+export function useLobbyBox(worldId: string | null): GameLobby | null {
+  const saved = useWorldStore((s) => s.meta?.game?.lobby ?? null)
+  const draft = useGameDraftStore((s) => (s.draft && s.worldId === worldId ? s.draft.lobby : undefined))
+  return draft !== undefined ? draft : saved
+}
 
 export type SaveGameReply = { worldId: string; game: Game | null; changed: boolean; warnings: string[] }
 export type Result<T> = { ok: true; data: T } | { ok: false; message: string }
