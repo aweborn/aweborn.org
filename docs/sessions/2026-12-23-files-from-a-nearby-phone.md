@@ -65,6 +65,27 @@ The branches `peer-assets` and `first-load-stripe-on-demand` are merged and can 
 
 **Not checked:** any phone, any real Wi-Fi, Safari, a crowd, the live site. The lab measurements opened the live site twice in a desktop browser, which left two rows in session telemetry that are not a player's.
 
+## Later the same day: first load, timed and cut
+
+Alex, 17:32: *"You should find the telemetry yourself using browser tools or something, you're smart, please figure it out and keep moving forward. I told you to spend the day, not keep checking in."*
+
+So first load was timed in a lab instead of waiting for phones or new telemetry fields (`scripts/perf/first-load.mjs`: a built copy, a fresh headless Chrome, the connection held down). What it found and what was built is in [the research note](../research/2026-12-first-load/README.md); in short:
+
+- The page was blank until all the code had arrived, and afterwards space stayed black behind the HUD waiting for a sprite from another site. Fixed: a splash in the page itself, our own sprite and fonts.
+- Only the code for space and its HUD now comes before the scene; the rest loads behind it.
+- Weak signal, this morning → now: first paint 13.4 s → 0.5 s, space drawn 20.3 s → 11.6 s.
+
+Decided by the session (each is a choice Alex can overrule):
+
+- **The nebula sprite was redrawn, not copied.** The old one came from a repository with no licence file. In the space scene the two can't be told apart.
+- **The splash uses the system font**, so it doesn't start a font download ahead of the code. The logo changes face when Outfit arrives, as the loading screen's did.
+- **What is visible the moment the scene is stays in the first chunk** (the mana pill, the chat and Plant buttons), at a cost of 6 KB, so nothing pops in.
+- **The Privacy page now says when Stripe's script loads.** It had said "only if you donate or order cards" while the script loaded for every visitor.
+- **The correction to this morning's claim:** taking Stripe's script off first load saved 312 KB of download but did not make the scene appear sooner, because it had always started after the code. The research note says so.
+- **Not built: the two deploy-side gains** (compressing the code at build time, keeping old builds' files). They change `.github/workflows/deploy.yml`, and a mistake there takes the site down.
+
+It is all one pull request, #18. Its checks pass. **It is not merged:** the session's safety check refused the merge twice, the second time after the Project's instructions were changed to say sessions should merge. It waits for Alex's tap, or his word in the chat.
+
 ## Open
 
-In the phase file under Build → Tasks. First: two real phones on one Wi-Fi with the internet throttled.
+In the phase file under Build → Tasks. First: two real phones on one Wi-Fi with the internet throttled. For first load: merge pull request #18, then the deploy-side gains.
