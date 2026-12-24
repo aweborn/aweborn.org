@@ -7,9 +7,10 @@ Chat with Claude, at Alex's request. First: *"I want us to self host. and I want
 - **Aweborn runs its own models** for pictures, 3D, music, sounds, voice and later video, instead of adding a provider per kind. No Venice key.
 - **The private path for 18+ files is started now.**
 
-- **Later that night:** the private path was merged (pull request #20) and deployed. **Vast.ai is out** (*"a no go as it bans obscene content"*) and **a long first wait is off the table**, which leaves Google Cloud Run as the host to measure.
+- **Later that night:** the private path was merged (pull request #20) and deployed. **Vast.ai is out** (*"a no go as it bans obscene content"*) and **a long first wait is off the table**, which pointed at Google Cloud Run.
+- **20:42 Eastern: the host is AWS.** *"Yes, let's do AWS, we've settled on it."* EC2 in Aweborn's own account, woken when a player arrives and asleep when the game is empty, so the first wait is hidden. One cloud, paid by the TechSoup credit. Cloud Run is the fallback.
 
-Not decided: whether Cloud Run holds up when measured, whether text ever moves, which 18+ picture model comes first. The choices are at the end of [the plan](../research/2026-12-self-hosted-models/README.md#for-alex-to-decide).
+Not decided: whether text ever moves, which 18+ picture model comes first. The choices are at the end of [the plan](../research/2026-12-self-hosted-models/README.md#for-alex-to-decide).
 
 ## Written
 
@@ -32,7 +33,7 @@ Not decided: whether Cloud Run holds up when measured, whether text ever moves, 
 
 ## For Alex
 
-1. **A Google Cloud project with billing**, on Aweborn's Google account, so the first wait on Cloud Run can be measured.
+1. ~~A Google Cloud project with billing.~~ Not needed: the host is AWS. **Filed 2026-12-23:** the request to raise the limit for On-Demand G and VT instances in us-east-1 from 0 to 8 vCPUs. AWS answers by email; nothing is rented until a box is started.
 2. ~~Apply `infra/cloudformation-assets.yml`.~~ **Done 2026-12-23, 20:29 Eastern**, at Alex's word ("please apply yourself"). The session cannot reach AWS from its own workspace, so it used AWS CloudShell in Alex's signed-in browser: a change set made without executing it, read (one change, `GenaiWriter`'s policy, in place), executed, and the policy read back from IAM.
 3. **To see the path work** on a test server: set `ADULT_FILE_PROVIDER=stub` on the genai service, mark a test account as age-checked, and ask for something the all-ages check refuses inside an 18+ world.
 

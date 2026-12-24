@@ -10,7 +10,7 @@ Alex, 2026-12-23: *"I want us to self host. and I want us to figure out the priv
 
 1. **Yes to our own models for every kind of file** (pictures, 3D, music, sounds, voice, later video). Open models under permissive licences now exist for each one.
 2. **Rent the GPU from AWS, in Aweborn's own account, switched off when idle.** AWS's Acceptable Use Policy is the cleanest GPU host policy read so far: it says nothing about adult, "obscene" or "indecent" content. It adds no new vendor, it is defined in `infra/` like every other stack, and the TechSoup credit, once it arrives, pays for it. An idle box costs only its disk.
-   **Changed 2026-12-23 (night), Alex:** Vast.ai is out (*"a no go as it bans obscene content"*), and a long first wait is *"off the table"*. That points at Google Cloud Run, to be confirmed by measuring it. See [The first wait decides](#the-first-wait-decides-alex-2026-12-23-night).
+   **Changed 2026-12-23 (night), Alex:** Vast.ai is out (*"a no go as it bans obscene content"*), and a long first wait is *"off the table"*. That pointed at Google Cloud Run. **Settled an hour later (Alex): AWS**, with the box woken when a player arrives so the first wait is hidden. See [The first wait decides](#the-first-wait-decides-alex-2026-12-23-night).
 3. **One box, one worker, one model in memory at a time.** The genai service keeps its job table and gains one provider, "ours", per kind. Each kind switches over on its own setting after a side-by-side test against today's provider.
 4. **The private path comes first and needs no GPU.** It can be built and proven now with a harmless stand-in file.
 5. **Safety moves in-house with the models.** A hosted provider's filter was a second net. With our own models, our checks are the only net, so they run on the box before a file is kept anywhere. See [What moves in-house](#what-moves-in-house-with-the-models).
@@ -95,11 +95,13 @@ Alex: Vast.ai is *"a no go as it bans obscene content"*. On the first wait after
 | **AWS EC2**, stopped | 2 to 3 minutes **[Measure]** | A whole machine boots, then the model loads from its disk |
 | **AWS SageMaker Asynchronous Inference**, from zero | AWS's own words: "a cold start penalty of a few minutes" | Each start is a new instance that pulls the container and downloads the model again; nothing is kept between starts |
 
-- **So: Cloud Run first.** It has the shortest first wait by a wide margin, terms with no clause against legal adult content, and nothing to maintain. The price is cash instead of the AWS credit (≈ $16 to $63 a month at today's traffic) and a second cloud.
-- **Loading is the part to engineer.** Google's guidance: keep the weights in the container image, or copy them from a bucket in parallel at start; a mounted bucket is the slow way. Waking the service when a player opens Make hides most of what is left.
-- **Measure before the rest is built on it:** Z-Image-Turbo on Cloud Run, asleep to first picture, warm picture time, cost per picture. If the first wait is over about a minute, look again.
-- **Needs from Alex:** a Google Cloud project with billing, on Aweborn's Google account.
-- **AWS stays** for everything else it runs today. EC2 remains the fallback if Cloud Run disappoints; the worker is the same container.
+**Settled (Alex, 2026-12-23, 20:42 Eastern): AWS.** *"Yes, let's do AWS, we've settled on it."* His reasons: one cloud, and the TechSoup credit. What he weighed on the way: *"2-3 minutes is insane for something like a 3d model to come back"*, and *"it sounds like we'll need quite a few AI models running"*.
+
+- **EC2, with the first wait hidden instead of removed.** The box wakes when a player arrives in the game, which the sync service knows, not at the first ask. It sleeps about 15 minutes after the last player leaves. By the time anyone opens Make it is warm. The 2 to 3 minutes is paid once per quiet spell, by nobody waiting on it **[Measure]**.
+- **The credit does not cover always-on.** The box left on is about $714 a month against a $1,000 credit: about six weeks. Spread over a year, with the whole credit, it is about two awake hours a day.
+- **Many models, one box.** They are files on one disk; the card holds one large model at a time. A change of kind (picture to music) is a reload, guessed at 10 to 40 seconds **[Measure]**. Small ones (voice, the checks) stay loaded beside it.
+- **Cloud Run is the fallback** if the measured first wait still shows. The worker is the same container. Its notes: Google's guidance is to keep the weights in the image or copy them from a bucket in parallel at start; a mounted bucket is the slow way.
+- **Filed the same evening:** the request to raise "Running On-Demand G and VT instances" in us-east-1 from 0 to 8 vCPUs, enough for one `g6.2xlarge`. Nothing is rented until a box is started.
 
 - **The cost of off-when-idle is the first wait.** After a quiet spell the first file takes 2 to 3 minutes longer (start the box, load the model) **[Measure]**. Warm, a picture takes seconds. Meshy models already take minutes; pictures don't. Softened by waking the box when a player opens Make or the planner, before they finish typing.
 - **When to change:** once the box is awake more than about 3 to 5 hours a day, an always-on RTX 3090 on Vast.ai (≈ $100 to $160 a month) costs less than AWS by the hour; for a 4090 (≈ $225 to $360) the line is about 8 to 12 hours a day. That is the moment to add an always-on card or commit to AWS for a year, not before.
@@ -185,7 +187,7 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 
 ## For Alex to decide
 
-1. **The GPU host.** ~~AWS EC2, stopped when idle (recommended); or Google Cloud Run; or Vast.ai.~~ **Alex, 2026-12-23 (night): not Vast.ai; no long first wait.** That leaves Google Cloud Run, [to be measured first](#the-first-wait-decides-alex-2026-12-23-night). Open: Alex's yes to a Google Cloud project with billing. [The comparison](#where-the-gpu-lives).
+1. **The GPU host.** ~~AWS EC2, stopped when idle (recommended); or Google Cloud Run; or Vast.ai.~~ **Settled (Alex, 2026-12-23): AWS EC2**, woken when a player arrives and asleep when the game is empty. Not Vast.ai. Google Cloud Run is the fallback. [How it was settled](#the-first-wait-decides-alex-2026-12-23-night). [The comparison](#where-the-gpu-lives).
 2. **Text stays where it is for now** (recommended).
 3. **Chroma first for 18+ pictures; Illustrious held back** until measured (recommended).
 4. **The first wait.** Accept 2 to 3 minutes after a quiet spell, or keep today's providers as the fast path for worlds for everyone until use is steady.
