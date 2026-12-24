@@ -96,7 +96,7 @@ export function renderFront(w, { numbers = "jost", colors = {}, smallWght = 500,
   const creator = outline(w.creator, {
     font: "jost", wght: 500, size: 2.7, x: LEFT + by.width, y: byY, fill: c.strong, maxWidth: textWidth - by.width,
   });
-  const loc = outline(`${w.coords} · SECTOR ${w.sector}`, {
+  const loc = outline(`SECTOR ${w.sector} · ${w.coords}`, {
     ...data, size: 2.1, x: LEFT, y: locY, fill: c.muted, maxWidth: textWidth,
   });
 

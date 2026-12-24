@@ -500,7 +500,7 @@ function WorldDetail({
                 <dd className="wi-mono">
                   {parentId
                     ? `Portal inside ${parentWorld?.name ?? 'another world'} ${formatCoords(w.position)}`
-                    : `${formatCoords(w.position)} · sector ${w.sector}`}
+                    : `sector ${w.sector} · ${formatCoords(w.position)}`}
                   {!parentId && distance !== null && !here && <span className="wi-dist"> · {Math.round(distance).toLocaleString()} u away</span>}
                 </dd>
               </div>

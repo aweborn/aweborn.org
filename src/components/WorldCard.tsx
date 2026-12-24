@@ -148,7 +148,7 @@ export function WorldCard({ entry, myCharacters, tilt = false, face, live = fals
           </span>
           {w && (
             <span className="wc-loc">
-              {formatCoords(w.position)} · SECTOR {w.sector}
+              SECTOR {w.sector} · {formatCoords(w.position)}
             </span>
           )}
           <span className="wc-rule" />
