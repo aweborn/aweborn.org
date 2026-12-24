@@ -31,6 +31,8 @@ Not decided: whether text ever moves, which 18+ picture model comes first. The c
 
 Alex, 20:47 Eastern: *"please get the stack and worker setup. It's alright that it can't go out yet."* The stack `aweborn-gpu`, the worker, the first recipe, the genai service's side and the wake call from the sync service: [Phase 07 → Written 2026-12-23 (late)](../../phases/07-genai-creation.md#written-2026-12-23-late-the-gpu-stack-and-the-worker-not-created-no-gpu-has-run-it). Tested without a GPU. Nothing is created and nothing a player can do changed. What to do when the limit is granted: [server/gpu-worker/README.md](../../server/gpu-worker/README.md#before-the-box-is-created-alex-or-a-session-at-his-word).
 
+**21:22 Eastern:** merged (pull request #26) and deployed at Alex's word; the Deploy and the infra check both passed. The Tailnet is ready for the box: the tag `tag:gpu`, a grant from the game server to its port 8190, and an SSH rule for Alex's devices. The OAuth client for the box is left for the day it is created. Alex: *"We'll pick this back up when we get the approval. We're still waiting on the TechSoup credit anyway."*
+
 ## Sent
 
 - A request to the counsel agent, in the private folder's inbox: the duty to report under 18 U.S.C. § 2258A from primary sources, the NCMEC provider registration prepared for one approval by Alex, a draft reporting runbook, the hash-matching application, calendar entries, and lawyer questions 38 to 43. Nothing goes to NCMEC, Microsoft or anyone outside Aweborn without Alex.
