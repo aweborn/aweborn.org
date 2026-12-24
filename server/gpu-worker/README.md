@@ -54,11 +54,11 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 ## Before the box is created (Alex, or a session at his word)
 
 1. **The GPU limit** must be at least 8 vCPUs (filed 2026-12-23; `infra/create-gpu.sh` checks).
-2. **Tailnet policy** (Tailscale admin → Access controls), as was done for `tag:ops` ([HANDOFF](../../HANDOFF.md), "Added 2026-12-21 for the operations server"):
-   - `"tag:gpu": ["autogroup:admin"]` in `tagOwners`;
-   - a grant: `tag:server` may reach `tag:gpu` on TCP 8190;
-   - the `ssh` rule for admins extended to `tag:gpu`.
-3. **A Tailscale OAuth client** for the box: scope `auth_keys`, tag `tag:gpu` → `~/keys/AWEBORN_TAILSCALE_GPU_OAUTH_SECRET.txt`.
+2. ~~Tailnet policy.~~ **Done 2026-12-23** in the Tailscale admin console (Access controls), at Alex's word:
+   - the tag `tag:gpu`, owned by `autogroup:admin`;
+   - a grant: `tag:server` may reach `tag:gpu` on `tcp:8190`, and nothing else there;
+   - a Tailscale SSH rule: `autogroup:member` may SSH to `tag:gpu` as `aweborn` or `ubuntu`, as for `tag:ops`.
+3. **A Tailscale OAuth client** for the box: scope `auth_keys`, tag `tag:gpu`. **Make it when the box is created, not before:** its secret is shown once and used once, at first boot. `infra/create-gpu.sh` reads it from `~/keys/AWEBORN_TAILSCALE_GPU_OAUTH_SECRET.txt`.
 4. `AWS_PROFILE=aweborn infra/create-gpu.sh`. It makes the worker's token if there is none.
 
 ## After the box exists
