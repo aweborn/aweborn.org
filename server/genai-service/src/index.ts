@@ -28,6 +28,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { adultProviderFor, providerFor, type ProviderJob } from "./providers.js";
 import { isMediaKind, MEDIA_EXT, speakLine } from "./media.js";
+import { gpuConfigured, wake as wakeGpu } from "./gpu.js";
 import { cleanAnimateParams } from "./rig.js";
 import { chat, llmConfigured, type ChatMessage } from "./llm.js";
 import { MAX_ATTEMPTS, retryDelay, resumeTaskAfter } from "./retry.js";
@@ -201,6 +202,15 @@ app.use(express.json({ limit: "1mb" })); // /llm may carry a thumbnail for the b
 app.use((req, res, next) => {
   if (req.path !== "/health" && (req.headers["x-forwarded-for"] || req.headers["x-forwarded-host"])) return res.status(404).end();
   next();
+});
+
+// "A player is here": the sync service calls this when someone enters a world, so
+// Aweborn's own GPU box is awake before they ask for anything (gpu.ts). Answers at
+// once; with no box configured it does nothing.
+app.post("/gpu/wake", (_req, res) => {
+  if (!gpuConfigured()) return void res.json({ configured: false });
+  void wakeGpu().then((state) => { if (state === "starting") console.log("[gpu] waking for a player"); });
+  res.json({ configured: true });
 });
 
 app.get("/health", (_req, res) => {

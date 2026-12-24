@@ -1,0 +1,196 @@
+/**
+ * Aweborn's own GPU box, seen from the genai service (2026-12-23; nothing here
+ * runs until the settings below are set, and production does not set them).
+ *
+ * The box (stack aweborn-gpu, server/gpu-worker) is an EC2 machine that is
+ * stopped when nobody needs it. This file is the only thing that starts it:
+ *
+ *   wake()   "a player is here": start the box if it is stopped, or tell an
+ *            awake worker to stay awake. Returns at once.
+ *   ready()  wake, then wait until the worker answers. A job calls this.
+ *
+ * The box stops ITSELF after its quiet time (the worker shuts the machine down
+ * and EC2 stops it), so a crash here can never leave it running.
+ *
+ *   GPU_WORKER_URL                http://<the box on the Tailnet>:8190   (unset = no GPU box)
+ *   GPU_WORKER_TOKEN              shared with the box
+ *   GPU_INSTANCE_ID               the EC2 instance to start
+ *   GPU_AWS_ACCESS_KEY_ID / GPU_AWS_SECRET_ACCESS_KEY   the keeper user (may start that one instance)
+ *   GPU_REGION                    default us-east-1
+ *   GPU_USD_PER_HOUR              what an awake hour costs, for mana (default 0.98, g6.2xlarge)
+ *   IMAGE_PROVIDER=ours           pictures for everyone are made on the box (default: today's provider)
+ *   GPU_IMAGE_RECIPE              default z-image-turbo
+ */
+import { DescribeInstancesCommand, EC2Client, StartInstancesCommand } from "@aws-sdk/client-ec2";
+import type { Provider } from "./providers.js";
+
+export type BoxState = "pending" | "running" | "stopping" | "stopped" | "shutting-down" | "terminated" | "unknown";
+
+export interface GpuDeps {
+  workerUrl: string;
+  token: string;
+  usdPerHour: number;
+  /** EC2's word for the instance. */
+  boxState(): Promise<BoxState>;
+  startBox(): Promise<void>;
+  fetch: typeof fetch;
+  /** How long ready() waits for a stopped box to answer. */
+  readyTimeoutMs: number;
+  pollMs: number;
+}
+
+function fromEnv(): GpuDeps | null {
+  const workerUrl = (process.env.GPU_WORKER_URL ?? "").replace(/\/+$/, "");
+  if (!workerUrl) return null;
+  const id = process.env.GPU_INSTANCE_ID ?? "";
+  const key = process.env.GPU_AWS_ACCESS_KEY_ID ?? "";
+  const ec2 = id && key
+    ? new EC2Client({
+        region: process.env.GPU_REGION ?? "us-east-1",
+        credentials: { accessKeyId: key, secretAccessKey: process.env.GPU_AWS_SECRET_ACCESS_KEY ?? "" },
+      })
+    : null;
+  return {
+    workerUrl,
+    token: process.env.GPU_WORKER_TOKEN ?? "",
+    usdPerHour: Number(process.env.GPU_USD_PER_HOUR ?? "0.98"),
+    async boxState() {
+      if (!ec2) return "unknown";
+      const out = await ec2.send(new DescribeInstancesCommand({ InstanceIds: [id] }));
+      return (out.Reservations?.[0]?.Instances?.[0]?.State?.Name as BoxState | undefined) ?? "unknown";
+    },
+    async startBox() {
+      if (ec2) await ec2.send(new StartInstancesCommand({ InstanceIds: [id] }));
+    },
+    fetch: (...a) => fetch(...a),
+    readyTimeoutMs: 6 * 60_000,
+    pollMs: 3000,
+  };
+}
+
+let deps: GpuDeps | null = fromEnv();
+export function setGpuForTests(d: GpuDeps | null): void { deps = d; waking = null; lastStart = 0; }
+export const gpuConfigured = (): boolean => deps !== null;
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function call(path: string, init: RequestInit = {}, timeoutMs = 5000): Promise<Response | null> {
+  if (!deps) return null;
+  try {
+    return await deps.fetch(`${deps.workerUrl}${path}`, {
+      ...init,
+      headers: { Authorization: `Bearer ${deps.token}`, "Content-Type": "application/json", ...(init.headers ?? {}) },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+  } catch { return null; }
+}
+
+async function healthy(): Promise<boolean> {
+  const res = await call("/health", {}, 3000);
+  if (!res?.ok) return false;
+  return ((await res.json().catch(() => ({}))) as { ok?: boolean }).ok === true;
+}
+
+let waking: Promise<"awake" | "starting" | "off"> | null = null;
+let lastStart = 0;
+
+/** Starts the box if it is stopped; tells an awake worker a player is here. Never waits for the box to boot. */
+export function wake(): Promise<"awake" | "starting" | "off"> {
+  if (!deps) return Promise.resolve("off");
+  waking ??= (async () => {
+    try {
+      if (await healthy()) {
+        await call("/awake", { method: "POST" });
+        return "awake" as const;
+      }
+      const state = await deps!.boxState().catch(() => "unknown" as BoxState);
+      // "stopping": EC2 refuses a start until it has stopped; the next wake() starts it.
+      if (state === "stopped" && Date.now() - lastStart > 20_000) {
+        lastStart = Date.now();
+        await deps!.startBox();
+        console.log("[gpu] box was stopped: starting it");
+      }
+      return "starting" as const;
+    } catch (err) {
+      console.error("[gpu] wake failed:", err instanceof Error ? err.message : err);
+      return "starting" as const;
+    } finally {
+      waking = null;
+    }
+  })();
+  return waking;
+}
+
+/** Wakes the box and waits until its worker answers. Throws if it does not within the timeout. */
+export async function ready(): Promise<void> {
+  if (!deps) throw new Error("no GPU box is configured");
+  const until = Date.now() + deps.readyTimeoutMs;
+  for (;;) {
+    if ((await wake()) === "awake") return;
+    if (Date.now() > until) throw new Error(`the GPU box did not answer within ${Math.round(deps.readyTimeoutMs / 1000)} seconds`);
+    await sleep(deps.pollMs);
+  }
+}
+
+interface WorkerJob { status?: "queued" | "running" | "done" | "failed"; error?: string; seconds?: number }
+
+/**
+ * Runs one recipe on the box and returns the file's bytes and what the card's
+ * time cost. Safe to call again with the same id after a restart: the worker
+ * answers for a job it already has, and a job it lost (the box slept) is sent again.
+ */
+export async function runOnBox(
+  id: string,
+  recipe: string,
+  inputs: Record<string, unknown>,
+  onProgress: (percent: number) => void = () => {},
+  timeoutMs = 10 * 60_000,
+): Promise<{ bytes: Buffer; seconds: number; costUsd: number }> {
+  await ready();
+  onProgress(15);
+  const submit = async () => {
+    const res = await call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe, inputs }) }, 15_000);
+    if (!res || (res.status !== 202 && res.status !== 200)) {
+      const why = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : "no answer";
+      throw new Error(`the GPU box refused the job: ${res?.status ?? ""} ${why ?? ""}`.trim());
+    }
+  };
+  await submit();
+  const until = Date.now() + timeoutMs;
+  let resent = false;
+  for (;;) {
+    const res = await call(`/jobs/${id}`);
+    if (res?.status === 404 && !resent) { resent = true; await ready(); await submit(); continue; }
+    const j = res?.ok ? ((await res.json().catch(() => ({}))) as WorkerJob) : {};
+    if (j.status === "failed") throw new Error(`the GPU box could not make it: ${j.error ?? "failed"}`);
+    if (j.status === "done") {
+      const file = await call(`/jobs/${id}/file`, {}, 60_000);
+      if (!file?.ok) throw new Error("the GPU box finished but its file could not be read");
+      const bytes = Buffer.from(await file.arrayBuffer());
+      void call(`/jobs/${id}`, { method: "DELETE" });
+      const seconds = j.seconds ?? 0;
+      return { bytes, seconds, costUsd: (seconds / 3600) * deps!.usdPerHour };
+    }
+    if (j.status === "running") onProgress(50);
+    if (Date.now() > until) throw new Error("the GPU box took too long");
+    await sleep(Math.min(1000, deps!.pollMs));
+  }
+}
+
+/** Pictures for everyone on our own box. `finish` turns the box's PNG into the stored file. */
+export function ourImageProvider(finish: (png: Buffer, assetDir: string) => Promise<string>): Provider {
+  const recipe = process.env.GPU_IMAGE_RECIPE ?? "z-image-turbo";
+  return {
+    name: `ours-${recipe}`,
+    async generate(job) {
+      job.archive({ call: "gpu.image", recipe, request: { prompt: job.prompt } });
+      job.onProgress(5);
+      job.onTask(job.id);
+      const out = await runOnBox(job.id, recipe, { prompt: job.prompt }, job.onProgress);
+      job.onProgress(85);
+      const asset = await finish(out.bytes, job.assetDir);
+      job.archive({ call: "gpu.result", recipe, seconds: out.seconds, bytes: out.bytes.length });
+      return { asset, costUsd: out.costUsd };
+    },
+  };
+}

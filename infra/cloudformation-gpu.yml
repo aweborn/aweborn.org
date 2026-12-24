@@ -1,0 +1,315 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Aweborn GPU box: one EC2 machine with a graphics card, where Aweborn's own
+  models make pictures (later 3D, sounds, music). Stopped unless a player is in
+  a world. Nothing reaches it from the internet; it joins the Tailnet as
+  tag:gpu. See docs/research/2026-12-self-hosted-models and server/gpu-worker.
+
+# NOT YET CREATED (2026-12-23). The account's limit for GPU instances was 0 when
+# this was written; the request to raise it to 8 vCPUs is filed. Create it with
+# infra/create-gpu.sh, which checks the limit first. Expect to fix things on the
+# first create: nothing here has met a real machine. cfn-lint passes.
+#
+# How it sleeps and wakes:
+#   wake    the genai service (keeper user below) calls ec2:StartInstances when a
+#           player enters a world, or when a job arrives.
+#   sleep   the worker on the box shuts the machine down after IdleMinutes with
+#           nothing to do. Shutdown behaviour is "stop", so EC2 stops it and only
+#           the disk is billed. The box stops ITSELF: nothing outside has to be
+#           alive for it to stop.
+#   backstop  once a day the schedule below stops it whatever it is doing, so a
+#           worker that hangs cannot run the box for more than a day.
+#
+# What a later change does (CloudFormation's rules for AWS::EC2::Instance):
+#   ImageId                REPLACES the machine. It holds nothing that cannot be
+#                          fetched again (weights are in the bucket, results are
+#                          never kept), but the Tailnet device and the instance id
+#                          change: update GPU_INSTANCE_ID and the Tailnet name.
+#   InstanceType, UserData  stop and start, same machine. A changed UserData does
+#                          not run again; change the box through the repository
+#                          (server/gpu-worker/box) instead.
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: g6.2xlarge
+    AllowedValues: [g6.xlarge, g6.2xlarge, g5.2xlarge, g6e.xlarge, g6e.2xlarge]
+    Description: >
+      g6.2xlarge = one NVIDIA L4 (24 GB), 8 vCPU, 32 GB, about $0.98 an awake
+      hour. g6e.* = one L40S (48 GB), for video with sound or a text model.
+      The account's limit counts vCPUs (8 here).
+
+  ImageId:
+    Type: AWS::EC2::Image::Id
+    Description: >
+      The machine image, resolved ONCE by infra/create-gpu.sh from AWS's
+      "Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)" and then
+      kept. A plain value, not a "latest" lookup: a lookup would change by
+      itself and replace the machine on the next update.
+
+  DiskGb:
+    Type: Number
+    Default: 200
+    MinValue: 100
+    MaxValue: 1000
+    Description: Size of the one disk. The weights live here between wakes. About $0.08 per GB a month, always.
+
+  DiskThroughput:
+    Type: Number
+    Default: 250
+    MinValue: 125
+    MaxValue: 1000
+    Description: >
+      MB per second the disk may read. After a wake the model is read from this
+      disk, so this sets most of the first wait. 125 is free; each MB/s above it
+      is about $0.04 a month. To be measured on the first box.
+
+  TailnetHostname:
+    Type: String
+    Default: aweborn-gpu
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{0,62}$'
+    Description: Name the box asks for on the Tailnet at first boot.
+
+  TailscaleOAuthSecret:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '^tskey-client-[A-Za-z0-9_-]+$'
+    Description: >
+      Tailscale OAuth client secret (tskey-client-...), scope auth_keys, tag
+      tag:gpu only. Used once at first boot. Never commit it; it lives in
+      ~/keys/AWEBORN_TAILSCALE_GPU_OAUTH_SECRET.txt and is passed by
+      infra/create-gpu.sh.
+
+  WorkerToken:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '^[A-Za-z0-9_-]{24,128}$'
+    Description: >
+      The secret the genai service shows the worker on every call (the Tailnet
+      already keeps strangers out; this keeps other Tailnet devices out too).
+      infra/create-gpu.sh makes it and keeps it in
+      ~/keys/AWEBORN_GPU_WORKER_TOKEN.txt; the game server gets the same value
+      as the secret GPU_WORKER_TOKEN.
+
+  ComfyRef:
+    Type: String
+    Default: master
+    AllowedPattern: '^[A-Za-z0-9._/-]{1,80}$'
+    Description: >
+      The ComfyUI tag or commit the box runs. "master" until the first box has
+      made a picture; then pin the tag that worked, here and in the session record.
+
+  IdleMinutes:
+    Type: Number
+    Default: 15
+    MinValue: 5
+    MaxValue: 240
+    Description: Quiet minutes before the box puts itself to sleep.
+
+  DailyStop:
+    Type: String
+    Default: 'cron(0 9 * * ? *)'
+    Description: >
+      When the backstop stops the box, in UTC. 09:00 UTC is 4 or 5 in the
+      morning in Washington. A player in a world at that minute waits once for
+      the next wake.
+
+Resources:
+  # Aweborn's own copy of every weight file, keyed by its SHA-256
+  # (server/gpu-worker/models.json). Kept if the stack is deleted.
+  WeightsBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub 'aweborn-gpu-weights-${AWS::AccountId}'
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  # What the box itself may do in AWS: read and add weight files. Nothing else.
+  # It has no access to the asset library: finished files go back to the genai
+  # service over the Tailnet, and that service decides where they are kept.
+  BoxRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aweborn-gpu-box
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: ec2.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: weights
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject]
+                Resource: !Sub '${WeightsBucket.Arn}/*'
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt WeightsBucket.Arn
+
+  BoxProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      InstanceProfileName: aweborn-gpu-box
+      Roles: [!Ref BoxRole]
+
+  # No way in. With no VpcId this is the account's default network; the box
+  # reaches out (Tailscale, package and weight downloads) and nothing reaches it.
+  BoxFirewall:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Aweborn GPU box - no inbound at all, reached only over the Tailnet
+
+  Box:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref ImageId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref BoxProfile
+      SecurityGroupIds: [!GetAtt BoxFirewall.GroupId]
+      InstanceInitiatedShutdownBehavior: stop
+      DisableApiTermination: true
+      EbsOptimized: true
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+      BlockDeviceMappings:
+        - DeviceName: /dev/sda1
+          Ebs:
+            VolumeSize: !Ref DiskGb
+            VolumeType: gp3
+            Throughput: !Ref DiskThroughput
+            Encrypted: true
+            DeleteOnTermination: true
+      Tags:
+        - Key: Name
+          Value: !Ref TailnetHostname
+        - Key: 'aweborn:role'
+          Value: gpu-worker
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          exec > /var/log/aweborn-gpu-bootstrap.log 2>&1
+          echo "=== Aweborn GPU box bootstrap starting at $(date) ==="
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -y
+          apt-get install -y git curl ca-certificates
+
+          # --- Tailnet: join by itself as tag:gpu (as aweborn-ops does) ---
+          TS_KEY_FILE=$(mktemp /root/.ts-authkey.XXXXXX)
+          cat > "$TS_KEY_FILE" <<'TS_SECRET_EOF'
+          ${TailscaleOAuthSecret}
+          TS_SECRET_EOF
+          sed -i 's/^[[:space:]]*//;s/[[:space:]]*$//' "$TS_KEY_FILE"
+          sed -i 's/$/?ephemeral=false\&preauthorized=true/' "$TS_KEY_FILE"
+          curl -fsSL https://tailscale.com/install.sh | sh
+          tailscale up --auth-key="file:$TS_KEY_FILE" \
+            --advertise-tags=tag:gpu --hostname='${TailnetHostname}' --ssh --timeout=180s
+          rm -f "$TS_KEY_FILE"
+          echo "Joined the Tailnet as ${TailnetHostname} ($(tailscale ip -4))"
+
+          # --- The worker's token, readable by root only ---
+          umask 077
+          printf 'WORKER_TOKEN=%s\n' '${WorkerToken}' > /etc/aweborn-gpu-worker.env
+          umask 022
+
+          # The secrets above are in this script: remove cloud-init's copies of it.
+          rm -f /var/lib/cloud/instances/*/user-data.txt* \
+                /var/lib/cloud/instances/*/scripts/* \
+                /var/lib/cloud/instances/*/obj.pkl 2>/dev/null || true
+
+          # --- Everything else is a script in the repository ---
+          id aweborn >/dev/null 2>&1 || useradd -m -s /bin/bash aweborn
+          mkdir -p /srv/aweborn
+          chown aweborn:aweborn /srv/aweborn
+          sudo -u aweborn -H git clone https://github.com/aweborn/aweborn.org /srv/aweborn/aweborn.org
+          WEIGHTS_BUCKET='${WeightsBucket}' COMFY_REF='${ComfyRef}' IDLE_MINUTES='${IdleMinutes}' \
+            bash /srv/aweborn/aweborn.org/server/gpu-worker/box/setup.sh
+          echo "=== Aweborn GPU box bootstrap complete at $(date) ==="
+
+  # The genai service's key belongs to this user. It may start this one machine
+  # and ask what state it is in. It cannot stop it (the box stops itself), make
+  # another, or touch anything else. Create its key by hand (docs in
+  # server/gpu-worker/README.md); a key is never a stack output.
+  Keeper:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: aweborn-gpu-keeper
+      Policies:
+        - PolicyName: start-the-gpu-box
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ec2:StartInstances
+                Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}'
+              - Effect: Allow
+                Action: ec2:DescribeInstances
+                Resource: '*'
+
+  # The backstop: stop the box once a day, whatever it is doing.
+  DailyStopRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aweborn-gpu-daily-stop
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                'aws:SourceAccount': !Ref AWS::AccountId
+      Policies:
+        - PolicyName: stop-the-gpu-box
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ec2:StopInstances
+                Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}'
+
+  DailyStopSchedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: aweborn-gpu-daily-stop
+      Description: Backstop - stops the Aweborn GPU box once a day in case its own sleep failed
+      ScheduleExpression: !Ref DailyStop
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: arn:aws:scheduler:::aws-sdk:ec2:stopInstances
+        RoleArn: !GetAtt DailyStopRole.Arn
+        Input: !Sub '{"InstanceIds":["${Box}"]}'
+
+Outputs:
+  InstanceId:
+    Description: Give this to the genai service as GPU_INSTANCE_ID
+    Value: !Ref Box
+  WeightsBucket:
+    Description: Aweborn's own copy of the weights
+    Value: !Ref WeightsBucket
+  KeeperUser:
+    Description: Make an access key for this user; the genai service starts the box with it
+    Value: !Ref Keeper
+  TailnetName:
+    Description: The box on the Tailnet; the worker listens on port 8190
+    Value: !Ref TailnetHostname

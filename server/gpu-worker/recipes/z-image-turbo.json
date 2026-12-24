@@ -1,0 +1,32 @@
+{
+  "name": "z-image-turbo",
+  "kind": "image",
+  "note": "Z-Image-Turbo, text to picture. The graph is ComfyUI's own published template (image_z_image_turbo.json, read 2026-12-23) in API form: 8 steps, cfg 1, res_multistep / simple, shift 3, the negative side zeroed out. Not yet run on a box of ours.",
+  "models": ["z_image_turbo_bf16.safetensors", "qwen_3_4b.safetensors", "ae.safetensors"],
+  "inputs": {
+    "prompt": { "type": "string", "max": 2000 },
+    "seed": { "type": "int", "default": "random", "min": 0, "max": 281474976710655 },
+    "width": { "type": "int", "default": 1024, "min": 256, "max": 1536 },
+    "height": { "type": "int", "default": 1024, "min": 256, "max": 1536 },
+    "steps": { "type": "int", "default": 8, "min": 1, "max": 20 }
+  },
+  "output": { "node": "9", "contentType": "image/png" },
+  "workflow": {
+    "28": { "class_type": "UNETLoader", "inputs": { "unet_name": "z_image_turbo_bf16.safetensors", "weight_dtype": "default" } },
+    "30": { "class_type": "CLIPLoader", "inputs": { "clip_name": "qwen_3_4b.safetensors", "type": "lumina2", "device": "default" } },
+    "29": { "class_type": "VAELoader", "inputs": { "vae_name": "ae.safetensors" } },
+    "27": { "class_type": "CLIPTextEncode", "inputs": { "text": "{{prompt}}", "clip": ["30", 0] } },
+    "33": { "class_type": "ConditioningZeroOut", "inputs": { "conditioning": ["27", 0] } },
+    "13": { "class_type": "EmptySD3LatentImage", "inputs": { "width": "{{width}}", "height": "{{height}}", "batch_size": 1 } },
+    "11": { "class_type": "ModelSamplingAuraFlow", "inputs": { "shift": 3, "model": ["28", 0] } },
+    "3": {
+      "class_type": "KSampler",
+      "inputs": {
+        "seed": "{{seed}}", "steps": "{{steps}}", "cfg": 1, "sampler_name": "res_multistep", "scheduler": "simple", "denoise": 1,
+        "model": ["11", 0], "positive": ["27", 0], "negative": ["33", 0], "latent_image": ["13", 0]
+      }
+    },
+    "8": { "class_type": "VAEDecode", "inputs": { "samples": ["3", 0], "vae": ["29", 0] } },
+    "9": { "class_type": "SaveImage", "inputs": { "filename_prefix": "aweborn", "images": ["8", 0] } }
+  }
+}

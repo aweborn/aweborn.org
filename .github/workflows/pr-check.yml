@@ -52,7 +52,7 @@ jobs:
       # of them: a change in shared/ can break a service it did not touch.
       - name: "Each service: install, typecheck, test"
         run: |
-          for s in sync-service genai-service agent-runner; do
+          for s in sync-service genai-service agent-runner gpu-worker; do
             echo "::group::$s"
             (cd "server/$s" && npm ci && npx tsc --noEmit && if npm run | grep -q '^  test$'; then npm test; fi)
             echo "::endgroup::"

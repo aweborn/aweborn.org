@@ -27,6 +27,10 @@ Not decided: whether text ever moves, which 18+ picture model comes first. The c
 |---|---|---|---|
 | `ADULT_FILE_PROVIDER` | genai | unset | `stub` turns on the stand-in 18+ maker for pictures, sounds, music and voice: a labelled card or a synthesized tone. For proving the path on a test server. Unset, an 18+ ask for a file answers `adult_not_ready`. |
 
+## Written, waiting for the GPU limit
+
+Alex, 20:47 Eastern: *"please get the stack and worker setup. It's alright that it can't go out yet."* The stack `aweborn-gpu`, the worker, the first recipe, the genai service's side and the wake call from the sync service: [Phase 07 → Written 2026-12-23 (late)](../../phases/07-genai-creation.md#written-2026-12-23-late-the-gpu-stack-and-the-worker-not-created-no-gpu-has-run-it). Tested without a GPU. Nothing is created and nothing a player can do changed. What to do when the limit is granted: [server/gpu-worker/README.md](../../server/gpu-worker/README.md#before-the-box-is-created-alex-or-a-session-at-his-word).
+
 ## Sent
 
 - A request to the counsel agent, in the private folder's inbox: the duty to report under 18 U.S.C. § 2258A from primary sources, the NCMEC provider registration prepared for one approval by Alex, a draft reporting runbook, the hash-matching application, calendar entries, and lawyer questions 38 to 43. Nothing goes to NCMEC, Microsoft or anyone outside Aweborn without Alex.

@@ -33,6 +33,7 @@ template_for() {
     aweborn-mail)    echo infra/cloudformation-mail.yml ;;
     aweborn-staff)   echo infra/cloudformation-staff.yml ;;
     aweborn-ops)     echo infra/cloudformation-ops.yml ;;
+    aweborn-gpu)     echo infra/cloudformation-gpu.yml ;;   # by name only until the box exists; then add it to ORDER
     *) return 1 ;;
   esac
 }

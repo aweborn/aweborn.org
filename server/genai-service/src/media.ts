@@ -18,6 +18,7 @@
  * Alex adds ELEVENLABS_API_KEY (sound + music). Stubs cost 0.
  */
 import { createHash } from "node:crypto";
+import { gpuConfigured, ourImageProvider } from "./gpu.js";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -349,7 +350,11 @@ export function adultMediaProvider(kind: MediaKind): Provider | null {
   return kind === "image" ? stubImageWith("adult-stand-in-image", "18+ stand-in (no 18+ model yet)") : stubAudio(kind, `adult-stand-in-${kind}`, "18+ stand-in\n");
 }
 
+/** Pictures on Aweborn's own GPU box (gpu.ts). Off unless IMAGE_PROVIDER=ours and a box is configured. */
+const ourImage = ourImageProvider(async (png, assetDir) => store(await toWebp(png), "webp", assetDir));
+
 export function mediaProvider(kind: MediaKind): Provider {
+  if (kind === "image" && process.env.IMAGE_PROVIDER === "ours" && gpuConfigured()) return ourImage;
   if (kind === "image") return OPENROUTER_KEY ? openrouterImage : stubImage;
   // Voice goes through OpenRouter (works today); sound + music need the ElevenLabs key
   if (kind === "voice") return OPENROUTER_KEY ? voiceProvider : stubAudio(kind);
