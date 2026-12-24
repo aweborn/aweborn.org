@@ -91,6 +91,7 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 - `[ ]` **B:** real-device spike, iPhone ↔ Android, no network: Google Nearby Connections on both (iOS package), fallback Bluetooth LE peripheral/central. Go/no-go for D
 - `[ ]` **C:** app shell: Capacitor build of aweborn.org (one codebase), universal links (card taps open the app if installed), TestFlight + Play internal testing, store listings. **Bundle the game in the app** (not a webview of the live site), so it opens with no network at all. **Blocked on tools (2026-10-31):** this Mac has no Xcode, CocoaPods, Android SDK or Java; B and C need them (see ROUGH_DRAFT → Waiting on Alex)
 - `[ ]` **D:** native nearby link as a mesh transport (mesh.ts already exchanges bytes per link); automatic discovery while the app is open. **Decided (Alex, 2026-10-31):** players you've linked with before link automatically; strangers are asked first
+- **Getting a web player into the app** (2026-12-23, a brainstorm with questions to grill, nothing decided): [From the web game to the app](../docs/research/2026-12-web-to-app/README.md). The store can't be skipped; one address for web and app, a one-time code through Play, and what an iPhone App Clip can and can't do.
 
 ## Assets from a nearby device (Alex, 2026-12-23)
 
