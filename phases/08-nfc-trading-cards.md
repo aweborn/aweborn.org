@@ -95,7 +95,7 @@ All sizes come from one file, [`scripts/cards/lib/format.mjs`](../scripts/cards/
 
 ### Not done, and Alex's to decide
 
-- **The vendor.** DTB's quote (valid to 2026-12-31) was for a 63 × 88 × 0.5 mm paper card; they said CR80 is slightly cheaper but didn't give the numbers. A wallet card is usually 0.76 to 0.84 mm PVC. Ask for the CR80 price, the thickness and material, and their cut tolerance (the back's frame is 3.5 mm inside the cut).
+- **The vendor.** DTB quoted wallet size in October after all (both quotes valid to 2026-12-31; all NTAG213, matte, shipped to the USA): paper 85.5 × 54 × 0.5 mm, $100 for 50 or $125 for 100; PVC 0.84 mm, $105 for 50 or $125 for 100. Those prices are for one design; ask whether several fronts and URLs change them. DHL also collected $50.01 import duty on the first batch. The cut tolerance they confirmed is 1–1.5 mm (the back's frame is 3.5 mm inside the cut). Still to ask: where the antenna sits in this size.
 - **Alex's feedback on the next batch** beyond the size: he said he needs to record it. Nothing else about the print design was changed.
 - **The image model's paintings: keep, tune or drop?** Built as a trial the same evening (above). Alex looks at real ones and says; then either the planner paints every world's card, or the style brief is tuned, or the button goes.
 - **The event guide's picture of the card** (`public/cards/origin-front.webp`) still shows the first, trading-card-size Origin, as do the cards people hold. Swap it when wallet-size Origins exist.
