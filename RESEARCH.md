@@ -63,6 +63,7 @@ What the research already suggests, and what it means for us:
 - Which signals actually indicate a good match: co-creation frequency, turn-taking in shared builds, return visits, recovery after failures?
 - How do we validate in-game matches against real workplace outcomes, and with which partner organizations?
 - University partner (UMD?) for publishing.
+- Where to publish first, and what each conference asks about ethics review: [the shortlist and plan](docs/research/2026-12-first-conference/README.md) (2026-12-24, a recommendation, not decided).
 - Matches: is "disclosed, no consent form" enough for traces that are kept indefinitely and tied to a research ID? Does a stand-in's movement trace count as de-identified? (For the lawyer and the IRB: [docs/legal/2026-11-game-layer-pages.md](docs/legal/2026-11-game-layer-pages.md).)
 
 ## References
