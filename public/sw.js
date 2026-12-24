@@ -55,6 +55,8 @@ self.addEventListener('message', (event) => {
 })
 
 function isImmutableAsset(url) {
+  // 18+ files (served only with a pass, marked "private, no-store"): never kept on the device
+  if (url.pathname.startsWith('/assets/adult/')) return false
   if (url.origin === self.location.origin) {
     if (/^\/assets\/.+/.test(url.pathname)) return true
     if (/^\/(icon-\d+\.png|apple-touch-icon\.png|favicon\.(ico|svg)|site\.webmanifest)$/.test(url.pathname)) return true

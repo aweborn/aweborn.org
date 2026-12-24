@@ -27,7 +27,8 @@ import type { BuildRequestView, MyBuildRequest } from "../../../shared/build-req
 import { cleanPlayerName } from "../../../shared/names.js";
 import { timingSafeEqual, randomInt } from "node:crypto";
 import { MANA_FUNCTIONS, MANA_PURPOSES, INFLOW_SOURCES } from "./mana.js";
-import { startCreation, creationStatus, handleAssets, handleLibrary, manaStatus, writeLore, sweepCreations, type CreateRequest } from "./creations.js";
+import { startCreation, creationStatus, handleAssets, handleAdultAssets, handleLibrary, manaStatus, writeLore, sweepCreations, type CreateRequest } from "./creations.js";
+import { AdultPasses } from "./adult-files.js";
 import { MindHost, startAnimate, createMind, mindHistory, saveMind, adoptMind, removeSavedMind, mindShelf, handleMindLibrary } from "./minds.js";
 import { planTurn, plannerModels, planResume, planManifest, planRedo, planEdit, planVersions, planRestore, hookWorldMusic, forgetPlannerPlayers } from "./planner.js";
 import { sweepUnrated } from "./output-gate.js";
@@ -103,6 +104,8 @@ const adultGate = new AdultGate(getDb() as unknown as SqlDb, (accountId) => ageD
 setAdultGate(adultGate);
 rooms.adultContentOk = (worldId, accountId, ip) => !adultGate.worldHolds(worldId) || adultGate.allows(accountId, ip);
 rooms.holdsAdultContent = (worldId) => adultGate.worldHolds(worldId);
+// Passes that open 18+ files for players the adult gate allows (adult-files.ts)
+const adultPasses = new AdultPasses();
 const matchStore = new MatchStore(getDb() as unknown as SqlDb, (worldId) => rooms.lookupWorld(worldId)?.name ?? "");
 const matchHost = new MatchHost({
   game: (worldId) => worldGames.get(worldId),
@@ -289,6 +292,8 @@ function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
  * `/api/player/*`: the signed-in account (session cookie, trusted origins only).
  *   GET  /api/player/me         { playerId, characters, methods, door, buildRequests, worldIndex }
  *   POST /api/player/door       { show } → { show }  the 18+ door: a toggle, saved players only (age-door.ts)
+ *   GET  /api/player/adult-pass → { pass, expiresAt }  opens 18+ files for a few minutes, for a player the adult gate allows
+ *        (403 age_check_needed otherwise). Used as /assets/adult/<file>?p=<pass> (adult-files.ts)
  *   POST /api/player/world/claim  { worldId, token } → admin: this character becomes creator of an Aweborn world
  *   POST /api/player/world/builders  { worldId, add | remove } → { worldId, coCreators }
  *        Creator + builders add; only the creator removes; anyone steps down (shared/world-policy.ts).
@@ -608,8 +613,17 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
     const body = (await readJson(req).catch(() => null)) as { show?: unknown } | null;
     if (typeof body?.show !== "boolean") return json(400, { error: "bad_request", message: "Say whether to show 18+ content." });
     const show = ageDoor.set(accountId, body.show);
-    if (!show) rooms.closeDoorFor(accountId); // out of every 18+ world, at once
+    if (!show) {
+      rooms.closeDoorFor(accountId); // out of every 18+ world, at once
+      adultPasses.revoke(accountId); // and no 18+ file opens for them from now
+    }
     return json(200, { show });
+  }
+  // A pass for 18+ files (adult-files.ts): for a player the adult gate allows from here, for a few minutes.
+  // Every use of it asks the gate again (handleAdultAssets below), so this only saves the cookie on file requests.
+  if (path === "/api/player/adult-pass" && req.method === "GET") {
+    if (session.isAnonymous || !adultGate.allows(accountId, clientIp(req))) return json(403, AGE_CHECK_NEEDED);
+    return json(200, adultPasses.issue(accountId));
   }
   // Delete my player (Privacy "Your choices and rights"): the whole account, every character on it.
   //   GET  → { saved, fresh, characters, worlds, word }   what the are-you-sure step needs to say
@@ -1002,10 +1016,11 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
   }
   if (path === "/api/player/create" && req.method === "POST") {
     const body = (await readJson(req).catch(() => null)) as (CreateRequest & { worldId?: unknown }) | null;
-    // Files can't be made as 18+ yet; in an 18+ world, for a player the adult gate allows, the refusal says so (creations.ts)
+    // In an 18+ world, for a player the adult gate allows, an 18+ ask for a file is rated, not refused, and made
+    // on the private path where an 18+ maker exists; where none does, the refusal says so (creations.ts)
     const makeWorld = typeof body?.worldId === "string" ? body.worldId.toLowerCase() : "";
     const adultMake = !!makeWorld && rooms.isAdultWorld(makeWorld) && adultGate.allows(accountId, clientIp(req));
-    return startCreation(rooms, session.playerId, body, json, adultMake);
+    return startCreation(rooms, session.playerId, body, json, adultMake ? { worldId: makeWorld } : null);
   }
   // A world's card painting from the image model, asked for by its makers (card-art.ts, 2026-12-23)
   if (path === "/api/player/worlds/card-painting" && req.method === "POST") {
@@ -1374,6 +1389,11 @@ const server = createServer((req, res) => {
   if (handleMakingOf(req, res, corsHeaders(req), (id) => rooms.isAdultWorld(id))) return;
   // The Library's Minds shelf and a saved mind's history: public, like made models (minds.ts)
   if (handleMindLibrary(req, res, corsHeaders(req), rooms)) return;
+  // 18+ files: only with a live pass whose account the adult gate still allows from this address
+  if (handleAdultAssets(req, res, (pass, r) => {
+    const account = adultPasses.accountOf(pass);
+    return !!account && adultGate.allows(account, clientIp(r));
+  })) return;
   if (handleAssets(req, res)) return;
   if (handleLibrary(req, res)) return;
   if (req.url?.startsWith("/api/admin/") && handleTrashAdmin(req, res, req.url.split("?")[0], MANA_ADMIN_TOKEN, corsHeaders(req))) return;

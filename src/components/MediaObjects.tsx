@@ -3,10 +3,10 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import type { PlacedObject } from '@aweborn/shared/crdt-schema'
-import { AUTH_URL } from '../lib/player'
 import { audio } from '../audio/engine'
 import { interiorController } from '../systems/InteriorController'
 import { SOUND_COLORS, defaultLoop } from '../lib/soundKinds'
+import { fileUrl } from '../lib/adultFiles'
 
 /**
  * Media objects (Rough Draft M5): what pictures, sounds and lore look like
@@ -21,9 +21,10 @@ import { SOUND_COLORS, defaultLoop } from '../lib/soundKinds'
  * Everything goes through the audio engine's world bus, so mute, volume and a
  * hidden tab silence it like every other sound. Nothing loads or plays until
  * you're near.
+ *
+ * A picture or a sound the server marked `adult` (an 18+ file) is loaded through the gate
+ * (lib/adultFiles.ts → fileUrl): with a pass, from an address nothing keeps a copy of.
  */
-
-const assetUrl = (asset: string) => `${AUTH_URL}/assets/${asset}`
 const near = (camera: THREE.Camera, x: number, y: number, z: number) =>
   Math.hypot(camera.position.x - x, camera.position.y - y, camera.position.z - z)
 /** Distance from the player's character (not the camera, which trails behind it). */
@@ -56,23 +57,27 @@ export function PictureObject({ obj, fogFar }: { obj: PlacedObject; fogFar: numb
     if (!inRange || !obj.asset) return
     let t: THREE.Texture | null = null
     let alive = true
-    new THREE.TextureLoader().load(
-      assetUrl(obj.asset),
-      (loaded) => {
-        if (!alive) return loaded.dispose()
-        loaded.colorSpace = THREE.SRGBColorSpace
-        loaded.anisotropy = 4
-        t = loaded
-        setTex(loaded)
-      },
-      undefined,
-      () => console.warn('[picture] failed to load', obj.asset),
-    )
+    void fileUrl(obj).then((url) => {
+      // No address: an 18+ picture and this player isn't let through the gate. The frame stays blank
+      if (!alive || !url) return
+      new THREE.TextureLoader().load(
+        url,
+        (loaded) => {
+          if (!alive) return loaded.dispose()
+          loaded.colorSpace = THREE.SRGBColorSpace
+          loaded.anisotropy = 4
+          t = loaded
+          setTex(loaded)
+        },
+        undefined,
+        () => console.warn('[picture] failed to load', obj.asset),
+      )
+    })
     return () => {
       alive = false
       t?.dispose()
     }
-  }, [inRange, obj.asset])
+  }, [inRange, obj.asset, obj.adult]) // eslint-disable-line react-hooks/exhaustive-deps -- only the file and the server's mark on it
 
   return (
     <group ref={group} position={[obj.x, obj.y, obj.z]} rotation={[0, obj.rotY, 0]}>
@@ -116,6 +121,8 @@ export function SoundObject({ obj, fogFar }: { obj: PlacedObject; fogFar: number
   const voice = useRef<{ src: AudioBufferSourceNode; gain: GainNode; panner: PannerNode } | null>(null)
   const clip = useRef<AudioBuffer | null>(null)
   const loading = useRef(false)
+  /** A load that came back with nothing (not allowed, or the network): when to try again. */
+  const retryAt = useRef(0)
   const lastPlayed = useRef(0)
   const playing = useRef(false)
   const y = obj.y + 0.6
@@ -202,12 +209,15 @@ export function SoundObject({ obj, fogFar }: { obj: PlacedObject; fogFar: number
 
     if (!obj.asset) return
     // Load the clip only once you're near enough to hear it
-    if (!clip.current && !loading.current && d < EARSHOT + 10 && audio.worldBus()) {
+    if (!clip.current && !loading.current && d < EARSHOT + 10 && audio.worldBus() && performance.now() >= retryAt.current) {
       loading.current = true
-      void audio.loadClip(assetUrl(obj.asset)).then((b) => {
-        clip.current = b
-        loading.current = false
-      })
+      void fileUrl(obj)
+        .then((url) => (url ? audio.loadClip(url) : null))
+        .then((b) => {
+          clip.current = b
+          loading.current = false
+          if (!b) retryAt.current = performance.now() + 15_000
+        })
     }
     if (!clip.current) return
     // Carried or moved while sounding: the sound goes with the orb

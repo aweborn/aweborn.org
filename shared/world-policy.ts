@@ -47,8 +47,11 @@ export const SERVER_ONLY_META_KEYS: ReadonlySet<string> = new Set(["creator", "c
  * Object keys nobody but the server writes: a creation's **mind** (NPC persona summary,
  * Phase 07 Life & minds) is compiled and safety-checked server-side, so a client may
  * neither set, change nor copy it (deleting the whole object is still fine).
+ * `adult` (2026-12-23): the server's mark that the object's file is an 18+ file, which tells
+ * every client to load it through the gate. The server knows which files are 18+; a client's
+ * word for it would be worth nothing either way.
  */
-export const SERVER_ONLY_OBJECT_KEYS: ReadonlySet<string> = new Set(["mind", "gameProp"]);
+export const SERVER_ONLY_OBJECT_KEYS: ReadonlySet<string> = new Set(["mind", "gameProp", "adult"]);
 
 /**
  * Media objects (a picture, a sounding orb, a lore sign) keep what they were made from:

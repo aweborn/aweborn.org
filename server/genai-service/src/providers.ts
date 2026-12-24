@@ -8,7 +8,7 @@
  */
 import { writeFileSync, existsSync, mkdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
-import { isMediaKind, mediaProvider } from "./media.js";
+import { adultMediaProvider, isMediaKind, mediaProvider } from "./media.js";
 import { animateProvider } from "./rig.js";
 import { streamToFile } from "./download.js";
 import { MESHY_KEY, POLL_MS, USD_PER_CREDIT, meshyCreate, meshyTask, reasonOf, sleep, type MeshyTask } from "./meshy.js";
@@ -221,6 +221,15 @@ const stub: Provider = {
     return { asset: (await storeGlb(SAMPLE_GLB, job.assetDir)).file, costUsd: 0 };
   },
 };
+
+/**
+ * The maker of a file asked for as 18+, or null when that kind isn't open as 18+ (media.ts
+ * adultMediaProvider). Pictures and sounds only: a model has derived files (web copy, thumbnail,
+ * rig) the private home doesn't carry yet, and an animation is made from a model.
+ */
+export function adultProviderFor(kind: string): Provider | null {
+  return isMediaKind(kind) ? adultMediaProvider(kind) : null;
+}
 
 export function providerFor(kind: string): Provider {
   if (isMediaKind(kind)) return mediaProvider(kind);
