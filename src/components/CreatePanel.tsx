@@ -6,6 +6,7 @@ import { openLife } from '../stores/lifeStore'
 import { placeOnTerrain } from '../stores/worldVoxels'
 import { interiorController } from '../systems/InteriorController'
 import { AUTH_URL, getPlayerSnapshot, subscribePlayer } from '../lib/player'
+import { noteAdultFile } from '../lib/adultFiles'
 import { focusForKeyboard } from '../lib/touchUi'
 import { usePresence } from '../hooks/usePresence'
 import { matchesBinding, useKeyLabel } from '../stores/keybindingStore'
@@ -140,9 +141,11 @@ export function CreatePanel() {
         try {
           const res = await fetch(`${AUTH_URL}/api/player/create/${m.jobId}`, { credentials: 'include' })
           if (!res.ok) continue
-          const j = (await res.json()) as { status: Making['status']; progress: number; asset?: string; error?: string }
+          const j = (await res.json()) as { status: Making['status']; progress: number; asset?: string; adult?: boolean; error?: string }
           let asset: string | undefined
           if (j.status === 'complete' && j.asset) {
+            // An 18+ file: this device loads it through the gate from the first frame (the server marks the object too)
+            if (j.adult) noteAdultFile(j.asset)
             const doc = useUniverseStore.getState().activeWorldDoc
             if (doc) {
               if (m.kind === 'model') {
@@ -161,7 +164,8 @@ export function CreatePanel() {
                 else placeMedia(doc, { type: 'sound', asset: j.asset, prompt: m.prompt, media: m.kind, loop: m.loop }, pos, playerId, rotY)
               }
             }
-            if (m.kind === 'sound' || m.kind === 'music') asset = j.asset
+            // (An 18+ sound isn't offered as the world's own sound: the music player has no gate yet)
+            if ((m.kind === 'sound' || m.kind === 'music') && !j.adult) asset = j.asset
             audio.creationDone()
             void refreshProgress()
           }

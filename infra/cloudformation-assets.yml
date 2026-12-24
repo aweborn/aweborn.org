@@ -193,6 +193,10 @@ Resources:
                 Resource:
                   - !Sub "${AssetBucket.Arn}/models/*"
                   - !Sub "${AssetBucket.Arn}/media/*"
+                  # 18+ files live under adult/, which CloudFront cannot read (its policy above names
+                  # only models/* and media/*). The writer needs to delete there too: a blocked 18+
+                  # file leaves the private home, and so does a maker's own removed file.
+                  - !Sub "${AssetBucket.Arn}/adult/*"
               - Effect: Allow
                 Action: cloudfront:CreateInvalidation
                 Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/${AssetDistribution}"

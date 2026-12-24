@@ -639,8 +639,9 @@ export function duplicateObject(
   doc.transact(() => {
     const m = new Y.Map();
     src.forEach((v, k) => {
-      // A mind is one character (server-only); the copy gets the body and its life, not the persona
-      if (k === "kick" || k === "carry" || k === "planKey" || k === "nudge" || k === "mind") return;
+      // A mind is one character (server-only); the copy gets the body and its life, not the persona.
+      // `adult` is the server's own mark on an 18+ file: it puts the mark on the copy itself.
+      if (k === "kick" || k === "carry" || k === "planKey" || k === "nudge" || k === "mind" || k === "adult") return;
       m.set(k, v);
     });
     m.set("id", id);

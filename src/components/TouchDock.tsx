@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { useUniverseStore } from '../stores/universeStore'
-import { useWorldIndexStore } from '../stores/worldIndexStore'
+import { useIndexEntries, useWorldIndexStore } from '../stores/worldIndexStore'
 import { useChatStore } from '../stores/chatStore'
 import { useSheetStore } from '../stores/sheetStore'
 import { useBuildRequestsStore } from '../lib/builders'
@@ -21,7 +21,7 @@ export function TouchDock() {
   const inWorld = useUniverseStore((s) => s.activeWorldId !== null)
   const activeWorldId = useUniverseStore((s) => s.activeWorldId)
   const indexOpen = useWorldIndexStore((s) => s.open)
-  const total = useWorldIndexStore((s) => s.entries.size)
+  const total = useIndexEntries().size
   const asks = useBuildRequestsStore((s) => s.requests.length)
   const chatOpen = useChatStore((s) => s.open)
   const sheet = useSheetStore((s) => s.sheet)

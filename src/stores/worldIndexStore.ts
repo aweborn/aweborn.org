@@ -17,7 +17,10 @@
  * real answer is replayed flight (phases/09-authoritative-flight.md).
  */
 
+import { useMemo, useSyncExternalStore } from 'react'
 import { create } from 'zustand'
+import { indexThroughDoor } from '@aweborn/shared/index-door'
+import { getDoorSnapshot, subscribeDoor } from '../lib/door'
 import type {
   DiscoveryMethod,
   WorldEntry,
@@ -136,6 +139,7 @@ function metaOf(w: WorldEntry): WorldIndexWorld {
     ...(w.parentWorldId ? { parentWorldId: w.parentWorldId } : {}),
     ...(w.look ? { look: w.look } : {}),
     ...(w.cardArt ? { cardArt: w.cardArt } : {}),
+    ...(w.tier === 'adult' ? { tier: 'adult' as const } : {}),
   }
 }
 
@@ -473,6 +477,7 @@ export function recordArrival(world: WorldLookup): void {
       ...(world.parentWorldId ? { parentWorldId: world.parentWorldId } : {}),
       ...(world.look ? { look: world.look } : {}),
       ...(world.cardArt ? { cardArt: world.cardArt } : {}),
+      ...(world.tier === 'adult' ? { tier: 'adult' as const } : {}),
     }
     upsert([newEntry(world.id, meta, 'link', player?.playerId ?? null, now)])
     if (world.isOrigin) playReveal(world.id)
@@ -520,4 +525,26 @@ export function startWorldIndex(): void {
     void flush()
     void refresh(true)
   })
+}
+
+// The 18+ door moved: ask the server for the index again, so 18+ worlds' cards come back
+// (with their real names) the moment Show 18+ is turned on, and go when it is turned off.
+let doorWas = getDoorSnapshot().show
+subscribeDoor(() => {
+  const now = getDoorSnapshot().show
+  if (now === doorWas) return
+  doorWas = now
+  void refresh(true)
+})
+
+/**
+ * The index as this player may see it (shared/index-door.ts): with Show 18+ on, 18+ worlds carry
+ * their real names; with it off they aren't there at all, in lists or in counts. Every view of the
+ * index reads its entries through this, never straight from the store.
+ */
+export function useIndexEntries(): Map<string, WorldIndexEntry> {
+  const entries = useWorldIndexStore((s) => s.entries)
+  const door = useSyncExternalStore(subscribeDoor, getDoorSnapshot, getDoorSnapshot)
+  const worlds = useUniverseStore((s) => s.worlds)
+  return useMemo(() => indexThroughDoor(entries, door.show, door.names, (id) => worlds.get(id)?.tier), [entries, door, worlds])
 }

@@ -11,6 +11,7 @@
  * their real names, which the shared universe never carries.
  */
 import { AUTH_URL, getPlayerSnapshot, subscribePlayer } from "./player";
+import { forgetAdultPass } from "./adultFiles";
 
 export type DoorResult =
   | { ok: true; show: boolean }
@@ -73,6 +74,7 @@ export async function setDoor(show: boolean): Promise<DoorResult> {
   const body = (await res.json().catch(() => ({}))) as { show?: boolean; error?: string; message?: string };
   if (!res.ok) return { ok: false, code: body.error === "sign_in_required" ? "sign_in_required" : "error", message: body.message ?? "Something went wrong. Please try again." };
   const now = Boolean(body.show);
+  forgetAdultPass(); // the server took this account's passes for 18+ files with the switch; ask afresh either way
   publish({ loaded: true, show: now, names: now ? await fetchNames() : {} });
   return { ok: true, show: now };
 }
@@ -84,6 +86,7 @@ function followPlayer() {
   const key = p && !p.isGuest ? `${p.playerId}:${p.isAnonymous ? "a" : "s"}` : null;
   if (key === seenPlayer) return;
   seenPlayer = key;
+  forgetAdultPass(); // a pass belongs to the account it was given to
   if (!key || p?.isAnonymous) publish({ loaded: Boolean(key), show: false, names: {} });
   else void loadDoor();
 }

@@ -318,6 +318,9 @@ Alex chose to run Aweborn's own models for pictures, 3D, music, sounds, voice an
 41. Licences inside TRELLIS.2 as ComfyUI runs it: the DINOv3 picture encoder's licence and acceptable-use terms, and BiRefNet weights trained on a non-commercial dataset. Usable in a free nonprofit game that takes gifts?
 42. May Llama Guard 4 (Meta's licence) and ShieldGemma 2 (Google's Gemma terms) be used to rate adult content, and do their use policies reach what is rated?
 43. Music and voice from open models (ACE-Step, Kokoro): who owns the output, and does a sung track or a fixed voice carry a claim from the training data, which the licences don't speak to?
+44. Other GPU hosts, if one is used for 18+ files: Google Cloud's Acceptable Use Policy (last changed 2026-10-12) names child sexual exploitation and non-consensual explicit imagery and has no clause against legal adult content; Vast.ai's terms ban "obscene" content. Is Google's reading right, and is anything short of Vast.ai's written yes enough?
+
+**The private path (2026-12-23, night; no page changed).** 18+ pictures and sounds now have private storage and gated delivery ([Phase 07](../../phases/07-genai-creation.md#built-2026-12-23-night-the-private-path-for-18-files)). No page changed because no 18+ file can be made in production: the only maker is a stand-in that is switched off. Nothing new is kept about a player: the pass that opens 18+ files lives in memory for 5 minutes, and the new list holds file names only. When the first real 18+ maker is switched on, Privacy and Terms say in the same push where 18+ files are kept and who can open them.
 
 ## Addendum 9: no fonts from Google; when Stripe's script loads (2026-12-23)
 
@@ -337,4 +340,4 @@ Alex chose to run Aweborn's own models for pictures, 3D, music, sounds, voice an
 
 ### More questions for the lawyer
 
-44. Stripe's script, once loaded, gathers browser details for its fraud scoring even if the player never gives. Is the S2 sentence enough notice, or should the script wait for the donation sheet in places with cookie-consent rules (the EU, the UK)?
+45. Stripe's script, once loaded, gathers browser details for its fraud scoring even if the player never gives. Is the S2 sentence enough notice, or should the script wait for the donation sheet in places with cookie-consent rules (the EU, the UK)?

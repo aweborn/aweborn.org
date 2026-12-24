@@ -9,6 +9,7 @@ import {
   refresh,
   useWorldIndexStore,
   worldEntryFor,
+  useIndexEntries,
 } from '../stores/worldIndexStore'
 import { useUniverseStore } from '../stores/universeStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
@@ -58,7 +59,7 @@ const byRecent = (a: WorldIndexEntry, b: WorldIndexEntry) =>
 // ── HUD chip ─────────────────────────────────────────────────────────
 
 export function WorldIndexChip() {
-  const entries = useWorldIndexStore((s) => s.entries)
+  const entries = useIndexEntries()
   const toggle = useWorldIndexStore((s) => s.toggle)
   const revealSeq = useWorldIndexStore((s) => s.reveal?.seq ?? 0)
   const asks = useBuildRequestsStore((s) => s.requests.length)
@@ -107,7 +108,7 @@ export function WorldIndexChip() {
 export function WorldIndex() {
   const open = useWorldIndexStore((s) => s.open)
   const setOpen = useWorldIndexStore((s) => s.setOpen)
-  const entries = useWorldIndexStore((s) => s.entries)
+  const entries = useIndexEntries()
   const ready = useWorldIndexStore((s) => s.ready)
   const characters = usePlayerCharacters()
   const dialogRef = useRef<HTMLDialogElement>(null)

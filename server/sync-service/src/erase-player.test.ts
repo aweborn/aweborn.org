@@ -80,6 +80,7 @@ const LAZY_SCHEMA = `
   CREATE TABLE approved_text (sha TEXT PRIMARY KEY, at INTEGER NOT NULL);
   CREATE TABLE age_check (account_id TEXT PRIMARY KEY, passed_at INTEGER NOT NULL, method TEXT NOT NULL);
   CREATE TABLE adult_content (world_id TEXT PRIMARY KEY, at INTEGER NOT NULL);
+  CREATE TABLE adult_file (file TEXT PRIMARY KEY, at INTEGER NOT NULL);
   CREATE TABLE alert_log (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
 `;
 
@@ -101,7 +102,7 @@ const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no p
   mana_ledger: "keep", card_orders: "keep", card_order_photos: "delete",
   flight_samples: "delete", sim_last_known: "delete", play_sessions: "delete",
   documents: "anonymise", // the Yjs documents: scrubUniverseDoc / scrubWorldDoc
-  adult_world_names: "no player data", adult_content: "no player data", card_sets: "no player data", approved_text: "no player data", alert_log: "no player data",
+  adult_world_names: "no player data", adult_content: "no player data", adult_file: "no player data", card_sets: "no player data", approved_text: "no player data", alert_log: "no player data",
   erase_audit: "no player data", erase_pending: "delete", // the genai queue: gone when the genai-service answers
 };
 

@@ -119,12 +119,12 @@ const openrouterImage: Provider = {
 
 const esc = (s: string) => s.replace(/[<>&"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
-/** Stub: a gradient card with the prompt on it (hue from the prompt's hash). */
-const stubImage: Provider = {
-  name: "stub-image",
+/** Stub: a gradient card with the prompt on it (hue from the prompt's hash). `label` is the small line at the top. */
+const stubImageWith = (name: string, label: string): Provider => ({
+  name,
   async generate(job) {
     job.archive({ call: "stub.image", request: { prompt: job.prompt } });
-    const h = createHash("sha256").update(job.prompt).digest();
+    const h = createHash("sha256").update(`${label}\n${job.prompt}`).digest();
     const hue = h[0] / 255 * 360;
     const words = job.prompt.split(/\s+/).slice(0, 18);
     const lines: string[] = [];
@@ -136,13 +136,14 @@ const stubImage: Provider = {
       <rect width="768" height="768" fill="url(#g)"/>
       <circle cx="560" cy="210" r="${60 + (h[1] % 80)}" fill="hsla(${(hue + 200) % 360},90%,85%,0.35)"/>
       ${lines.map((l, i) => `<text x="64" y="${520 + i * 48}" font-family="sans-serif" font-size="40" fill="white" fill-opacity="0.9">${esc(l)}</text>`).join("")}
-      <text x="64" y="96" font-family="sans-serif" font-size="26" fill="white" fill-opacity="0.6">preview (no image key)</text>
+      <text x="64" y="96" font-family="sans-serif" font-size="26" fill="white" fill-opacity="0.6">${esc(label)}</text>
     </svg>`;
     job.onProgress(50);
     const png = await sharp(Buffer.from(svg)).png().toBuffer();
     return { asset: store(await toWebp(png), "webp", job.assetDir), costUsd: 0 };
   },
-};
+});
+const stubImage = stubImageWith("stub-image", "preview (no image key)");
 
 // ── Audio (ElevenLabs) ───────────────────────────────────────────────
 
@@ -320,17 +321,32 @@ export function synthStub(kind: Exclude<MediaKind, "image">, prompt: string, sec
   return out;
 }
 
-function stubAudio(kind: Exclude<MediaKind, "image">): Provider {
+function stubAudio(kind: Exclude<MediaKind, "image">, name = `stub-${kind}`, salt = ""): Provider {
   return {
-    name: `stub-${kind}`,
+    name,
     async generate(job) {
       const p = (job.params ?? {}) as MediaParams;
       job.archive({ call: `stub.${kind}`, request: { prompt: job.prompt, ...p } });
       job.onProgress(40);
-      const buf = wav(synthStub(kind, job.prompt, Math.min(clampSeconds(kind, p.seconds), 20)));
+      const buf = wav(synthStub(kind, salt + job.prompt, Math.min(clampSeconds(kind, p.seconds), 20)));
       return { asset: store(buf, "wav", job.assetDir), costUsd: 0 };
     },
   };
+}
+
+/**
+ * Who makes a picture or a sound **as 18+** (2026-12-23). Nobody yet: Aweborn's own models will
+ * (docs/research/2026-12-self-hosted-models). Until then the one choice is a stand-in, switched
+ * on with ADULT_FILE_PROVIDER=stub: the same harmless gradient card and synthesized sounds as the
+ * no-key stubs, labelled as a stand-in. It exists so the whole private path (the private home,
+ * the tag, the refusal in worlds for everyone, gated delivery) can be built and proven with a
+ * file that holds nothing. Unset (the default, and production): null, and an 18+ ask for a file
+ * is answered "not open yet" as before.
+ */
+export const ADULT_FILE_PROVIDER = (process.env.ADULT_FILE_PROVIDER ?? "").trim().toLowerCase();
+export function adultMediaProvider(kind: MediaKind): Provider | null {
+  if (ADULT_FILE_PROVIDER !== "stub") return null;
+  return kind === "image" ? stubImageWith("adult-stand-in-image", "18+ stand-in (no 18+ model yet)") : stubAudio(kind, `adult-stand-in-${kind}`, "18+ stand-in\n");
 }
 
 export function mediaProvider(kind: MediaKind): Provider {

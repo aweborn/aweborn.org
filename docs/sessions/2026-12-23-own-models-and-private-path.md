@@ -1,0 +1,42 @@
+# 2026-12-23: our own models (a plan) and the private path for 18+ files (built)
+
+Chat with Claude, at Alex's request. First: *"I want us to self host. and I want us to figure out the private path for 18+ content… instead of disparate solutions for this, I think it's time we make a plan to host our own models."* Then: *"start the private path and perhaps send a message to counsel to kickoff the NCMEC paperwork if that's required. I didn't expect this cost... I wonder if vast.ai is more reasonable? … Is there no GPU managed service for this kind of thing?"*
+
+## Decided by Alex
+
+- **Aweborn runs its own models** for pictures, 3D, music, sounds, voice and later video, instead of adding a provider per kind. No Venice key.
+- **The private path for 18+ files is started now.**
+
+- **Later that night:** the private path was merged (pull request #20) and deployed. **Vast.ai is out** (*"a no go as it bans obscene content"*) and **a long first wait is off the table**, which leaves Google Cloud Run as the host to measure.
+
+Not decided: whether Cloud Run holds up when measured, whether text ever moves, which 18+ picture model comes first. The choices are at the end of [the plan](../research/2026-12-self-hosted-models/README.md#for-alex-to-decide).
+
+## Written
+
+- [The plan](../research/2026-12-self-hosted-models/README.md): the host, the models kind by kind, what safety work moves in-house, the stages.
+- Its cost section was corrected the same night. The first version set AWS switched off when idle against a Vast.ai card left on all month. Like for like, Vast.ai is a third to a half of AWS per hour; at today's traffic that is tens of dollars a month; Vast.ai's terms ban "obscene" content. Managed GPU services exist: Google Cloud Run with a GPU and AWS SageMaker Asynchronous Inference both scale to zero under terms with no clause against legal adult content.
+
+## Built
+
+[Phase 07 → Built 2026-12-23 (night)](../../phases/07-genai-creation.md#built-2026-12-23-night-the-private-path-for-18-files) has the table, the choices made to fill gaps, and what is not built. In short: 18+ pictures and sounds have a private home that the CDN cannot read, a tag, a list on the sync service, refusal before a world for everyone keeps them, and delivery only with a 5-minute pass from the adult gate.
+
+**Nothing a player can do changed.** The only 18+ maker is a stand-in, and it is off.
+
+| Setting | Service | Default | What it does |
+|---|---|---|---|
+| `ADULT_FILE_PROVIDER` | genai | unset | `stub` turns on the stand-in 18+ maker for pictures, sounds, music and voice: a labelled card or a synthesized tone. For proving the path on a test server. Unset, an 18+ ask for a file answers `adult_not_ready`. |
+
+## Sent
+
+- A request to the counsel agent, in the private folder's inbox: the duty to report under 18 U.S.C. § 2258A from primary sources, the NCMEC provider registration prepared for one approval by Alex, a draft reporting runbook, the hash-matching application, calendar entries, and lawyer questions 38 to 43. Nothing goes to NCMEC, Microsoft or anyone outside Aweborn without Alex.
+
+## For Alex
+
+1. **A Google Cloud project with billing**, on Aweborn's Google account, so the first wait on Cloud Run can be measured.
+2. **Apply `infra/cloudformation-assets.yml`** before 18+ files are made in production: the genai writer may now delete under `adult/*`.
+3. **To see the path work** on a test server: set `ADULT_FILE_PROVIDER=stub` on the genai service, mark a test account as age-checked, and ask for something the all-ages check refuses inside an 18+ world.
+
+## Checked, and not
+
+- Checked: `scripts/verify/rig/check-adult-files.mjs` (26 checks across the real genai service and the sync service's code); the unit and service tests of both services; type checks, lint and the site build.
+- Not checked: the picture and sound loaders in a browser; the bucket moves against real S3 (the tests use the local disk); two tests of the insights database (`insights-db.test.ts`) fail in the session's sandbox with and without this change. The sandbox cannot build the native SQLite package and runs on a stand-in for it; the pull-request check runs the real one.

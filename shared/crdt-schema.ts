@@ -367,6 +367,13 @@ export interface PlacedObject {
   placedAt: number;
   /** Generated asset (Phase 07): content-addressed GLB name, served at `/assets/<name>`. */
   asset?: string;
+  /**
+   * The file is an 18+ file (Phase 07, 2026-12-23). **Server-written only**: the world authority
+   * sets it when it accepts the object. It tells the app to load `asset` through the gate
+   * (`/assets/adult/<file>` with a pass, src/lib/adultFiles.ts) and to keep no copy. Such an
+   * object can only stand in an 18+ world that holds adult content.
+   */
+  adult?: boolean;
   /** The prompt that made it (shown on hover later; kept with the creation archive). */
   prompt?: string;
   /**
@@ -522,6 +529,8 @@ export interface WorldIndexWorld {
   look?: string;
   /** Its card painting from the image model, if it has one (`WorldEntry.cardArt`). */
   cardArt?: string;
+  /** "adult" = an 18+ world: in the index only with *Show 18+* on (shared/index-door.ts). */
+  tier?: "adult";
 }
 
 // ── WebSocket Protocol ───────────────────────────────────────────────
