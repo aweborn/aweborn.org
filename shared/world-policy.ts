@@ -93,6 +93,26 @@ export function canEditObject(actor: WorldActor, obj: Rec | { placedBy?: unknown
   return placedBy === actor.id || Boolean(actor.mine?.includes(placedBy));
 }
 
+/**
+ * OPEN MOVING (Alex, 2026-12-23: "Can you relax the constraint about moving objects? I want
+ * to be able to move anything and everything for now. It's too limiting while there is no
+ * one in."). While this is true, any saved player may pick up, move, turn and resize any
+ * object in any world, whoever placed it. Deleting, recolouring and remaking stay with the
+ * placer and the world's owners, the stage stays its owners', and guests still only kick.
+ * Set it to false when worlds fill up and moving other people's things becomes griefing.
+ */
+export const OPEN_MOVING = true;
+
+/** The keys a move writes: where it is, how it's turned, how big, and who is carrying it. */
+export const MOVE_KEYS: ReadonlySet<string> = new Set(["x", "y", "z", "rotX", "rotY", "rotZ", "scaleX", "scaleY", "scaleZ", "carry", "kick"]);
+
+/** May this actor pick this object up and move / turn / resize it? (`stage`: see `judgeObjectChange`.) */
+export function canMoveObject(actor: WorldActor, obj: Rec | { placedBy?: unknown } | undefined | null, stage?: Bounds | null): boolean {
+  if (canEditObject(actor, obj, stage)) return true;
+  if (!OPEN_MOVING || !actor.id || !obj) return false;
+  return !onStage(stage, obj);
+}
+
 /** May this actor create an object stamped with this `placedBy`? (No impersonation.) */
 export function canPlaceAs(actor: WorldActor, placedBy: unknown): boolean {
   if (placedBy === "" || placedBy === undefined) return true; // unowned: only owners can edit it later
@@ -218,6 +238,8 @@ export function judgeObjectChange(actor: WorldActor, before: Rec | undefined, af
   if (keys.some((k) => SERVER_ONLY_OBJECT_KEYS.has(k))) return "revert";
   if (typeof before.type === "string" && MEDIA_OBJECT_TYPES.has(before.type) && keys.some((k) => FIXED_MEDIA_KEYS.has(k))) return "revert";
   if (canEditObject(actor, before)) return "ok";
+  // Open moving: anyone signed in may move what they may not otherwise edit (the stage was refused above)
+  if (canMoveObject(actor, before) && keys.every((k) => MOVE_KEYS.has(k)) && (!keys.includes("kick") || after.kick === undefined)) return "ok";
   return isKickChange(before, after) ? "ok" : "revert";
 }
 

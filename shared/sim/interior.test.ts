@@ -6,7 +6,7 @@ import { test, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_PHYSICS } from "../crdt-schema.js";
 import {
-  stepInterior, spawnInterior, collidersFor, NO_INPUT, INTERIOR_HALF_EXTENT, kickVelocity, kickedPosition, kickTarget, kickTrajectory, trajectoryAt, KICK_SETTLE_SEC, INTERIOR_DT, PLAYER_RADIUS, PLAYER_HEIGHT,
+  stepInterior, spawnInterior, collidersFor, NO_INPUT, INTERIOR_HALF_EXTENT, kickVelocity, kickedPosition, kickTarget, carryTarget, CARRY_REACH, kickTrajectory, trajectoryAt, KICK_SETTLE_SEC, INTERIOR_DT, PLAYER_RADIUS, PLAYER_HEIGHT,
   type InteriorInput, type InteriorMods, type InteriorState, type Box,
 } from "./interior.js";
 
@@ -172,6 +172,23 @@ test("kickTarget picks the object in front, not behind", () => {
   const s = spawnInterior(); // z = 8, facing -Z
   assert.equal(kickTarget(s, [mk("front", 7), mk("behind", 9)])?.id, "front");
   assert.equal(kickTarget(s, [mk("far", 2)]), null);
+});
+
+test("carryTarget reaches what the player faces, far past a kick's reach", () => {
+  const mk = (id: string, x: number, z: number, scale = 1) => ({ id, type: "cube", x, y: 0.5, z, rotX: 0, rotY: 0, rotZ: 0, scaleX: scale, scaleY: scale, scaleZ: scale, material: "", placedBy: "", placedAt: 0 });
+  const s = spawnInterior(); // z = 8, facing -Z
+  assert.equal(kickTarget(s, [mk("far", 0, -10)]), null);
+  assert.equal(carryTarget(s, [mk("far", 0, -10)])?.id, "far");
+  // Within a kick's reach the closest in front still wins
+  assert.equal(carryTarget(s, [mk("far", 0, -10), mk("near", 0, 7)])?.id, "near");
+  // Far away: the one on the facing line beats a closer one off to the side
+  assert.equal(carryTarget(s, [mk("ahead", 0, -12), mk("side", 6, 2)])?.id, "ahead");
+  // Behind, outside the cone, or past the reach: nothing
+  assert.equal(carryTarget(s, [mk("behind", 0, 14)]), null);
+  assert.equal(carryTarget(s, [mk("wide", 15, 6)]), null);
+  assert.equal(carryTarget(s, [mk("tooFar", 0, 8 - CARRY_REACH - 5)]), null);
+  // Standing inside a big thing's footprint counts, whichever way the player faces
+  assert.equal(carryTarget(s, [mk("huge", 0, 12, 20)])?.id, "huge");
 });
 
 // ── Step modifiers (Phase 10: a match's traits and its walled arena) ──

@@ -329,6 +329,42 @@ export function kickTarget(s: InteriorState, objects: Iterable<PlacedObject>, at
   return best;
 }
 
+/** How far away a thing can be picked up from (player's centre to its surface, on the ground plane). */
+export const CARRY_REACH = 30;
+/** Half-angle of the cone in front of the player that picking up looks in (cos 60°). */
+const CARRY_CONE_COS = 0.5;
+
+/**
+ * What picking up takes: the thing the player is facing, near or far. Kicking needs a foot
+ * on it (KICK_REACH 1.6 m), and picking up used the same test, so anything big, floating or
+ * a few steps off could not be grabbed (Alex, 2026-12-23: "I was trying to pick something up
+ * and I couldn't move it"). Within reach of a kick the old rule holds (closest in front);
+ * beyond it, the thing closest to the line the player faces along, inside a 60° cone.
+ */
+export function carryTarget(s: InteriorState, objects: Iterable<PlacedObject>, at?: PositionOf): PlacedObject | null {
+  const list = Array.isArray(objects) ? (objects as PlacedObject[]) : Array.from(objects);
+  const near = kickTarget(s, list, at);
+  if (near) return near;
+  let best: PlacedObject | null = null;
+  let bestScore = Infinity;
+  for (const o of list) {
+    const p = at ? at(o) : o;
+    const dx = p.x - s.x;
+    const dz = p.z - s.z;
+    const r = 0.5 * Math.max(Math.abs(o.scaleX || 1), Math.abs(o.scaleZ || 1));
+    const centre = Math.sqrt(dx * dx + dz * dz);
+    const d = centre - r;
+    if (d > CARRY_REACH) continue;
+    const along = dx * s.fx + dz * s.fz;
+    // Standing inside its footprint counts as facing it; otherwise it must be in the cone
+    if (d > 0 && along < centre * CARRY_CONE_COS) continue;
+    const off = Math.max(0, Math.abs(dx * s.fz - dz * s.fx) - r); // sideways miss from the facing line
+    const score = off * 4 + Math.max(0, d);
+    if (score < bestScore) { bestScore = score; best = o; }
+  }
+  return best;
+}
+
 /**
  * What a kicked thing can hit. Everything here must be the same on every client
  * (the terrain from the world's CRDT, other objects' plain boxes), never what one

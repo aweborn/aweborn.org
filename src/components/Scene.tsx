@@ -17,13 +17,13 @@ import { PortalBeacon } from './PortalBeacon'
 import { useUniverseStore } from '../stores/universeStore'
 import { RETURN_PORTAL_XZ, ORIGIN_POSITION, isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { doorOpen } from '../lib/door'
-import { canEditHere } from '../lib/worldActor'
+import { canEditHere, canMoveHere } from '../lib/worldActor'
 import { useChatStore } from '../stores/chatStore'
 import { useWorldStore, kickObject, settleObject, moveObject, duplicateObject, recolorObject } from '../stores/worldStore'
 import { interiorController } from '../systems/InteriorController'
 import { useModelShapes, modelColliders } from '../stores/modelShapes'
 import { cleanLife } from '@aweborn/shared/life'
-import { collidersFor, kickTarget, kickVelocity, trajectoryAt, KICK_SETTLE_SEC, KICK_ORPHAN_SEC, type Box } from '@aweborn/shared/sim/interior'
+import { collidersFor, carryTarget, kickTarget, kickVelocity, trajectoryAt, KICK_SETTLE_SEC, KICK_ORPHAN_SEC, type Box } from '@aweborn/shared/sim/interior'
 import { aimAt, kickPath, livePosition, localCarry, roamOffset, roams } from '../stores/livePosition'
 import { usePlannerStore } from '../stores/plannerStore'
 import { usePhotoStore } from '../stores/photoStore'
@@ -513,6 +513,12 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       const t = e.target as HTMLElement | null
       return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
     }
+    // Moving is open to everyone for now; deleting and recolouring are still the placer's and the owners'
+    const mayEditHeld = () => {
+      const ok = !!held.current && canEditHere(useWorldStore.getState().objects.get(held.current.id))
+      if (!ok) useChatStore.getState().showNotice('You can move this, but only its maker or the world\'s builders can change or remove it.')
+      return ok
+    }
     const toggleCarry = () => {
       // Ghost flight (Phase 10): the buttons belong to the camera, the body does nothing
       if (ghostCam.active) return
@@ -532,11 +538,12 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         return
       }
       const all = Array.from(useWorldStore.getState().objects.values()).filter((o) => !o.kick)
-      // Only what you may edit (yours, or anything in a world you own): the server reverts the rest.
+      // Only what you may move: the server reverts the rest. While moving is open
+      // (world-policy OPEN_MOVING) that is everything off the stage, for any saved player.
       // Aim at where things are now (a roaming creature isn't at its home spot).
-      const target = kickTarget(s, all.filter((o) => canEditHere(o)), aimAt)
+      const target = carryTarget(s, all.filter((o) => canMoveHere(o)), aimAt)
       if (!target) {
-        if (kickTarget(s, all, aimAt)) useChatStore.getState().showNotice('That belongs to someone else. You can still kick it.')
+        if (carryTarget(s, all, aimAt)) useChatStore.getState().showNotice('That belongs to someone else. You can still kick it.')
         return
       }
       const at = livePosition(target, true)
@@ -555,6 +562,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       if (held.current && doc) {
         const h = held.current
         if (kind === 'delete') {
+          if (!mayEditHeld()) return
           useWorldStore.getState().removeObject(doc, h.id)
           endCarry()
           return
@@ -587,7 +595,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       const color = (ev as CustomEvent<string>).detail
       const doc = useUniverseStore.getState().activeWorldDoc
       if (held.current && doc) {
-        recolorObject(doc, held.current.id, color)
+        if (mayEditHeld()) recolorObject(doc, held.current.id, color)
         return
       }
       useHeldItemStore.getState().colorItem(color)
@@ -597,6 +605,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       if (held.current && (e.code === 'Backspace' || e.code === 'Delete') && !e.repeat) {
         e.preventDefault()
         const doc = useUniverseStore.getState().activeWorldDoc
+        if (!mayEditHeld()) return
         if (doc) useWorldStore.getState().removeObject(doc, held.current.id)
         endCarry()
         return

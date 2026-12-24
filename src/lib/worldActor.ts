@@ -1,4 +1,4 @@
-import { canEditObject, isWorldOwnerId, type WorldActor } from '@aweborn/shared/world-policy'
+import { canEditObject, canMoveObject, isWorldOwnerId, type WorldActor } from '@aweborn/shared/world-policy'
 import { stageOf } from '@aweborn/shared/game'
 import type { PlacedObject } from '@aweborn/shared/crdt-schema'
 import { useSyncExternalStore } from 'react'
@@ -31,6 +31,11 @@ export function currentWorldActor(): WorldActor {
 export function canEditHere(obj: PlacedObject | undefined | null): boolean {
   // On the stage (the arena's spot, Phase 10) only the creator and builders edit
   return canEditObject(currentWorldActor(), obj ?? null, stageOf(useWorldStore.getState().meta?.game))
+}
+
+/** May the local player pick this up and move / turn / resize it? Wider than editing while moving is open. */
+export function canMoveHere(obj: PlacedObject | undefined | null): boolean {
+  return canMoveObject(currentWorldActor(), obj ?? null, stageOf(useWorldStore.getState().meta?.game))
 }
 
 /** May the local player change this world's terrain, sky and physics? */

@@ -5,7 +5,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isKickChange, KICK_LIMITS, canEditObject, planBuilderChange, MAX_CO_CREATORS, judgeObjectChange, judgeMapChange, breaksStage } from "./world-policy.js";
+import { isKickChange, KICK_LIMITS, canEditObject, canMoveObject, OPEN_MOVING, planBuilderChange, MAX_CO_CREATORS, judgeObjectChange, judgeMapChange, breaksStage } from "./world-policy.js";
 import { stageOf } from "./game.js";
 
 const base = { id: "a1", type: "model", x: 0, y: 1, z: 0, placedBy: "alice" };
@@ -107,4 +107,28 @@ test("a thing already in the air from a kick may land on the stage", () => {
 test("meta.game is server-written: not even the creator sets it through the world doc", () => {
   assert.equal(judgeMapChange({ id: "cara", owner: true }, "meta", "game", undefined, { template: "race" }), "revert");
   assert.equal(judgeMapChange({ id: "cara", owner: true }, "meta", "color", "#fff", "#000"), "ok");
+});
+
+// ── Open moving (Alex, 2026-12-23: "move anything and everything for now") ──
+
+test("open moving: a saved player may move, turn and resize someone else's object, not change or remove it", () => {
+  const theirs = { ...base, placedBy: "alice" };
+  const bob = { id: "bob", owner: false, mine: ["bob"] };
+  assert.equal(OPEN_MOVING, true);
+  assert.equal(canMoveObject(bob, theirs), true);
+  assert.equal(judgeObjectChange(bob, theirs, { ...theirs, x: 30, y: 4, z: -9, rotY: 1, scaleX: 2, scaleY: 2, scaleZ: 2 }), "ok");
+  assert.equal(judgeObjectChange(bob, theirs, { ...theirs, x: 5, carry: { by: "bob", t: 1 } }), "ok");
+  assert.equal(judgeObjectChange(bob, theirs, { ...theirs, color: "#ff0000" }), "revert");
+  assert.equal(judgeObjectChange(bob, theirs, { ...theirs, x: 5, placedBy: "bob" }), "revert");
+  assert.equal(judgeObjectChange(bob, theirs, undefined), "revert"); // delete
+  assert.equal(judgeObjectChange(bob, theirs, { ...theirs, x: 99999 }), "revert"); // sane bounds still hold
+});
+
+test("open moving: guests still only kick, and the stage stays its owners'", () => {
+  const theirs = { ...base, placedBy: "alice" };
+  assert.equal(judgeObjectChange({ id: null, owner: false }, theirs, { ...theirs, x: 3 }), "revert");
+  const stage = { minX: -5, maxX: 5, minY: -5, maxY: 5, minZ: -5, maxZ: 5 };
+  const onIt = { ...theirs, x: 0, y: 0, z: 0 };
+  assert.equal(canMoveObject({ id: "bob", owner: false }, onIt, stage as never), false);
+  assert.equal(judgeObjectChange({ id: "bob", owner: false }, onIt, { ...onIt, x: 1 }, stage as never), "revert");
 });

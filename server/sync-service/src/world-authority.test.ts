@@ -67,9 +67,20 @@ test("a placer may move and delete their own object", () => {
   assert.equal(obj(server, "b1"), undefined);
 });
 
-test("a non-owner can't move someone else's object (snaps back)", () => {
+// Open moving (world-policy OPEN_MOVING, Alex 2026-12-23): any saved player moves anything
+test("a saved player who isn't an owner may move someone else's object, but not change it", () => {
   const { server, client, act, obj } = setup();
-  assert.equal(act(bob, (d) => (d.getMap("objects").get("a1") as Y.Map<unknown>).set("x", 9)), 1);
+  const a1 = (d: Y.Doc) => d.getMap("objects").get("a1") as Y.Map<unknown>;
+  assert.equal(act(bob, (d) => a1(d).set("x", 9)), 0);
+  assert.equal(obj(server, "a1")?.x, 9);
+  assert.equal(act(bob, (d) => a1(d).set("color", "#ff0000")), 1);
+  assert.equal(obj(server, "a1")?.color, obj(client, "a1")?.color);
+  assert.notEqual(obj(server, "a1")?.color, "#ff0000");
+});
+
+test("a guest can't move someone else's object (snaps back)", () => {
+  const { server, client, act, obj } = setup();
+  assert.equal(act(guest, (d) => (d.getMap("objects").get("a1") as Y.Map<unknown>).set("x", 9)), 1);
   assert.equal(obj(server, "a1")?.x, 0);
   assert.equal(obj(client, "a1")?.x, 0);
 });
@@ -88,8 +99,8 @@ test("anyone may kick, and settle a kick nearby; a far 'settle' is refused", () 
   assert.equal(act(guest, (d) => d.transact(() => { a1(d).set("x", 12); a1(d).delete("kick"); })), 0);
   assert.equal(obj(server, "a1")?.x, 12);
   // A new kick, then a teleport disguised as a settle
-  act(bob, (d) => a1(d).set("kick", { vx: 1, vy: 1, vz: 0, t: 2 }));
-  assert.equal(act(bob, (d) => d.transact(() => { a1(d).set("x", 500); a1(d).delete("kick"); })), 1);
+  act(guest, (d) => a1(d).set("kick", { vx: 1, vy: 1, vz: 0, t: 2 }));
+  assert.equal(act(guest, (d) => d.transact(() => { a1(d).set("x", 500); a1(d).delete("kick"); })), 1);
   assert.equal(obj(server, "a1")?.x, 12);
 });
 
@@ -138,9 +149,10 @@ test("server-side writes between client updates are accepted as the new baseline
   const { server, act, obj } = setup();
   server.transact(() => server.getMap("meta").set("coCreators", [BOB]), "server");
   addObject(server, "srv", ALICE);
-  // Bob still isn't an owner by actor flag, so moving Alice's new object is refused, and srv stays.
-  assert.equal(act(bob, (d) => (d.getMap("objects").get("srv") as Y.Map<unknown>).set("x", 3)), 1);
-  assert.equal(obj(server, "srv")?.x, 0);
+  // Bob still isn't an owner by actor flag, so recolouring Alice's new object is refused, and srv stays.
+  // (Moving it would pass while moving is open: world-policy OPEN_MOVING.)
+  assert.equal(act(bob, (d) => (d.getMap("objects").get("srv") as Y.Map<unknown>).set("color", "#ff0000")), 1);
+  assert.notEqual(obj(server, "srv")?.color, "#ff0000");
 });
 
 test("create budget: once exhausted, new objects are reverted", () => {
