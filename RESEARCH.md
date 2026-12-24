@@ -21,8 +21,8 @@ What the research already suggests, and what it means for us:
 
 | Finding | Implication for Aweborn |
 |---|---|
-| Who is on a team matters less than **how the team works together**; psychological safety is the strongest factor (Google, Project Aristotle; Edmondson) | Safety is a property of a team that grows over time, not a trait of one person. We need to observe teams, not just score individuals |
-| Groups have a measurable **collective intelligence**, tied to social sensitivity and evenly shared turn-taking (Woolley et al., 2010) | Those are things we can observe in co-creation |
+| **How a team works together** matters alongside who is on it. Psychological safety goes with learning and sharing (Edmondson); its link to performance is moderate when performance is rated and close to zero when it is measured objectively (Frazier et al., 2017). Google's internal study, Project Aristotle, ranked it first | Safety is a property of a team that grows over time, not a trait of one person. We need to observe teams, not just score individuals |
+| Groups have a measurable **collective intelligence**, first tied to social sensitivity and evenly shared turn-taking (Woolley et al., 2010). What it means is disputed, and the turn-taking link did not hold in two later studies, one of them on game teams (Bates & Gupta, 2017; Kim et al., 2017) | Those are things we can observe in co-creation |
 | Personality traits predict team outcomes only modestly | Personality is one signal, never the whole match |
 | Rotating people across teams can find better combinations (Salehi & Bernstein, *Hive*, 2018) | **Match → observe → re-match** beats predicting the perfect team once |
 | Game behavior carries real signal about players (stealth assessment, Shute; Yee et al.) | Play can be measured without interrupting it |
@@ -38,7 +38,7 @@ What the research already suggests, and what it means for us:
 
 ## Data principles (confirmed by Alex, 2026-10-13)
 
-1. **Disclosed, no consent form.** The [Privacy Policy](https://aweborn.org/privacy.html) says plainly what gameplay we record and why (first updated for research 2026-10-13; for match records 2026-11-23). Before recording anything new (e.g. movement histories, co-creation traces), the policy is updated first and players are told in the game.
+1. **Disclosed, no consent form.** (Whether an ethics board or a journal accepts this is not settled; see Open questions.) The [Privacy Policy](https://aweborn.org/privacy.html) says plainly what gameplay we record and why (first updated for research 2026-10-13; for match records 2026-11-23). Before recording anything new (e.g. movement histories, co-creation traces), the policy is updated first and players are told in the game.
 2. **Pseudonymous and aggregated.** Research uses gameplay traces keyed by random IDs, separate from account data (email, sign-in). We analyze patterns across players and journeys, not individuals.
 3. **Minimal.** Only gameplay events. No content of private messages, no data from outside the game, no selling of player data and no ad use, ever. What Aweborn may publish, share or offer as guidance to organizations, including for a fee, is **findings**: patterns across many players that identify no one (Alex, 2026-12-22: *"there's a big line between aggregated insights as consulting guidance … compared to selling telemetry data"*). Whether and how findings are sold is on the attorney's list before any sale.
 4. **Explicit opt-in when it becomes about *you*.** Anything that profiles an identified person (a personality read-out, being matched into a real team at work) is opt-in and revocable.

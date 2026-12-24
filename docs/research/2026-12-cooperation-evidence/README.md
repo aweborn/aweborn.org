@@ -115,13 +115,13 @@ Three gaps line up with what Aweborn can build:
 - Write down the measures and the result that would prove the idea wrong before looking at the data.
 - Run a first transfer study with real teams: play, then an unrelated work task or a manager's rating.
 
-### Lines to change in RESEARCH.md
+### Lines softened in RESEARCH.md
 
-Three rows of [RESEARCH.md](../../../RESEARCH.md) claim more than the evidence does. They are left as they are for Alex to decide:
+Three lines of [RESEARCH.md](../../../RESEARCH.md) claimed more than the evidence does. They were softened on 2026-12-24 at the project coordinator's request; Alex has not reviewed the new wording.
 
-- "Psychological safety is the strongest factor" rests on Google's internal study. The meta-analysis gives .29 at team level and .07 for objective performance.
-- "Tied to social sensitivity and evenly shared turn-taking" should say the turn-taking part did not hold in two later studies, one of them on game teams.
-- "Disclosed, no consent form" is a question an ethics board and most journals will ask early. It is already an open question there; this review did not research it.
+- Psychological safety as "the strongest factor" rested on Google's internal study. The meta-analysis gives .29 at team level and .07 for objective performance.
+- Collective intelligence "tied to evenly shared turn-taking": the turn-taking part did not hold in two later studies, one of them on game teams.
+- "Disclosed, no consent form" now says that acceptance by an ethics board or journal is not settled. The rule itself is unchanged, and this review did not research it.
 
 ### A paragraph for grants
 
