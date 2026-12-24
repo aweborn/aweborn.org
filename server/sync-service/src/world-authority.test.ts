@@ -406,3 +406,54 @@ test("words approved as 18+ may be placed in an 18+ world and nowhere else", asy
   assert.equal(isApprovedText("A plain sign."), true);
 });
 
+test("an 18+ file stands only in an 18+ world that holds adult content, and the server marks it there", async () => {
+  const { markAdultFile, isAdultFile } = await import("./adult-files.js");
+  const PIC = `${"c".repeat(64)}.webp`;
+  const SONG = `${"d".repeat(64)}.mp3`;
+  const PLAIN = `${"e".repeat(64)}.webp`;
+  assert.equal(isAdultFile(PIC), false);
+  markAdultFile(PIC);
+  markAdultFile(SONG);
+  assert.equal(isAdultFile(PIC), true);
+  assert.equal(isAdultFile("not-a-file"), false);
+
+  // A world for everyone: the picture is reverted before it is kept, for a visitor and for the owner alike
+  const { server, client, act, obj } = setup();
+  assert.equal(act(bob, (d) => addObject(d, "p1", BOB, { type: "picture", asset: PIC, prompt: "x" })), 1);
+  assert.equal(obj(server, "p1"), undefined);
+  assert.equal(obj(client, "p1"), undefined, "it is gone from the maker's screen too");
+  assert.equal(act(alice, (d) => addObject(d, "p2", ALICE, { type: "picture", asset: PIC, prompt: "x" })), 1);
+  assert.equal(obj(server, "p2"), undefined);
+  // Nor as the world's music or its sound, by its owner
+  assert.equal(act(alice, (d) => d.getMap("meta").set("music", SONG)), 1);
+  assert.equal(server.getMap("meta").get("music"), undefined);
+  assert.equal(act(alice, (d) => d.getMap("meta").set("ambientSound", SONG)), 1);
+  // A file for everyone is untouched by any of this
+  assert.equal(act(bob, (d) => addObject(d, "p3", BOB, { type: "picture", asset: PLAIN, prompt: "x" })), 0);
+  assert.equal(obj(server, "p3")?.adult, undefined);
+  // Swapping an existing model's file for an 18+ one is refused the same way
+  assert.equal(act(alice, (d) => (d.getMap("objects").get("a1") as Y.Map<unknown>).set("asset", PIC)), 1);
+  assert.equal(obj(server, "a1")?.asset, undefined);
+
+  // An 18+ world with nothing adult in it is open on the switch alone: no 18+ file there either
+  let holds = false;
+  const adult = setup(() => holds);
+  assert.equal(adult.act(bob, (d) => addObject(d, "q1", BOB, { type: "picture", asset: PIC, prompt: "x" })), 1);
+  assert.equal(adult.obj(adult.server, "q1"), undefined);
+  // Once it holds adult content, the same picture is kept, and the server puts its own mark on it
+  holds = true;
+  assert.equal(adult.act(bob, (d) => addObject(d, "q2", BOB, { type: "picture", asset: PIC, prompt: "x" })), 0);
+  assert.equal(adult.obj(adult.server, "q2")?.asset, PIC);
+  assert.equal(adult.obj(adult.server, "q2")?.adult, true, "marked by the server");
+  assert.equal(adult.obj(adult.client, "q2")?.adult, true, "and every client sees the mark");
+  // The mark is the server's: a client can't put it on a file for everyone, or take it off an 18+ one
+  assert.equal(adult.act(bob, (d) => addObject(d, "q3", BOB, { type: "picture", asset: PLAIN, prompt: "x", adult: true })), 1);
+  assert.equal(adult.obj(adult.server, "q3"), undefined);
+  assert.equal(adult.act(bob, (d) => (d.getMap("objects").get("q2") as Y.Map<unknown>).delete("adult")), 1);
+  assert.equal(adult.obj(adult.server, "q2")?.adult, true);
+  // Moving it is still fine, and the world's music may be an 18+ file here
+  assert.equal(adult.act(bob, (d) => (d.getMap("objects").get("q2") as Y.Map<unknown>).set("x", 4)), 0);
+  assert.equal(adult.obj(adult.server, "q2")?.x, 4);
+  assert.equal(adult.act(alice, (d) => d.getMap("meta").set("music", SONG)), 0);
+  assert.equal(adult.server.getMap("meta").get("music"), SONG);
+});

@@ -5,7 +5,8 @@
  *                                  kind: model (default) | image | sound | music | voice (Rough Draft M5)
  *   GET  /api/player/create/:jobId                  → { status, progress, assetUrl?, error? }
  *   POST /api/player/lore          { prompt, subject? } → { text, mana } (synchronous, short)
- *   GET  /assets/:sha256.(glb|png|webp|mp3|wav)     → proxied from genai-service (public, immutable)
+ *   GET  /assets/:sha256.(glb|png|webp|mp3|wav)     → proxied from genai-service (public, immutable). Never an 18+ file
+ *   GET  /assets/adult/:sha256.(webp|mp3|wav)?p=<pass> → an 18+ file, for a player the adult gate allows (adult-files.ts)
  *
  * Mana: reserve the estimate at admission (Phase 05 requestDraw), then settle
  * the actual cost when the job completes, or release it if it fails. The
@@ -19,12 +20,19 @@ import { getDb } from "./persistence.js";
 import type { PlayerProgress } from "../../../shared/crdt-schema.js";
 import { rateOutput } from "./output-gate.js";
 import { approveText } from "./approved-text.js";
+import { isAdultFile, markAdultFile } from "./adult-files.js";
+import { adultGate } from "./adult-gate.js";
 import { checkCreation, chargeCheck, SAFETY_MODEL } from "./safety.js";
 import { tryResearchId } from "./research.js";
 import { isMakeKind, makeEstimate, clampSeconds, MAKE_SKILL, VOICE_MAX_CHARS, type MakeKind } from "../../../shared/make-costs.js";
 import { isVoiceId } from "../../../shared/life.js";
 
 const GENAI_URL = process.env.GENAI_URL ?? "http://genai-service:3001";
+/** Calls to genai-service. Tests swap it. */
+let genai: typeof fetch = (...a) => fetch(...a);
+export function setGenaiFetchForTests(fn: typeof fetch | null): void {
+  genai = fn ?? ((...a) => fetch(...a));
+}
 
 /** Meshy preview + texture refine ≈ $0.60 (30 credits × $0.02) × K = 100 → 60 mana. */
 export const MODEL_ESTIMATE_MANA = 60;
@@ -38,6 +46,10 @@ interface Creation {
   settled: boolean;
   /** What was made (older rows: model). */
   kind?: MakeKind;
+  /** Made as an 18+ file: the rater called the ask adult, in an 18+ world, for a player the adult gate allows. */
+  adult?: boolean;
+  /** The 18+ world it was asked for in (18+ files only): it comes to hold adult content when the file is ready. */
+  worldId?: string;
 }
 
 /** jobId → creation, persisted so a restart can still settle or release its hold. */
@@ -49,6 +61,9 @@ function table() {
       job_id TEXT PRIMARY KEY, ref TEXT NOT NULL, player_id TEXT NOT NULL,
       settled INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)`);
     try { d.exec("ALTER TABLE creations ADD COLUMN kind TEXT"); } catch { /* already there */ }
+    // 18+ files (2026-12-23): the tag on the job, and the world it was made in
+    try { d.exec("ALTER TABLE creations ADD COLUMN adult INTEGER NOT NULL DEFAULT 0"); } catch { /* already there */ }
+    try { d.exec("ALTER TABLE creations ADD COLUMN world_id TEXT"); } catch { /* already there */ }
     // The sweeper's lookups (sweepCreations)
     d.exec("CREATE INDEX IF NOT EXISTS creations_open ON creations (settled, created_at)");
     d.exec("CREATE INDEX IF NOT EXISTS creations_ref ON creations (ref)");
@@ -58,13 +73,15 @@ function table() {
 }
 const creations = {
   get(jobId: string): Creation | undefined {
-    const r = table().prepare("SELECT ref, player_id, settled, kind FROM creations WHERE job_id = ?").get(jobId) as
-      | { ref: string; player_id: string; settled: number; kind: string | null } | undefined;
-    return r ? { ref: r.ref, playerId: r.player_id, settled: !!r.settled, kind: isMakeKind(r.kind) ? r.kind : "model" } : undefined;
+    const r = table().prepare("SELECT ref, player_id, settled, kind, adult, world_id FROM creations WHERE job_id = ?").get(jobId) as
+      | { ref: string; player_id: string; settled: number; kind: string | null; adult: number; world_id: string | null } | undefined;
+    return r
+      ? { ref: r.ref, playerId: r.player_id, settled: !!r.settled, kind: isMakeKind(r.kind) ? r.kind : "model", ...(r.adult ? { adult: true, worldId: r.world_id ?? undefined } : {}) }
+      : undefined;
   },
   set(jobId: string, c: Creation): void {
-    table().prepare("INSERT OR REPLACE INTO creations (job_id, ref, player_id, settled, kind, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(jobId, c.ref, c.playerId, c.settled ? 1 : 0, c.kind ?? "model", Date.now());
+    table().prepare("INSERT OR REPLACE INTO creations (job_id, ref, player_id, settled, kind, adult, world_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(jobId, c.ref, c.playerId, c.settled ? 1 : 0, c.kind ?? "model", c.adult ? 1 : 0, c.adult ? c.worldId ?? null : null, Date.now());
   },
   markSettled(jobId: string): void {
     table().prepare("UPDATE creations SET settled = 1 WHERE job_id = ?").run(jobId);
@@ -97,8 +114,8 @@ export const ADULT_NOT_READY = "18+ pictures, models and sounds aren’t open ye
 
 export async function startCreation(
   rooms: RoomManager, playerId: string, body: CreateRequest | null, json: Json,
-  /** True only in an 18+ world for a player the adult gate allows (index.ts). */
-  adultHere = false,
+  /** Set only in an 18+ world for a player the adult gate allows (index.ts): the world the ask is made in. */
+  adultHere?: { worldId: string } | null,
 ): Promise<void> {
   let kind: Exclude<MakeKind, "lore"> = "model";
   if (body?.kind !== undefined) {
@@ -119,24 +136,39 @@ export async function startCreation(
   const decision = rooms.admission.requestDraw({ playerId, ref, estimate, progress: progressOf(rooms, playerId) });
   if (!decision.ok) return json(402, { error: decision.reason, message: decision.message, remainingToday: decision.remainingToday });
 
-  // Safety before any provider ever sees it (M1)
-  const safe = await checkCreation(playerId, kind === "model" ? "make" : `make:${kind}`, [text], ref);
+  // Safety before any provider ever sees it (M1). The all-ages check decides first, in every world:
+  // whatever it passes is made the way it always was, by the makers for everyone.
+  const surface = kind === "model" ? "make" : `make:${kind}`;
+  const safe = await checkCreation(playerId, surface, [text], ref);
   chargeCheck(rooms.mana, playerId, ref, safe.costUsd);
+  let asAdult = false;
   if (!safe.ok) {
-    rooms.mana.release(ref);
-    // Files (pictures, models, sounds) have no 18+ provider, tag or gated delivery yet, so the all-ages check
-    // still decides here and an adult ask never reaches a provider. In an 18+ world, say so instead of "can't be made here".
-    if (adultHere && (safe.category === "sexual" || safe.category === "gore" || safe.category === "profanity")) {
-      return json(422, { error: "adult_not_ready", category: safe.category, message: ADULT_NOT_READY });
+    const adultKind = safe.category === "sexual" || safe.category === "gore" || safe.category === "profanity";
+    if (!adultHere || !adultKind) {
+      rooms.mana.release(ref);
+      return json(422, { error: "unsafe", category: safe.category, message: safe.message, suggestion: safe.suggestion || undefined });
     }
-    return json(422, { error: "unsafe", category: safe.category, message: safe.message, suggestion: safe.suggestion || undefined });
+    // In an 18+ world, for a player the adult gate allows (18+ step 2 for files, 2026-12-23): the rater
+    // decides instead. Only the hard lines are refused; everything else it reads is made as an 18+ file,
+    // by the 18+ maker, on the private path. It is never sent to a maker for everyone.
+    const rated = await checkCreation(playerId, `${surface}:18`, [text], `${ref}:18`, { adult: true });
+    chargeCheck(rooms.mana, playerId, `${ref}:18`, rated.costUsd);
+    if (!rated.ok) {
+      rooms.mana.release(ref);
+      return json(422, { error: "unsafe", category: rated.category, message: rated.message, suggestion: rated.suggestion || undefined });
+    }
+    asAdult = true;
   }
 
   try {
-    const jobId = await startJob(ref, playerId, text, kind, params);
-    return json(200, { jobId, kind, estimate, remainingToday: decision.remainingToday });
+    const jobId = await startJob(ref, playerId, text, kind, params, asAdult ? { adult: true, worldId: adultHere!.worldId } : undefined);
+    return json(200, { jobId, kind, estimate, remainingToday: decision.remainingToday, ...(asAdult ? { adult: true } : {}) });
   } catch (err) {
     rooms.mana.release(ref);
+    // No 18+ maker for this kind (genai's ADULT_FILE_PROVIDER is unset, or it is a model): the plain not-yet answer
+    if (asAdult && (err as Error).message === "adult_not_ready") {
+      return json(422, { error: "adult_not_ready", category: safe.ok ? undefined : safe.category, message: ADULT_NOT_READY });
+    }
     console.error("[create] genai unavailable:", (err as Error).message);
     return json(503, { error: "genai_unavailable", message: "Creation is resting right now. Try again soon." });
   }
@@ -148,15 +180,21 @@ export async function startCreation(
  */
 export async function startJob(
   ref: string, playerId: string, prompt: string, kind: Exclude<MakeKind, "lore"> | "animate" = "model", params?: Record<string, unknown>,
+  /** Make it as an 18+ file (startCreation decides). Throws `adult_not_ready` when genai has no 18+ maker for this kind. */
+  tag?: { adult: true; worldId: string },
 ): Promise<string> {
-  const res = await fetch(`${GENAI_URL}/jobs`, {
+  const res = await genai(`${GENAI_URL}/jobs`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ref, kind, prompt: prompt.slice(0, kind === "voice" ? VOICE_MAX_CHARS : 600), creator: playerId, params, researchId: tryResearchId(playerId) }),
+    body: JSON.stringify({
+      ref, kind, prompt: prompt.slice(0, kind === "voice" ? VOICE_MAX_CHARS : 600), creator: playerId, params, researchId: tryResearchId(playerId),
+      ...(tag ? { adult: true } : {}),
+    }),
   });
-  const body = (await res.json()) as { jobId?: string };
+  const body = (await res.json().catch(() => ({}))) as { jobId?: string; error?: string };
+  if (tag && body.error === "adult_not_ready") throw new Error("adult_not_ready");
   if (!res.ok || !body.jobId) throw new Error(`genai ${res.status}`);
-  creations.set(body.jobId, { ref, playerId, settled: false, kind: kind === "animate" ? "model" : kind });
+  creations.set(body.jobId, { ref, playerId, settled: false, kind: kind === "animate" ? "model" : kind, ...(tag ? { adult: true, worldId: tag.worldId } : {}) });
   return body.jobId;
 }
 
@@ -172,6 +210,7 @@ interface JobView {
  * it still reads as running, and the next poll or sweep tries again.
  */
 async function gateJob(c: Creation, j: JobView): Promise<JobView> {
+  if (c.adult) return gateAdultJob(c, j);
   if (j.status !== "complete" || !j.asset || !j.rating || j.rating === "everyone") return j;
   if (j.rating === "unrated") {
     const r = await rateOutput({ sha: j.asset.replace(/\.\w+$/, ""), file: j.asset, kind: c.kind ?? "model", prompt: j.prompt ?? "" }, c.playerId);
@@ -179,6 +218,45 @@ async function gateJob(c: Creation, j: JobView): Promise<JobView> {
     if (r === "unavailable") return { ...j, status: "running", progress: Math.max(j.progress ?? 0, 99) };
   }
   return { ...j, status: "failed", asset: null, error: "unsafe_output" };
+}
+
+/**
+ * The same gate for a file made as 18+: it is handed out once the output check has rated it
+ * `adult` (rating mode: only a hard line blocks it). Anything else, a hard-line hit or a rating
+ * this path should never see, reads as failed. A finished 18+ job with no rating at all isn't
+ * catalogued yet: it keeps reading as running.
+ */
+async function gateAdultJob(c: Creation, j: JobView): Promise<JobView> {
+  if (j.status !== "complete" || !j.asset) return j;
+  const waiting = { ...j, status: "running", progress: Math.max(j.progress ?? 0, 99) };
+  if (!j.rating) return waiting;
+  if (j.rating === "adult") {
+    markAdultFile(j.asset);
+    return j;
+  }
+  if (j.rating !== "blocked") {
+    // Unrated, or the same bytes once passed for everyone: rated as an 18+ file now (the tag is only ever added)
+    const r = await rateOutput({ sha: j.asset.replace(/\.\w+$/, ""), file: j.asset, kind: c.kind ?? "image", prompt: j.prompt ?? "" }, c.playerId, { adult: true });
+    if (r === "adult") return j;
+    if (r === "unavailable") return waiting;
+  }
+  return { ...j, status: "failed", asset: null, error: "unsafe_output" };
+}
+
+/**
+ * An 18+ file is ready: before its name is handed to anyone, it is on this service's list (so
+ * no world for everyone keeps it and the public route never serves it) and the world it was
+ * made in is marked as holding adult content (so it can be placed there, and from then on the
+ * adult gate decides who enters). Asked on every poll; both marks happen once.
+ */
+function admitAdultFile(rooms: RoomManager, c: Creation, j: JobView): void {
+  if (!c.adult || j.status !== "complete" || !j.asset) return;
+  markAdultFile(j.asset);
+  const gate = adultGate();
+  if (c.worldId && gate?.markWorld(c.worldId)) {
+    const left = rooms.recheckAdultWorld(c.worldId);
+    console.log(`[adult] world ${c.worldId} now holds adult content (${left} put out)`);
+  }
 }
 
 /** Who started a job, for what (planner.ts: a finished world-music job sets the world's music). */
@@ -239,15 +317,18 @@ export function failureMessage(error: string | null): string {
 export async function creationStatus(rooms: RoomManager, playerId: string, jobId: string, json: Json): Promise<void> {
   const c = creations.get(jobId);
   if (!c || c.playerId !== playerId) return json(404, { error: "not_found" });
-  const res = await fetch(`${GENAI_URL}/jobs/${encodeURIComponent(jobId)}`).catch(() => null);
+  const res = await genai(`${GENAI_URL}/jobs/${encodeURIComponent(jobId)}`).catch(() => null);
   if (!res?.ok) return json(503, { error: "genai_unavailable" });
   const j = await gateJob(c, (await res.json()) as JobView);
+  admitAdultFile(rooms, c, j);
   if (j.status !== "running") reconcile(rooms, jobId, c, j);
   return json(200, {
     status: j.status,
     kind: c.kind ?? "model",
     progress: j.progress,
     asset: j.status === "complete" ? j.asset : undefined,
+    // An 18+ file: the app loads it through the gate (src/lib/adultFiles.ts)
+    adult: c.adult && j.status === "complete" ? true : undefined,
     error: j.status === "failed" ? failureMessage(j.error) : undefined,
   });
 }
@@ -281,7 +362,7 @@ export async function sweepCreations(rooms: RoomManager, now = Date.now()): Prom
   for (const r of rows) {
     const c = creations.get(r.job_id);
     if (!c || c.settled) continue;
-    const res = await fetch(`${GENAI_URL}/jobs/${encodeURIComponent(r.job_id)}`).catch(() => null);
+    const res = await genai(`${GENAI_URL}/jobs/${encodeURIComponent(r.job_id)}`).catch(() => null);
     if (!res) return { settled, released }; // genai down: try again next sweep
     if (res.status === 404) {
       if (now - r.created_at > LOST_AFTER_MS) {
@@ -294,6 +375,7 @@ export async function sweepCreations(rooms: RoomManager, now = Date.now()): Prom
     if (!res.ok) continue;
     const j = await gateJob(c, (await res.json()) as JobView);
     if (j.status === "running") continue; // still being checked
+    admitAdultFile(rooms, c, j);
     reconcile(rooms, r.job_id, c, j);
     if (j.status === "complete") settled++;
     else if (j.status === "failed") released++;
@@ -385,6 +467,13 @@ export function handleAssets(req: IncomingMessage, res: ServerResponse): boolean
   const m = /^\/assets\/([a-f0-9]{64}\.(glb|png|webp|mp3|wav))$/.exec(req.url?.split("?")[0] ?? "");
   if (!m) return false;
   res.setHeader("Access-Control-Allow-Origin", "*");
+  // An 18+ file has no public address, and no hash for phones to pass it by (genai refuses both too:
+  // two locks). It is served only by handleAdultAssets below.
+  if (isAdultFile(m[1])) {
+    res.writeHead(404, { "Cache-Control": "no-store" });
+    res.end();
+    return true;
+  }
   // ?digest=1 on a model or a sound: what the copy served here hashes to, for a phone that is
   // handed the file by the phone beside it and must check it (shared/peer-files.ts). Same
   // route, so whatever gates a file here gates its hash too; a blocked file gets 410, not a hash.
@@ -436,6 +525,41 @@ export function handleAssets(req: IncomingMessage, res: ServerResponse): boolean
       res.writeHead(502);
       res.end();
     });
+  return true;
+}
+
+/**
+ * GET /assets/adult/<sha256>.(webp|mp3|wav)?p=<pass>: an 18+ file, for a player the adult gate
+ * allows (18+ step 3: gated delivery, 2026-12-23).
+ *
+ * `allowed(pass, req)` is index.ts's answer: the pass is live and the adult gate still allows
+ * the account it was given to from this address (adult-files.ts). It is asked first, so the
+ * route tells someone without a pass nothing about which files exist. The bytes come from
+ * genai's private home and go out marked "private, no-store": nothing between here and the
+ * player keeps a copy, and the app keeps none either.
+ */
+export function handleAdultAssets(req: IncomingMessage, res: ServerResponse, allowed: (pass: string | null, req: IncomingMessage) => boolean): boolean {
+  const [path, query = ""] = (req.url ?? "").split("?");
+  const m = /^\/assets\/adult\/([a-f0-9]{64}\.(webp|mp3|wav))$/.exec(path);
+  if (!m) return false;
+  // Pictures are drawn into WebGL and sounds decoded by script, both from another origin, so the
+  // file must be readable cross-origin. The pass, not the origin, is what opens it.
+  const head = { "Access-Control-Allow-Origin": "*", "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer", "X-Robots-Tag": "noindex" };
+  const end = (status: number): true => {
+    res.writeHead(status, head);
+    res.end();
+    return true;
+  };
+  if (req.method !== "GET") return end(405);
+  if (!allowed(new URLSearchParams(query).get("p"), req)) return end(403);
+  if (!isAdultFile(m[1])) return end(404);
+  void genai(`${GENAI_URL}/assets/adult/${m[1]}`)
+    .then((up) => {
+      if (!up.ok || !up.body) return void end(up.status === 410 ? 410 : 404);
+      res.writeHead(200, { ...head, "Content-Type": ASSET_TYPES[m[2]] });
+      Readable.fromWeb(up.body as import("node:stream/web").ReadableStream).pipe(res);
+    })
+    .catch(() => void end(502));
   return true;
 }
 

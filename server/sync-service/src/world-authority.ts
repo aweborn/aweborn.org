@@ -13,6 +13,7 @@ import { findNudge } from "../../../shared/nudge.js";
 import { stageOf, type Bounds } from "../../../shared/game.js";
 import { cellLocked } from "../../../shared/arena.js";
 import { approveText, isApprovedText } from "./approved-text.js";
+import { isAdultFile } from "./adult-files.js";
 
 /**
  * Server-side world write authority (Rough Draft M1, 2026-10-27).
@@ -59,6 +60,14 @@ function terrainSize(raw: unknown): [number, number, number] | null {
 
 const plain = (v: unknown): unknown => (v instanceof Y.AbstractType ? (v as Y.AbstractType<unknown>).toJSON() : v);
 
+/** The fields of a placed object that name a file. */
+const FILE_KEYS = ["asset", "stillAsset"] as const;
+/** The fields of a world's meta that name a file (its music, its sound). */
+const META_FILE_KEYS: ReadonlySet<string> = new Set(["music", "ambientSound"]);
+/** Does this change put an 18+ file (adult-files.ts) somewhere new on the object? */
+const bringsAdultFile = (before: Rec | undefined, after: Rec): boolean =>
+  FILE_KEYS.some((k) => after[k] !== before?.[k] && isAdultFile(after[k]));
+
 export class WorldAuthority {
   private readonly objectsType: Y.Map<unknown>;
   private readonly mapTypes = new Map<unknown, GuardedWorldMap>();
@@ -75,6 +84,9 @@ export class WorldAuthority {
    * `holdsAdult`: is this an 18+ world that holds adult content (adult-gate.ts)? Asked each time, because a
    * world comes to hold adult content while it is open. Only such a world may show words approved as 18+:
    * an 18+ world with nothing adult in it is open to everyone behind the door, so it gets none.
+   * The same goes for 18+ files (adult-files.ts, 2026-12-23): a placed object, the world's music or its
+   * sound may name one only in such a world. Anywhere else the change is reverted before it is kept, and
+   * where it is accepted the server marks the object `adult` so every client loads the file through the gate.
    */
   constructor(private readonly doc: Y.Doc, private readonly holdsAdult: () => boolean = () => false) {
     this.objectsType = doc.getMap("objects");
@@ -169,6 +181,7 @@ export class WorldAuthority {
     const details: string[] = [];
     const created: Array<{ id: string; rec: Rec }> = [];
     let nudges = 0;
+    let marks = 0;
     let locked = 0;
     let groundRefused = false;
     let inMatch = 0;
@@ -183,7 +196,17 @@ export class WorldAuthority {
       if (playing) inMatch++;
       // Words on a placed object must be ones the server checked (signs come from /api/player/lore)
       if (verdict === "ok" && after && typeof after.text === "string" && after.text !== before?.text && !isApprovedText(after.text, this.holdsAdult())) verdict = "revert";
+      // An 18+ file stands only in an 18+ world that holds adult content (the same rule as 18+ words)
+      if (verdict === "ok" && after && bringsAdultFile(before, after) && !this.holdsAdult()) verdict = "revert";
       if (verdict === "ok" && before === undefined && !allowCreate()) verdict = "revert";
+      // Accepted with an 18+ file: the server's own mark, so every client asks for it through the gate
+      if (verdict === "ok" && after && after.adult !== true && isAdultFile(after.asset)) {
+        marks++;
+        fixes.push(() => {
+          const m = this.objectsType.get(id);
+          if (m instanceof Y.Map) m.set("adult", true);
+        });
+      }
       if (verdict === "ok" && before === undefined && after) created.push({ id, rec: after });
       if (verdict === "revert") {
         details.push(`object:${id}`);
@@ -226,7 +249,9 @@ export class WorldAuthority {
         // Reshaping the ground reshapes the arena's ground too: not while a match runs on it
         const groundLocked = name === "terrain" && key === "voxel" && terrainLocks.length > 0 && !sameValue(before[key], after[key]);
         if (playing && sameValue(before[key], after[key])) continue;
-        if (!playing && !groundLocked && judgeMapChange(actor, name, key, before[key], after[key]) === "ok") continue;
+        // The world's music or sound as an 18+ file: only where 18+ files may stand (owners included)
+        const adultRefused = name === "meta" && META_FILE_KEYS.has(key) && !sameValue(before[key], after[key]) && isAdultFile(after[key]) && !this.holdsAdult();
+        if (!playing && !groundLocked && !adultRefused && judgeMapChange(actor, name, key, before[key], after[key]) === "ok") continue;
         if (playing) inMatch++;
         else if (groundLocked) { locked++; groundRefused = true; }
         details.push(`${name}.${key}`);
@@ -282,7 +307,7 @@ export class WorldAuthority {
     for (const k of editKeys) this.dirtyEdits.add(k);
     this.acceptDirty();
 
-    return { reverted: fixes.length - nudges, nudged: nudges, details, locked, playing: inMatch };
+    return { reverted: fixes.length - nudges - marks, nudged: nudges, details, locked, playing: inMatch };
   }
 }
 

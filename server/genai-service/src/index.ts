@@ -4,10 +4,12 @@
  * Not public. sync-service owns the player-facing API (session, mana
  * reserve → settle) and calls this service on the private network:
  *
- *   POST /jobs            { ref, kind, prompt, params?, researchId? }  → { jobId }
+ *   POST /jobs            { ref, kind, prompt, params?, researchId?, adult? }  → { jobId }
  *                         kind: model | image | sound | music | voice (media.ts) | animate (rig.ts)
- *   GET  /jobs/:id        → { status, progress, asset, costUsd, error }
- *   GET  /assets/:file    → the generated file (GLB, WebP, MP3, WAV); 302 to the CDN once it is in S3
+ *                         adult: make it as an 18+ file (pictures and sounds; 503 adult_not_ready while no 18+ maker is set)
+ *   GET  /jobs/:id        → { status, progress, asset, costUsd, error, adult }
+ *   GET  /assets/:file    → the generated file (GLB, WebP, MP3, WAV); 302 to the CDN once it is in S3. Never an 18+ file
+ *   GET  /assets/adult/:file → an 18+ file from the private home, "don't store" (sync-service decides who gets it)
  *   GET  /library?q=&kind= → the asset library (every file ever made), newest first; kind = model (default) or e.g. sound,music,voice
  *   POST /llm             { ref, model, messages, json?, researchId?, adult? } → { content, model, costUsd }
  *                         (OpenRouter; synchronous; caller validates the output)
@@ -24,12 +26,12 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, createReadStream, existsSync, appendFileSync, writeFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
-import { providerFor, type ProviderJob } from "./providers.js";
+import { adultProviderFor, providerFor, type ProviderJob } from "./providers.js";
 import { isMediaKind, MEDIA_EXT, speakLine } from "./media.js";
 import { cleanAnimateParams } from "./rig.js";
 import { chat, llmConfigured, type ChatMessage } from "./llm.js";
 import { MAX_ATTEMPTS, retryDelay, resumeTaskAfter } from "./retry.js";
-import { rateAsset, ratingOf, listUnrated, RATINGS, type Rating, backupJobsDb, quarantineBlocked, quarantinePending } from "./library.js";
+import { rateAsset, ratingOf, listUnrated, RATINGS, type Rating, backupJobsDb, quarantineBlocked, quarantinePending, isPrivate, makePrivate, makePrivatePending, openPrivate, privateDir } from "./library.js";
 import { WebDigests } from "./web-digest.js";
 import { initLibrary, addToLibrary, addMedia, uploadThumb, archiveToS3, backfill, listLibrary, removeAsset, restoreAsset, listTrash, purgeAsset, CDN_URL, s3Enabled } from "./library.js";
 import { forgetMakers } from "./forget.js";
@@ -67,6 +69,8 @@ try { db.exec("ALTER TABLE jobs ADD COLUMN retry_at INTEGER"); } catch { /* alre
 // Times a run began. A job that kills the whole service (out of memory) never records a failure,
 // so `attempts` alone let it crash-loop the box on every restart (2026-11-01); `starts` stops it.
 try { db.exec("ALTER TABLE jobs ADD COLUMN starts INTEGER NOT NULL DEFAULT 0"); } catch { /* already there */ }
+// Made as an 18+ file (2026-12-23): its maker is the 18+ one, it is written to the private home and catalogued private
+try { db.exec("ALTER TABLE jobs ADD COLUMN adult INTEGER NOT NULL DEFAULT 0"); } catch { /* already there */ }
 /** Runs a job may begin before it's given up as one that keeps taking the service down. */
 const MAX_STARTS = MAX_ATTEMPTS + 2;
 
@@ -79,6 +83,7 @@ interface JobRow {
   asset: string | null; cost_usd: number | null; error: string | null; creator: string | null;
   params: string | null; research_id: string | null;
   attempts: number; retry_at: number | null;
+  adult: number;
 }
 
 function update(id: string, fields: Partial<JobRow>): void {
@@ -114,13 +119,19 @@ async function run(id: string): Promise<void> {
     return;
   }
   db.prepare("UPDATE jobs SET starts = ? WHERE id = ?").run(starts + 1, id);
-  const provider = providerFor(row.kind);
+  // An 18+ job only ever runs on the 18+ maker: if that was switched off since it was queued, it fails; it never falls back
+  const provider = row.adult ? adultProviderFor(row.kind) : providerFor(row.kind);
+  if (!provider) {
+    update(id, { status: "failed", error: "adult_not_ready" });
+    return;
+  }
   const job: ProviderJob = {
     id: row.id,
     prompt: row.prompt,
     providerTask: row.provider_task,
     params: row.params ? (JSON.parse(row.params) as Record<string, unknown>) : undefined,
-    assetDir: ASSET_DIR,
+    // Born private: an 18+ file is written straight into the private home, never beside the public files
+    assetDir: row.adult ? privateDir(ASSET_DIR) : ASSET_DIR,
     onTask: (task) => update(id, { provider_task: task, status: "processing" }),
     onProgress: (p) => update(id, { progress: Math.max(0, Math.min(99, Math.round(p))) }),
     archive: (e) => archive({ jobId: id, provider: provider.name, researchId: row.research_id ?? undefined, ...e }),
@@ -132,7 +143,7 @@ async function run(id: string): Promise<void> {
     // An animated model is a model (with a skeleton + clips) in the library.
     const libKind = row.kind === "animate" ? "model" : row.kind;
     const entry = { file: out.asset, kind: libKind, prompt: row.prompt, provider: provider.name, jobId: id, ref: row.ref, creator: row.creator };
-    await (isMediaKind(row.kind) ? addMedia(db, ASSET_DIR, entry) : addToLibrary(db, ASSET_DIR, entry));
+    await (isMediaKind(row.kind) ? addMedia(db, ASSET_DIR, entry, { adult: !!row.adult }) : addToLibrary(db, ASSET_DIR, entry));
     update(id, { status: "complete", progress: 100, asset: out.asset, cost_usd: out.costUsd });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);
@@ -176,6 +187,7 @@ const backupNow = () => backupJobsDb(db, DATA_DIR)
   .catch((err) => console.error("[backup] jobs.db failed:", (err as Error).message));
 setTimeout(backupNow, 2 * 60_000).unref();
 setTimeout(() => void quarantinePending(db), 90_000).unref();
+setTimeout(() => void makePrivatePending(db, ASSET_DIR), 100_000).unref();
 setInterval(backupNow, 60 * 60_000).unref();
 
 // ── HTTP ─────────────────────────────────────────────────────────────
@@ -193,7 +205,9 @@ app.use((req, res, next) => {
 
 app.get("/health", (_req, res) => {
   const providers = Object.fromEntries(["model", "image", "sound", "music", "voice", "animate"].map((k) => [k, providerFor(k).name]));
-  res.json({ status: "ok", service: "genai-service", providers: { ...providers, llm: llmConfigured() ? "openrouter" : "none" }, library: s3Enabled() ? "s3" : "local" });
+  // Which kinds can be made as 18+ files, and by what (none unless ADULT_FILE_PROVIDER is set)
+  const adult = Object.fromEntries(["image", "sound", "music", "voice"].flatMap((k) => { const p = adultProviderFor(k); return p ? [[k, p.name]] : []; }));
+  res.json({ status: "ok", service: "genai-service", providers: { ...providers, llm: llmConfigured() ? "openrouter" : "none" }, adult, library: s3Enabled() ? "s3" : "local" });
 });
 
 app.post("/llm", async (req, res) => {
@@ -259,6 +273,10 @@ app.post("/jobs", (req, res) => {
   if (!clean) return res.status(400).json({ error: "empty_prompt" });
   const existing = db.prepare("SELECT id FROM jobs WHERE ref = ?").get(ref) as { id: string } | undefined;
   if (existing) return res.json({ jobId: existing.id });
+  // 18+ files (sync-service's rater called the ask adult, in an 18+ world, for a player its adult gate allows)
+  const adult = req.body?.adult === true;
+  const adultProvider = adult ? adultProviderFor(kind) : null;
+  if (adult && !adultProvider) return res.status(503).json({ error: "adult_not_ready" });
   // Only the known options, as plain numbers/booleans/short names
   let p: Record<string, unknown> = {};
   if (kind === "animate") {
@@ -275,9 +293,9 @@ app.post("/jobs", (req, res) => {
   const id = randomUUID();
   const now = Date.now();
   db.prepare(
-    "INSERT INTO jobs (id, ref, kind, prompt, provider, creator, params, research_id, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
-  ).run(id, ref, kind, clean, providerFor(kind).name, typeof creator === "string" ? creator.slice(0, 80) : null,
-    Object.keys(p).length ? JSON.stringify(p) : null, researchIdOf(req.body?.researchId), now, now);
+    "INSERT INTO jobs (id, ref, kind, prompt, provider, creator, params, research_id, adult, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?)",
+  ).run(id, ref, kind, clean, (adultProvider ?? providerFor(kind)).name, typeof creator === "string" ? creator.slice(0, 80) : null,
+    Object.keys(p).length ? JSON.stringify(p) : null, researchIdOf(req.body?.researchId), adult ? 1 : 0, now, now);
   pumpJobs();
   res.json({ jobId: id });
 });
@@ -288,7 +306,7 @@ app.get("/jobs/:id", (req, res) => {
   res.json({
     jobId: row.id, ref: row.ref, status: row.status, progress: row.progress,
     asset: row.asset, costUsd: row.cost_usd, error: row.error, attempts: row.attempts,
-    rating: row.asset ? ratingOf(db, row.asset) : null, prompt: row.prompt,
+    rating: row.asset ? ratingOf(db, row.asset) : null, prompt: row.prompt, adult: !!row.adult,
   });
 });
 
@@ -315,6 +333,8 @@ app.post("/library/:sha/rating", (req, res) => {
   const now = rateAsset(db, req.params.sha, rating as Rating, { admin: admin === true });
   if (!now) return res.status(404).json({ error: "not_found" });
   if (now === "blocked") void quarantineBlocked(db, req.params.sha).catch((err) => console.error(`[library] quarantine ${req.params.sha.slice(0, 8)} failed:`, (err as Error).message));
+  // Rated adult, by the output check of an 18+ job or by a person later: it has no public address from here on
+  if (now === "adult") void makePrivate(db, ASSET_DIR, req.params.sha).catch((err) => console.error(`[library] private move ${req.params.sha.slice(0, 8)} failed:`, (err as Error).message));
   res.json({ rating: now });
 });
 app.post("/library/:sha/thumb", async (req, res) => {
@@ -381,10 +401,31 @@ app.delete("/trash/:sha", async (req, res) => {
   }
 });
 
+/**
+ * GET /assets/adult/<sha>.(webp|mp3|wav): an 18+ file, from the private home (2026-12-23).
+ * Only sync-service can reach this service, and it asks here only for a player its adult gate
+ * allows (creations.ts → handleAdultAssets) or for the output check. Never a redirect to the
+ * CDN (the private home has no public address), and whoever is handed the bytes is told not to
+ * keep them. A blocked file is gone; a file that isn't private isn't here.
+ */
+app.get("/assets/adult/:file", async (req, res) => {
+  const file = req.params.file;
+  if (!/^[a-f0-9]{64}\.(webp|mp3|wav)$/.test(file) || !isPrivate(db, file)) return res.status(404).end();
+  if (ratingOf(db, file) === "blocked") return res.status(410).end();
+  const got = await openPrivate(ASSET_DIR, file);
+  if (!got) return res.status(404).end();
+  res.setHeader("Content-Type", MEDIA_EXT[file.split(".").pop()!] ?? "application/octet-stream");
+  res.setHeader("Cache-Control", "private, no-store");
+  if (got.bytes !== null) res.setHeader("Content-Length", String(got.bytes));
+  got.stream.on("error", () => res.destroy()).pipe(res);
+});
+
 app.get("/assets/:file", (req, res) => {
   const file = req.params.file;
   // Blocked by the output check: never served again (unrated stays reachable so it can be checked)
   if (/^[a-f0-9]{64}\.\w+$/.test(file) && ratingOf(db, file.replace(/\.png$/, ".glb")) === "blocked") return res.status(410).end();
+  // An 18+ file has no public address: it is only ever served from the private home (above)
+  if (/^[a-f0-9]{64}\.\w+$/.test(file) && isPrivate(db, file)) return res.status(404).end();
   if (/^[a-f0-9]{64}\.(webp|mp3|wav)$/.test(file)) {
     // Pictures + sounds: one copy, under media/. CloudFront may read media/ only after the
     // assets stack update (cloudformation-assets.yml); until MEDIA_CDN=1 the box serves its copy.
@@ -453,6 +494,8 @@ app.get("/assets/:file/digest", async (req, res) => {
   if (!/^[a-f0-9]{64}\.(glb|mp3|wav)$/.test(file)) return res.status(404).end();
   // Blocked by the output check: no hash, so no phone takes it from another that still has it
   if (ratingOf(db, file) === "blocked") return res.status(410).end();
+  // An 18+ file: no hash either, so it is never passed from phone to phone (it is gated like the file itself)
+  if (isPrivate(db, file)) return res.status(404).end();
   if (!file.endsWith(".glb")) {
     // A sound is stored once, under its own hash. The answer is its name; what the asker learns is that it is still served
     const m = db.prepare("SELECT bytes FROM library WHERE file = ?").get(file) as { bytes: number } | undefined;

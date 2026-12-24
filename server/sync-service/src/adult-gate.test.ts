@@ -67,10 +67,18 @@ test("deleting an account forgets its check", () => {
   assert.equal(forgetAgeCheck(db, "adult"), false);
 });
 
-test("an 18+ ask for a file gets a plain not-yet answer in an 18+ world, and the usual refusal anywhere else", async () => {
-  const { startCreation, ADULT_NOT_READY } = await import("./creations.js");
+test("an 18+ ask for a file gets a plain not-yet answer in an 18+ world while no 18+ maker is set, and the usual refusal anywhere else", async () => {
+  const { startCreation, ADULT_NOT_READY, setGenaiFetchForTests } = await import("./creations.js");
   const { setClassifierForTests } = await import("./safety.js");
-  setClassifierForTests(async () => ({ verdict: { allowed: false, category: "sexual", suggestion: "a marble fountain" }, costUsd: 0 }));
+  // The all-ages check refuses it; the rater (18+ mode) calls it adult. genai has no 18+ maker (production's default)
+  setClassifierForTests(async (_ref, _texts, _rid, adult) => ({
+    verdict: adult ? { allowed: true, rating: "adult" } : { allowed: false, category: "sexual", suggestion: "a marble fountain" }, costUsd: 0,
+  }));
+  const sent: unknown[] = [];
+  setGenaiFetchForTests(async (_url, init) => {
+    sent.push(JSON.parse(String(init?.body)));
+    return new Response(JSON.stringify({ error: "adult_not_ready" }), { status: 503 });
+  });
   const released: string[] = [];
   const rooms = {
     admission: { requestDraw: () => ({ ok: true, remainingToday: 10 }) },
@@ -79,7 +87,7 @@ test("an 18+ ask for a file gets a plain not-yet answer in an 18+ world, and the
   } as unknown as Parameters<typeof startCreation>[0];
   const ask = async (adultHere: boolean) => {
     let status = 0, out: Record<string, unknown> = {};
-    await startCreation(rooms, "p1", { prompt: "a nude statue", kind: "image" }, (s, b) => { status = s; out = b as Record<string, unknown>; }, adultHere);
+    await startCreation(rooms, "p1", { prompt: "a nude statue", kind: "image" }, (s, b) => { status = s; out = b as Record<string, unknown>; }, adultHere ? { worldId: "w-adult" } : null);
     return { status, out };
   };
   const there = await ask(true);
@@ -89,6 +97,10 @@ test("an 18+ ask for a file gets a plain not-yet answer in an 18+ world, and the
   const elsewhere = await ask(false);
   assert.equal(elsewhere.status, 422);
   assert.equal(elsewhere.out.error, "unsafe");
-  assert.equal(released.length, 2); // nothing was sent to a provider and the hold went back both times
+  assert.equal(released.length, 2); // the hold went back both times
+  // Only the 18+ world's ask reached genai, and only as an 18+ job: it never goes to a maker for everyone
+  assert.equal(sent.length, 1);
+  assert.equal((sent[0] as { adult?: boolean }).adult, true);
   setClassifierForTests(null);
+  setGenaiFetchForTests(null);
 });
