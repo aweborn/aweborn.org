@@ -108,6 +108,7 @@ Make Aweborn work **without internet**. Two phones in the same room (or in the w
 | Which files? | **The world both are in, and the outer world** | *"everything that would matter, not everything. Current world and the outer world probably."* |
 | Is "join my hotspot" acceptable in the card demo? | **No. The spotty-place demo waits for the native app** (C, D). The browser version covers phones already on one Wi-Fi | *"no, I guess that waits for native."* |
 | A very small first load that fetches the rest, scripts included, from a peer | **Measure whether it can** (done, see the research note: yes by size, under 10 KB, but it needs three things that don't exist) | *"Even scripts could technically be sent over that channel if the only thing that loads first is that channel."* |
+| When is this looked at again? | **When phones can link to each other directly** (two phones with the same service, no cell or Wi-Fi network between them). Until then it stays as built: phones on one network | *"We will eventually revisit this if there is ever a change in the ability for a phone to connect to another phone if they both have the same service (like a direct link) as opposed to always going over the cell or wifi network."* (2026-12-23, night) |
 
 ### What a nearby phone can and can't supply (in a browser)
 

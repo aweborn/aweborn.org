@@ -103,6 +103,7 @@ Two things the measurements turned up that no code change can reach.
 - The gain is an eighth, not the fifth first written here: the 2,645 KB of code and styles are 707 KB at level 5 and 625 KB at 11. (The fifth came from one earlier reading of the main chunk that matched level 4.)
 - A browser that doesn't accept brotli would get it anyway. Every browser that can run the game accepts it.
 - To undo: revert the workflow step; the next deploy uploads the plain copies again.
+- **On the live site after its first deploy (2026-12-23, night):** the main chunk comes with `Content-Encoding: br` and `Cache-Control: public, max-age=31536000, immutable`, 213 KB → 189 KB. All code and styles a visit to Origin loads: 709 KB → 624 KB (before the scene 596 → 529 KB). The game starts.
 
 **2. Each deploy deletes the last build's files at once** (`aws s3 sync --delete`). A player whose page loaded just before a deploy can ask for a file that is gone. The code recovers (it reloads once, early in a visit; later pieces are fetched ahead and kept by the service worker). Keeping old builds' files for a while needs a prune step too. Not built.
 

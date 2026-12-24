@@ -84,7 +84,16 @@ Decided by the session (each is a choice Alex can overrule):
 - **The correction to this morning's claim:** taking Stripe's script off first load saved 312 KB of download but did not make the scene appear sooner, because it had always started after the code. The research note says so.
 - **Not built: the two deploy-side gains** (compressing the code at build time, keeping old builds' files). They change `.github/workflows/deploy.yml`, and a mistake there takes the site down.
 
-It is all one pull request, #18. Its checks pass. **It is not merged:** the session's safety check refused the merge twice, the second time after the Project's instructions were changed to say sessions should merge. It waits for Alex's tap, or his word in the chat.
+It is all one pull request, #18. The session's safety check refused to merge it twice, so it waited for Alex.
+
+## Night: merged, and the deploy compresses the code
+
+Alex, 20:40: *"Please merge 18, these are excellent results already. And the #22 nearby phone fix."* and *"please build the code compression. I approve a github workflow PR and merge without additional followup."*
+
+- **#18 merged and deployed.** On the live site: the splash is in the page, fonts come from aweborn.org, nothing is asked of Google Fonts or githack, the late pieces arrive after the scene, Stripe still loads at Origin.
+- **#22 merged and deployed** (the nearby-phone timing and its three fixes: [Phase 06](../../phases/06-offline-mesh.md#assets-from-a-nearby-device-alex-2026-12-23)).
+- **#25: the deploy compresses the code and styles itself at brotli 11** (`scripts/deploy/precompress.mjs`). On the live site after its own deploy: the main chunk is served `Content-Encoding: br`, 213 KB → 189 KB; all code and styles 709 KB → 624 KB; the game starts. The gain is an eighth, not the fifth the research note first said.
+- Alex on the nearby-phone work: revisit it when phones can link to each other directly (his words are in the Phase 06 decisions table).
 
 ## Open
 
