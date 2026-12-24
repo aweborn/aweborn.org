@@ -18,6 +18,7 @@ import { useUniverseStore } from '../stores/universeStore'
 import { RETURN_PORTAL_XZ, ORIGIN_POSITION, isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { doorOpen } from '../lib/door'
 import { canEditHere, canMoveHere } from '../lib/worldActor'
+import { cameraClipFraction } from '@aweborn/shared/cameraClip'
 import { useChatStore } from '../stores/chatStore'
 import { useWorldStore, kickObject, settleObject, moveObject, duplicateObject, recolorObject } from '../stores/worldStore'
 import { interiorController } from '../systems/InteriorController'
@@ -734,11 +735,21 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       z - s.fz * cp * D,
     )
     desired.y = Math.max(0.3, desired.y) // never dip under the ground
+    // Something solid between the eye and the camera (the floor when looking up, a wall
+    // behind): stop just short of it, with the boxes the body collides with
+    const clip = (v: THREE.Vector3) => {
+      const f = cameraClipFraction(target.x, target.y, target.z, v.x, v.y, v.z, boxes)
+      if (f < 1) v.lerpVectors(target, v, f)
+    }
+    clip(desired)
     // A teleport (a match placing the player, Phase 10): jump there, don't glide across the world
     if (interiorController.camSnap) {
       interiorController.camSnap = false
       camPos.current.copy(desired)
-    } else camPos.current.lerp(desired, 1 - Math.exp(-12 * delta))
+    } else {
+      camPos.current.lerp(desired, 1 - Math.exp(-12 * delta))
+      clip(camPos.current) // the glide itself must not pass through anything either
+    }
     camera.position.copy(camPos.current)
     camera.up.set(0, 1, 0)
     camera.lookAt(target)
