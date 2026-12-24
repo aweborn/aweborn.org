@@ -7,7 +7,9 @@ Chat with Claude, at Alex's request. First: *"I want us to self host. and I want
 - **Aweborn runs its own models** for pictures, 3D, music, sounds, voice and later video, instead of adding a provider per kind. No Venice key.
 - **The private path for 18+ files is started now.**
 
-Not decided: the GPU host (AWS, Google Cloud Run or Vast.ai), whether text ever moves, which 18+ picture model comes first. The choices are at the end of [the plan](../research/2026-12-self-hosted-models/README.md#for-alex-to-decide).
+- **Later that night:** the private path was merged (pull request #20) and deployed. **Vast.ai is out** (*"a no go as it bans obscene content"*) and **a long first wait is off the table**, which leaves Google Cloud Run as the host to measure.
+
+Not decided: whether Cloud Run holds up when measured, whether text ever moves, which 18+ picture model comes first. The choices are at the end of [the plan](../research/2026-12-self-hosted-models/README.md#for-alex-to-decide).
 
 ## Written
 
@@ -30,7 +32,7 @@ Not decided: the GPU host (AWS, Google Cloud Run or Vast.ai), whether text ever 
 
 ## For Alex
 
-1. **Choose the GPU host.** Then the GPU limit request (AWS) or the new account (Google) can be prepared.
+1. **A Google Cloud project with billing**, on Aweborn's Google account, so the first wait on Cloud Run can be measured.
 2. **Apply `infra/cloudformation-assets.yml`** before 18+ files are made in production: the genai writer may now delete under `adult/*`.
 3. **To see the path work** on a test server: set `ADULT_FILE_PROVIDER=stub` on the genai service, mark a test account as age-checked, and ask for something the all-ages check refuses inside an 18+ world.
 
