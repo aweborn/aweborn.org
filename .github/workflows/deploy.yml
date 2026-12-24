@@ -208,4 +208,17 @@ jobs:
           CLOUDFRONT_DISTRIBUTION_ID: ${{ vars.CLOUDFRONT_DISTRIBUTION_ID || 'E29ZTT5F8DU5CT' }}
         run: |
           aws s3 sync ./dist/ "s3://$SITE_BUCKET" --delete
+          # The game's code and styles again, compressed here at brotli 11 (Alex, 2026-12-23:
+          # "please build the code compression"). CloudFront's own compression is about
+          # level 5; level 11 is an eighth smaller, and on a weak signal the code is the wait.
+          # These copies go over the plain ones just uploaded, so if this part fails the site
+          # is whole, only less compressed: a warning, not a failed deploy. Vite names these
+          # files by their content, so a browser may keep them for good.
+          if node scripts/deploy/precompress.mjs dist "$RUNNER_TEMP/br" &&
+             aws s3 cp "$RUNNER_TEMP/br/assets" "s3://$SITE_BUCKET/assets" --recursive \
+               --content-encoding br --cache-control "public, max-age=31536000, immutable"; then
+            echo "code and styles uploaded at brotli 11"
+          else
+            echo "::warning::Precompression failed. The site is deployed with CloudFront's own compression."
+          fi
           aws cloudfront create-invalidation --distribution-id "$CLOUDFRONT_DISTRIBUTION_ID" --paths '/*'
