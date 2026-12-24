@@ -63,6 +63,8 @@ Alex's evidence rule (Decisions, 2026-12-22) rests on this: a corporate leader a
 4. **The relationships.** Matches put near-strangers together for minutes. Work is the same people for years, with a boss. Hierarchy and burnout, the things the mission is aimed at, don't exist in a match unless the game is built to contain them.
 5. **Time.** Burnout builds over months. A match can't show it.
 
+**Evidence for this question (2026-12-24):** [what the research supports, and what cuts against it](../research/2026-12-cooperation-evidence/README.md). Transfer from play to work is untested with telemetry; that is the gap to study. The workload, control and support route to less burnout is far better supported than "flatter is better".
+
 ### Queued
 
 - **Q3 Who is the mission for?** Workers, the organizations that pay, players, or the public that reads the findings.
