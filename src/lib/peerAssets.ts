@@ -101,6 +101,19 @@ export const removePeerPort = (port: PeerPort): void => peerFiles.removePort(por
 /** Could a nearby phone hand a file over? */
 const likely = (): boolean => peerFiles.peers > 0 || linking();
 
+/**
+ * Stepping into a world is when the server introduces the phones on one network
+ * (server/sync-service/src/mesh-intro.ts), and on a quick connection the world's first loads
+ * can have their answer from the network before that introduction is here. Such a load then
+ * went on alone, and a phone that linked two seconds later was never asked for it (measured
+ * 2026-12-23, scripts/verify/rig/time-nearby.mjs: on a good connection the newcomer got its
+ * models from the phone beside it in one run of three). So for this long after stepping into
+ * a world, a load is held open for a phone that may be about to link.
+ */
+const INTRO_WAIT_MS = 10_000;
+let steppedInAt = 0;
+const mayBeIntroduced = (): boolean => !!place() && Date.now() - steppedInAt < INTRO_WAIT_MS && navigator.onLine !== false;
+
 /** Can this browser take part at all? (WebCrypto needs https or localhost.) */
 export const peerFilesSupported = (): boolean =>
   typeof window !== "undefined" && typeof RTCPeerConnection !== "undefined" && !!globalThis.crypto?.subtle;
@@ -165,7 +178,7 @@ async function load(file: string, want: PeerWant, input: RequestInfo | URL, init
     }
     const res = first.res;
     // Nobody nearby (or an error page): hand the response over as it is, still streaming
-    if (!res.ok || !likely()) return res;
+    if (!res.ok || !(likely() || mayBeIntroduced())) return res;
     // Someone nearby may have it. The headers are here but the bytes are not, and on a weak
     // signal they are the wait: whichever source finishes the file first is used.
     const body = res.arrayBuffer().then((buf) => ({ buf }));
@@ -197,6 +210,10 @@ export function installPeerAssets(): void {
   if (installed || !peerFilesSupported()) return;
   installed = true;
   net = window.fetch.bind(window);
+  if (useUniverseStore.getState().activeWorldId) steppedInAt = Date.now();
+  useUniverseStore.subscribe((s, prev) => {
+    if (s.activeWorldId !== prev.activeWorldId) steppedInAt = Date.now();
+  });
   window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     let file: string | null = null;
     let want: PeerWant | null = null;

@@ -40,24 +40,26 @@ interface Wire {
   log: string[];
   cut(): void;
   slow: number;
+  /** Extra time each chunk of a file takes (the small messages don't). */
+  slowBytes: number;
 }
 
 /** Join two pages the way a link's file channel does. Messages arrive in order, a moment later. */
 function wire(x: PeerFiles, y: PeerFiles): Wire {
   let open = true;
-  const w: Wire = { a: null as unknown as PeerPort, b: null as unknown as PeerPort, log: [], cut: () => {}, slow: 0 };
+  const w: Wire = { a: null as unknown as PeerPort, b: null as unknown as PeerPort, log: [], cut: () => {}, slow: 0, slowBytes: 0 };
   let chain: Promise<void> = Promise.resolve();
-  const later = (fn: () => void) => {
-    chain = chain.then(() => (w.slow ? tick(w.slow) : undefined)).then(() => { if (open) fn(); });
+  const later = (fn: () => void, extra = 0) => {
+    chain = chain.then(() => (w.slow + extra ? tick(w.slow + extra) : undefined)).then(() => { if (open) fn(); });
     return chain;
   };
   w.a = {
     text: (m) => { w.log.push("a>" + m); void later(() => y.onText(w.b, m)); },
-    bytes: (f) => (open ? later(() => y.onBytes(w.b, f.slice())) : Promise.reject(new Error("closed"))),
+    bytes: (f) => (open ? later(() => y.onBytes(w.b, f.slice()), w.slowBytes) : Promise.reject(new Error("closed"))),
   };
   w.b = {
     text: (m) => { w.log.push("b>" + m); void later(() => x.onText(w.a, m)); },
-    bytes: (f) => (open ? later(() => x.onBytes(w.a, f.slice())) : Promise.reject(new Error("closed"))),
+    bytes: (f) => (open ? later(() => x.onBytes(w.a, f.slice()), w.slowBytes) : Promise.reject(new Error("closed"))),
   };
   w.cut = () => {
     open = false;
@@ -291,6 +293,63 @@ test("two loads of one file share one ask, and one letting go doesn't stop the o
   one.cancel();
   assert.deepEqual(await settled(two.bytes), copy);
   assert.equal(w.log.filter((l) => l.includes('"want"')).length, 1);
+});
+
+/** "pending", or a short name for the bytes (a failed comparison of two big arrays prints both). */
+const got = async (p: Promise<Uint8Array>): Promise<string> => {
+  const v = await settled(p);
+  return v === "pending" ? v : sha(v);
+};
+
+test("a world's later models wait their turn in the peer's queue and are not given up", async () => {
+  // Two files go out at a time. The third and on used to be passed over when the first two took
+  // longer than headWaitMs, which on a real link they do
+  const host = node(), joiner = node({ headWaitMs: 250, stallMs: 5000 });
+  const names = [1, 2, 3, 4, 5].map((n) => String(n).repeat(64) + ".glb");
+  const copies = names.map((_, i) => bytesOf(8 * PEER_CHUNK - 100 + i, i + 1));
+  names.forEach((f, i) => {
+    host.held.set(f, copies[i]);
+    host.files.note(f);
+    joiner.digests.set(f, sha(copies[i]));
+  });
+  const link = wire(joiner.files, host.files);
+  link.slowBytes = 20; // 16 chunks at 20 ms: the first two files alone take longer than headWaitMs
+  const wants = names.map((f) => joiner.files.want(f)!);
+  for (let i = 0; i < names.length; i++) assert.equal(await got(wants[i].bytes), sha(copies[i]), `model ${i + 1}`);
+  assert.equal(host.files.stats.sent, 5);
+  assert.equal(link.log.filter((l) => l.startsWith("b>") && l.includes('"wait"')).length, 3);
+  assert.ok(!link.log.some((l) => l.startsWith("a>") && l.includes('"cancel"')), "nothing was given up on");
+});
+
+test("a peer that says wait and then goes quiet is still passed over in the end", async () => {
+  const joiner = node({ headWaitMs: 30, queueWaitMs: 60, stallMs: 30 });
+  joiner.digests.set(MODEL, sha(bytesOf(700)));
+  const said: string[] = [];
+  const stuck: PeerPort = { text: (m) => void said.push(m), bytes: async () => {} };
+  joiner.files.addPort(stuck);
+  const want = joiner.files.want(MODEL)!;
+  await tick(10);
+  joiner.files.onText(stuck, JSON.stringify({ t: "wait", f: MODEL }));
+  assert.equal(await settled(want.gaveUp, 45), "pending", "still waiting after headWaitMs");
+  assert.equal(await settled(want.gaveUp), undefined);
+  assert.ok(said.some((m) => m.includes('"cancel"')));
+});
+
+test("a peer whose queue is full is asked again, not crossed off", async () => {
+  const host = node(), joiner = node({ headWaitMs: 2000, stallMs: 2000, busyRetryMs: 15 });
+  const names = Array.from({ length: 30 }, (_, n) => n.toString(16).padStart(2, "0").repeat(32) + ".glb");
+  const copies = names.map((_, i) => bytesOf(900 + i, i));
+  names.forEach((f, i) => {
+    host.held.set(f, copies[i]);
+    host.files.note(f);
+    joiner.digests.set(f, sha(copies[i]));
+  });
+  const link = wire(joiner.files, host.files);
+  const wants = names.map((f) => joiner.files.want(f)!);
+  for (let i = 0; i < names.length; i++) assert.equal(await got(wants[i].bytes), sha(copies[i]), `model ${i + 1}`);
+  assert.ok(link.log.some((l) => l.startsWith("b>") && l.includes('"busy"')), "the queue did fill");
+  assert.equal(host.files.stats.sent, 30);
+  assert.equal(host.files.stats.refused, 0);
 });
 
 test("one peer can take only so much", async () => {
