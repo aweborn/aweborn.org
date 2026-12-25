@@ -93,6 +93,17 @@ All sizes come from one file, [`scripts/cards/lib/format.mjs`](../scripts/cards/
 
 **Print notes applied** (`scripts/cards/lib/front.mjs`, `lib/back.mjs`; the in-game card follows): front text one step brighter throughout (name `#ffffff`, creator `#fafafa`, set name `#ececef`, secondary text `#d4d4d8` was `#acacb4`), the small text a weight heavier (500, was 450), the art window's outline and the footer rule a step lighter; back frame `#565f94` at 0.3 mm (was `#3a4064` at 0.2) and orbit ring `#434a7a` at 0.25 mm (was `#2a2f50` at 0.15); the "aweborn" wordmark lighter, `#cfdeee` (was `#a9c1da`; Alex, 18:48: *"can you make the aweborn on the back a little more contrast as well"*). **The place line reads sector first, then coordinates** (`SECTOR 0:0:0 · (0, 0, 0)`; Alex, 20:21: *"the sector should come first as it's the more general piece of information"*), on the printed card, the in-game card and the World Index's Where. Light type on a dark card prints darker and thinner than a screen shows it, so these are deliberately a little stronger than looks necessary on screen; a printed proof decides.
 
+### 2026-12-25: no film titles on cards, and a world can be renamed
+
+| Decision | In his words |
+|----------|--------------|
+| **No recognizable titles or proper nouns on a printed card.** "Wayne's World" came out of the second batch, and the world itself is renamed | *"I don't want to use wayne's world in a first batch. It's a proper noun and recognizable movie title. We probably can't even have it as a world in the game"* |
+| **Rename it on the server** | *"Just make a new name and rewrite it on the server and everything."* |
+
+- **A creator can rename their world:** `POST /api/player/world/name { worldId, name }` (`index.ts`, `RoomManager.renameWorld`). The creator only, the same cleaning as a new world's name, one rename per world per 10 s, never Origin. The id doesn't change, so every card and link still opens the world; the universe entry and the world's doc get the new name (an 18+ world keeps its stand-in name in the universe). Checked by `scripts/verify/rig/check-world-rename.mjs`.
+- **No button in the game yet.** The route is called by hand for now. A *Rename* in the World Index for a world's creator is the natural place.
+- **Open, for Counsel:** what to do when a player names a world after a film, a brand or a person. Today a world's name gets only the chat word filter; a card order runs the creation safety check on it.
+
 ### Not done, and Alex's to decide
 
 - **The vendor.** DTB quoted wallet size in October after all (both quotes valid to 2026-12-31; all NTAG213, matte, shipped to the USA): paper 85.5 × 54 × 0.5 mm, $100 for 50 or $125 for 100; PVC 0.84 mm, $105 for 50 or $125 for 100. Those prices are for one design; ask whether several fronts and URLs change them. DHL also collected $50.01 import duty on the first batch. The cut tolerance they confirmed is 1–1.5 mm (the back's frame is 3.5 mm inside the cut). Still to ask: where the antenna sits in this size.

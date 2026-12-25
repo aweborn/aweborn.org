@@ -1133,6 +1133,25 @@ export class RoomManager {
     return this.setWorldPolicyKey(worldId, "creator", playerId);
   }
 
+  /**
+   * Rename a world (2026-12-25; the creator only, checked by the caller; never Origin). The name is
+   * already cleaned (`cleanWorldName`). An 18+ world keeps its public stand-in name on the universe
+   * entry: only its doc (and adult-worlds.ts, the caller's part) gets the real one. The id, and so
+   * every card and link, is untouched.
+   */
+  renameWorld(worldId: string, name: string): boolean {
+    if (worldId === ORIGIN_WORLD_ID) return false;
+    const worldMap = this.universeDoc.getMap("worlds").get(worldId) as Y.Map<unknown> | undefined;
+    if (!worldMap) return false;
+    if (worldMap.get("tier") !== "adult") {
+      this.universeDoc.transact(() => {
+        worldMap.set("name", name);
+      }, "server");
+    }
+    this.withWorldDoc(worldId, (doc) => doc.getMap("meta").set("name", name));
+    return true;
+  }
+
   private setWorldPolicyKey(worldId: string, key: "allowPortals" | "coCreators" | "creator", value: unknown): boolean {
     if (worldId === ORIGIN_WORLD_ID) return false;
     const worlds = this.universeDoc.getMap("worlds");

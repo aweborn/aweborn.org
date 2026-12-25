@@ -34,7 +34,7 @@ import { planTurn, plannerModels, planResume, planManifest, planRedo, planEdit, 
 import { sweepUnrated } from "./output-gate.js";
 import { removeOwnAsset, uploadAssetThumb, handleTrashAdmin } from "./trash.js";
 import { SIGN_IN_MESSAGE } from "./admission.js";
-import { parseWorldRequest, worldsLeftToday, cleanWorldName, WORLDS_PER_DAY } from "./world-create.js";
+import { parseWorldRequest, worldsLeftToday, cleanWorldName, WORLDS_PER_DAY, WORLD_NAME_MAX } from "./world-create.js";
 import { listMutes, setMute, fileReport, handleReportsAdmin, isPlayerId } from "./moderation.js";
 import { CLIENT_SKILLS, type Skill } from "../../../shared/progress.js";
 import type { ProgressDelta } from "./progress.js";
@@ -245,6 +245,8 @@ function handleNames(req: IncomingMessage, res: ServerResponse): void {
 
 /** One rename per character per this long. */
 const RENAME_EVERY_MS = 10_000;
+/** When each world was last renamed (ms), for the same pause. In memory: a restart only forgets the pause. */
+const worldRenamedAt = new Map<string, number>();
 
 /** What a player outside the 18+ door is told about an 18+ world, on every route. */
 const ADULT_WORLD_SHUT = { error: "adult_world", message: "This is an 18+ world. Sign in and turn on 18+ content to go there." };
@@ -294,6 +296,8 @@ function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
  *   POST /api/player/door       { show } → { show }  the 18+ door: a toggle, saved players only (age-door.ts)
  *   GET  /api/player/adult-pass → { pass, expiresAt }  opens 18+ files for a few minutes, for a player the adult gate allows
  *        (403 age_check_needed otherwise). Used as /assets/adult/<file>?p=<pass> (adult-files.ts)
+ *   POST /api/player/world/name  { worldId, name } → { worldId, name }  the creator renames their world (never Origin;
+ *        the id, and so its cards and links, stays)
  *   POST /api/player/world/claim  { worldId, token } → admin: this character becomes creator of an Aweborn world
  *   POST /api/player/world/builders  { worldId, add | remove } → { worldId, coCreators }
  *        Creator + builders add; only the creator removes; anyone steps down (shared/world-policy.ts).
@@ -821,6 +825,31 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
       },
       leftToday: left - 1,
     });
+  }
+  // Rename your world (2026-12-25): the creator only, the same cleaning as a new world's name, never Origin.
+  // The id doesn't change, so cards and links still open it.
+  if (path === "/api/player/world/name" && req.method === "POST") {
+    if (session.isAnonymous) return json(403, { error: "sign_in_required", message: "Sign in to rename your world." });
+    const body = (await readJson(req).catch(() => null)) as { worldId?: unknown; name?: unknown } | null;
+    const worldId = knownWorld(body?.worldId);
+    if (!worldId || worldId === ORIGIN_WORLD_ID) return json(400, { error: "bad_request" });
+    const name = cleanWorldName(body?.name);
+    if (!name) return json(400, { error: "bad_name", message: `A world's name is 1 to ${WORLD_NAME_MAX} characters.` });
+    const w = rooms.lookupWorld(worldId);
+    if (!w) return json(404, { error: "not_found" });
+    if (!listCharacters(accountId).some((c) => c.id === w.creator)) {
+      return json(403, { error: "not_creator", message: "Only this world’s creator can rename it." });
+    }
+    if (w.tier === "adult" && !door) return json(403, ADULT_WORLD_SHUT);
+    const last = worldRenamedAt.get(worldId);
+    if (last && Date.now() - last < RENAME_EVERY_MS) {
+      return json(429, { error: "slow_down", message: "Give it a few seconds before renaming again." });
+    }
+    if (!rooms.renameWorld(worldId, name)) return json(404, { error: "not_found" });
+    worldRenamedAt.set(worldId, Date.now());
+    if (w.tier === "adult") adultWorlds.setName(worldId, name);
+    console.log(`[worlds] ${worldId} renamed by its creator`);
+    return json(200, { worldId, name });
   }
   if (path === "/api/player/world/policy" && req.method === "POST") {
     if (session.isAnonymous) {
