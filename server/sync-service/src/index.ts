@@ -3,7 +3,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
 import { initDb, closeDb, getDb, getStats as getDbStats } from "./persistence.js";
 import { RoomManager } from "./rooms.js";
-import { initAuth, getIdentity, getRawSession, isTrustedOrigin, authMethods, setPlayerPassword, deleteStanding } from "./auth.js";
+import { initAuth, getIdentity, getRawSession, isTrustedOrigin, authMethods, setPlayerPassword, deleteStanding, renewSessionCookie } from "./auth.js";
 import { PlaySessions } from "./play-sessions.js";
 import { buildInsights } from "./insights.js";
 import { cleanSessionReport } from "../../../shared/session-report.js";
@@ -1369,6 +1369,18 @@ async function handleCards(req: IncomingMessage, res: ServerResponse, path: stri
 
 // HTTP server (health checks + stats + world lookup + auth)
 const server = createServer((req, res) => {
+  if (!auth || !process.env.BETTER_AUTH_SECRET_PREVIOUS) return handleRequest(req, res);
+  // The sign-in secret was replaced: renew cookies signed with the old one (auth-secret.ts).
+  void renewSessionCookie(auth, req.headers)
+    .catch((err: unknown) => (console.error("[auth] could not renew a session cookie:", err), null))
+    .then((setCookie) => {
+      // Better Auth's own Set-Cookie (sign-in, sign-out, refresh) replaces this one.
+      if (setCookie && req.url?.startsWith("/api/auth/")) res.setHeader("Set-Cookie", setCookie);
+      handleRequest(req, res);
+    });
+});
+
+function handleRequest(req: IncomingMessage, res: ServerResponse): void {
   const urlPath = req.url?.split("?")[0] ?? "";
   if (urlPath.startsWith("/cards/orders/") || urlPath.startsWith("/api/cards/") || urlPath.startsWith("/api/admin/cards")
     || urlPath === "/card-sets" || urlPath.startsWith("/api/admin/card-sets")) {
@@ -1547,7 +1559,7 @@ const server = createServer((req, res) => {
 
   res.writeHead(404);
   res.end();
-});
+}
 
 // ── WebSocket server ─────────────────────────────────────────────────
 const wss = new WebSocketServer({ noServer: true });
@@ -1603,7 +1615,7 @@ server.on("upgrade", (req, socket, head) => {
   // Only trust the session cookie on sockets opened by our own pages
   // (defence against cross-site WebSocket hijacking).
   const resolve = auth && isTrustedOrigin(req.headers.origin)
-    ? getIdentity(auth, fromNodeHeaders(req.headers)).catch((err) => {
+    ? renewSessionCookie(auth, req.headers).then(() => getIdentity(auth, fromNodeHeaders(req.headers))).catch((err) => {
         console.error("[ws] session lookup failed:", err);
         return null;
       })

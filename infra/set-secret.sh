@@ -17,6 +17,7 @@
 #   infra/set-secret.sh generate MANA_INFLOW_TOKEN    # Stripe webhook Lambda → gifts only; then infra/set-stack-key.sh mana-inflow
 #   infra/set-secret.sh google ~/Downloads/client_secret_….json
 #   infra/set-secret.sh ses                    # new SES sender key; old ones deleted
+#   infra/set-secret.sh rotate-auth            # new BETTER_AUTH_SECRET; players stay signed in
 #
 # Keys folder: $AWEBORN_KEYS_DIR, else ~/keys.
 set -euo pipefail
@@ -27,13 +28,13 @@ SSH_KEY="${SSH_KEY:-${AWEBORN_KEYS_DIR:-$HOME/keys}/AWEBORN_VPS_ADMIN_SSH_KEY.pe
 NS=aweborn
 SECRET=aweborn-secrets
 SES_USER=aweborn-mail-sender
-KEYS=(BETTER_AUTH_SECRET GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY MANA_ADMIN_TOKEN MANA_INFLOW_TOKEN MESHY_API_KEY OPENROUTER_API_KEY ELEVENLABS_API_KEY ASSETS_AWS_ACCESS_KEY_ID ASSETS_AWS_SECRET_ACCESS_KEY)
+KEYS=(BETTER_AUTH_SECRET BETTER_AUTH_SECRET_PREVIOUS GOOGLE_CLIENT_ID GOOGLE_CLIENT_SECRET AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY MANA_ADMIN_TOKEN MANA_INFLOW_TOKEN MESHY_API_KEY OPENROUTER_API_KEY ELEVENLABS_API_KEY ASSETS_AWS_ACCESS_KEY_ID ASSETS_AWS_SECRET_ACCESS_KEY)
 
 # Which deployment reads each key. Unknown keys are refused, so a typo can't
 # create a stray secret.
 deployment_for() {
   case "$1" in
-    BETTER_AUTH_SECRET|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|MANA_ADMIN_TOKEN|MANA_INFLOW_TOKEN) echo sync-service ;;
+    BETTER_AUTH_SECRET|BETTER_AUTH_SECRET_PREVIOUS|GOOGLE_CLIENT_ID|GOOGLE_CLIENT_SECRET|AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|MANA_ADMIN_TOKEN|MANA_INFLOW_TOKEN) echo sync-service ;;
     MESHY_API_KEY|ELEVENLABS_API_KEY|ASSETS_AWS_ACCESS_KEY_ID|ASSETS_AWS_SECRET_ACCESS_KEY) echo genai-service ;;
     OPENROUTER_API_KEY) echo genai-service agent-runner ;;
     *) echo "unknown key: $1 (known: ${KEYS[*]})" >&2; return 1 ;;
@@ -121,7 +122,8 @@ case "$cmd" in
   set)
     key="${1:?usage: set KEY}"; deployment_for "$key" >/dev/null
     if [[ "$key" == BETTER_AUTH_SECRET ]]; then
-      echo "Replacing BETTER_AUTH_SECRET signs every player out; anonymous players lose their identity for good." >&2
+      echo "Replacing BETTER_AUTH_SECRET this way signs every player out; anonymous players lose their identity for good." >&2
+      echo "To rotate it and keep everyone signed in: $0 rotate-auth" >&2
       read -r -p "Type 'replace' to continue: " ok; [[ "$ok" == replace ]] || exit 1
     fi
     read -r -s -p "Paste $key, then Enter: " v; echo
@@ -160,9 +162,30 @@ case "$cmd" in
     write_local AWS_ACCESS_KEY_ID "$AWS_ACCESS_KEY_ID" force
     write_local AWS_SECRET_ACCESS_KEY "$AWS_SECRET_ACCESS_KEY" force
     push_env AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+    # The mail key is exported for push_env; without this the aws CLI would use it, and it can't touch IAM.
+    unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
     for k in $old; do aws iam delete-access-key --user-name "$SES_USER" --access-key-id "$k"; echo "  deleted old key ${k:0:8}…"; done
     ;;
 
+  rotate-auth)
+    # The old secret moves to BETTER_AUTH_SECRET_PREVIOUS, so sync-service renews
+    # cookies it signed (auth-secret.ts). Both go to the VPS in one patch: there
+    # is no moment when an old cookie is refused.
+    old="$(read_local BETTER_AUTH_SECRET)" || { echo "no $(file_for BETTER_AUTH_SECRET); 'pull' it first" >&2; exit 1; }
+    [[ ! -e "$(file_for BETTER_AUTH_SECRET_PREVIOUS)" ]] || {
+      echo "$(file_for BETTER_AUTH_SECRET_PREVIOUS) already exists: players from before that rotation still need it." >&2
+      echo "Only one old secret is honoured. Remove the file once they have had time to come back, then run this again." >&2; exit 1; }
+    { read -r rh; read -r _; } < <(remote_hash BETTER_AUTH_SECRET)
+    [[ "$rh" == "$(printf '%s' "$old" | shasum -a 256 | cut -c1-64)" ]] || { echo "folder and VPS differ; nothing changed (see 'status')" >&2; exit 1; }
+    vps "sudo k3s kubectl -n $NS get deploy sync-service -o jsonpath='{.spec.template.spec.containers[*].env[*].name}'" \
+      | tr ' ' '\n' | grep -x BETTER_AUTH_SECRET_PREVIOUS >/dev/null || { echo "the running sync-service can't use an old secret yet; deploy main first. Nothing changed." >&2; exit 1; }
+    BETTER_AUTH_SECRET_PREVIOUS="$old"; BETTER_AUTH_SECRET="$(openssl rand -base64 32)"; unset old
+    export BETTER_AUTH_SECRET BETTER_AUTH_SECRET_PREVIOUS
+    write_local BETTER_AUTH_SECRET_PREVIOUS "$BETTER_AUTH_SECRET_PREVIOUS"
+    write_local BETTER_AUTH_SECRET "$BETTER_AUTH_SECRET" force
+    push_env BETTER_AUTH_SECRET BETTER_AUTH_SECRET_PREVIOUS
+    ;;
+
   *)
-    sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+    sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

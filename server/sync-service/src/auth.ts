@@ -24,6 +24,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import { getMigrations } from "better-auth/db/migration";
 import { hashPassword } from "better-auth/crypto";
 import { passkey, getAuthenticatorName } from "@better-auth/passkey";
+import { resignSessionCookie } from "./auth-secret.js";
 import { deviceLink } from "./device-link.js";
 import { codeEmail, emailEnabled, existingAccountEmail, sendEmail, wayInChangedEmail } from "./email.js";
 import {
@@ -608,6 +609,30 @@ export async function initAuth(db: Database.Database): Promise<Auth | null> {
   initIdentity(db);
   authRef = createAuthFromOptions(options);
   return authRef;
+}
+
+/**
+ * After BETTER_AUTH_SECRET was replaced: re-sign this request's session cookie
+ * (in place) if the previous secret signed it, and return the Set-Cookie that
+ * gives the browser the new one. Null when there is nothing to do. See auth-secret.ts.
+ */
+export async function renewSessionCookie(auth: Auth, headers: { cookie?: string }): Promise<string | null> {
+  const previous = process.env.BETTER_AUTH_SECRET_PREVIOUS;
+  if (!previous || !headers.cookie) return null;
+  const ctx = await auth.$context;
+  const { name, attributes: a } = ctx.authCookies.sessionToken;
+  const renewed = resignSessionCookie(headers.cookie, name, ctx.secret, previous);
+  if (!renewed) return null;
+  headers.cookie = renewed.header;
+  return [
+    `${name}=${renewed.value}`,
+    `Max-Age=${ctx.sessionConfig.expiresIn}`,
+    `Path=${a.path ?? "/"}`,
+    ...(a.domain ? [`Domain=${a.domain}`] : []),
+    "HttpOnly",
+    ...(a.secure ? ["Secure"] : []),
+    `SameSite=${a.sameSite ?? "Lax"}`,
+  ].join("; ");
 }
 
 /** The raw session behind a request (user + session ids), or null. */

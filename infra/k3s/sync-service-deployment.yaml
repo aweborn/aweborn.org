@@ -61,6 +61,14 @@ spec:
                 secretKeyRef:
                   name: aweborn-secrets
                   key: BETTER_AUTH_SECRET
+            # Only after a rotation (set-secret.sh rotate-auth): cookies signed with
+            # the old secret are renewed instead of refused (auth-secret.ts).
+            - name: BETTER_AUTH_SECRET_PREVIOUS
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: BETTER_AUTH_SECRET_PREVIOUS
+                  optional: true
             # Sign in with Google (optional: missing keys = Google button hidden).
             - name: GOOGLE_CLIENT_ID
               valueFrom:
