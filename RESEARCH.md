@@ -21,7 +21,7 @@ What the research already suggests, and what it means for us:
 
 | Finding | Implication for Aweborn |
 |---|---|
-| **How a team works together** matters alongside who is on it. Psychological safety goes with learning and sharing (Edmondson); its link to performance is moderate when performance is rated and close to zero when it is measured objectively (Frazier et al., 2017). Google's internal study, Project Aristotle, ranked it first | Safety is a property of a team that grows over time, not a trait of one person. We need to observe teams, not just score individuals |
+| **How a team works together** matters alongside who is on it. Psychological safety ranked first in Google's study of its own teams (Project Aristotle), and research links it clearly to learning and sharing (Edmondson; Frazier et al., 2017). Its link to measured performance is less certain | Safety is a property of a team that grows over time, not a trait of one person. We need to observe teams, not just score individuals |
 | Groups have a measurable **collective intelligence**, first tied to social sensitivity and evenly shared turn-taking (Woolley et al., 2010). What it means is disputed, and the turn-taking link did not hold in two later studies, one of them on game teams (Bates & Gupta, 2017; Kim et al., 2017) | Those are things we can observe in co-creation |
 | Personality traits predict team outcomes only modestly | Personality is one signal, never the whole match |
 | Rotating people across teams can find better combinations (Salehi & Bernstein, *Hive*, 2018) | **Match → observe → re-match** beats predicting the perfect team once |

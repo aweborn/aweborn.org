@@ -4,15 +4,15 @@
 
 ## The answer
 
-Telemetry from a shared game can measure how teams cooperate, and those measures do predict team results, but weakly once skill is counted. Nobody has yet shown that cooperation patterns found in game telemetry predict how the same people work together in a job. That missing link is Aweborn's best research question and its weakest claim, so it should be presented as the thing being tested.
+Telemetry from a shared game can measure how teams cooperate, and team-level measures do predict team results, but weakly. This review found no study showing that cooperation patterns in game telemetry predict how the same people work together in a job; the nearest work tests individuals in purpose-built hiring games, or compares teams' play with surveys taken around the game. That missing link is Aweborn's best research question and its weakest claim, so it should be presented as the thing being tested.
 
 The workplace half of the thesis needs narrowing. Hierarchy does slightly hurt team performance on average, but flat organizations have their own documented failures, and the burnout evidence points at workload, control, support and fairness more than at the shape of the org chart. "Give teams control over their work and a load they can carry" is well supported. "Replace hierarchy and burnout goes away" is not.
 
 | Claim | Where it stands | Wording that survives a reviewer |
 |---|---|---|
 | Games produce valid data on team behaviour | Supported inside the game | "Game logs record team behaviour directly and at scale" |
-| Team process in a game predicts success | Supported, small effects | "Team-level measures add to individual skill in predicting results" |
-| Game behaviour carries over to work | One self-report study; untested with telemetry | "We test whether it carries over" |
+| Team process in a game predicts success | Supported, small effects | "Team-level measures add a little to predicting results" |
+| Game behaviour carries over to work | One self-report study; none found that uses team telemetry | "We test whether it carries over" |
 | Hierarchy hurts teams | Small average effect, depends on conditions | "On average slightly harmful, mostly through conflict" |
 | Flatter organizations reduce burnout | Survey associations only; case studies point both ways | "Control and support are linked to less exhaustion" |
 | Changing the organization reduces burnout | Supported, modest, low-certainty evidence | "Participatory changes modestly reduce exhaustion" |
@@ -21,7 +21,7 @@ The workplace half of the thesis needs narrowing. Hierarchy does slightly hurt t
 
 ### What telemetry captures
 
-Team-level measures predict winning beyond individual skill, but the gain is small. In 248 established *League of Legends* teams, a separate test of collective intelligence predicted the teams' rating at the time and six months later (standardized β of .14 and .15), and raised explained variance by about two percentage points ([Kim 2017](https://doi.org/10.1145/2998181.2998185)). Teammates' history of winning together improved prediction in four professional sports and in *Dota 2*, where explained variance rose from 0.9% to 2.3% ([Mukherjee 2018](https://doi.org/10.1038/s41562-018-0460-y)).
+Team-level measures add to the prediction of winning, but the gain is small. Teammates' history of winning together is the cleaner case: it comes from match records and was tested alongside individual skill. It improved prediction in four professional sports and in *Dota 2*, where explained variance rose from 0.9% to 2.3% ([Mukherjee 2018](https://doi.org/10.1038/s41562-018-0460-y)). A second result is often quoted beside it and is not telemetry: 248 established *League of Legends* teams took a one-hour collective intelligence test outside the game, and their score predicted the teams' rating at the time and six months later (standardized β of .14 and .15), adding about two percentage points of explained variance. The controls were individual and team play time, not skill ([Kim 2017](https://doi.org/10.1145/2998181.2998185)).
 
 Who supports whom also tracks success in long-lived game teams, with a warning attached. Across alliances in the strategy game *Travian*, taking part in mutual support correlated with performance at .67 to .84 within size bands, yet team size alone correlated at .76, and the link between communication density and performance changed sign when sizes were pooled ([Müller 2023](https://doi.org/10.1371/journal.pone.0281114)). Any Aweborn analysis that does not separate team size will mislead.
 
@@ -51,21 +51,21 @@ Playing together can improve a new team's next task. In a randomized lab study o
 
 Groups do show a general ability across tasks, but what it means is disputed. The founding study tied it to social sensitivity, equal turn-taking and the share of women ([Woolley 2010](https://doi.org/10.1126/science.1193147) *(not read in full)*). A pooled analysis by overlapping authors, covering 1,356 groups, found a single factor and ranked how groups collaborate above individual skill. The share of variance that factor explains was published as 44% and later corrected to 19.6% because of a software error; the authors say their conclusions stand ([Riedl 2021](https://doi.org/10.1073/pnas.2005737118)).
 
-Independent groups are more doubtful. Three studies found that group scores were almost entirely explained by members' own IQ, with no effect of turn-taking or gender mix ([Bates 2017](https://doi.org/10.1016/j.intell.2016.11.004)). A separate meta-analysis put the factor's correlation with other group performance at .26, judged most studies underpowered, and advised against applying it until it is independently replicated ([Rowe 2021](https://doi.org/10.1186/s41235-021-00285-2)).
+Independent groups are more doubtful. Three studies found that group scores were largely explained by members' own IQ, with no effect of turn-taking or gender mix. The first, with 26 groups, was the weakest: its whole model explained 57% of the variance. In the two larger studies combined, individual IQ alone explained about 81% ([Bates 2017](https://doi.org/10.1016/j.intell.2016.11.004)). A separate meta-analysis put the factor's correlation with other group performance at .26, judged most studies underpowered, and advised against applying it until it is independently replicated ([Rowe 2021](https://doi.org/10.1186/s41235-021-00285-2)).
 
 The game evidence cuts against the turn-taking story in particular. In the *League of Legends* teams, equal chat volume was unrelated to collective intelligence, and teams reporting *more equal* decision-making scored *lower* ([Kim 2017](https://doi.org/10.1145/2998181.2998185)). In fast play, someone calling the shots may help.
 
 ### Psychological safety is softer than advertised
 
-Psychological safety goes with learning and sharing more clearly than with measured output. The idea was established in a study of work teams ([Edmondson 1999](https://doi.org/10.2307/2666999) *(not read in full)*). Across 136 samples, its group-level correlation was .52 with learning behaviour and .29 with task performance, but the performance link was .40 when performance was a rating and .07 when it was measured objectively ([Frazier 2016](https://doi.org/10.1111/peps.12183)).
+Psychological safety goes with learning and sharing more clearly than with measured output. The idea was established in a study of work teams ([Edmondson 1999](https://doi.org/10.2307/2666999) *(not read in full)*). Across 136 samples, its group-level correlation was .52 with learning behaviour and .29 with task performance, and the link was stronger when performance was a rating than when it was measured objectively ([Frazier 2016](https://doi.org/10.1111/peps.12183)). The paper's figure for objective measures, .07 against .40 for ratings, could not be confirmed here as a team-level result, and the authors say their group-level tests were limited by sample size, so it should not be quoted as one.
 
-That gap is a reason for Aweborn to exist. The field leans on surveys and lacks objective, repeated behavioural measures, which telemetry provides. It is also a risk: the objective effect may turn out to be close to nothing.
+That gap is a reason for Aweborn to exist. The field leans on surveys and lacks objective, repeated behavioural measures, which telemetry provides. It is also a risk: nobody knows yet how large the objective effect is, and it may be small.
 
 ### Rotation and re-matching
 
 "Match, observe, re-match" has direct but small-scale support. Rotating members through a network of teams produced better-rated designs than fixed teams (60 against 46 out of 100), in 29 online teams over five days, and psychological safety fell for the people who were moved ([Salehi 2018](https://doi.org/10.1145/3274420)). Prior shared success pulls the other way, toward keeping winning teams together.
 
-Whether a team works is partly luck, depending on the task. When the same people unknowingly met again as a "new" team, whether they wanted to keep working together matched their first verdict about 73–75% of the time on decision and estimation tasks, but only 48% on a creative task, which is about chance ([Whiting 2019](https://doi.org/10.1145/3359311)). For creative play like Aweborn's, one bad session says little about the match, and matching needs repeated observations.
+Whether a team works is partly luck, depending on the task. When the same people unknowingly met again as a "new" team, whether they wanted to keep working together matched their first verdict about 73–75% of the time on decision and estimation tasks, but only 48% on a creative task, which is about chance ([Whiting 2019](https://doi.org/10.1145/3359311)). That is the result for teams whose members were disguised from each other. When teammates could recognize each other, the creative figure was 88%: first verdicts mostly stuck. Players in Aweborn normally recognize each other, so a team's opinion of itself will be anchored by its first session whether or not that session was typical. Judging a match fairly needs repeated observations, and re-matching experiments should consider hiding who the teammates were.
 
 ## Hierarchy and flatter organizations
 
@@ -102,6 +102,7 @@ No study turned up that measured the shape of the hierarchy and followed burnout
 Three gaps line up with what Aweborn can build:
 
 1. **Transfer.** Do cooperation measures from telemetry predict how the same team works outside the game, as judged by someone who has not seen the game data?
+   The nearest existing work stops short of this. Game-based hiring tests assess individuals: a review of 34 studies found the evidence mostly on academic and task performance, with three studies on job performance, and concluded such tests cannot be considered more predictive than traditional ones ([Ramos-Villagrasa 2022](https://doi.org/10.3389/fpsyg.2022.952002)). A team game played by 106 teams, professionals among them, was compared with questionnaires on cohesion and psychological safety taken before and after play, not with work results ([Mayer 2018](https://doi.org/10.1177/1046878118770831) *(not read in full)*). Large telemetry studies, such as one of 140,699 *PUBG* squads, argue that their findings should carry over to work teams and do not test it ([Carrasco-Farré 2024](https://doi.org/10.1038/s41598-024-57919-w)).
 2. **Objective process measures.** Team research relies on surveys taken once. Aweborn records behaviour continuously.
 3. **Many goals, one instrument.** Player-made goals vary the task, which is what the field says it lacks.
 
@@ -117,19 +118,19 @@ Three gaps line up with what Aweborn can build:
 
 ### Lines softened in RESEARCH.md
 
-Three lines of [RESEARCH.md](../../../RESEARCH.md) claimed more than the evidence does. They were softened on 2026-12-24 at the project coordinator's request; Alex has not reviewed the new wording.
+Three lines of [RESEARCH.md](../../../RESEARCH.md) claimed more than the evidence does. They were softened on 2026-12-24 at the project coordinator's request. Alex approved a second wording of the first line on 2026-12-25 and has not reviewed the other two.
 
-- Psychological safety as "the strongest factor" rested on Google's internal study. The meta-analysis gives .29 at team level and .07 for objective performance.
+- Psychological safety as "the strongest factor" rested on Google's internal study of its own teams, which did rank it first. The meta-analysis gives .29 with task performance at team level. The first softening said the link was "close to zero" when measured objectively; that leaned on a figure not confirmed as team-level, and the line now says the link to measured performance is less certain.
 - Collective intelligence "tied to evenly shared turn-taking": the turn-taking part did not hold in two later studies, one of them on game teams.
 - "Disclosed, no consent form" now says that acceptance by an ethics board or journal is not settled. The rule itself is unchanged, and this review did not research it.
 
 ### A paragraph for grants
 
-> Teams research relies on one-time surveys and single, arbitrary lab tasks, and its best-known findings weaken when performance is measured objectively. Aweborn is a shared online world where players set their own goals and every match is recorded, so the same teams can be observed across many tasks and structures. We will test whether cooperation measured in play predicts later success in the game and, separately, how the same teams perform on work outside it. A null result would be informative: earlier attempts to predict real-world cooperation from laboratory games gave mixed results, and we found none that used rich team telemetry.
+> Teams research relies on one-time surveys and single, arbitrary lab tasks, and its best-known findings weaken when performance is measured objectively. Aweborn is a shared online world where players set their own goals and every match is recorded, so the same teams can be observed across many tasks and structures. We will test whether cooperation measured in play predicts later success in the game and, separately, how the same teams perform on work outside it. A null result would be informative: earlier attempts to predict real-world cooperation from laboratory games gave mixed results, and we found none that tested it with team telemetry.
 
 ## Coverage
 
-Except where marked, papers were read as an automatic summary of their full text, not the text itself, so check an exact number against the paper before quoting it in an application. The searches covered the open web and PubMed, not a dedicated social-science index, so "no study turned up" means not found here, and very recent work may be missing. Abstracts for Guthier 2020, Elloy 2001 and Greer 2018 are from PubMed.
+Except where marked, papers were read as an automatic summary of their full text, not the text itself, so check an exact number against the paper before quoting it in an application. The searches covered the open web and PubMed, not a dedicated social-science index, so "no study turned up" means not found here, and very recent work may be missing. Game-based hiring assessment and game-to-work transfer of teamwork were searched on 2026-12-25 with a handful of web queries; that literature is large and mostly commercial, and a vendor's unpublished validation study could exist. Abstracts for Guthier 2020, Elloy 2001 and Greer 2018 are from PubMed.
 
 ## Reference details
 
