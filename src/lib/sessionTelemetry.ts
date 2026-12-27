@@ -22,6 +22,7 @@ import { useUniverseStore } from '../stores/universeStore'
 import { flightController } from '../systems/FlightController'
 import { interiorController } from '../systems/InteriorController'
 import { parseTeleportLink } from '@aweborn/shared/crdt-schema'
+import { arrivedByAd } from './adClick'
 
 /** While visible, the numbers so far are sent this often. */
 const REPORT_MS = 30_000
@@ -107,7 +108,7 @@ function snapshot(): SessionReport {
     sid,
     build: typeof __BUILD__ === 'string' ? __BUILD__ : 'dev',
     visit,
-    entry: bootedFromLink ? 'world-link' : 'direct',
+    entry: arrivedByAd ? 'ad' : bootedFromLink ? 'world-link' : 'direct',
     standalone: Boolean(window.matchMedia?.('(display-mode: standalone)').matches || n.standalone),
     automated: navigator.webdriver === true,
     device: {

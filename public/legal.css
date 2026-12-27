@@ -199,3 +199,6 @@ footer {
   .split-item { transition: none; }
   .split-item:hover { transform: none; }
 }
+
+/* A link to a part of the page lands with the heading clear of the top edge (fonts arriving after the jump moved it a few pixels off) */
+main [id] { scroll-margin-top: 20px; }

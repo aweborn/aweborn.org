@@ -26,7 +26,7 @@ Asked for by Alex, 2026-12-23: *"A really good starting baseline is just retenti
 | `reports` | How many reports were kept for this session |
 | `build` | Short commit the frontend was built from. This is what lets one version be compared with the next |
 | `visit` | Which visit this is on this browser, from 1. Counted in the browser's own storage |
-| `entry` | `world-link` (a card or `/w/…` link) or `direct` |
+| `entry` | `ad` (one of Aweborn's ads on Google; the click code itself is never in this record: [ad-clicks.ts](../../server/sync-service/src/ad-clicks.ts)), `world-link` (a card or `/w/…` link) or `direct` |
 | `standalone` | Opened from the home screen as an installed app |
 | `automated` | A scripted browser (`navigator.webdriver`): our own checks. Left out of every report |
 | `os`, `browser` | Coarse families read from the User-Agent on the server (`ios`, `android`, `mac`, …; `safari`, `chrome`, …). The string itself is not kept |
