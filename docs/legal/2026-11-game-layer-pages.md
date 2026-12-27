@@ -341,3 +341,26 @@ Alex chose to run Aweborn's own models for pictures, 3D, music, sounds, voice an
 ### More questions for the lawyer
 
 45. Stripe's script, once loaded, gathers browser details for its fraud scoring even if the player never gives. Is the S2 sentence enough notice, or should the script wait for the donation sheet in places with cookie-consent rules (the EU, the UK)?
+
+## Addendum 10: cards are part of the mission, in the Terms and on the giving page (2026-12-27)
+
+**What changed in the product:** nothing. Alex, 2026-12-27: *"Cards are related to the mission, make that consistent everywhere"* (decided 2026-10-14: [BUSINESS_PLAN.md §7b](../BUSINESS_PLAN.md#7b-cards-the-second-engine)). The price, the order flow and what is collected are as they were.
+
+### Every sentence added or changed
+
+| # | Page | Section | Before → after |
+|---|------|---------|----------------|
+| C1 | Terms | Date | "December 23, 2026" → "December 27, 2026" |
+| C2 | Terms | Trading cards → Ordering cards | New first sentence: "Cards are part of Aweborn’s mission: each one brings a person into a world." |
+| C3 | Giving | Date | "October 27, 2026" → "December 27, 2026" |
+| C4 | Giving | One mana is one cent | "(gifts, card sales, grants)" → "(gifts, cards, grants)" |
+
+In the game, the card checkout panel now says "Your order keeps the universe running." where it said "Your purchase".
+
+### Where the pages and the product disagree
+
+- **C2 says less than the business plan does.** The plan's position is that cards bring people into the game *and its research*. The Terms sentence stops at "into a world", because Privacy says research uses only players who have turned on 18+ content, and a card can be tapped by anyone.
+
+### More questions for the lawyer
+
+46. Does C2, a statement of purpose inside the Terms, help or hurt the position that card income is related to the exempt purpose (BUSINESS_PLAN.md §9, item 2)? Whether a card stays ordered at a set price or comes with a gift is with the accountant; the sentence is meant to read correctly either way.
