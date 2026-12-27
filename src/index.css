@@ -181,6 +181,21 @@ html, body, #root {
 @keyframes loading-sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
 @media (prefers-reduced-motion: reduce) { .loading-bar { animation: none; width: 100%; opacity: 0.6; } }
 
+/* Who Aweborn is: matches `.boot-about` in index.html */
+.loading-about {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  margin: 0 auto;
+  max-width: 34rem;
+  text-align: center;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+
 .loading-particles {
   position: absolute;
   inset: 0;
@@ -2542,6 +2557,15 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   font-size: 0.75rem;
   color: var(--color-text-tertiary);
 }
+.pa-about {
+  max-width: 34rem;
+  margin: 0.75rem auto 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  color: var(--color-text-secondary);
+}
+.pa-about + .pa-legal { margin-top: 0.35rem; }
 .pa-legal a { color: var(--color-text-secondary); text-underline-offset: 2px; }
 .pa-legal a:hover, .pa-legal a:focus-visible { color: var(--color-accent-secondary); }
 
