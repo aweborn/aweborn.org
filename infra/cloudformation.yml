@@ -277,7 +277,7 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       FunctionName: aweborn-stripe-checkout
-      Runtime: nodejs20.x
+      Runtime: nodejs24.x
       Handler: index.handler
       Role: !GetAtt StripeCheckoutRole.Arn
       Timeout: 15
@@ -445,7 +445,7 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       FunctionName: aweborn-stripe-webhook
-      Runtime: nodejs20.x
+      Runtime: nodejs24.x
       Handler: index.handler
       Role: !GetAtt StripeWebhookRole.Arn
       Timeout: 15

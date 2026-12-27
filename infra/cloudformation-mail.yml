@@ -300,7 +300,7 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       Description: Forwards inbound aweborn.org mail to a private inbox
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: index.handler
       Timeout: 30
       MemorySize: 256

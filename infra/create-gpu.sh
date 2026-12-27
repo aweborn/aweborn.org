@@ -14,7 +14,8 @@
 # Makes, if missing:
 #   AWEBORN_GPU_WORKER_TOKEN.txt             the secret shared by the box and the genai service
 #
-# NOT YET RUN (2026-12-23): the limit was 0 when this was written.
+# NOT YET RUN (2026-12-27). The limit was 0 when this was written (2026-12-23);
+# AWS granted 8 vCPUs on 2026-12-24 (case 179807678500807). Running it is Alex's choice.
 # Afterwards: server/gpu-worker/README.md -> "After the box exists".
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,7 +43,7 @@ fi
 # The limit counts vCPUs across every G and VT instance that is running.
 LIMIT="$(aws service-quotas get-service-quota --service-code ec2 --quota-code L-DB2E81BA --query 'Quota.Value' --output text)"
 LIMIT="${LIMIT%.*}"
-(( LIMIT >= VCPUS )) || die "the account may run $LIMIT vCPUs of GPU instances and $TYPE needs $VCPUS. The request to raise it (filed 2026-12-23) has not been granted yet: Service Quotas -> EC2 -> Running On-Demand G and VT instances."
+(( LIMIT >= VCPUS )) || die "the account may run $LIMIT vCPUs of GPU instances and $TYPE needs $VCPUS. AWS granted 8 on 2026-12-24 (case 179807678500807); a bigger machine needs a new request: Service Quotas -> EC2 -> Running On-Demand G and VT instances."
 
 [[ -f "$TS_FILE" ]] || die "missing $TS_FILE (Tailscale admin -> OAuth clients: scope auth_keys, tag tag:gpu; the tag must exist in the Tailnet policy first)"
 TS_SECRET="$(tr -d '[:space:]' < "$TS_FILE")"
