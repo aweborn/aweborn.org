@@ -215,7 +215,7 @@
               try {
                 const { order } = await call('/api/admin/cards/' + o.id, 'POST', body)
                 li.replaceWith(row(order))
-                say(order.worldName + ': ' + order.status + '.' + (order.status === 'shipped' ? ' The buyer was emailed.' : ''))
+                say(order.worldName + ': ' + order.status + '.' + (order.status === 'shipped' ? ' The person who ordered was emailed.' : ''))
               } catch (e) { b.disabled = false; say(e.message, true) }
             }
             actions.append(b)
