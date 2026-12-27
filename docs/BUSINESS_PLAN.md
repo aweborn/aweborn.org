@@ -45,10 +45,10 @@ No plan can guarantee the mission gets funded. This one guarantees that **the ga
 
 ### The pool is the treasury (decided 2026-10-14)
 
-**All money entering Aweborn counts** at K: gifts, card sales, grants, the founding gift. **Every dollar out is a categorized draw**: creations, servers & infra, cards (production \+ shipping), people, research, fundraising. Mana is therefore a **live picture of how much money Aweborn has**, which is radical transparency for a non-profit.
+**All money entering Aweborn counts** at K: gifts, card income, grants, the founding gift. **Every dollar out is a categorized draw**: creations, servers & infra, cards (production \+ shipping), people, research, fundraising. Mana is therefore a **live picture of how much money Aweborn has**, which is radical transparency for a non-profit.
 
 - Example: \$10 gift → \~\$9.41 after Stripe (2.9% \+ 30¢) → **\~941 mana into the pool**, of which **\~470 is creative share**.  
-- **Creative share** \= α of unrestricted income (card sales after their own production \+ shipping; restricted grants add nothing). Players draw only from it; salaries and servers draw only from the rest.  
+- **Creative share** \= α of unrestricted income (card income after its own production \+ shipping; restricted grants add nothing). Players draw only from it; salaries and servers draw only from the rest.  
 - All money in also raises the **high-water line**, which sets the Living Frontier's size (radius ∝ ∛highWater) and never falls. A golden wave shows each gift in the game.  
 - Display the pool smoothed (e.g. 30-day average) so payday reads as a calm breath, not a crash.
 
@@ -115,13 +115,15 @@ Reading it:
 
 ## 7b. Cards: the second engine
 
+**Cards are part of the mission, not merchandise** (decided 2026-10-14; Alex, 2026-12-27: *"Cards are related to the mission, make that consistent everywhere"*). Each card brings a person into a world, and into the research when they choose to take part. Whether a card is ordered at a set price or comes with a gift of a few dollars or more is being checked with the accountant; its role is the same either way.
+
 **Role (decided 2026-10-14): shortcut and souvenir, never the only door.** The cosmos is vast; a card is the fastest way to any world, and a keepsake you can hold and give. Every world stays reachable by flying or, once earned, by warp, so money never buys access.
 
-**Who buys:** players who want their favorite world; explorers who want a jump to far-away worlds; **creators who want cards of their own worlds to hand out**, and every card handed out is a new player arriving inside a world.
+**Who wants a card:** players who want their favorite world; explorers who want a jump to far-away worlds; **creators who want cards of their own worlds to hand out**, and every card handed out is a new player arriving inside a world.
 
 **Per card (assumptions to verify):** price \$9 − production \~\$2 − Stripe \~\$0.56 − packaging \+ shipping **\~\$1–2 (no quote yet)** ≈ **\$4.50–5.50 surplus (call it \$5)**.
 
-**Scenario:** 5% of MAU buy one card per month (assumption), \$5 surplus each.
+**Scenario:** 5% of MAU order one card per month (assumption), \$5 surplus each.
 
 | MAU | Cards / month | Card surplus | Gifts (net) | Total |
 | :---- | :---- | :---- | :---- | :---- |
@@ -146,7 +148,7 @@ COGS: AI APIs (paid only from the mana share), storage/CDN for generated assets,
 
 ## 9\. Open questions for the attorney / CPA
 
-Most of these are **tax positions**: how Aweborn believes a kind of income should be treated, to be confirmed by professionals. The biggest one is card income (2): if card sales count as *related* to the mission, they are tax-exempt like gifts; if they count as *unrelated business income*, Aweborn would owe corporate income tax (UBIT, 21%) on the card surplus and file Form 990-T.
+Most of these are **tax positions**: how Aweborn believes a kind of income should be treated, to be confirmed by professionals. The biggest one is card income (2): if card income counts as *related* to the mission, it is tax-exempt like gifts; if it counts as *unrelated business income*, Aweborn would owe corporate income tax (UBIT, 21%) on the card surplus and file Form 990-T.
 
 1. **Donations: simpler now.** No mana is sold, so the v0.3 UBIT worry about game sales mostly goes away. Confirm the in-game thank-you (opt-in name on the wave) is insubstantial.  
 2. **NFC cards are mission-related.** Alex's position: cards exist to bring people into the game and its research, so card income should be **substantially related** to the exempt purpose (IRC 513(a)) and not unrelated business income. A precedent to check: Rev. Rul. 73-104 (a museum's greeting cards of its own artworks held substantially related). Separately, for the *buyer* a card is still goods received: only the amount above fair market value is deductible, and payments over \$75 need a written disclosure.  
