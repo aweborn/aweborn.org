@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# Read mail from Alex's Gmail, only under the label(s) he allowed. Read only. Chief of staff.
+#
+#   staff-gmail status
+#   staff-gmail list [--days 30] [--max 25] [--query "from:techsoup"]
+#   staff-gmail read <message id>
+#
+# This file holds no sign-in and cannot get one. It asks the machine to run
+# gmail-read as the Linux user aweborn-gmail, which keeps the sign-in and shows
+# only mail under the allowed label(s) (ops/server/gmail/gmail-read).
+# Rules for what you read: skill aweborn-gmail. Design: docs/operations/staff-gmail.md.
+set -euo pipefail
+tool=/usr/local/lib/aweborn-agents/gmail-read
+[[ -x "$tool" ]] || { echo "staff-gmail: not installed on this machine yet (sudo aweborn-setup). Queue this for Alex." >&2; exit 3; }
+/usr/bin/sudo -n -l -u aweborn-gmail "$tool" >/dev/null 2>&1 \
+  || { echo "staff-gmail: this user ($(id -un)) is not allowed to read Alex's mail. That is the machine's rule, not a fault: do not look for another way." >&2; exit 3; }
+exec /usr/bin/sudo -n -u aweborn-gmail "$tool" "$@"

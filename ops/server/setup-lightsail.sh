@@ -178,6 +178,10 @@ aweborn ALL=(%aweborn-agents) NOPASSWD:SETENV: ALL
 # An agent's user may ask root for a GitHub token: this one script, with no
 # arguments, and nothing else (agent-user/github-token.sh). The key stays with root.
 %aweborn-agents ALL=(root) NOPASSWD: /usr/local/lib/aweborn-agents/github-token.sh ""
+# Stief reads Alex's mail through this one program, run as the user aweborn-gmail,
+# which keeps the sign-in and shows only the allowed labels (gmail/gmail-read).
+# She runs as aweborn until she has a user of her own; then this line names that user.
+aweborn ALL=(aweborn-gmail) NOPASSWD: /usr/local/lib/aweborn-agents/gmail-read
 SUDO
 chmod 440 /etc/sudoers.d/aweborn-agents.new
 visudo -cf /etc/sudoers.d/aweborn-agents.new
@@ -218,6 +222,17 @@ install -o root -g root -m 755 "$SRC/as-agent.sh" "$SRC/watch.sh" "$SRC/check.sh
 # Root's folder for a GitHub App's settings and key (README -> "GitHub for an agent").
 # Empty until an App is made for a role; then <role>.env and <role>.pem go here.
 install -d -o root -g root -m 700 /etc/aweborn /etc/aweborn/github-app
+# Alex's Gmail, read only, under the labels he allowed (docs/operations/staff-gmail.md).
+# Google's read permission covers the whole mailbox, so the sign-in belongs to a user
+# of its own that no agent can become: it is in no group but its own, and above all
+# not in aweborn-agents, whose members the user aweborn may run anything as. The folder
+# is empty until Alex signs in (sudo aweborn-gmail-auth); it is in no backup, on purpose.
+id aweborn-gmail >/dev/null 2>&1 || useradd --system -d /var/lib/aweborn-gmail -M -s /usr/sbin/nologin aweborn-gmail
+if id -nG aweborn-gmail | tr ' ' '\n' | grep -qx -e aweborn-agents -e "$OPS_USER" -e sudo; then
+  echo "setup: aweborn-gmail is in a group it must not be in ($(id -nG aweborn-gmail)); refusing" >&2; exit 1
+fi
+install -d -o aweborn-gmail -g aweborn-gmail -m 700 /var/lib/aweborn-gmail
+install -o root -g root -m 755 "$SRC/../gmail/gmail-read" "$AG/gmail-read"
 # The two things root runs by hand later, as commands that start from root's own copy.
 cat > /usr/local/sbin/aweborn-setup <<EOF
 #!/usr/bin/env bash
@@ -232,7 +247,12 @@ cat > /usr/local/sbin/aweborn-selftest <<EOF
 # The agents' self-test, from root's own copy of the repository:  sudo aweborn-selftest engineering [--quick]
 exec bash $TRUSTED/ops/server/agent-user/selftest.sh "\$@"
 EOF
-chmod 755 /usr/local/sbin/aweborn-setup /usr/local/sbin/aweborn-selftest
+cat > /usr/local/sbin/aweborn-gmail-auth <<EOF
+#!/usr/bin/env bash
+# The one-time read-only sign-in to Alex's Gmail, from root's own copy:  sudo aweborn-gmail-auth <address> [--label aweborn]
+exec /usr/bin/python3 -I $TRUSTED/ops/server/gmail/gmail-auth.py "\$@"
+EOF
+chmod 755 /usr/local/sbin/aweborn-setup /usr/local/sbin/aweborn-selftest /usr/local/sbin/aweborn-gmail-auth
 cur="$(command -v claude)"
 if [[ -L "$cur" ]]; then                             # npm's own link: keep where it points, take its place
   ln -sfn "$(readlink -f "$cur")" "$AG/real/claude"
