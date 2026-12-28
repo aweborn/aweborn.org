@@ -1,6 +1,8 @@
 # Reporting runbook: child sexual exploitation, and removal of intimate images
 
-**Status: draft, 2026-12-24. Not adopted, not reviewed by a lawyer.** Written by the counsel agent, which is not a licensed attorney. It becomes Aweborn's procedure when Alex merges it. Until Aweborn has a CyberTipline login (step 0), the fallback in "Before the login exists" applies.
+**Status: draft, 2026-12-24. Not adopted, not reviewed by a lawyer.** Written by the counsel agent, which is not a licensed attorney. It becomes Aweborn's procedure when Alex merges it.
+
+**Decided (Alex, 2026-12-28): Aweborn does not register with the CyberTipline ahead of time.** *"I decline to register and if anything is reported we file through the public form."* Registering ahead is voluntary; reporting is not (18 U.S.C. § 2258A(a)(1)).
 
 **Reviewed:** every December, with the compliance calendar, and after any report is filed.
 
@@ -49,16 +51,16 @@ The duty starts when Aweborn has **actual knowledge**: a person on the team has 
 
 ### The steps
 
-0. **Before anything happens:** Aweborn is registered with NCMEC's CyberTipline and the person who files holds the login. The login is kept by that person and in no file, chat or repository.
+0. **Before anything happens:** the person who files knows this page and where the public form is: [report.cybertip.org](https://report.cybertip.org). Aweborn holds no CyberTipline login (decided 2026-12-28).
 1. **Contain.** The file is refused, never shown to any player, and moved off every public path to the private home (`archive/blocked/` in the asset bucket today; the quarantine home with its own key and logged reads when built). The account's ability to upload, create and chat is paused. Nothing is deleted.
 2. **Do not look, do not share.** Nobody opens the file to check or out of curiosity. It is not sent to any outside service, model or person, not attached to mail, not pasted into a chat, and not described in a task or in this repository. Aweborn may disclose it only to NCMEC, to law enforcement, or in answer to legal process (§ 2258A(g)(4)).
 3. **Tell the person who files,** by the alert the service sends. The alert says that a file or a chat was flagged, when, and where to find the facts. It carries no picture and no chat text.
 4. **Decide.** The person who files looks only as far as needed to tell whether it appears to be one of the three things above, and writes down the time of that decision. That time is when the 24 hours start.
-5. **File the report** with NCMEC's CyberTipline, using Aweborn's login. A report holds, as far as Aweborn has it (§ 2258A(b)):
+5. **File the report** through NCMEC's public form at [report.cybertip.org](https://report.cybertip.org), as Aweborn, giving Aweborn's mailing address, telephone, email and the name of the person who files (the law requires these with the report, § 2258A(a)(1)(B)(i)). Save the confirmation and the report number. A report holds, as far as Aweborn has it (§ 2258A(b)):
    - the kind of incident, and the date and time with time zone (NCMEC requires these two);
    - the account: its ID, email, sign-in name, and the IP addresses with the time each was seen;
    - when and how the content was uploaded, sent, made or found, and how Aweborn came to know;
-   - the file itself, its hash, and whether it was made by AI or is a drawing (NCMEC's form has a mark for each);
+   - the file's hash, where the file is preserved, and whether it was made by AI or is a drawing. **If the form takes no file,** the report says in words that Aweborn has preserved the file and will give it to NCMEC or law enforcement on request, and the file is sent to nobody until they ask;
    - for chat, the complete conversation the messages were part of;
    - the world and place it appeared in.
 6. **Preserve.** Everything in the report, and whatever else Aweborn can reasonably reach that gives context about the material or the person, is kept for **one year from the day the report is filed** (§ 2258A(h)(1), (2)): encrypted, in the private home, readable only by the person who files, every read logged (§ 2258A(h)(3), (6); § 2258B(c)). Ordinary deletion is switched off for it: the account's own erasure request does not reach preserved material until the year ends.
@@ -79,9 +81,9 @@ Kept by the person who files, outside this repository and outside the agents' re
 
 The register holds no picture, no chat text and no description of the content. The count of reports filed goes in the quarterly report ([Phase 07](../../phases/07-genai-creation.md), decision 12).
 
-### Before the login exists
+### If the public form is not enough
 
-If something reportable is known before NCMEC has issued a login, the person who files reports it the same day through NCMEC's public form at [report.cybertip.org](https://report.cybertip.org), and steps 1 to 4 and 6 to 9 apply unchanged.
+The public form is made for anyone, not for companies. If it cannot take what a report needs, or NCMEC answers that a provider must use its provider channel, the person who files applies for a login that day at [esp.ncmec.org/registration](https://esp.ncmec.org/registration) and tells NCMEC in the public report that the application is in. The report is not held back to wait for the login.
 
 ### What our own models make
 
@@ -120,4 +122,5 @@ The law requires "a clear and conspicuous notice" of this process on the platfor
 
 - State laws on either subject, and the laws of other countries.
 - The NIST Cybersecurity Framework that § 2258A(h)(6) points to; "encrypted, one reader, every read logged" is this draft's reading of it.
-- Whether NCMEC offers registered providers a web page for filing by hand, or only its reporting API.
+- Whether the public form takes a file. The form's main script, read 2026-12-28, shows no upload field, and one outside write-up says it takes none; not confirmed by NCMEC.
+- Whether a report made on the public form counts in every respect as a provider's report under § 2258A, for the one-year preservation (§ 2258A(h)) and the protection in § 2258B. The statute speaks of "a report to the CyberTipline" and names no channel; a lawyer has not confirmed it.
