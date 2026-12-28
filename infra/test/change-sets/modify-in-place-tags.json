@@ -1,0 +1,58 @@
+{
+  "ChangeSetName": "apply-abc1234-1798500000",
+  "ChangeSetId": "arn:aws:cloudformation:us-east-1:285037497167:changeSet/apply-abc1234-1798500000/00000000-0000-0000-0000-000000000000",
+  "StackId": "arn:aws:cloudformation:us-east-1:285037497167:stack/aweborn-mail/11111111-1111-1111-1111-111111111111",
+  "StackName": "aweborn-mail",
+  "Parameters": [
+    {
+      "ParameterKey": "HostedZoneId",
+      "ParameterValue": "Z08362011L7H2GNY83C20"
+    }
+  ],
+  "CreationTime": "2026-12-28T20:00:00.000000+00:00",
+  "ExecutionStatus": "AVAILABLE",
+  "Status": "CREATE_COMPLETE",
+  "NotificationARNs": [],
+  "RollbackConfiguration": {},
+  "Capabilities": [
+    "CAPABILITY_IAM",
+    "CAPABILITY_NAMED_IAM",
+    "CAPABILITY_AUTO_EXPAND"
+  ],
+  "Changes": [
+    {
+      "Type": "Resource",
+      "ResourceChange": {
+        "Action": "Modify",
+        "LogicalResourceId": "Forwarder",
+        "ResourceType": "AWS::Lambda::Function",
+        "Scope": [
+          "Properties",
+          "Tags"
+        ],
+        "Details": [
+          {
+            "Target": {
+              "Attribute": "Properties",
+              "Name": "Code",
+              "RequiresRecreation": "Never"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          },
+          {
+            "Target": {
+              "Attribute": "Tags",
+              "RequiresRecreation": "Never"
+            },
+            "Evaluation": "Static",
+            "ChangeSource": "DirectModification"
+          }
+        ],
+        "PhysicalResourceId": "aweborn-mail-Forwarder-AbCdEfGhIjKl",
+        "Replacement": "False"
+      }
+    }
+  ],
+  "IncludeNestedStacks": false
+}
