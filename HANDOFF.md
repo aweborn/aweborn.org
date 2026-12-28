@@ -432,20 +432,30 @@ Things a provider will switch off, and what of ours depends on them. Add a row w
 
 | What ends | When | What of ours | State |
 |---|---|---|---|
-| Lambda **Node.js 20** | Unsupported since **2026-04-30** (already past) | `aweborn-stripe-checkout` and `aweborn-stripe-webhook`, stack `aweborn-website` (`infra/cloudformation.yml`): the donation and card-order money path | Template says `nodejs24.x` since 2026-12-27. **Not applied: the live functions are still on Node 20 until Alex applies the stack** (below) |
+| Lambda **Node.js 20** | Unsupported since **2026-04-30** (already past) | `aweborn-stripe-checkout` and `aweborn-stripe-webhook`, stack `aweborn-website` (`infra/cloudformation.yml`): the donation and card-order money path | Template says `nodejs24.x` since 2026-12-27, merged 2026-12-28 (pull request #30). **Not applied: the live functions are still on Node 20 until Alex applies the stack** (below) |
 | Lambda **Node.js 22** | Support ends **2027-05-30**. AWS's page: no new functions on it from 2027-07-29, no updates to existing ones from 2027-08-31 | The mail forwarder (`Forwarder`, stack `aweborn-mail`) and the staff mail gate (`InboundGate`, stack `aweborn-staff`) | Template says `nodejs24.x` since 2026-12-27. **Not applied** (below) |
 | Lightsail **Ubuntu 22.04** blueprint | Removed **2027-05-31**. Running instances keep running; new ones need 24.04 | The game server: `BlueprintId: ubuntu_22_04` in `infra/cloudformation-vps.yml`. After that day a rebuild ([Rebuilding the VPS](#rebuilding-the-vps--tailnet-auto-join), `infra/rebuild-vps.sh`, `infra/recover.sh`) cannot create its instance, and neither can `infra/test-dr-restore.sh`, `infra/test-tailscale-join.sh` or `scripts/loadtest/throwaway-vps.sh`. The operations server is already on 24.04 | **Open, Alex's** (the `aweborn-vps` stack). The template is unchanged on purpose: changing that line replaces the instance. Steps below |
 | ~~Meshy **API v1**~~ | Stops **2027-03-15** | ~~The genai service's 3D models, rigs and animation clips~~ | **Done 2026-12-22**: every call is on v2 (`server/genai-service/src/meshy.ts`; its test fails if a v1 route is called). Same key |
 
 Node.js 24 is supported on Lambda until 2028-04-30 (Node.js 26 until 2029-04-30). 24 was chosen because the four functions' code could be run on it before the change: it is the Node on the operations server.
 
-**Applying the Lambda runtimes (Alex; in place, no replacement expected, read the preview first):**
+**Applying the Lambda runtimes (Alex; read the preview first).** What the preview really shows was seen on 2026-12-28, in the infra check that ran when the change was merged (run 52371877355). It is more than the `Runtime` lines, which corrects what this section said on 2026-12-27 ("Runtime … nothing else"):
+
+| Stack | Functions (in place, `Replacement: False`) | Also listed |
+|---|---|---|
+| `aweborn-website` 🟡 | `StripeCheckoutFunction`, `StripeWebhookFunction`: `Runtime` | `PaymentApiIntegration`, `StripeWebhookIntegration`: `IntegrationUri`, in place |
+| `aweborn-mail` 🛑 | `Forwarder`: `Runtime` | `ForwardRule` (SES receipt rule): `Rule`, replacement "Conditional" |
+| `aweborn-staff` 🛑 | `InboundGate`: `Runtime` | The five `…Inbound` receipt rules: `Rule`, replacement "Conditional" |
+
+- The "also listed" resources point at a function's address. CloudFormation lists them because it will not know that address is unchanged until it has updated the function; a runtime change does not change a function's address, so they are expected to stay as they are. That is the reading of the report, not something seen: nobody has applied these yet.
+- **The infra check on `main` stays red (🛑) until `aweborn-mail` and `aweborn-staff` are applied**, because it counts "Conditional" as a replacement. Nothing is broken by that; it is the check saying these are waiting.
+- A receipt rule that were replaced would be made again from the template, with a short gap in which mail to that address is not handled. So apply mail and staff at a quiet hour and send the test mails straight after.
 
 ```bash
-infra/cfn-preview.sh aweborn-website     # expect: Runtime on StripeCheckoutFunction and StripeWebhookFunction, nothing else
+infra/cfn-preview.sh aweborn-website     # expect the rows above
 aws cloudformation deploy --stack-name aweborn-website --template-file infra/cloudformation.yml --capabilities CAPABILITY_NAMED_IAM
-infra/cfn-preview.sh aweborn-mail        # expect: Runtime on Forwarder; then deploy it the way the stacks table says (ForwardTo stays as it is)
-infra/deploy-staff.sh                    # expect: Runtime on InboundGate
+infra/cfn-preview.sh aweborn-mail        # expect the rows above; then deploy it the way the stacks table says (ForwardTo stays as it is)
+infra/deploy-staff.sh                    # expect the rows above
 ```
 
 Then check each one, without moving money:
