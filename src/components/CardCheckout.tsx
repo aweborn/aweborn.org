@@ -59,7 +59,7 @@ export function CardCheckout({
         Hold <span className="cc-world">{worldName}</span> in your hand
       </h3>
       <p className="cc-lede">
-        A printed card with a chip inside. Tap it with a phone and anyone lands right here. Your purchase keeps the
+        A printed card with a chip inside. Tap it with a phone and anyone lands right here. Your order keeps the
         universe running.
       </p>
 
