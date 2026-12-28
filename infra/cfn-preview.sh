@@ -15,7 +15,9 @@
 # that REPLACE a resource or drift found (needs attention); 3 = pending changes
 # (safe, in-place) the repo has that the deployed stack doesn't.
 #
-# Applying stays manual and deliberate (see HANDOFF.md → Infrastructure stacks).
+# This script never applies. After a merge, infra/cfn-apply.sh applies a change
+# that is maintenance (in place, to something that exists); everything else is
+# applied by hand, deliberately (see HANDOFF.md → Infrastructure stacks).
 # Secret parameters (NoEcho) are passed as UsePreviousValue and never printed;
 # drift output lists property PATHS only, never values.
 set -euo pipefail
@@ -43,7 +45,7 @@ DRIFT=0; STACKS=()
 for a in "$@"; do
   case "$a" in
     --drift) DRIFT=1 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
     *) template_for "$a" >/dev/null || { echo "unknown stack: $a" >&2; exit 1; }; STACKS+=("$a") ;;
   esac
 done
@@ -60,7 +62,9 @@ bump() { # severity order: 1 (error) > 2 (attention) > 3 (pending) > 0
 }
 
 SHA="$(git rev-parse --short=7 HEAD 2>/dev/null || echo local)"
-out "## CloudFormation: repo vs deployed (\`$SHA\`)"
+# CFN_PREVIEW_TITLE: what the report is about, when it is not this checkout's
+# own commit (the workflow sets it for a pull request's templates).
+out "## CloudFormation: repo vs deployed (${CFN_PREVIEW_TITLE:-\`$SHA\`})"
 out ""
 
 for stack in "${STACKS[@]}"; do
@@ -146,7 +150,7 @@ for stack in "${STACKS[@]}"; do
       out "🛑 **$n pending change(s), $repl of them REPLACE or REMOVE a resource.** Review carefully before applying; replacement destroys the old resource."
       bump 2
     else
-      out "🟡 **$n pending change(s)** in the repo that are not deployed (in-place, no replacement)."
+      out "🟡 **$n pending change(s)** in the repo that are not deployed (nothing replaced or removed)."
       bump 3
     fi
     out ""
@@ -157,7 +161,20 @@ for stack in "${STACKS[@]}"; do
         [.Details[]?.Target | select(.Attribute != null) |
           (if .Name then "\(.Attribute).\(.Name)" else .Attribute end)] | unique | join(", ")) |"' <<<"$desc" >> "$REPORT"
     out ""
-    out "Apply (deliberately, after reading the above): see HANDOFF → Infrastructure stacks."
+    # What the workflow's apply step would do with exactly this change set once
+    # it is on main (infra/cfn-classify.mjs decides; nothing is applied here).
+    if command -v node >/dev/null 2>&1 && [[ -f infra/cfn-classify.mjs ]]; then
+      verdict="$(node infra/cfn-classify.mjs "$stack" - <<<"$desc" || true)"
+      case "$(jq -r '.verdict // "error"' <<<"$verdict" 2>/dev/null || echo error)" in
+        apply) out "**After a merge:** the workflow applies this by itself (every change is in place, to a resource that exists)." ;;
+        hold)  out "**After a merge:** the workflow applies nothing for this stack; it waits for Alex:"
+               out ""
+               jq -r '.reasons[] | "- " + .' <<<"$verdict" >> "$REPORT" ;;
+        *)     out "**After a merge:** not known (the classifier could not read this change set)." ;;
+      esac
+      out ""
+    fi
+    out "Apply by hand (deliberately, after reading the above): see HANDOFF → Infrastructure stacks."
   fi
 
   if (( DRIFT )); then
