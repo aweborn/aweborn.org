@@ -27,7 +27,7 @@ When the grill closes, the agreed wording replaces the mission lines in the file
 - **Work, or all of life.** The written mission is about work. The newest words run from early childhood to elders.
 - **Matching people, or redesigning organizations.** MatchRank outputs matched teams. The Dec 22 version changes the structure the teams sit in.
 - **Selling insights.** RESEARCH.md data principle 3 says "no selling or ad use, ever" of gameplay data. Selling findings is a different thing, but the line between them is not written. A 501(c)(3) can earn related income; who benefits and whether findings are published is for the Counsel Agent and a lawyer.
-- **Children.** "Early childhood" sits beside a research filter that is the 18+ switch, and Terms that still say every player is 18+.
+- **Children.** "Early childhood" sits beside a research filter that is the 18+ switch. The game itself is for everyone (Terms and Privacy since 2026-12-23), but research uses only players behind that switch, so children's play is not studied. *(Corrected 2026-12-27: this line said the Terms "still say every player is 18+".)*
 - **Schools.** Gifts split 50 / 20 / 30 today. Donating to DC schools is a new use of money with no line in the plan.
 - **Game to workplace.** RESEARCH.md's own open question: how do patterns in play get validated against real work?
 
