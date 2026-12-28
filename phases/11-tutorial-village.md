@@ -1,0 +1,122 @@
+# Phase 11: Origin's interior and the tutorial village
+
+**Status:** `[ ]` Not started. **Being grilled (opened 2026-12-27).** Nothing is decided or built. Engineering builds it once the grill closes.
+**Depends on:**
+- [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
+- [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
+- [Phase 08](./08-nfc-trading-cards.md): where a card lands
+- [Phase 10](./10-game-layer.md): a private copy of a place per player (the match arena copy), NPC hosts
+
+**Replaces, if built:** [PLAYTEST.md](./PLAYTEST.md) item 10 (a directed tutorial in space) and its shape in [the telemetry-feedback note](../docs/research/2026-12-telemetry-feedback/README.md#the-tutorial-proposal-not-built). It also answers most of what item 9 (a 2D mode) was for.
+
+## Goal (Alex, 2026-12-27)
+
+> *"I want to build a tutorial and I want to change the way the aweborn origin/center thing works. We're going to make an interior for the aweborn world and the card is going to drop them in the tutorial village if they've never played before, otherwise the aweborn interior will also house the donation/mana investments guy who will be an NPC that accepts contributions to fill the universal mana well."*
+>
+> *"Then they won't be dropped into a 3 dimensional space to navigate because it's rather difficult to start in 3d space without first learning how to navigate an xy plane with a little pill guy."*
+>
+> *"Each of the tutorials unlocks the thing it teaches that way players who have never played and start the game always start with everything locked until they complete the tutorial associated with the feature."*
+>
+> *"The very last required stage of the tutorial is to exit the aweborn world and start flying around. That will give a fun experience to completing the tutorial - to be in a 3d space of imagination after it was piqued through the tutorials."*
+
+In short:
+
+- **Origin gets an interior.** It is expected to grow for years.
+- **A first-time player's card lands them in the tutorial village** inside Origin, on the ground, not in space.
+- **The required tutorial**, as Alex listed it: move, sprint, jump, place blocks, place a world, use the blueprint planner to make terrain, then leave Origin and fly.
+- **Optional tutorials** after that. Some need sign-in (making models). Others are opt-in (the games ability, and so on).
+- **Each tutorial unlocks what it teaches.** A new player starts with everything locked.
+- **The giving NPC lives in the interior** and takes contributions that fill the universal mana well.
+
+## What exists today (read from the repo, 2026-12-27)
+
+| Thing | Today | What this phase changes |
+| --- | --- | --- |
+| Origin | A portal in space at the centre. **No interior** ([Phase 08](./08-nfc-trading-cards.md): "Origin has no interior, so its card arrives at the portal") | It becomes a world you stand in |
+| Where a card lands | *"Every card and link lands the player inside the world"* (Alex, 2026-10-13); never gated by level | A first-timer lands in the village instead. See Q1 |
+| First-minute guide | `OnboardingHint.tsx`: three text steps in a corner, whole HUD live, closable | Replaced by the village |
+| Giving | `DonationPortal.tsx` / `DonationModal.tsx` when the player sights Origin in space; the golden wave | Moves to an NPC at a well inside. See Q8 |
+| Chapters and levels | `shared/progress.ts`: seven chapters, chapter 5 is "one tutorial per tool", warp at chapter 7, a soft leash until then (`leash.ts`). Shown in Your journey | Tutorials and chapters must become one ladder. See Q6 |
+| Guests | Fly, chat and browse free; gen AI needs a saved player ([AGENTS.md](../AGENTS.md)) | The required tutorial includes the planner. See Q3 |
+| Evidence | 20+ people watched opening from a card: they don't know how to move and can't find a world ([PLAYTEST.md](./PLAYTEST.md), 2026-12-21) | The reason for this phase |
+
+## Grill queue
+
+Each question has a recommended answer. Alex decides; decisions move to the table below with the date and his words.
+
+**Q1. Which first-time players land in the village: only those with the Origin card, or anyone, whatever card they tapped?**
+This changes the 2026-10-13 rule that a card always lands inside its own world.
+- (a) *Recommended.* Anyone on their first visit. The card's world is remembered, and when they leave Origin at the end the pointer leads to it, so the card still pays off.
+- (b) Only the Origin card. Other cards land in their world as today, with everything locked until the player goes to Origin.
+- (c) Any card lands in its world first; the village is offered, not forced.
+
+**Q2. Can the required tutorial be skipped?**
+The earlier proposal said "always skippable". "Everything locked until the tutorial is done" says no.
+- (a) *Recommended.* No skip button, but signing in to a player who already finished it restores every unlock, and the required part is short enough to finish in about two minutes (see Q3). Twenty people in a room each handed a card is the case to design for.
+- (b) A visible "I've played before" skip that unlocks the required set.
+- (c) No skip at all, sign-in or not.
+
+**Q3. What is required, and what happens to the steps that cost mana?**
+Placing a world and the planner are gen AI or mana today, and guests can't use gen AI.
+- (a) *Recommended.* Required: move, sprint, jump, place a block, leave, fly. Placing a world and planner terrain are the **first two optional tutorials**, standing right beside the exit so most people do them, and they need a saved player like other making.
+- (b) All seven required, as Alex listed. Inside the village the world and the terrain are **practice only**: a fixed, pre-made result, no model call, no mana, nothing saved. The real tools unlock after.
+- (c) All seven required and real: the tutorial asks for sign-in before the planner step.
+
+**Q4. Is the village shared or private?**
+- (a) *Recommended.* You see other learners (nearest 30, as everywhere), but what you place is in your own copy and is thrown away, the way a match keeps its own arena copy. A room of 60 can't wreck each other's steps.
+- (b) Fully private: nobody else is there until the tutorial is done.
+- (c) Fully shared, blocks and all.
+
+**Q5. Players who already exist: do they start locked too?**
+- (a) *Recommended.* No. Anyone with a saved player or recorded progress keeps what they have; the locks are for new players. They can walk the village if they like.
+- (b) Everyone is reset and walks it once.
+
+**Q6. How do tutorial unlocks fit the seven chapters?**
+- (a) *Recommended.* One ladder. The village's required part is chapters 1 to 4; the optional tutorials are chapter 5 ("one tutorial per tool"); chapter 6 (explore) and warp at 7 stay as decided 2026-10-14. Your journey shows it. Money never unlocks anything, as now.
+- (b) Tutorials replace chapters; warp unlocks from a tutorial too.
+- (c) Two separate systems.
+
+**Q7. Does the beginner leash stay once a player leaves the village?**
+- (a) *Recommended.* Yes, unchanged: the Frontier until chapter 6.
+- (b) Leaving the village removes it.
+
+**Q8. The giving NPC and the well.**
+- (a) *Recommended.* Inside Origin there is a visible well whose level is the universal pool, and an NPC beside it. Talking to him opens today's giving sheet (Stripe unchanged). His lines are fixed text, not a model, because he speaks about money. The portal in space becomes Origin's door. Give also stays in the menu. He is never on the tutorial's path: a first-timer is not asked for money.
+- (b) Same, but he is hidden until the required tutorial is done.
+- (c) Same, with a model-driven mind.
+The public pages ([giving](../public/giving.html), Terms, Privacy) move in the same push if any wording about how to give changes.
+
+**Q9. Who builds the interior, and how?**
+- (a) *Recommended.* It is an ordinary world record owned by Aweborn, edited only by Alex and staff, built with the game's own tools. Tutorial steps are data attached to places in it (like a game's zones), so the interior can grow without code. To hold first load, the village itself is blocks and terrain only, no models.
+- (b) Hand-coded scene.
+
+**Q10. Returning players with the Origin card: where do they land?**
+- (a) *Recommended.* Inside, at the well. Consistent with "every card lands inside".
+- (b) In space at the portal, as today.
+
+**Q11. How does the village look and control?**
+"An xy plane with a little pill guy."
+- (a) *Recommended.* The same walking as every world, on flat ground, with the camera helped at first (it follows; looking around is taught second). What is learned carries straight over.
+- (b) A fixed top-down or side view in the village only.
+
+**Q12. Where do the optional tutorials live?**
+- (a) *Recommended.* Each is a building or station in the village with an NPC teacher. Locked tools in the Make sheet say which teacher unlocks them and point there.
+- (b) A list in a menu.
+
+**Q13. Measuring it.**
+Recommended: one telemetry mark per step reached (extends "how far through the first minute"), old build against new on movement, entering a world, and time stayed. Privacy is updated in the same push. Numbers stay out of the repo.
+
+**Q14. Names.**
+"Tutorial village", "the mana investments guy", "universal mana well" are working words. Names for the place, the NPC and the teachers are open.
+
+## Decisions
+
+| Date | Decision |
+| --- | --- |
+| | *(none yet)* |
+
+## Session log
+
+| Date | What |
+| --- | --- |
+| 2026-12-27 | Alex opened the idea. Phase file written with his words, what exists, and a 14-question grill queue with recommended answers. No code. |
