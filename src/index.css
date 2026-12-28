@@ -2842,6 +2842,9 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   border-radius: var(--radius-md);
 }
 .pa-notice span { flex: 1 1 14rem; }
+/* What saving reports, for a visitor who came from an ad: read before deciding, so body size and left-aligned */
+.pa-notice--ad { font-size: var(--text-sm); text-align: left; }
+.pa-notice--ad .pa-link { display: inline-flex; align-items: center; flex: none; min-height: 3rem; padding: 0 0.9rem; font-size: var(--text-sm); text-decoration: none; }
 
 /* Plant a world: the 18+ toggle (PlantWorldPanel.tsx). It uses the same switch as the 18+ door. */
 .plant-tier {

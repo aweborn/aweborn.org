@@ -53,7 +53,7 @@ Then, to see it work: tap one of the ads on a browser with no saved player, save
 3. **The sentence added to RESEARCH.md data principle 3.** The principle is a recorded decision; the sentence adds to it and is dated.
 4. **Global Privacy Control** is honoured (Engineering added it; the Counsel Agent recommends keeping it).
 5. **European time zones** drop the code (the Counsel Agent's suggestion; built).
-6. **The line for someone arriving from an ad: not built, still his to decide.** "You came from one of our ads on Google. If you save a player, we tell Google the ad worked.", with a link to Privacy. Engineering's recommendation: show it in the Save panel beside the save buttons, where the visitor decides, not over the first minute of flying, which the playtests are trying to keep clear. The Counsel Agent calls this the more important of the two notices, since it reaches the people the count applies to.
+6. ~~The line for someone arriving from an ad~~ **Decided 2026-12-28: yes, in the Save panel** (below).
 
 ## The notice in the game (decided and built, 2026-12-28)
 
@@ -68,13 +68,21 @@ Then, to see it work: tap one of the ads on a browser with no saved player, save
 - **It loads with the late part of the interface**, after the scene, so it adds nothing to the first load.
 - **For the next significant change:** put its lines in `PRIVACY_NOTICE_LINES` and move `PRIVACY_NOTICE_DATE`.
 
+### The line in the Save panel (Alex, 2026-12-28: "yes")
+
+For a visitor whose click code our server holds, the Save panel's "New player" tab says, above the ways to save: "You came from one of our ads on Google. If you save a player, we tell Google the ad worked.", with a link "What we send" to the Privacy section.
+
+- **The server decides whether to show it** (`GET /api/ads/click` answers `{ pending }` for the session's own player), so it is shown exactly when saving would be reported: also on a later visit, and not when the code was dropped (Global Privacy Control, a European time zone) or the 30 days have passed.
+- It is not on the "Returning" tab: signing in to a player you already had is not counted.
+- Nothing is shown over the first minute of flying.
+
 Not checked: the card in the game's real fonts. The rig has no network, so it draws a wider stand-in font; there the card takes 25% of a 390 × 844 screen and 29% of 360 × 740 and of 844 × 390. With the real font it should be smaller. A real phone is the judge.
 
 ## What was checked, and how
 
 - `server/sync-service/src/ad-clicks.test.ts` (10 tests): what is kept and refused, one code per player, nothing reported before saving, the file's exact text and that it holds no ID, name or email, signing in to an existing player, the 30 and 90 days, deleting a player, a flood, the insights copy.
 - `erase-player.test.ts`: the new table is in the list of every table with a decision, and a deleted player's code goes while another player's stays.
-- `scripts/verify/rig/check-ad-click.mjs` (31 checks, real server, real page, headless Chrome): the whole path with the real e-mail sign-in; no request to Google among about 280; the code in no cookie, storage or other request; the password; Global Privacy Control both ways; a European time zone; a saved player's tap; the session record; the Privacy page's new section at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900.
+- `scripts/verify/rig/check-ad-click.mjs` (39 checks, real server, real page, headless Chrome): the whole path with the real e-mail sign-in; no request to Google among about 280; the code in no cookie, storage or other request; the password; Global Privacy Control both ways; a European time zone; a saved player's tap; the session record; the line in the Save panel and the Privacy page's new section, each at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900.
 - `scripts/verify/rig/check-privacy-notice.mjs` (33 checks, real server, real page): a first visit shows no notice and is not shown it later; a returning player is shown it once; the words; at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900 the card is whole, at least 14 px, its button and link at least 44 px, and over none of the HUD or the controls; it waits for the controls guide; OK closes it for good and sends nothing.
 - Typecheck, lint, build, and every test of the sync service and `shared/`.
 

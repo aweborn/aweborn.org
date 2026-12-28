@@ -1183,7 +1183,8 @@ async function handleSessionReport(req: IncomingMessage, res: ServerResponse): P
 }
 
 /**
- * POST /api/ads/click (ad-clicks.ts): the page's own code hands over the click code Google put in an
+ * /api/ads/click (ad-clicks.ts). GET: is a code held for this session's player ({ pending }).
+ * POST: the page's own code hands over the click code Google put in an
  * ad's link. Our own pages only, and only for a session with a player that is not saved yet. The answer
  * is the same whatever was done with it. A browser that sends Global Privacy Control has its code dropped.
  */
@@ -1192,6 +1193,14 @@ async function handleAdClick(req: IncomingMessage, res: ServerResponse): Promise
   const headers: Record<string, string> = { "Cache-Control": "no-store", Vary: "Origin" };
   if (isTrustedOrigin(origin)) { headers["Access-Control-Allow-Origin"] = origin; headers["Access-Control-Allow-Credentials"] = "true"; }
   const send = (status: number) => { res.writeHead(status, headers); res.end(); };
+  if (req.method === "GET") {
+    // Is a code held for this player? Asked by the Save panel, which says so before they save
+    if (!isTrustedOrigin(origin)) return send(403);
+    const who = auth ? await getRawSession(auth, fromNodeHeaders(req.headers)).catch(() => null) : null;
+    res.writeHead(200, { ...headers, "Content-Type": "application/json" });
+    res.end(JSON.stringify({ pending: !!who && who.isAnonymous && adClicks.pending(who.playerId) }));
+    return;
+  }
   if (req.method !== "POST") return send(405);
   if (!isTrustedOrigin(origin)) return send(403);
   const body = (await readJson(req, 1024).catch(() => null)) as { gclid?: unknown } | null;

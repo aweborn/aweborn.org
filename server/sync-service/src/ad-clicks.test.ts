@@ -63,6 +63,10 @@ test("nothing is reported until the player is saved; then the file holds the cod
   user("anon-2", "p2", true);
   const empty = "Parameters:TimeZone=+0000\nGoogle Click ID,Conversion Name,Conversion Time\n";
   assert.equal(clicks.csv(), empty);
+  // What the Save panel is told: a code is held that saving would report
+  assert.equal(clicks.pending("p1"), true);
+  assert.equal(clicks.pending("someone-else"), false);
+  assert.equal(clicks.pending(null), false);
 
   // p1 is saved two days later (the same row for a passkey, a new account that inherits the player otherwise)
   clock.now = T0 + 2 * DAY + 3_000;
@@ -70,6 +74,7 @@ test("nothing is reported until the player is saved; then the file holds the cod
   const file = clicks.csv();
   assert.equal(file, `${empty}${CODE_A},${CONVERSION_NAME},2026-12-29 22:11:08\n`);
   for (const secret of ["p1", "p2", "real-1", "Zephyrine", "zeph@example.org", CODE_B]) assert.ok(!file.includes(secret), `the file holds ${secret}`);
+  assert.equal(clicks.pending("p1"), false);
   // The time of saving is the time it was first seen, and does not move
   clock.now += 5 * DAY;
   assert.equal(clicks.csv(), file);

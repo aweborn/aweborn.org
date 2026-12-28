@@ -13,6 +13,8 @@
  * 2026-12-27), when the game could not give the visitor a player, or when the player is
  * already saved: nothing would ever be reported for it.
  *
+ * Before such a visitor saves, the Save panel tells them what saving reports (`adClickPending`).
+ *
  * Wrapped so that it can never break play.
  */
 import { AUTH_URL, playerReady } from './player'
@@ -54,6 +56,22 @@ const code = typeof window === 'undefined' ? null : takeCode()
 
 /** This page load began at one of our ads. The session record keeps this, never the code. */
 export const arrivedByAd = code !== null
+
+/**
+ * Does our server hold a code for this player that saving would report? The Save panel asks, so
+ * it can say so before the player decides. The server answers, not this page load: a code kept
+ * on an earlier visit still counts, and one that was dropped (Global Privacy Control, a European
+ * time zone) does not.
+ */
+export async function adClickPending(): Promise<boolean> {
+  try {
+    const res = await fetch(`${AUTH_URL}/api/ads/click`, { credentials: 'include' })
+    if (!res.ok) return false
+    return ((await res.json()) as { pending?: unknown }).pending === true
+  } catch {
+    return false
+  }
+}
 
 /** Hand the code to our server, once. Call at start; it waits for the player by itself. */
 export function reportAdClick(): void {

@@ -4,7 +4,7 @@
 // until that player is saved, and then holds the code, the conversion's name and the time,
 // nothing more. Global Privacy Control, a saved player and a plain arrival keep nothing.
 // Run against the rig (up.sh sets the file's password to `dev-ads`). Start from a fresh database.
-import { launch, open, sleep, session, savedPlayer, WEB, SYNC, RIG_DIR } from "./browser.mjs";
+import { launch, open, sleep, waitFor, session, savedPlayer, WEB, SYNC, RIG_DIR, VIEWPORTS } from "./browser.mjs";
 import { DatabaseSync } from "node:sqlite";
 
 let failed = 0;
@@ -53,6 +53,35 @@ const elsewhere = a.requests.filter((r) => r.url.includes(CODE) && !r.url.endsWi
 const inBodies = a.requests.filter((r) => r.body.includes(CODE) && !r.url.endsWith("/api/ads/click"));
 check("the code appears in no other request", elsewhere.length === 0 && inBodies.length === 0, `(${[...elsewhere, ...inBodies].map((r) => r.url).join(", ")})`);
 
+// 1b. Before they save, the Save panel says what saving reports (Alex, 2026-12-28), at four sizes
+const openPanel = async (page) => { await waitFor(() => page.$(".pa-chip"), 60000); await page.evaluate(() => document.querySelector(".pa-chip").click()); await sleep(1500); };
+const adNote = (page) => page.evaluate(() => {
+  const n = document.getElementById("player-ad-notice");
+  if (!n || !n.getClientRects().length) return null;
+  const d = n.closest("dialog").getBoundingClientRect(), r = n.getBoundingClientRect(), l = document.getElementById("player-ad-privacy");
+  const save = document.querySelector("#player-save-passkey, #player-google, #player-tabpanel input, #player-tabpanel button:not(.pa-link)")?.getBoundingClientRect();
+  return { text: n.querySelector("span").textContent, href: l.getAttribute("href"), linkH: l.getBoundingClientRect().height,
+    font: Math.min(parseFloat(getComputedStyle(n).fontSize), parseFloat(getComputedStyle(l).fontSize)),
+    inside: r.left >= d.left && r.right <= d.right + 0.5, sideways: document.documentElement.scrollWidth > innerWidth,
+    aboveSave: !!save && r.bottom <= save.top + 0.5 };
+});
+for (const vp of Object.keys(VIEWPORTS)) {
+  const [width, height, touch] = VIEWPORTS[vp];
+  await a.page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
+  await sleep(500);
+  if (!(await a.page.evaluate(() => document.querySelector("dialog[open]")))) await openPanel(a.page);
+  const n = await waitFor(() => adNote(a.page), 15000);
+  await a.page.screenshot({ path: `${RIG_DIR}/ad-save-note-${vp}.png` });
+  check(`Save panel at ${vp}: the line is there, above the ways to save, inside the panel, at least 14 px, its link at least 44 px tall`,
+    !!n && n.text === "You came from one of our ads on Google. If you save a player, we tell Google the ad worked." && n.href === "/privacy.html#ads" && n.font >= 14 && n.linkH >= 44 && n.inside && !n.sideways && n.aboveSave, `(${JSON.stringify(n)})`);
+}
+await a.page.evaluate(() => document.getElementById("player-tab-signin").click());
+await sleep(400);
+check("it is not on the Returning tab: signing in to a player you had is not counted", (await adNote(a.page)) === null);
+await a.page.evaluate(() => { document.getElementById("player-tab-save").click(); });
+await a.page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+await a.page.evaluate(() => document.querySelector("dialog[open]")?.close());
+
 // 2. The file: needs the password; nothing in it until the player is saved
 check("the file needs the password", (await file(null)).status === 401 && (await file("wrong")).status === 401);
 let res = await file();
@@ -73,11 +102,13 @@ check("every line has three fields", lines.every((l) => l.split(",").length === 
 
 // 4. The saved player taps an ad again: nothing is sent or kept
 const requestsAgain = [];
-a.page.on("request", (r) => requestsAgain.push(r.url()));
+a.page.on("request", (r) => requestsAgain.push(`${r.method()} ${r.url()}`));
 await a.page.goto(WEB + `?gclid=${CODE_2}`, { waitUntil: "domcontentloaded" });
 await session(a.page);
 await sleep(2500);
-check("a saved player's later tap is not sent", !requestsAgain.some((u) => u.endsWith("/api/ads/click")) && !(await a.page.evaluate(() => location.href)).includes("gclid"));
+const pendingNow = await a.page.evaluate(async (u) => (await (await fetch(u, { credentials: "include" })).json()).pending, `${SYNC}/api/ads/click`);
+check("once saved, nothing is pending for that player", pendingNow === false);
+check("a saved player's later tap is not sent", !requestsAgain.some((u) => u.startsWith("POST") && u.endsWith("/api/ads/click")) && !(await a.page.evaluate(() => location.href)).includes("gclid"));
 check("and nothing changed on the server", clicks().length === before + 1 && !clicks().some((r) => r.code === CODE_2));
 
 // 5. How the session is described: "ad", and the code is nowhere in the session record
@@ -92,6 +123,8 @@ check("the session record does not hold the code", !JSON.stringify(sessions).inc
 const ctxB = await browser.createBrowserContext();
 const b = await arrive(browser, ctxB, `?gclid=${CODE_2}`, (p) => p.evaluateOnNewDocument(() => Object.defineProperty(Navigator.prototype, "globalPrivacyControl", { get: () => true })));
 check("with Global Privacy Control on, the page sends nothing", b.posts().length === 0 && !(await b.page.evaluate(() => location.href)).includes("gclid"));
+await openPanel(b.page);
+check("with Global Privacy Control on, the Save panel has no such line: nothing would be reported", (await adNote(b.page)) === null && !!(await b.page.$("#player-tabpanel")));
 // The same player's session, used from here so the request can carry the header a browser with the signal on sends
 const cookie = (await ctxB.cookies()).map((k) => `${k.name}=${k.value}`).join("; ");
 const asB = (code, extra = {}) => fetch(`${SYNC}/api/ads/click`, { method: "POST", headers: { "Content-Type": "text/plain", Origin: new URL(WEB).origin, Cookie: cookie, ...extra }, body: JSON.stringify({ gclid: code }) });
@@ -113,6 +146,8 @@ check("European zones are told from the others", JSON.stringify(zones) === JSON.
 // 6c. The Privacy page at four sizes: the new section is there, its links land, nothing runs off the side
 for (const vp of ["phone", "small", "landscape", "desktop"]) {
   const pp = await open(browser, WEB + "privacy.html#ads", vp, ctxE);
+  // The jump to the heading can come a moment after the page (2026-12-28: read once at -4347 px on a busy machine)
+  await waitFor(() => pp.evaluate(() => { const t = document.getElementById("ads")?.getBoundingClientRect().top; return t >= 0 && t < 400; }), 8000);
   await sleep(600);
   const m = await pp.evaluate(() => {
     const h = document.getElementById("ads");
@@ -132,6 +167,8 @@ await e.page.close();
 const ctxD = await browser.createBrowserContext();
 const d = await arrive(browser, ctxD, "");
 check("a visit with no code sends nothing", d.posts().length === 0);
+await openPanel(d.page);
+check("and its Save panel has no such line", (await adNote(d.page)) === null && !!(await d.page.$("#player-tabpanel")));
 
 // 8. What the server refuses
 const post = (body, origin) => fetch(`${SYNC}/api/ads/click`, { method: "POST", headers: { "Content-Type": "text/plain", ...(origin ? { Origin: origin } : {}) }, body });

@@ -7,6 +7,8 @@
  * reads it and posts it here (src/lib/adClick.ts); nothing of Google's runs on the site.
  *
  *   POST /api/ads/click              { gclid } as text/plain JSON, from our own pages, with a session
+ *   GET  /api/ads/click              { pending } for the session's own player: is a code held that would be
+ *                                    reported if they saved now? The Save panel says so before they decide
  *   GET  /api/ads/conversions.csv    the file Google Ads fetches on a schedule (Basic auth,
  *                                    password $AD_CONVERSIONS_TOKEN; 404 while that is unset)
  *
@@ -101,6 +103,12 @@ export class AdClicks {
     this.db.prepare(`INSERT INTO ad_clicks (player_id, code, clicked_at) VALUES (?, ?, ?)
       ON CONFLICT(player_id) DO UPDATE SET code = excluded.code, clicked_at = excluded.clicked_at`).run(who.playerId, code, now);
     return "kept";
+  }
+
+  /** A code is held for this player that would be reported if they saved now. */
+  pending(playerId: string | null): boolean {
+    if (!playerId) return false;
+    return this.db.prepare("SELECT 1 FROM ad_clicks WHERE player_id = ? AND saved_at IS NULL AND clicked_at >= ?").get(playerId, this.now() - SAVE_WINDOW_MS) !== undefined;
   }
 
   /**
