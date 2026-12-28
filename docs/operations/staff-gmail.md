@@ -1,6 +1,6 @@
 # Alex's Gmail, read only, for Stief
 
-**Status (2026-12-27): prepared, not connected.** The tool, the rules and the server's part are written and tested against a stand-in for Google. Nothing has run on the operations server and no sign-in exists. What is left is under "Setup"; three questions for Alex are under "For Alex to decide". Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md) (Stief's own mailbox), [the inbox](../../ops/company/skills/aweborn-inbox/SKILL.md) (paper mail and requests). Task: AWE-90.
+**Status (2026-12-28): connected and in use.** Alex merged the change and approved the sign-in that day; the server's part was installed at 15:12 Eastern. Stief's first run (AWE-113) got "Connected, read only" from `status`, listed and read real mail under the label, and searched inside it. Still open: the questions under "For Alex to decide", the first of which is no longer hypothetical, and what her run found ("After the first read"). Parent: [Operations roadmap](./README.md). Related: [staff mail](./staff-mail.md) (Stief's own mailbox), [the inbox](../../ops/company/skills/aweborn-inbox/SKILL.md) (paper mail and requests). Task: AWE-90.
 
 ## Why (Alex, 2026-12-27)
 
@@ -72,20 +72,39 @@ The sign-in is a secret that can be reissued: it is copied nowhere and is in no 
 
 ## For Alex to decide
 
-1. **Is mail to `hello@` and `privacy@aweborn.org` under the label?** Those addresses forward to his inbox with a tag so that Gmail can filter them ([HANDOFF.md](../../HANDOFF.md)). If the filter puts them under `aweborn`, Stief will read what strangers write to Aweborn, privacy requests included. The Privacy page says of both addresses: "A real person reads every message." That stays true if Alex still reads them, but it does not say that software agents working for Aweborn may read them too. Recommended: keep those two out of the label until the page says so, or add the sentence to the Privacy page in the same merge. Either is his call; nothing on the page was changed here.
+1. **Mail to `hello@aweborn.org` is under the label (seen 2026-12-28), so Stief reads it.** Her first run found forwarded `hello@` mail there. Whether `privacy@` is too was not seen. The question as first put: Those addresses forward to his inbox with a tag so that Gmail can filter them ([HANDOFF.md](../../HANDOFF.md)). If the filter puts them under `aweborn`, Stief will read what strangers write to Aweborn, privacy requests included. The Privacy page says of both addresses: "A real person reads every message." That stays true if Alex still reads them, but it does not say that software agents working for Aweborn may read them too. Recommended: keep those two out of the label until the page says so, or add the sentence to the Privacy page in the same merge. Either is his call; nothing on the page was changed here.
 2. **Nested labels.** The tool treats `aweborn/anything` as part of `aweborn`. If he wants only the top label, it is a one-line change.
 3. **The app's publishing status.** If the Google Cloud project's app is in "Testing", Google ends a sign-in for a permission like this one after seven days, and Stief would lose access every week. "In production" (unverified, for his own account) does not have that limit. Not checked: the console is not reachable from here. The calendar's sign-in (2026-12-21) is the evidence: if it still works after 2026-12-28, the app is not in "Testing".
+
+## After the first read (2026-12-28)
+
+Stief's first run reported what the tool printed badly. Fixed the same day, each with a test against the stand-in:
+
+- The preview line was often empty: mailers pad a message's start with characters that print as nothing. They are dropped now, and HTML codes in the preview (`&#39;`, `&amp;`) are decoded.
+- Wrong characters for an apostrophe or ©: Gmail hands text over as UTF-8 even when the mail's header names another charset. The tool now tries UTF-8 first.
+- Mail forwarded from `hello@` showed only the forwarder as sender. `list` now prints the `Reply-To` line, which holds the writer.
+- Tracking links of up to a thousand characters buried the text. A link longer than 100 characters is cut to its site; links are never opened.
+- The skill now says that `list` prints 25 unless `--max` is given.
+
+Not fixed:
+
+- **`read` prints codes in full**, so a code in a mail ends up in the log of Stief's run on the server (Paperclip keeps run logs). Stief suggested hiding long code-like strings. Not built: guessing what is a code would also hide order numbers, case numbers and message ids she needs, and a wrong guess is silent. The skill now tells her not to read a mail that is plainly a code or sign-in link unless a task needs the rest. **A question for Alex:** is that enough, or should the tool hide them and offer a way to show one?
+- One mail came out half as table markup, and HTML codes appeared in the quoted part of a reply. Both are probably mails whose plain-text part itself contains HTML. Not reproduced: the mail is not visible from Engineering's user, and a guess was not worth a change.
+- `read` prints the mailbox address on the `To:` line, as any mail does. The skill says to leave it out when quoting.
 
 ## Checked, and not checked
 
 **Checked (2026-12-27, on the operations server as `agent-engineering`, against a stand-in for Google that holds mail under the label, nested under it, under another label and under none):** `python3 ops/server/gmail/test-gmail-read.py`, 10 tests. `list` and `read` show only labelled mail; a search cannot reach outside the label, even when the stand-in returns such mail on purpose; unlabelled mail answers like mail that does not exist; a mail cannot fake the line that ends it; scripts and styles of an HTML mail are dropped and control characters removed; attachments are listed, not opened; only read requests are made; a sign-in wider than read-only is refused; bad arguments are refused before Google is asked. The setup script and the self-check parse, the `sudo` rules pass `visudo -c`, and the two new self-check lines pass for `agent-engineering`.
 
-**Not checked:**
+**Checked on the real mailbox (2026-12-28, by Stief, AWE-113):** `status`, `list`, `read` and a `--query` search work. Engineering's own user is refused by the tool, and the two self-check lines for it were true when looked at by hand.
 
-- Anything against Google itself: the sign-in command has never run, and Gmail's real answers may differ from the stand-in's in ways the tests do not cover.
+**Not checked** (the first two lines were written before the connection and are now answered by it; the rest still stand):
+
+- ~~Anything against Google itself.~~ The sign-in ran and real mail was read. **Still not tried on the real mailbox: that mail outside the label is refused.** Stief did not try, on purpose, and nobody else has. Only the stand-in tests cover it.
+- The fixes of 2026-12-28 on real mail: they were tested against the stand-in only, and reach the server when `sudo aweborn-setup` runs again.
 - The setup script's new lines on a machine (they need root). Run the rebuild drill after merging, as the runbook asks for any change to that script.
 - The `ssh -L` forward through Tailscale SSH, and pasting the address as the fallback.
-- That the label `aweborn` exists in the mailbox, and what is under it.
+- Whether `sudo aweborn-selftest` and the rebuild drill were run after the setup. No record of either.
 - The three questions above.
 
 ## History
@@ -93,3 +112,4 @@ The sign-in is a secret that can be reissued: it is copied nowhere and is in no 
 | Date | Change |
 | --- | --- |
 | 2026-12-27 | Decided by Alex; designed, written and tested against a stand-in (AWE-90). Not connected |
+| 2026-12-28 | Merged (pull request #31), installed on the server and signed in by Alex. Stief's first read worked (AWE-113). Five faults she found in what the tool prints were fixed; hiding codes is put to Alex as a question |
