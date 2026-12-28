@@ -6,7 +6,7 @@ name: PR paths
 # here is not wrong. It waits: Alex merges it, or closes it.
 #
 # It waits for Alex when it
-#   - touches a protected path (the list below), or an instruction file that
+#   - touches a protected path (ops/ only since 2026-12-28), or an instruction file that
 #     agents and sessions read in any folder (AGENTS.md, CLAUDE.md, .claude/,
 #     .mcp.json), or
 #   - carries the label "needs-alex", which the engineering agent adds to a
@@ -68,16 +68,12 @@ jobs:
           # Only Alex changes these. A folder ends in "/"; anything else is one file.
           protected=(
             ops/                # the agents' roles, rules, skills, tools and server
-            infra/              # AWS, the VPS, deploy scripts
-            .github/            # workflows, this file
-            ROADMAP.md          # the design bible
-            CONFIG.md           # where every key and setting lives
-            docs/governance/    # the board's documents
-            docs/operations/    # how the company is run
-            LICENSE
-            docs/LICENSE
-            TRADEMARKS.md
           )
+          # Alex, 2026-12-28: "how about the only thing to keep on that protected
+          # list is the ops dir?" Before that day the list also held infra/,
+          # .github/, ROADMAP.md, CONFIG.md, docs/governance/, docs/operations/,
+          # the license files and TRADEMARKS.md. The instruction files below
+          # stay with Alex.
 
           pr="$(gh api "repos/$REPO/pulls/$PR")"
           count="$(jq -r .changed_files <<<"$pr")"
