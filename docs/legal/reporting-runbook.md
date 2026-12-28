@@ -1,6 +1,6 @@
 # Reporting runbook: child sexual exploitation, and removal of intimate images
 
-**Status: draft, 2026-12-24. Not adopted, not reviewed by a lawyer.** Written by the counsel agent, which is not a licensed attorney. It becomes Aweborn's procedure when Alex merges it.
+**Status: Part B adopted by Alex on 2026-12-28; Part A is a draft, not adopted. Neither is reviewed by a lawyer.** Written by the counsel agent, which is not a licensed attorney. It becomes Aweborn's procedure when Alex merges it.
 
 **Decided (Alex, 2026-12-28): Aweborn does not register with the CyberTipline ahead of time.** *"I decline to register and if anything is reported we file through the public form."* Registering ahead is voluntary; reporting is not (18 U.S.C. § 2258A(a)(1)).
 
@@ -112,9 +112,9 @@ Aweborn does not allow sexual or nude pictures of real, identifiable people, mad
 
 A software agent may sort incoming mail and draft the reply. A person removes, or confirms the removal, and sends the reply.
 
-### The notice the site must carry (proposed; not live)
+### The notice the site carries
 
-The law requires "a clear and conspicuous notice" of this process on the platform, in plain language. Proposed for the Terms, under reporting:
+The law requires "a clear and conspicuous notice" of this process on the platform, in plain language. Approved by Alex on 2026-12-28 and in the [Terms](../../public/terms.html), under Reporting (`/terms.html#intimate-images`):
 
 > **If an intimate picture of you is on Aweborn without your consent,** write to privacy@aweborn.org. Tell us where it is (a link, or the world's name), say that you did not consent to it being published, sign with your name, and tell us how to reach you. Someone acting for you can write instead. We remove it, and identical copies we can find, within 48 hours. You don't need an account.
 
