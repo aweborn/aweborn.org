@@ -382,6 +382,22 @@ Resources:
                 Effect: Allow
                 Action: apigateway:GET
                 Resource: !Sub "arn:aws:apigateway:${AWS::Region}::/apis*"
+              # Third run (52392416903): the API read worked; the website stack
+              # then could not read the site distribution's DomainName and
+              # rolled back. Both failures were attributes the template's
+              # Outputs look up; DomainName is the last of them (the template
+              # was read through for every attribute on 2026-12-28). The
+              # CloudFront function's ARN is looked up by a resource, so its
+              # read is here too. All read-only.
+              - Sid: ReadTheSiteDistribution
+                Effect: Allow
+                Action:
+                  - cloudfront:GetDistribution
+                  - cloudfront:ListTagsForResource
+                  - cloudfront:DescribeFunction
+                Resource:
+                  - !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
+                  - !Sub "arn:aws:cloudfront::${AWS::AccountId}:function/*"
 
               # Belt and braces: explicit denies win over anything above.
               - Sid: NeverOutsideAChangeSetAndNeverTheGuards
