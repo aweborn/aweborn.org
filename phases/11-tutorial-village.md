@@ -1,6 +1,6 @@
 # Phase 11: Origin's interior and the tutorial village
 
-**Status:** `[ ]` Not started. **Being grilled (opened 2026-12-27).** Nothing is decided or built. Engineering builds it once the grill closes.
+**Status:** `[ ]` Not started. **The grill is closed (2026-12-27): every question is decided and Alex approved the build order. No code yet. Engineering: start at slice 1 of the [build order](#build-order-approved-by-alex-2026-12-27).**
 **Depends on:**
 - [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
 - [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
@@ -40,9 +40,9 @@ In short:
 | Guests | Fly, chat and browse free; gen AI needs a saved player ([AGENTS.md](../AGENTS.md)) | The required tutorial includes the planner. See Q3 |
 | Evidence | 20+ people watched opening from a card: they don't know how to move and can't find a world ([PLAYTEST.md](./PLAYTEST.md), 2026-12-21) | The reason for this phase |
 
-## Grill queue
+## Grill queue (closed 2026-12-27)
 
-Each question has a recommended answer. Alex decides; decisions move to the table below with the date and his words.
+Kept for history. **The answers are in [Decisions](#decisions); where the two differ, Decisions wins** (Q2 took two options, Q5 was reversed).
 
 **Q1. Which first-time players land in the village: only those with the Origin card, or anyone, whatever card they tapped?**
 This changes the 2026-10-13 rule that a card always lands inside its own world.
@@ -115,12 +115,12 @@ Recommended: one telemetry mark per step reached (extends "how far through the f
 **Q14. Names.**
 "Tutorial village", "the mana investments guy", "universal mana well" are working words. Names for the place, the NPC and the teachers are open.
 
-## Build order (proposed 2026-12-27; waits for Alex's yes)
+## Build order (approved by Alex, 2026-12-27)
 
 Four slices, each shippable alone. Portrait phone first, as always.
 
-1. **Origin has an inside.** Origin's world record gets an interior; the portal in space is its door. A returning player's Origin card lands inside at the well (Q10). The well shows the universal pool; the giving NPC beside it opens today's giving sheet with fixed lines (Q8). The "last tapped card" portal stands there and leads to that world (Q1b). No tutorial yet, nothing locked.
-2. **One ladder and the locks.** Tutorials, chapters and levels become one ladder in `shared/progress.ts` and Your journey (Q6). A new player starts with every tool locked; a locked tool says what unlocks it. Existing players keep everything (Q5). Signing in restores unlocks, and "I've played before" unlocks the required set (Q2). The leash is unchanged (Q7).
+1. **Origin has an inside.** Origin's world record gets an interior; the portal in space is its door. A returning player's Origin card lands inside at the well (Q10). **The Mana Well** shows the universal pool; **the Wellkeeper** beside it opens today's giving sheet with fixed lines (Q8). The "last tapped card" portal stands there and leads to that world (Q1b). No tutorial yet, nothing locked.
+2. **One ladder and the locks.** Tutorials, chapters and levels become one ladder in `shared/progress.ts` and Your journey (Q6). A new player starts with every tool locked; a locked tool says what unlocks it. **Existing players are moved to the village and start the ladder from the beginning** (Q5, changed; see Decisions for what is and is not reset). Signing in restores unlocks, and "I've played before" unlocks the required set (Q2). The leash is unchanged (Q7).
 3. **The required tutorial.** A first-timer on any card lands in a private starting place (Q1, Q4): move, sprint, jump, alone, one control on screen at a time, camera following (Q11). A path leads into the shared village; a block is placed on the player's own plot; then out through the door and fly, with the pointer leading to the card's world and the card portal unsealing after (Q1b, Q3). Steps are data pinned to places (Q9). `OnboardingHint.tsx` and PLAYTEST item 10 retire. One telemetry mark per step, Privacy in the same push (Q13).
 4. **The optional tutorials.** Place a world and planner terrain first, beside the exit (Q3); then one building and NPC teacher per tool (Q12), sign-in where the tool needs a saved player.
 
@@ -131,13 +131,17 @@ Four slices, each shippable alone. Portrait phone first, as always.
 | 2026-12-27 | **Q1: any first-timer, on any card, lands in the village; the card is remembered for after.** Alex: *"Any first timer on any card, remembered for after, perhaps in a last tapped card portal and it's a portal to that place? Idk"*. So (a). **How** the card pays off is still open: his idea is a "last tapped card" portal inside Origin that leads to that world (see Q1b). This changes the 2026-10-13 rule for first visits only. |
 | 2026-12-27 | **Q1b: a "last tapped card" portal in Origin, sealed for a first-timer until they have flown.** Alex: *"Yeah, as recommended"*. The portal stands in Origin for everyone and shows the last card tapped. For a first-timer it is lit but sealed until they have left and flown; the pointer in space leads to the card's world; from then on the portal is open. |
 | 2026-12-27 | **Q4: private first, then shared, with no hard cut.** Alex: *"Fully shared might be too overwhelming for some players, make the very first moments private and let it naturally and smoothly enter the fully shared world"*. The first steps are alone; the player then walks into the shared village. **Reading to confirm (not Alex's words):** the alone part is the first steps (move, sprint, jump) in a small starting place; a path or gate leads into the village where other players are visible; the practice block is placed on the player's own plot so a crowd can't undo anyone's step. |
-| 2026-12-27 | **Q5: existing players keep everything.** Alex: *"Keep everything"*. Locks are for new players only. |
+| 2026-12-27 | ~~**Q5: existing players keep everything.**~~ Alex: *"Keep everything"*. **Replaced the same evening** (see the Q5 changed row above). |
 | 2026-12-27 | **Q6 and Q7: tutorials, chapters and levels become one thing; the leash stays.** Alex: *"We want to merge the tutorials and chapters and levels. The tutorials will carry the player through the first few levels and then they need to exit the tutorial to go into space! And fly around, keep the leash"*. One ladder in `shared/progress.ts` and Your journey: the village's tutorials are the first levels, leaving and flying is the step out, and the beginner leash is unchanged (the Frontier until chapter 6; warp last). |
 | 2026-12-27 | **Q8: a well and a giving NPC inside Origin.** Alex: *"8 as recommended"*. A visible well whose level is the universal pool, the NPC beside it; talking to him opens today's giving sheet (Stripe unchanged); his lines are fixed text, not a model; he is never on the tutorial's path; Give stays in the menu; the portal in space becomes Origin's door. Public pages move in the same push if wording about how to give changes. |
-| 2026-12-27 | **Q9: the interior is an ordinary world, built with the game's own tools.** Alex: *"9 as recommended"*. Owned by Aweborn, edited by Alex and staff only; tutorial steps are data pinned to places; the village is blocks and terrain only (no models) to hold first load. |
+| 2026-12-27 | **Q9: the interior is an ordinary world, built with the game's own tools.** Alex: *"9 as recommended"*. Owned by Aweborn, edited by Alex and staff only; tutorial steps are data pinned to places; the village (**Firstlight**) is blocks and terrain only (no models) to hold first load. |
 | 2026-12-27 | **Q10: a returning player's Origin card lands inside, at the well.** Alex: *"10 as recommended"*. |
 | 2026-12-27 | **Q11: the village plays like the real game.** Alex: *"11 as recommended, just like the real game"*. Same walking as every world, flat ground, the camera following at first; no special top-down mode. |
 | 2026-12-27 | **Q12: optional tutorials are buildings with NPC teachers.** Alex: *"12 as recommended"*. A locked tool says which teacher unlocks it and points there. |
+| 2026-12-27 | **Q5 changed: existing players go through the village too.** Alex, approving the build order: *"existing players can be moved to the tutorial village and reset to the beginning. Everything else is perfect"*. This replaces his earlier *"Keep everything"* (row below). **Reading to confirm (not Alex's words):** what resets is the ladder (unlocks, chapter, tutorial steps): on their next visit an existing player lands in Firstlight with tools locked, and can use "I've played before" (Q2) to unlock the required set at once. Their worlds, creations, World Index, awe and account are not touched. **For engineering:** this changes players' stored progress in production, so keep each player's old progress beside the new (so it can be put back), and open that pull request with `needs-alex`. |
+| 2026-12-27 | **Q13: measure every step.** Alex: *"13 yes"*. One telemetry mark per tutorial step reached; old build against new on movement, entering a world and time stayed; Privacy updated in the same push; numbers stay out of the repo. |
+| 2026-12-27 | **Q14: names.** Alex: *"14 sounds perfect and fun!"* The village is **Firstlight**; the giving NPC is **the Wellkeeper**; the well is **the Mana Well**; the tutorial NPCs are **teachers**. |
+| 2026-12-27 | **Build order approved**, with the change to Q5 above. Alex: *"Everything else is perfect"*. The grill is closed. |
 | 2026-12-27 | **Q2: no forced walk for people who know the game.** Alex: *"As recommended and an I've played before skip"*. Signing in to a player who finished it restores every unlock, **and** there is a visible "I've played before" skip that unlocks the required set. |
 | 2026-12-27 | **Q3: the required part is short; world and planner are optional.** Alex: *"As recommended, world and planner as the first optional tutorials"*. Required: move, sprint, jump, place a block, leave Origin, fly. Placing a world and planner terrain are the first two optional tutorials, beside the exit, and need a saved player like other making. |
 
@@ -145,6 +149,7 @@ Four slices, each shippable alone. Portrait phone first, as always.
 
 | Date | What |
 | --- | --- |
+| 2026-12-27 | Q13, Q14 and the build order decided; Q5 reversed (existing players restart in the village). **Grill closed; released to engineering.** Still unconfirmed by Alex: the readings of Q4 and of what the Q5 reset covers. |
 | 2026-12-27 | Q8 to Q12 decided. Open: Q13 (measuring), Q14 (names), and Alex has not confirmed the reading of Q4. |
 | 2026-12-27 | Q1b, Q4, Q5, Q6, Q7 decided. |
 | 2026-12-27 | Q1 to Q3 decided (see Decisions); Q1b added. |
