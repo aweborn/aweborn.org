@@ -50,6 +50,7 @@ import { NameField } from './NameField'
 import { useNameStore, displayName, requestNames } from '../stores/nameStore'
 import { DeviceLink } from './DeviceLink'
 import { takePendingLinkCode } from '../lib/deviceLink'
+import { ABOUT_LINE } from '../lib/about'
 
 type Busy = null | 'passkey-save' | 'passkey-signin' | 'google' | 'signout' | 'switch' | 'confirm' | `remove-${string}`
 type Tab = 'signin' | 'save'
@@ -771,6 +772,7 @@ export function PlayerAccount() {
             {status?.text ?? ''}
           </p>
 
+          <p id="pa-about" className="pa-about">{ABOUT_LINE}</p>
           <p className="pa-legal">
             <a href="/privacy.html" target="_blank" rel="noopener" id="pa-privacy-link">Privacy</a>
             {' · '}

@@ -125,6 +125,8 @@ footer {
   color: var(--text-3);
   font-size: 0.85rem;
 }
+/* Who Aweborn is: the same line on every page and on the home page's loading screen */
+footer .about { max-width: 34rem; margin: 0 auto 0.75rem; color: var(--text-2); font-size: 0.9rem; line-height: 1.5; }
 
 /* ---- giving.html: the split ---- */
 .note { color: var(--text-3); font-size: 0.92rem; }
