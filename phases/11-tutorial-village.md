@@ -120,6 +120,10 @@ Recommended: one telemetry mark per step reached (extends "how far through the f
 | Date | Decision |
 | --- | --- |
 | 2026-12-27 | **Q1: any first-timer, on any card, lands in the village; the card is remembered for after.** Alex: *"Any first timer on any card, remembered for after, perhaps in a last tapped card portal and it's a portal to that place? Idk"*. So (a). **How** the card pays off is still open: his idea is a "last tapped card" portal inside Origin that leads to that world (see Q1b). This changes the 2026-10-13 rule for first visits only. |
+| 2026-12-27 | **Q1b: a "last tapped card" portal in Origin, sealed for a first-timer until they have flown.** Alex: *"Yeah, as recommended"*. The portal stands in Origin for everyone and shows the last card tapped. For a first-timer it is lit but sealed until they have left and flown; the pointer in space leads to the card's world; from then on the portal is open. |
+| 2026-12-27 | **Q4: private first, then shared, with no hard cut.** Alex: *"Fully shared might be too overwhelming for some players, make the very first moments private and let it naturally and smoothly enter the fully shared world"*. The first steps are alone; the player then walks into the shared village. **Reading to confirm (not Alex's words):** the alone part is the first steps (move, sprint, jump) in a small starting place; a path or gate leads into the village where other players are visible; the practice block is placed on the player's own plot so a crowd can't undo anyone's step. |
+| 2026-12-27 | **Q5: existing players keep everything.** Alex: *"Keep everything"*. Locks are for new players only. |
+| 2026-12-27 | **Q6 and Q7: tutorials, chapters and levels become one thing; the leash stays.** Alex: *"We want to merge the tutorials and chapters and levels. The tutorials will carry the player through the first few levels and then they need to exit the tutorial to go into space! And fly around, keep the leash"*. One ladder in `shared/progress.ts` and Your journey: the village's tutorials are the first levels, leaving and flying is the step out, and the beginner leash is unchanged (the Frontier until chapter 6; warp last). |
 | 2026-12-27 | **Q2: no forced walk for people who know the game.** Alex: *"As recommended and an I've played before skip"*. Signing in to a player who finished it restores every unlock, **and** there is a visible "I've played before" skip that unlocks the required set. |
 | 2026-12-27 | **Q3: the required part is short; world and planner are optional.** Alex: *"As recommended, world and planner as the first optional tutorials"*. Required: move, sprint, jump, place a block, leave Origin, fly. Placing a world and planner terrain are the first two optional tutorials, beside the exit, and need a saved player like other making. |
 
@@ -127,5 +131,6 @@ Recommended: one telemetry mark per step reached (extends "how far through the f
 
 | Date | What |
 | --- | --- |
+| 2026-12-27 | Q1b, Q4, Q5, Q6, Q7 decided. |
 | 2026-12-27 | Q1 to Q3 decided (see Decisions); Q1b added. |
 | 2026-12-27 | Alex opened the idea. Phase file written with his words, what exists, and a 14-question grill queue with recommended answers. No code. |
