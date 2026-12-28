@@ -13,6 +13,7 @@
 #
 # Usage: infra/test-tailscale-join.sh            (prompts for the secret, hidden)
 #        KEEP=1 infra/test-tailscale-join.sh     (leave the instance for poking)
+#        BLUEPRINT=ubuntu_24_04 infra/test-tailscale-join.sh   (same test on another Ubuntu)
 # Needs: aws CLI (logged in), tailscale on this machine, python3. SSH uses
 #        Lightsail's short-lived cert (get-instance-access-details), no local key.
 # Cost: a nano instance for ~10 minutes (cents).
@@ -24,6 +25,11 @@ REGION="${AWS_REGION:-us-east-1}"
 AZ="${REGION}a"
 NAME="ts-join-test-$(date +%m%d%H%M)"
 TPL=infra/cloudformation-vps.yml
+# Prod's own blueprint, read from the template, so this box is what a rebuild would
+# boot. BLUEPRINT=ubuntu_24_04 rehearses the move off Ubuntu 22.04 (Lightsail stops
+# offering it 2027-05-31: HANDOFF -> End dates).
+BLUEPRINT="${BLUEPRINT:-$(awk '/^ *BlueprintId:/{print $2; exit}' "$TPL")}"
+[[ "$BLUEPRINT" =~ ^ubuntu_[0-9]+_[0-9]+$ ]] || { echo "BlueprintId not found in $TPL (or BLUEPRINT is not ubuntu_NN_NN)." >&2; exit 1; }
 
 say() { printf '\n== %s\n' "$*"; }
 
@@ -118,9 +124,9 @@ print(header + "echo \"=== tailscale-join test starting at $(date) ===\"\n" + bo
 PY
 unset TS_SECRET
 
-say "Creating $NAME (nano, $AZ)"
+say "Creating $NAME (nano, $BLUEPRINT, $AZ)"
 aws lightsail create-instances --region "$REGION" --instance-names "$NAME" \
-  --availability-zone "$AZ" --blueprint-id ubuntu_22_04 --bundle-id nano_3_0 \
+  --availability-zone "$AZ" --blueprint-id "$BLUEPRINT" --bundle-id nano_3_0 \
   --user-data "file://$WORK/user-data.sh" >/dev/null
 rm -f "$WORK/user-data.sh"
 

@@ -19,6 +19,7 @@
 - [Insights service](#insights-service)
 - [Player identity](#player-identity)
 - [Infrastructure stacks](#infrastructure-stacks)
+- [End dates](#end-dates)
 - [Rebuilding the VPS / Tailnet auto-join](#rebuilding-the-vps--tailnet-auto-join)
   * [If the VPS is unhealthy](#if-the-vps-is-unhealthy)
   * [Rebuild (replace the instance)](#rebuild-replace-the-instance)
@@ -42,12 +43,12 @@ User → CloudFront (CDN) → S3 (static Vite/React app)
 ```
 
 - **Frontend**: Vite + React 19 + TypeScript + React Three Fiber (Three.js r185) + Stripe Elements
-- **Backend**: Single Lambda function (Node.js 20, inline in CloudFormation) that proxies to Stripe
+- **Backend**: Two Lambda functions (inline in CloudFormation; Node.js 24 in the template since 2026-12-27, see [End dates](#end-dates)): one proxies to Stripe, one takes Stripe's webhook
 - **Infra (static)**: `infra/cloudformation.yml` — S3, CloudFront, ACM cert, Route53, API Gateway, Lambda
 - **Infra (VPS)**: `infra/cloudformation-vps.yml` — Lightsail instance, static IP, Route53 DNS, k3s bootstrap
 - **CI/CD**: `.github/workflows/deploy.yml`. On push to `main` it deploys any changed VPS services (sync-service, genai-service, agent-runner, caddy) over Tailscale, then the frontend via OIDC. See [CI server deploys](#ci-server-deploys). `.github/workflows/backup.yml` copies the world DB off-box, scheduled hourly but GitHub actually runs it every ~3–5 h (found 2026-10-21; see [Backups](#backups) and the README open questions).
 - **Domain**: `aweborn.org` + `www.aweborn.org`, Hosted Zone ID `Z08362011L7H2GNY83C20`
-- **VPS**: `sync.aweborn.org` + `api.aweborn.org` → Lightsail (Ubuntu 22.04 + k3s + Caddy auto-TLS)
+- **VPS**: `sync.aweborn.org` + `api.aweborn.org` → Lightsail (Ubuntu 22.04 + k3s + Caddy auto-TLS; 22.04 has an [end date](#end-dates))
 - **Tailscale**: VPS is `aweborn-vps` on the Tailnet (Lightsail instance `aweborn-vps-2` since the 2026-10-11 rebuild; Tailnet IP 100.86.61.100, changes on every rebuild, so never hard-code it), tagged `tag:server` (no key expiry). New servers join by themselves on first boot (see [Rebuilding the VPS](#rebuilding-the-vps--tailnet-auto-join)). agent-runner is reachable via the Tailnet only
 
 ## Key files
@@ -385,7 +386,7 @@ The repo is the source of truth for AWS. Everything runs in Aweborn's own accoun
 | `aweborn-staff` | `infra/cloudformation-staff.yml` | One entry per agent role: a mailbox `<role>@aweborn.org` (inbound kept in S3, copy forwarded to Alex) and an IAM user under `/staff/` that can send only as that address and only to the role's allowed recipients. Deploy with `infra/deploy-staff.sh`; keys with `infra/set-staff-key.sh <role>`. [docs/operations/staff-mail.md](docs/operations/staff-mail.md) |
 | `aweborn-ops` | `infra/cloudformation-ops.yml` | The operations server: a Lightsail instance for Paperclip and the agents, no public ports, joins the Tailnet as `tag:ops`. Created once with `infra/create-ops.sh` (reads the OAuth secret from `~/keys`). **Replacing the instance loses Paperclip's database** (stack policy blocks it; nightly dump in Drive). See [docs/operations/paperclip-to-aws.md](docs/operations/paperclip-to-aws.md) |
 | `aweborn-ops-test` | same template | Exists only while `infra/test-ops-rebuild.sh` runs: a throwaway copy of the operations server for the rebuild drill. If it is still there, the drill was interrupted, or it was run with `KEEP=fail` and did not pass; delete it with `infra/test-ops-rebuild.sh --delete` |
-| `aweborn-gpu` | `infra/cloudformation-gpu.yml` | **Not created yet (2026-12-23).** One EC2 machine with a graphics card for Aweborn's own models, stopped unless a player is in a world; joins the Tailnet as `tag:gpu`; a private bucket for the weights; a user that may only start that machine; a daily stop as a backstop. Create with `infra/create-gpu.sh` once the GPU limit is granted. Changing `ImageId` replaces the machine (it holds nothing that cannot be fetched again). Not in the automatic check until it exists. What runs on it: [server/gpu-worker](server/gpu-worker/README.md) |
+| `aweborn-gpu` | `infra/cloudformation-gpu.yml` | **Not created yet (2026-12-27). The GPU limit is granted** (8 vCPUs, AWS case 179807678500807, approved 2026-12-24, as the 2026-12-27 mail digest reports it; not read from the account), so creating it is Alex's choice now: [what is left and what it costs](server/gpu-worker/README.md#before-the-box-is-created-alex-or-a-session-at-his-word). One EC2 machine with a graphics card for Aweborn's own models, stopped unless a player is in a world; joins the Tailnet as `tag:gpu`; a private bucket for the weights; a user that may only start that machine; a daily stop as a backstop. Create with `infra/create-gpu.sh`. Changing `ImageId` replaces the machine (it holds nothing that cannot be fetched again). Not in the automatic check until it exists. What runs on it: [server/gpu-worker](server/gpu-worker/README.md) |
 
 **Automatic, read-only check** (`.github/workflows/infra.yml`, runs `infra/cfn-preview.sh`):
 - On every push to `main` that touches a template, it validates each template and previews a change set (repo vs deployed). The change sets are deleted, never executed.
@@ -404,6 +405,44 @@ aws cloudformation deploy --stack-name aweborn-website \
 #    including the Stripe key. Only pass a parameter you mean to change.
 ```
 Fix drift by putting the live value into the template (then apply), or by reverting the manual change. Don't leave drift in place.
+
+## End dates
+
+Things a provider will switch off, and what of ours depends on them. Add a row when a notice arrives; strike it through when the last step is done. The notices below came in the mail digest of 2026-12-27 (Gmail label "aweborn"); the rows quote that digest, nobody opened the mails. Lambda's dates were also read on [AWS's runtime page](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.html) on 2026-12-27.
+
+| What ends | When | What of ours | State |
+|---|---|---|---|
+| Lambda **Node.js 20** | Unsupported since **2026-04-30** (already past) | `aweborn-stripe-checkout` and `aweborn-stripe-webhook`, stack `aweborn-website` (`infra/cloudformation.yml`): the donation and card-order money path | Template says `nodejs24.x` since 2026-12-27. **Not applied: the live functions are still on Node 20 until Alex applies the stack** (below) |
+| Lambda **Node.js 22** | Support ends **2027-05-30**. AWS's page: no new functions on it from 2027-07-29, no updates to existing ones from 2027-08-31 | The mail forwarder (`Forwarder`, stack `aweborn-mail`) and the staff mail gate (`InboundGate`, stack `aweborn-staff`) | Template says `nodejs24.x` since 2026-12-27. **Not applied** (below) |
+| Lightsail **Ubuntu 22.04** blueprint | Removed **2027-05-31**. Running instances keep running; new ones need 24.04 | The game server: `BlueprintId: ubuntu_22_04` in `infra/cloudformation-vps.yml`. After that day a rebuild ([Rebuilding the VPS](#rebuilding-the-vps--tailnet-auto-join), `infra/rebuild-vps.sh`, `infra/recover.sh`) cannot create its instance, and neither can `infra/test-dr-restore.sh`, `infra/test-tailscale-join.sh` or `scripts/loadtest/throwaway-vps.sh`. The operations server is already on 24.04 | **Open, Alex's** (the `aweborn-vps` stack). The template is unchanged on purpose: changing that line replaces the instance. Steps below |
+| ~~Meshy **API v1**~~ | Stops **2027-03-15** | ~~The genai service's 3D models, rigs and animation clips~~ | **Done 2026-12-22**: every call is on v2 (`server/genai-service/src/meshy.ts`; its test fails if a v1 route is called). Same key |
+
+Node.js 24 is supported on Lambda until 2028-04-30 (Node.js 26 until 2029-04-30). 24 was chosen because the four functions' code could be run on it before the change: it is the Node on the operations server.
+
+**Applying the Lambda runtimes (Alex; in place, no replacement expected, read the preview first):**
+
+```bash
+infra/cfn-preview.sh aweborn-website     # expect: Runtime on StripeCheckoutFunction and StripeWebhookFunction, nothing else
+aws cloudformation deploy --stack-name aweborn-website --template-file infra/cloudformation.yml --capabilities CAPABILITY_NAMED_IAM
+infra/cfn-preview.sh aweborn-mail        # expect: Runtime on Forwarder; then deploy it the way the stacks table says (ForwardTo stays as it is)
+infra/deploy-staff.sh                    # expect: Runtime on InboundGate
+```
+
+Then check each one, without moving money:
+
+- Checkout: `curl -s -X POST "$(aws cloudformation describe-stacks --stack-name aweborn-website --query "Stacks[0].Outputs[?OutputKey=='ApiEndpoint'].OutputValue" --output text)/create-payment-intent" -H 'content-type: application/json' -d '{"amount":50}'` answers `{"error":"Minimum donation is $1.00"}`.
+- Webhook: the same address with `/stripe-webhook` and any body answers `bad signature` (400). The next real gift shows as `recorded pi_…` in the function's log.
+- Mail: a message to `hello@aweborn.org` arrives in the private inbox; a message from an allowed sender to a staff address is accepted (`accepted` in the gate's log).
+- To go back: put the old `Runtime` line back and deploy again. AWS may refuse to set a runtime it no longer supports, so do the website stack at a quiet hour and check it straight away.
+
+**Moving the game server to Ubuntu 24.04 (Alex; before 2027-05-31, sooner is safer because a rebuild is the recovery path):**
+
+1. `BLUEPRINT=ubuntu_24_04 infra/test-tailscale-join.sh` (a nano box for about 10 minutes, cents): does the first part of the bootstrap work on 24.04?
+2. `BLUEPRINT=ubuntu_24_04 infra/test-dr-restore.sh` (a small box for about 30 minutes, cents): the whole bootstrap, k3s, every service and a restore, on 24.04. Fix in the template's UserData whatever it trips on. Neither test touches `aweborn-vps`.
+3. Change `BlueprintId` in `infra/cloudformation-vps.yml` to `ubuntu_24_04`. The three scripts above read that line, so they follow. The infra check will then report a pending replacement (🛑) until step 4 is done; that is expected.
+4. Rebuild as in [Rebuild (replace the instance)](#rebuild-replace-the-instance): about 10 minutes without sync and gen-AI, the backup taken first.
+
+Not tried: nobody has booted the game server's bootstrap on 24.04 (2026-12-27).
 
 ## Rebuilding the VPS / Tailnet auto-join
 

@@ -99,7 +99,7 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       Description: Accepts staff mail only from allowlisted, authenticated senders
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: index.handler
       Timeout: 10
       MemorySize: 128

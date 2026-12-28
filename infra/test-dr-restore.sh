@@ -16,6 +16,7 @@
 #    (KEEP=1 to keep it for poking).
 #
 # Usage: infra/test-dr-restore.sh [s3-key]   (prompts for the Tailscale OAuth secret, hidden)
+#        BLUEPRINT=ubuntu_24_04 infra/test-dr-restore.sh   (same drill on another Ubuntu)
 # Needs: aws login, jq, python3, tailscale up on this machine.
 # Cost: one small instance for ~30 min (cents).
 # Expected noise: Caddy on the test box can't get TLS certs (the DNS points
@@ -37,8 +38,10 @@ params="$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stac
 pget() { jq -r --arg k "$1" --arg d "$2" 'map(select(.ParameterKey==$k))[0].ParameterValue // $d' <<<"$params"; }
 BUNDLE="$(pget InstanceBundle small_3_0)"
 AZ="$(pget AvailabilityZone us-east-1a)"
-BLUEPRINT="$(awk '/^ *BlueprintId:/{print $2; exit}' "$TPL")"
-[[ -n "$BLUEPRINT" ]] || die "BlueprintId not found in $TPL"
+# Prod's own blueprint, read from the template. BLUEPRINT=ubuntu_24_04 rehearses the
+# move off Ubuntu 22.04 (Lightsail stops offering it 2027-05-31: HANDOFF -> End dates).
+BLUEPRINT="${BLUEPRINT:-$(awk '/^ *BlueprintId:/{print $2; exit}' "$TPL")}"
+[[ "$BLUEPRINT" =~ ^ubuntu_[0-9]+_[0-9]+$ ]] || die "BlueprintId not found in $TPL (or BLUEPRINT is not ubuntu_NN_NN)"
 
 read -r -s -p "Tailscale OAuth client secret (tskey-client-..., hidden): " TS_SECRET; echo
 case "$TS_SECRET" in tskey-client-*) ;; *) die "not a tskey-client-... secret" ;; esac

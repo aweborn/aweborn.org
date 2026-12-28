@@ -2,8 +2,8 @@
 # First-boot setup of the GPU box. The stack's UserData (infra/cloudformation-gpu.yml)
 # joins the Tailnet, clones this repository and calls this script as root.
 #
-# NOT YET RUN on a real box (2026-12-23): the account's GPU limit was 0 when
-# this was written. Expect to fix things here on the first create. It logs to
+# NOT YET RUN on a real box (2026-12-27): the account's GPU limit was 0 when
+# this was written (granted 2026-12-24; the box is not created). Expect to fix things here on the first create. It logs to
 # /var/log/aweborn-gpu-setup.log and ends with a real picture or a clear failure.
 #
 #   WEIGHTS_BUCKET   Aweborn's own copy of the weights (from the stack)
