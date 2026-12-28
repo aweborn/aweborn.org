@@ -115,6 +115,15 @@ Recommended: one telemetry mark per step reached (extends "how far through the f
 **Q14. Names.**
 "Tutorial village", "the mana investments guy", "universal mana well" are working words. Names for the place, the NPC and the teachers are open.
 
+## Build order (proposed 2026-12-27; waits for Alex's yes)
+
+Four slices, each shippable alone. Portrait phone first, as always.
+
+1. **Origin has an inside.** Origin's world record gets an interior; the portal in space is its door. A returning player's Origin card lands inside at the well (Q10). The well shows the universal pool; the giving NPC beside it opens today's giving sheet with fixed lines (Q8). The "last tapped card" portal stands there and leads to that world (Q1b). No tutorial yet, nothing locked.
+2. **One ladder and the locks.** Tutorials, chapters and levels become one ladder in `shared/progress.ts` and Your journey (Q6). A new player starts with every tool locked; a locked tool says what unlocks it. Existing players keep everything (Q5). Signing in restores unlocks, and "I've played before" unlocks the required set (Q2). The leash is unchanged (Q7).
+3. **The required tutorial.** A first-timer on any card lands in a private starting place (Q1, Q4): move, sprint, jump, alone, one control on screen at a time, camera following (Q11). A path leads into the shared village; a block is placed on the player's own plot; then out through the door and fly, with the pointer leading to the card's world and the card portal unsealing after (Q1b, Q3). Steps are data pinned to places (Q9). `OnboardingHint.tsx` and PLAYTEST item 10 retire. One telemetry mark per step, Privacy in the same push (Q13).
+4. **The optional tutorials.** Place a world and planner terrain first, beside the exit (Q3); then one building and NPC teacher per tool (Q12), sign-in where the tool needs a saved player.
+
 ## Decisions
 
 | Date | Decision |
