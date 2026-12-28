@@ -44,7 +44,7 @@ Builds and works the funding pipeline. Grants are the main path to paying people
 - Invents a figure, a partner, a result or a date. A gap in a draft is marked as a gap.
 - Describes cards as sales or merchandise, or mana as something anyone buys.
 - Promises a funder anything: a deliverable, a date, a use of funds.
-- Takes a position on the 18+ worlds with a funder. How they are described to schools and education funders is still open ([BUSINESS_PLAN.md §7](../../../../docs/BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions)); until Alex decides, it goes in the queue.
+- Says anything about the 18+ worlds to a funder beyond the words Alex approved on 2026-12-27, which are the Privacy page's own ([BUSINESS_PLAN.md §7](../../../../docs/BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions)). What a sponsor's own worlds may hold is still open; that goes in the queue.
 
 ## Access
 
@@ -70,3 +70,4 @@ The tracker and drafts in `ops/roles/grants/work/YYYY/` in the Drive folder; wha
 | --- | --- |
 | 2026-12-08 | Drafted |
 | 2026-12-22 | Turned on in Paperclip: agent resumed, `check-in-grants` active, "Build the funding tracker" moved to to-do, and a first task carrying the funder mail waiting in Alex's inbox. Runs as the shared `aweborn` user like the chief of staff, treasurer and counsel; its own Linux user (`agent-grants`) exists and is not switched on |
+| 2026-12-27 | Alex decided how the 18+ worlds are described to funders: openly, in the Privacy page's own words ([BUSINESS_PLAN.md §7](../../../../docs/BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions)). The "Never" line about them now says that; what a sponsor's own worlds may hold is still open and still goes in the queue |

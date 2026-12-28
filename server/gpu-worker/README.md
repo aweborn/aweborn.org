@@ -2,7 +2,7 @@
 
 Aweborn's own models run on one machine with a graphics card: the stack `aweborn-gpu` ([infra/cloudformation-gpu.yml](../../infra/cloudformation-gpu.yml)). This folder is what runs on it. The plan and why: [docs/research/2026-12-self-hosted-models](../../docs/research/2026-12-self-hosted-models/README.md).
 
-**State, 2026-12-23: written, not created.** The account's GPU limit was 0; the request to raise it is filed. Nothing here has run on a real box or made a real picture. What is proven is listed under [Checked, and not](#checked-and-not).
+**State, 2026-12-27: written, not created; the GPU limit is granted.** The account's GPU limit was 0 on 2026-12-23 and the request to raise it was filed that evening. AWS approved it on 2026-12-24 (support case 179807678500807: "All G and VT instances" in us-east-1 is now 8, as the mail digest of 2026-12-27 reports it; nobody has read the number from the account, `infra/create-gpu.sh` does that before it creates anything). Nothing is rented by the grant. Creating the box is Alex's choice: [what is left and what it costs](#before-the-box-is-created-alex-or-a-session-at-his-word). Nothing here has run on a real box or made a real picture. What is proven is listed under [Checked, and not](#checked-and-not).
 
 ## How it fits together
 
@@ -53,13 +53,15 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 
 ## Before the box is created (Alex, or a session at his word)
 
-1. **The GPU limit** must be at least 8 vCPUs (filed 2026-12-23; `infra/create-gpu.sh` checks).
+1. ~~The GPU limit~~ **Granted 2026-12-24**: 8 vCPUs, enough for one `g6.2xlarge` (filed 2026-12-23; `infra/create-gpu.sh` still checks the live number).
 2. ~~Tailnet policy.~~ **Done 2026-12-23** in the Tailscale admin console (Access controls), at Alex's word:
    - the tag `tag:gpu`, owned by `autogroup:admin`;
    - a grant: `tag:server` may reach `tag:gpu` on `tcp:8190`, and nothing else there;
    - a Tailscale SSH rule: `autogroup:member` may SSH to `tag:gpu` as `aweborn` or `ubuntu`, as for `tag:ops`.
 3. **A Tailscale OAuth client** for the box: scope `auth_keys`, tag `tag:gpu`. **Make it when the box is created, not before:** its secret is shown once and used once, at first boot. `infra/create-gpu.sh` reads it from `~/keys/AWEBORN_TAILSCALE_GPU_OAUTH_SECRET.txt`.
 4. `AWS_PROFILE=aweborn infra/create-gpu.sh`. It makes the worker's token if there is none.
+
+**So the next step is steps 3 and 4, and they are Alex's** (they spend money and make a secret). What it costs, from the script's own figures: the 200 GB disk about $21 a month from the day the stack exists, awake or not; the machine about $0.98 an hour while awake, so the first boot (about 30 minutes) is about $0.50; after that it sleeps after 15 quiet minutes, and nothing wakes it until the genai service is given its address and key ("After the box exists", steps 2 to 4). Left awake all month it would be about $714; the daily stop in the stack is the backstop. These are the prices written down on 2026-12-23, not looked up again. Deleting the stack ends every charge.
 
 ## After the box exists
 

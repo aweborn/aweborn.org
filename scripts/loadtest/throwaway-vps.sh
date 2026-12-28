@@ -19,6 +19,10 @@ cd "$(dirname "$0")/../.."
 NAME=aweborn-loadtest
 ZONE=us-east-1a
 BUNDLE=small_3_0
+# The same Ubuntu as prod, read from prod's template. BLUEPRINT=ubuntu_24_04 to try
+# another (Lightsail stops offering 22.04 on 2027-05-31: HANDOFF -> End dates).
+BLUEPRINT="${BLUEPRINT:-$(awk '/^ *BlueprintId:/{print $2; exit}' infra/cloudformation-vps.yml)}"
+[[ "$BLUEPRINT" =~ ^ubuntu_[0-9]+_[0-9]+$ ]] || { echo "BlueprintId not found in infra/cloudformation-vps.yml (or BLUEPRINT is not ubuntu_NN_NN)" >&2; exit 1; }
 KEY="${TMPDIR:-/tmp}/aweborn-loadtest-key.pem"
 
 [[ "$NAME" != aweborn-vps* ]] || { echo "refusing: name collides with prod" >&2; exit 1; }
@@ -57,9 +61,9 @@ deploy() {
 case "${1:-}" in
   up)
     if ! aws lightsail get-instance --instance-name "$NAME" >/dev/null 2>&1; then
-      echo "[throwaway] creating $NAME ($BUNDLE, $ZONE)"
+      echo "[throwaway] creating $NAME ($BUNDLE, $BLUEPRINT, $ZONE)"
       aws lightsail create-instances --instance-names "$NAME" --availability-zone "$ZONE" \
-        --blueprint-id ubuntu_22_04 --bundle-id "$BUNDLE" \
+        --blueprint-id "$BLUEPRINT" --bundle-id "$BUNDLE" \
         --tags key=purpose,value=loadtest \
         --user-data '#!/bin/bash
 curl -fsSL https://get.docker.com | sh' >/dev/null

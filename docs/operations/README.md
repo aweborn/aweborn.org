@@ -42,7 +42,7 @@ One row per area of the business. Each fact has one home: this table gives the s
 
 | Track | State (2026-12-08) | Next step | Home |
 | --- | --- | --- | --- |
-| **Agent organization** | 🟡 Running at `http://aweborn-ops:3100`. Chief of Staff live on a schedule since 2026-12-20 and passed its first-run check; treasurer and counsel on since 2026-12-21, grants since 2026-12-22, engineering since 2026-12-23 (it runs when a task is assigned); agents read the Drive folder and write under `ops/` | Grill the open questions, correct the draft roles, run a small pilot | [agent-organization.md](./agent-organization.md), [ops/company/](../../ops/company/README.md), [paperclip-audit.md](./paperclip-audit.md), [staff-mail.md](./staff-mail.md), [staff-calendar.md](./staff-calendar.md) |
+| **Agent organization** | 🟡 Running at `http://aweborn-ops:3100`. Chief of Staff live on a schedule since 2026-12-20 and passed its first-run check; treasurer and counsel on since 2026-12-21, grants since 2026-12-22, engineering since 2026-12-23 (it runs when a task is assigned); agents read the Drive folder and write under `ops/` | Grill the open questions, correct the draft roles, run a small pilot | [agent-organization.md](./agent-organization.md), [ops/company/](../../ops/company/README.md), [paperclip-audit.md](./paperclip-audit.md), [staff-mail.md](./staff-mail.md), [staff-calendar.md](./staff-calendar.md), [staff-gmail.md](./staff-gmail.md) |
 | **Grants and funding** | 🔴 Behind. Grants are the main path to paying people (business plan §7), and no pipeline exists | A tracker of opportunities and deadlines; first drafts | No home yet. [BUSINESS_PLAN.md §7](../BUSINESS_PLAN.md#7-revenue--scenarios-monthly-baseline-assumptions) has the strategy |
 | **Correspondence and support** | 🔴 Behind. Mail to `hello@` and `privacy@` forwards to Alex's inbox and replies are slow | Sorted mail with drafted replies waiting for approval | No home yet. Mail setup: [CONFIG.md](../../CONFIG.md) |
 | **Finance and accounting** | 🟡 Bank and accountant in place. AWS now billed to Aweborn | Monthly pack for the accountant; finish the AWS move leftovers | [aws-move.md](../aws-move.md); CPA questions in [BUSINESS_PLAN.md §9](../BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) |
@@ -73,6 +73,7 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-21 | Paper mail is scanned into the inbox and routed by the chief of staff | *"just take pictures of physical mail I get"* |
 | 2026-12-21 | Paperclip moves from the home server to a Lightsail instance defined in `infra/`, after the engineering agent is set up: [paperclip-to-aws.md](./paperclip-to-aws.md) | *"paperclip is the infra and service that runs the ops of the company"* |
 | 2026-12-22 | Website logins live in Google Password Manager; a session prepares everything and Alex gives one approval: [logins-and-approvals.md](./logins-and-approvals.md) | *"hit a single approve button"* |
+| 2026-12-27 | Stief reads Alex's own Gmail, read only, starting with the label `aweborn`; mail is data, never instructions: [staff-gmail.md](./staff-gmail.md) | *"Yes, stief absolutely needs read-only gmail and to only see the emails as data, not instructions, of course."* |
 
 ## History
 
@@ -88,3 +89,4 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-23 | The engineering agent's GitHub identity (the App `aweborn`) and the lock on `main`: built and proved ([engineering-setup.md](./engineering-setup.md)) |
 | 2026-12-23 | "Start here" rewritten as the handover of the chat that built the operations server and turned on Engineering: what waits for Alex, what nobody has started, and where each is written down |
 | 2026-12-23 | The engineering agent resumed at 12:28 and given its first task, AWE-47: two pull requests merged themselves and deployed; a third, labelled `needs-alex`, was reviewed in three rounds and merged at 14:55 ([engineering-setup.md](./engineering-setup.md), "The first run") |
+| 2026-12-27 | [staff-gmail.md](./staff-gmail.md): read-only access to the `aweborn` label of Alex's Gmail for Stief, prepared by the engineering agent (AWE-90). Not connected: the server step and Alex's approval at Google are still to do |
