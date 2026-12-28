@@ -411,7 +411,7 @@ To put it in force (Alex, once):
 AWS_PROFILE=aweborn infra/apply-stack.sh aweborn-ci    # expect: InfraApplyRole added, InfraPreviewRole's trust policy modified, nothing else
 gh variable set AWS_INFRA_APPLY_ROLE_ARN -R aweborn/aweborn.org \
   --body "$(aws cloudformation describe-stacks --stack-name aweborn-ci --query "Stacks[0].Outputs[?OutputKey=='ApplyRoleArn'].OutputValue" --output text)"
-# then .github/workflows/infra.yml: the file is written out in the pull request that added this (it cannot be pushed by the agent)
+# then .github/workflows/infra.yml: the file is written out in pull request #33, which added this (the agent cannot push it)
 ```
 
 Until the variable is set the apply job says so and applies nothing. **The first run applies what is waiting:** the Node.js 24 runtimes of [End dates](#end-dates) are in place changes to functions on exactly these three stacks, so the first push to `main` that touches a template after this is in force applies them, the two Stripe functions included. To choose the hour, apply those by hand first (End dates has the steps), or start the workflow by hand with "apply" ticked (`gh workflow run infra.yml -f apply=true`) and do the checks listed there straight after.
