@@ -47,6 +47,65 @@ test('a conditional replacement holds', () => {
   assert.match(r.reasons.join('\n'), /may be replaced \(conditional\)/);
 });
 
+// The real shape of a runtime change (2026-12-28, the infra check of pull
+// request #30): the function, and every resource that holds its address.
+test('a runtime change applies on all three stacks, with the resources that only point at the function', () => {
+  assert.deepEqual(run('modify-in-place-runtime-website'), { stack: 'aweborn-website', verdict: 'apply', reasons: [], changes: 4 });
+  assert.deepEqual(run('modify-in-place-runtime-mail'), { stack: 'aweborn-mail', verdict: 'apply', reasons: [], changes: 2 });
+  assert.deepEqual(run('modify-in-place-runtime-staff'), { stack: 'aweborn-staff', verdict: 'apply', reasons: [], changes: 6 });
+});
+
+test('a resource that points at a function holds when it also has a change of its own', () => {
+  const r = run('follower-with-own-change');
+  assert.equal(r.verdict, 'hold');
+  assert.match(r.reasons.join('\n'), /`ForwardRule` \(AWS::SES::ReceiptRule\) may be replaced \(conditional\) \[Dynamic\/ResourceAttribute from Forwarder\.Arn; Static\/DirectModification\]/);
+});
+
+test('a resource that points at a function holds when that function is not in the change set', () => {
+  assert.equal(run('follower-without-its-function').verdict, 'hold');
+});
+
+test('letting a following resource through does not let anything else through: a changed role still holds the stack', () => {
+  const r = run('follower-next-to-a-held-role');
+  assert.equal(r.verdict, 'hold');
+  assert.equal(r.reasons.length, 1, r.reasons.join('\n'));
+  assert.match(r.reasons[0], /`ForwarderRole` \(AWS::IAM::Role\)/);
+});
+
+test('every condition of a following resource counts', () => {
+  const edit = (fn) => {
+    const d = load('modify-in-place-runtime-mail');
+    fn(d.Changes[1].ResourceChange, d);
+    return classify('aweborn-mail', d).verdict;
+  };
+  const detail = (rc) => rc.Details[0];
+  assert.equal(edit(() => {}), 'apply'); // the starting point really applies
+  assert.equal(edit((rc) => { rc.Replacement = 'True'; }), 'hold');
+  assert.equal(edit((rc) => { delete rc.Replacement; }), 'hold');
+  assert.equal(edit((rc) => { rc.Action = 'Remove'; }), 'hold');
+  assert.equal(edit((rc) => { delete rc.PhysicalResourceId; }), 'hold');
+  assert.equal(edit((rc) => { rc.PolicyAction = 'ReplaceAndDelete'; }), 'hold');
+  assert.equal(edit((rc) => { rc.Scope = ['Properties', 'DeletionPolicy']; }), 'hold');
+  assert.equal(edit((rc) => { rc.Scope = ['Tags']; }), 'hold');
+  assert.equal(edit((rc) => { rc.Details = []; }), 'hold');
+  assert.equal(edit((rc) => { detail(rc).Evaluation = 'Static'; }), 'hold');
+  assert.equal(edit((rc) => { detail(rc).ChangeSource = 'ParameterReference'; }), 'hold');
+  assert.equal(edit((rc) => { detail(rc).ChangeSource = 'DirectModification'; }), 'hold');
+  assert.equal(edit((rc) => { delete detail(rc).CausingEntity; }), 'hold');
+  assert.equal(edit((rc) => { detail(rc).CausingEntity = 'ForwarderRole.Arn'; }), 'hold'); // not in this change set
+  assert.equal(edit((rc) => { detail(rc).CausingEntity = 'ForwardRule.Arn'; }), 'hold'); // itself
+  assert.equal(edit((rc) => { detail(rc).CausingEntity = 'Forwarder.SnapStartResponse.ApplyOn'; }), 'hold');
+  assert.equal(edit((rc) => { detail(rc).CausingEntity = 'Forwarder.Version'; }), 'hold');
+  assert.equal(edit((rc) => { detail(rc).CausingEntity = 'Forwarder'; }), 'hold'); // an attribute change needs its attribute
+  assert.equal(edit((rc) => { detail(rc).Target.Attribute = 'Tags'; }), 'hold');
+  // A reference to the function's name follows too; a reference with an attribute does not.
+  assert.equal(edit((rc) => { detail(rc).ChangeSource = 'ResourceReference'; detail(rc).CausingEntity = 'Forwarder'; }), 'apply');
+  assert.equal(edit((rc) => { detail(rc).ChangeSource = 'ResourceReference'; }), 'hold');
+  // The function it follows has to pass the rule itself.
+  assert.equal(edit((rc, d) => { d.Changes[0].ResourceChange.Replacement = 'True'; }), 'hold');
+  assert.equal(edit((rc, d) => { d.Changes[0].ResourceChange.Details[0].Target.RequiresRecreation = 'Always'; }), 'hold');
+});
+
 test('aweborn-vps always holds, even for a change in place', () => {
   const r = run('vps-modify-in-place');
   assert.equal(r.verdict, 'hold');

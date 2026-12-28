@@ -67,6 +67,22 @@ for (const [fixture, why] of [
   });
 }
 
+test('a runtime change on aweborn-staff, receipt rules listed as conditional: that change set is executed', () => {
+  const r = apply('modify-in-place-runtime-staff', ['aweborn-staff']);
+  assert.equal(r.status, 0, r.out + r.err);
+  assert.deepEqual(r.executed, r.created);
+  assert.deepEqual(r.deleted, []);
+  assert.match(r.out, /Applied 6 change\(s\)/);
+});
+
+test('a receipt rule with a change of its own on aweborn-mail: nothing is executed', () => {
+  const r = apply('follower-with-own-change', ['aweborn-mail']);
+  assert.equal(r.status, 4, r.out + r.err);
+  assert.deepEqual(r.executed, []);
+  assert.deepEqual(r.deleted, r.created);
+  assert.match(r.out, /may be replaced/);
+});
+
 test('a conditional replacement on aweborn-staff: nothing is executed', () => {
   const r = apply('replacement-conditional', ['aweborn-staff']);
   assert.equal(r.status, 4, r.out + r.err);

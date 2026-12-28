@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Applies a stack after a merge, only when the change is maintenance: every
 # change in its change set is a Modify, in place, of a resource that already
-# exists (infra/cfn-classify.mjs decides; read its header for the exact rule).
+# exists, or a row that only follows such a change (infra/cfn-classify.mjs
+# decides; read its header for the exact rule).
 # For anything else it applies nothing for that stack and says why: a resource
 # added, removed, replaced, or one that may be replaced. Never aweborn-vps.
 #
@@ -43,7 +44,7 @@ DRY=0; STACKS=()
 for a in "$@"; do
   case "$a" in
     --dry-run) DRY=1 ;;
-    -h|--help) sed -n '2,26p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     -*) echo "unknown option: $a" >&2; exit 1 ;;
     *) STACKS+=("$a") ;;
   esac
