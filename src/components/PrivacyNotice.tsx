@@ -3,19 +3,13 @@
  * (lib/privacyNotice.ts says who, and why). It stays until they close it, and stands aside
  * while a teleport notice is up. Nothing is sent anywhere when it is shown or closed.
  */
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { markPrivacyNoticeSeen, privacyNoticeDue, PRIVACY_NOTICE_LINES } from '../lib/privacyNotice'
 import { useTeleportStore } from '../systems/TeleportSystem'
 
 export function PrivacyNotice() {
-  const [due, setDue] = useState(false)
+  const [due, setDue] = useState(privacyNoticeDue)
   const teleporting = useTeleportStore((s) => s.notice !== null || s.pending)
-
-  useEffect(() => {
-    let live = true
-    void privacyNoticeDue().then((d) => { if (live) setDue(d) }).catch(() => {})
-    return () => { live = false }
-  }, [])
 
   if (!due || teleporting) return null
   const close = () => { markPrivacyNoticeSeen(); setDue(false) }

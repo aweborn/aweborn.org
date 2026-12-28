@@ -77,15 +77,10 @@ function toPlayer(data: SessionData): Player | null {
   };
 }
 
-let playerWasHere = false;
-
 async function resolvePlayer(): Promise<Player> {
   const existing = await authClient.getSession();
   const fromSession = toPlayer(existing.data as SessionData);
-  if (fromSession) {
-    playerWasHere = true;
-    return fromSession;
-  }
+  if (fromSession) return fromSession;
 
   const created = await authClient.signIn.anonymous();
   if (created.data?.user) {
@@ -118,12 +113,6 @@ export const playerReady: Promise<Player> = withTimeout(resolvePlayer(), AUTH_TI
     console.warn("[player] auth unavailable, continuing as guest:", err);
     return guestPlayer();
   });
-
-/**
- * Whether this browser already had a player when the page opened (true), or was given a new
- * one just now, or none at all (false). Tells a returning player from a first visit.
- */
-export const hadPlayerAtBoot: Promise<boolean> = playerReady.then((player) => !player.isGuest && playerWasHere);
 
 // ── Live player state (for UI) ──────────────────────────────────────────────
 

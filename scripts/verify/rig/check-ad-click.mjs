@@ -26,8 +26,15 @@ async function arrive(browser, ctx, search, prepare) {
   const p = await open(browser, "about:blank", "phone", ctx);
   if (prepare) await prepare(p);
   p.on("request", (r) => requests.push({ url: r.url(), method: r.method(), body: r.postData() ?? "" }));
-  await p.goto(WEB + search, { waitUntil: "domcontentloaded" });
-  const playerId = await session(p, 120000); // a cold load on a slow machine has taken longer than the default 40 s
+  // On a slow machine the first sign-in after the rig starts can run past the game's own time limit, and
+  // that page load then stays a guest for good. Open the address again, as a person would.
+  let playerId = null;
+  for (let attempt = 0; attempt < 3 && !playerId; attempt++) {
+    requests.length = 0;
+    await p.goto(WEB + search, { waitUntil: "domcontentloaded" });
+    playerId = await session(p, 45000).catch(() => null);
+  }
+  if (!playerId) throw new Error("no session after three tries");
   await sleep(2500);
   return { page: p, requests, playerId, posts: () => requests.filter((r) => r.url.endsWith("/api/ads/click")) };
 }

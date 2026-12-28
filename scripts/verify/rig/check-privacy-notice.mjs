@@ -8,7 +8,15 @@ let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
 const KEY = "aweborn.privacy.notice";
 const sizes = process.env.VP ? [process.env.VP] : Object.keys(VIEWPORTS);
-const up = async (page) => { await session(page, 120000); await waitFor(() => page.$(".hud-overlay"), 120000); await sleep(4000); };
+// On a slow machine a sign-in can run past the game's own time limit and the page stays a guest: load it again
+const signedIn = async (page) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (await session(page, 45000).catch(() => null)) return;
+    await page.reload({ waitUntil: "domcontentloaded" });
+  }
+  throw new Error("no session after three tries");
+};
+const up = async (page) => { await signedIn(page); await waitFor(() => page.$(".hud-overlay"), 120000); await sleep(4000); };
 const mark = (page) => page.evaluate((k) => localStorage.getItem(k), KEY);
 
 const browser = await launch();

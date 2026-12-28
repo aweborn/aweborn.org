@@ -7,16 +7,18 @@
  * lead to Aweborn (docs/research/2026-12-ad-grants-click-code). components/PrivacyNotice.tsx
  * shows it.
  *
- * Who sees it: a browser that already had a player when the page opened, once. A browser
- * given its first player on this page load arrived under the page as it is now, so it is
- * marked as up to date and never shown the notice. The mark is one entry in this browser's
- * own storage and holds only the notice's date. It is per browser: a saved player on a
- * second device sees the notice there too, and one who signs in on a brand-new browser
- * does not.
+ * Who sees it: a browser that has opened Aweborn before, once. A browser on its very first
+ * visit (its storage for this site was empty when the page started, lib/firstVisit.ts) arrived
+ * under the page as it is now, so it is marked as up to date and never shown the notice. It
+ * does not depend on sign-in, which can be slow or fail: someone who was here before and has
+ * since signed out or lost their session is still told. The mark is one entry in this
+ * browser's own storage and holds only the notice's date. It is per browser: a saved player
+ * on a second device they already used sees the notice there too, and one who signs in on a
+ * brand-new browser does not.
  *
  * For the next significant change: put its lines in PRIVACY_NOTICE_LINES and move the date.
  */
-import { hadPlayerAtBoot } from './player'
+import { freshBrowser } from './firstVisit'
 
 /** The date of the change the notice tells about. A browser that has seen this one is not shown it again. */
 export const PRIVACY_NOTICE_DATE = '2026-12-28'
@@ -45,9 +47,9 @@ export function markPrivacyNoticeSeen(): void {
 }
 
 /** Whether to show the notice on this page load. Marks a first-time browser as up to date. */
-export async function privacyNoticeDue(): Promise<boolean> {
+export function privacyNoticeDue(): boolean {
   if (seen() !== false) return false
-  if (await hadPlayerAtBoot) return true
+  if (!freshBrowser) return true
   markPrivacyNoticeSeen()
   return false
 }
