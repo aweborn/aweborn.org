@@ -50,6 +50,12 @@ This changes the 2026-10-13 rule that a card always lands inside its own world.
 - (b) Only the Origin card. Other cards land in their world as today, with everything locked until the player goes to Origin.
 - (c) Any card lands in its world first; the village is offered, not forced.
 
+**Q1b. (new, from Alex's answer to Q1) How does the remembered card pay off?**
+Alex's idea: a "last tapped card" portal inside Origin that leads to that world. If a first-timer can step through it, they never fly, and flying is the last required step.
+- (a) *Recommended.* Both. The portal stands in Origin for everyone, always showing the last card tapped (useful to returning players too). For a first-timer it is lit but sealed until they have left and flown; the pointer in space leads to the card's world, and from the next visit the portal is open.
+- (b) The portal is open from the start; flying is then not required.
+- (c) No portal; only the pointer in space.
+
 **Q2. Can the required tutorial be skipped?**
 The earlier proposal said "always skippable". "Everything locked until the tutorial is done" says no.
 - (a) *Recommended.* No skip button, but signing in to a player who already finished it restores every unlock, and the required part is short enough to finish in about two minutes (see Q3). Twenty people in a room each handed a card is the case to design for.
@@ -113,10 +119,13 @@ Recommended: one telemetry mark per step reached (extends "how far through the f
 
 | Date | Decision |
 | --- | --- |
-| | *(none yet)* |
+| 2026-12-27 | **Q1: any first-timer, on any card, lands in the village; the card is remembered for after.** Alex: *"Any first timer on any card, remembered for after, perhaps in a last tapped card portal and it's a portal to that place? Idk"*. So (a). **How** the card pays off is still open: his idea is a "last tapped card" portal inside Origin that leads to that world (see Q1b). This changes the 2026-10-13 rule for first visits only. |
+| 2026-12-27 | **Q2: no forced walk for people who know the game.** Alex: *"As recommended and an I've played before skip"*. Signing in to a player who finished it restores every unlock, **and** there is a visible "I've played before" skip that unlocks the required set. |
+| 2026-12-27 | **Q3: the required part is short; world and planner are optional.** Alex: *"As recommended, world and planner as the first optional tutorials"*. Required: move, sprint, jump, place a block, leave Origin, fly. Placing a world and planner terrain are the first two optional tutorials, beside the exit, and need a saved player like other making. |
 
 ## Session log
 
 | Date | What |
 | --- | --- |
+| 2026-12-27 | Q1 to Q3 decided (see Decisions); Q1b added. |
 | 2026-12-27 | Alex opened the idea. Phase file written with his words, what exists, and a 14-question grill queue with recommended answers. No code. |
