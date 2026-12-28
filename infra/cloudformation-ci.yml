@@ -374,6 +374,14 @@ Resources:
                 Effect: Allow
                 Action: route53:GetHostedZone
                 Resource: "arn:aws:route53:::hostedzone/*"
+              # Second run (52390015533): mail and staff applied; the website
+              # stack updated both functions, then could not read the API's
+              # ApiEndpoint attribute and rolled back. Read-only, the same
+              # resource the preview role reads.
+              - Sid: ReadTheApi
+                Effect: Allow
+                Action: apigateway:GET
+                Resource: !Sub "arn:aws:apigateway:${AWS::Region}::/apis*"
 
               # Belt and braces: explicit denies win over anything above.
               - Sid: NeverOutsideAChangeSetAndNeverTheGuards
