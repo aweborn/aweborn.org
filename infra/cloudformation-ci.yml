@@ -356,6 +356,25 @@ Resources:
                   StringEquals:
                     iam:PassedToService: lambda.amazonaws.com
 
+              # Found by the first real run (2026-12-28, run 52386131624): all
+              # three updates were let through, failed on these two reads and
+              # rolled back. CloudFormation reads a function's role to resolve
+              # its Arn, and checks a template parameter of type
+              # AWS::Route53::HostedZone::Id (aweborn-mail) when it executes.
+              # Both are read-only.
+              - Sid: ReadWhatAnUpdateLooksUp
+                Effect: Allow
+                Action: iam:GetRole
+                Resource:
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-stripe-checkout-role"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-stripe-webhook-role"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-mail-*"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-staff-*"
+              - Sid: CheckHostedZoneParameters
+                Effect: Allow
+                Action: route53:GetHostedZone
+                Resource: "arn:aws:route53:::hostedzone/*"
+
               # Belt and braces: explicit denies win over anything above.
               - Sid: NeverOutsideAChangeSetAndNeverTheGuards
                 Effect: Deny
