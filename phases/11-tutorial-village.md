@@ -124,6 +124,11 @@ Recommended: one telemetry mark per step reached (extends "how far through the f
 | 2026-12-27 | **Q4: private first, then shared, with no hard cut.** Alex: *"Fully shared might be too overwhelming for some players, make the very first moments private and let it naturally and smoothly enter the fully shared world"*. The first steps are alone; the player then walks into the shared village. **Reading to confirm (not Alex's words):** the alone part is the first steps (move, sprint, jump) in a small starting place; a path or gate leads into the village where other players are visible; the practice block is placed on the player's own plot so a crowd can't undo anyone's step. |
 | 2026-12-27 | **Q5: existing players keep everything.** Alex: *"Keep everything"*. Locks are for new players only. |
 | 2026-12-27 | **Q6 and Q7: tutorials, chapters and levels become one thing; the leash stays.** Alex: *"We want to merge the tutorials and chapters and levels. The tutorials will carry the player through the first few levels and then they need to exit the tutorial to go into space! And fly around, keep the leash"*. One ladder in `shared/progress.ts` and Your journey: the village's tutorials are the first levels, leaving and flying is the step out, and the beginner leash is unchanged (the Frontier until chapter 6; warp last). |
+| 2026-12-27 | **Q8: a well and a giving NPC inside Origin.** Alex: *"8 as recommended"*. A visible well whose level is the universal pool, the NPC beside it; talking to him opens today's giving sheet (Stripe unchanged); his lines are fixed text, not a model; he is never on the tutorial's path; Give stays in the menu; the portal in space becomes Origin's door. Public pages move in the same push if wording about how to give changes. |
+| 2026-12-27 | **Q9: the interior is an ordinary world, built with the game's own tools.** Alex: *"9 as recommended"*. Owned by Aweborn, edited by Alex and staff only; tutorial steps are data pinned to places; the village is blocks and terrain only (no models) to hold first load. |
+| 2026-12-27 | **Q10: a returning player's Origin card lands inside, at the well.** Alex: *"10 as recommended"*. |
+| 2026-12-27 | **Q11: the village plays like the real game.** Alex: *"11 as recommended, just like the real game"*. Same walking as every world, flat ground, the camera following at first; no special top-down mode. |
+| 2026-12-27 | **Q12: optional tutorials are buildings with NPC teachers.** Alex: *"12 as recommended"*. A locked tool says which teacher unlocks it and points there. |
 | 2026-12-27 | **Q2: no forced walk for people who know the game.** Alex: *"As recommended and an I've played before skip"*. Signing in to a player who finished it restores every unlock, **and** there is a visible "I've played before" skip that unlocks the required set. |
 | 2026-12-27 | **Q3: the required part is short; world and planner are optional.** Alex: *"As recommended, world and planner as the first optional tutorials"*. Required: move, sprint, jump, place a block, leave Origin, fly. Placing a world and planner terrain are the first two optional tutorials, beside the exit, and need a saved player like other making. |
 
@@ -131,6 +136,7 @@ Recommended: one telemetry mark per step reached (extends "how far through the f
 
 | Date | What |
 | --- | --- |
+| 2026-12-27 | Q8 to Q12 decided. Open: Q13 (measuring), Q14 (names), and Alex has not confirmed the reading of Q4. |
 | 2026-12-27 | Q1b, Q4, Q5, Q6, Q7 decided. |
 | 2026-12-27 | Q1 to Q3 decided (see Decisions); Q1b added. |
 | 2026-12-27 | Alex opened the idea. Phase file written with his words, what exists, and a 14-question grill queue with recommended answers. No code. |
