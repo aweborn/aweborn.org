@@ -1,6 +1,6 @@
 # Google Ad Grants: counting conversions by the click code, and what Privacy says
 
-**Status (2026-12-27, late): built and checked on the branch `ad-click-code`; not merged, so nothing is collected.** Tasks AWE-93 (the wording), AWE-94 (the code) and AWE-95 (the Counsel Agent's reading, applied). It goes to Alex as one pull request labelled `needs-alex`: it changes what the product collects. After the merge the code keeps click codes, but nothing reaches Google until Alex has done [the steps in Google Ads](#what-alex-does-in-google-ads): until the password exists, the file Google would fetch does not.
+**Status (2026-12-28): built and checked on the branch `ad-click-code`; not merged, so nothing is collected.** Tasks AWE-93 (the wording), AWE-94 (the code) and AWE-95 (the Counsel Agent's reading, applied). The notice in the game for players who were here before is built too (Alex, 2026-12-28). It goes to Alex as one pull request labelled `needs-alex`: it changes what the product collects. After the merge the code keeps click codes, but nothing reaches Google until Alex has done [the steps in Google Ads](#what-alex-does-in-google-ads): until the password exists, the file Google would fetch does not.
 
 ## Decided (Alex, 2026-12-27)
 
@@ -53,17 +53,29 @@ Then, to see it work: tap one of the ads on a browser with no saved player, save
 3. **The sentence added to RESEARCH.md data principle 3.** The principle is a recorded decision; the sentence adds to it and is dated.
 4. **Global Privacy Control** is honoured (Engineering added it; the Counsel Agent recommends keeping it).
 5. **European time zones** drop the code (the Counsel Agent's suggestion; built).
-6. **A notice in the game: not built.** The Privacy page says "If a change is significant, we'll let you know in the game", and the Counsel Agent reads this change as significant. Nothing in the game can show such a notice today, and a new line on screen in the first minute is a design choice, so it is proposed here, not built:
-   - **(a) For someone arriving from an ad:** one line, once, with a link to Privacy: "You came from one of our ads on Google. If you save a player, we tell Google the ad worked." Engineering's recommendation: show it where the visitor decides, in the Save panel beside the save buttons, not over the first minute of flying, which the playtests are trying to keep clear.
-   - **(b) For players who joined before this change:** one line, once, in the player panel beside its Privacy link: "Our Privacy page changed on December 27, 2026: ads on Google that lead here."
-   - **(c) Neither**, and accept that the promise in "Changes" was not kept this time.
-   Merging the pull request as it is means (c) until one of the others is built. Either fits on the same branch before the merge.
+6. **The line for someone arriving from an ad: not built, still his to decide.** "You came from one of our ads on Google. If you save a player, we tell Google the ad worked.", with a link to Privacy. Engineering's recommendation: show it in the Save panel beside the save buttons, where the visitor decides, not over the first minute of flying, which the playtests are trying to keep clear. The Counsel Agent calls this the more important of the two notices, since it reaches the people the count applies to.
+
+## The notice in the game (decided and built, 2026-12-28)
+
+**Decided (Alex, 2026-12-28, on the Counsel Agent's card, task AWE-99):** players are told about the 2026-12-22 change (findings may be offered for a fee) with "one line in the ad click code notice", not in a notice of its own. So a notice for people who were here before exists, ships with this change and carries both.
+
+**Built:** [`src/lib/privacyNotice.ts`](../../../src/lib/privacyNotice.ts) and [`src/components/PrivacyNotice.tsx`](../../../src/components/PrivacyNotice.tsx).
+
+- **What it says.** "Our Privacy page changed", then two lines: "Aweborn now advertises on Google, never inside Aweborn. When an ad leads someone to save a player, we tell Google it worked." and, in the Counsel Agent's words as Alex accepted them, "We may share what we learn across many players, sometimes for a fee. Your information is never sold." A link to the Privacy page and an OK button.
+- **Who sees it, once.** A browser that already had a player when the page opened. A browser given its first player on this page load arrived under the page as it now is: it is marked as up to date and never shown the notice. The mark is one entry in the browser's own storage holding the notice's date; nothing is sent when the notice is shown or closed. The Privacy page's "On your device" line names it.
+- **Per browser, not per player.** A saved player sees it on each device they already used, and not on a browser they sign in on for the first time. Telling each account once would need a record on the server of who has seen it; not built.
+- **Where.** A card under the top of the HUD, clear of the radar, the target chip, the stick, the buttons and the dock at all four sizes. It waits while the controls guide is on screen and stands aside for a teleport notice. On a 360 × 740 phone it can sit over the player's own star until it is closed.
+- **It loads with the late part of the interface**, after the scene, so it adds nothing to the first load.
+- **For the next significant change:** put its lines in `PRIVACY_NOTICE_LINES` and move `PRIVACY_NOTICE_DATE`.
+
+Not checked: the card in the game's real fonts. The rig has no network, so it draws a wider stand-in font; there the card takes 25% of a 390 × 844 screen and 29% of 360 × 740 and of 844 × 390. With the real font it should be smaller. A real phone is the judge.
 
 ## What was checked, and how
 
 - `server/sync-service/src/ad-clicks.test.ts` (10 tests): what is kept and refused, one code per player, nothing reported before saving, the file's exact text and that it holds no ID, name or email, signing in to an existing player, the 30 and 90 days, deleting a player, a flood, the insights copy.
 - `erase-player.test.ts`: the new table is in the list of every table with a decision, and a deleted player's code goes while another player's stays.
 - `scripts/verify/rig/check-ad-click.mjs` (31 checks, real server, real page, headless Chrome): the whole path with the real e-mail sign-in; no request to Google among about 280; the code in no cookie, storage or other request; the password; Global Privacy Control both ways; a European time zone; a saved player's tap; the session record; the Privacy page's new section at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900.
+- `scripts/verify/rig/check-privacy-notice.mjs` (33 checks, real server, real page): a first visit shows no notice and is not shown it later; a returning player is shown it once; the words; at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900 the card is whole, at least 14 px, its button and link at least 44 px, and over none of the HUD or the controls; it waits for the controls guide; OK closes it for good and sends nothing.
 - Typecheck, lint, build, and every test of the sync service and `shared/`.
 
 ## What it means for the rest of the page
