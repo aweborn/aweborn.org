@@ -2,7 +2,9 @@
 
 Aweborn's own models run on one machine with a graphics card: the stack `aweborn-gpu` ([infra/cloudformation-gpu.yml](../../infra/cloudformation-gpu.yml)). This folder is what runs on it. The plan and why: [docs/research/2026-12-self-hosted-models](../../docs/research/2026-12-self-hosted-models/README.md).
 
-**State, 2026-12-28: the box exists and makes pictures; the game server knows where it is, with the switch off.** AWS granted the GPU limit on 2026-12-24 (8 vCPUs), Alex set a spend cap of 40 awake hours a month and said to start it, and stack `aweborn-gpu` was created that evening (g6.2xlarge, one L4). What the first boot measured:
+**State, 2026-12-29: the box is a g5.2xlarge (one NVIDIA A10G, 24 GB) in us-east-1d, `i-0db923e57d37e2438`, Tailnet `aweborn-gpu-1` / `100.95.239.94`. It makes pictures with two models (Z-Image-Turbo, Chroma1-HD); the game server knows where it is, with the switch off.** It was rebuilt that night: see [The move](#the-move-2026-12-29) and [The models](#the-models). The first box's story and numbers follow; they were measured on an L4, and the A10G's are in the models table.
+
+**2026-12-28, the first box.** AWS granted the GPU limit on 2026-12-24 (8 vCPUs), Alex set a spend cap of 40 awake hours a month and said to start it, and stack `aweborn-gpu` was created that evening (g6.2xlarge, one L4). What the first boot measured:
 
 | | |
 |---|---|
@@ -18,6 +20,41 @@ Aweborn's own models run on one machine with a graphics card: the stack `aweborn
 **AWS refused the start for 38 minutes that night** (about 60 tries, `InsufficientInstanceCapacity`: no g6.2xlarge free in us-east-1c, the tightest of the five zones at the time). A stopped box is tied to its zone. The genai service falls back to today's provider when that happens; it happened again the next night (16 refusals in the first 9 minutes), so the move to a roomier zone is prepared: `AWS_PROFILE=aweborn infra/move-gpu-zone.sh us-east-1b` (us-east-1b scored best for this machine type on 2026-12-28). **Not run yet;** it needs Alex's AWS sign-in on the Mac.
 
 **Side by side with today's provider (2026-12-28, eight prompts):** today's (MAI Image 2.6 Flash through OpenRouter) made the better picture on most: more detail, and it follows words like "towering", "crooked" and "low-poly" more closely. Ours was even or slightly ahead on two. Both took about 10 s warm; ours cost about $0.0027 of card time against $0.0196, before the box's idle time and disk. Ours wrote the world's name on a card painting until it was given today's wrapper text, so the game must send that wrapper to the box too. The pictures are in Alex's Drive (aweborn folder, `gpu-comparison-2026-12-28`), not in this repository. Whether to switch is Alex's call; the switch is off. Still to do: [After the box exists](#after-the-box-exists), from step 2. What is proven is listed under [Checked, and not](#checked-and-not).
+
+## The move, 2026-12-29
+
+AWS had no `g6.2xlarge` free anywhere in us-east-1 for over an hour: 94 refused starts in us-east-1c (06:05 to 07:05 UTC), then `infra/move-gpu-zone.sh` refused in 1b, 1d, 1a and 1f (each rolled back by itself in about 3 minutes, the old box untouched), then a `g6.xlarge` in place, refused 4 times. Alex chose to move, and to take another machine at the same monthly ceiling. `infra/move-gpu-zone.sh us-east-1d g5.2xlarge --yes` got one on the first try:
+
+| | |
+|---|---|
+| The start call to a running machine | under a minute |
+| Launch to "setup complete", installing everything and fetching all five weight files | 9 min 53 s (07:17:09 to 07:27:02 UTC) |
+| Weights | the three Z-Image files came from our bucket; Chroma1-HD and T5-XXL came from Hugging Face, matched their hashes, and were copied to our bucket |
+| Disk after that | 104 GB used, 90 GB free of 193 |
+| What changed | instance id, Tailnet address and name (`aweborn-gpu-1`: the old machine's entry `aweborn-gpu` is still in the Tailnet, offline, for Alex to delete), an awake hour's price ($1.21), the cap (32 hours). The month's awake count started again at zero |
+| What did not | the keeper's key, the worker's token, the weights bucket, the schedules |
+
+AWS's spot placement score is what pointed at this pair (g5.2xlarge in us-east-1d scored 9 of 10 when g6.2xlarge scored 6 at best): `aws ec2 get-spot-placement-scores --instance-types <type> --target-capacity 1 --single-availability-zone --region-names us-east-1`. It is a hint about spot, not a promise about on-demand, but it was right.
+
+## The models
+
+Measured 2026-12-29 on the A10G, 1024 × 1024, through the worker's HTTP API (ComfyUI v0.50.0-18-gcf82f2ac9).
+
+| | `z-image-turbo` | `chroma1-hd` |
+|---|---|---|
+| What | Z-Image-Turbo, 6B, 8 steps. Pictures for everyone, when the switch is on | Chroma1-HD, 8.9B, 26 steps at cfg 3.5 (two passes a step). Held for 18+ pictures; nothing asks for it yet |
+| Files | 12.3 GB + Qwen3-4B 8.0 GB + the decoder 0.3 GB | 17.8 GB (the author's full-precision file) + T5-XXL in 8-bit 5.2 GB + the same decoder (same hash) |
+| A warm picture | 9 s | 61 s |
+| First picture after the other model was on the card | 83 s | 139 s and 149 s |
+| First picture after a cold start | 90 s (first boot) | not measured |
+| Most memory used on the card (of 23 GB) | 21.7 GB | 22.6 GB |
+| Card time for a warm picture at $1.21 an hour | $0.003 | $0.021 |
+
+- **Why these Chroma files.** The full-precision transformer is the author's own file under the author's own hash and Apache-2.0 card, and it fits: ComfyUI stages 17 GB of it on the card and still decodes. T5-XXL in 8-bit is what ComfyUI's Chroma template names, and it keeps the machine's 32 GB of memory from filling (the 16-bit one is 9.8 GB). The decoder is byte for byte the one Z-Image uses. ComfyUI's own 8-bit repackaging of the transformer (`Comfy-Org/Chroma1-HD_repackaged`, 9.2 GB) is the thing to try if the switch between models has to be faster; not tried.
+- **Switching is the cost.** One set of large weights fits on the card, so a player's 18+ picture after someone else's ordinary one waits two minutes and more, and the next ordinary one waits 83 s. Two models taking turns on one card is not a service; it is fine for trying things.
+- **A faster Chroma exists:** `lodestones/Chroma1-Flash`, the same author's low-step version, Apache-2.0, the same 17.8 GB. Its model card is empty, so its steps and settings are not documented by the author. Not fetched, not tried.
+- **The one 18+ test (2026-12-29, artistic nudity of an adult, nothing further):** today's provider refused the prompt (HTTP 400 from Azure, `content_safety_violation`, "sexual"); Z-Image-Turbo and Chroma1-HD both made it. On that prompt Z-Image-Turbo made the better picture in a sixth of the time. One prompt; Chroma was picked for explicit content and style direction, which this test did not reach. The pictures are in Alex's Drive (aweborn folder, `18plus-test-2026-12-29`), not here.
+- **The negative prompt in `chroma1-hd` names children and young-looking people.** It is a nudge to the model, fixed in the graph where a caller cannot change it. It is not a safety check and has not been measured as one.
 
 ## How it fits together
 
@@ -41,9 +78,9 @@ player asks for a picture ─► genai job ─► POST /jobs ──────�
 
 `http://aweborn-vps:1241/` from one of Alex's devices on the Tailnet (2026-12-29: *"just something that I can use from here without you"*). Type a prompt, pick a model, get the picture; it wakes the box if it is asleep, so the first picture after a quiet spell takes a few minutes. It is for trying models, not for players: nothing is stored (a picture is held in memory for ten minutes), no prompt is logged, and the month's cap applies. It is `server/genai-service/src/operator-server.ts`, run as the `gpu-operator` Deployment in `infra/k3s/genai-service-deployment.yaml` on a hostPort the firewall does not open, as for the insights service. The Tailnet policy must let Alex's devices reach `tag:server:1241`.
 
-## The spend cap: 40 awake hours a month
+## The spend cap: 32 awake hours a month
 
-Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* At about $0.98 an awake hour that is about $39, plus the disk (about $21, billed always): **about $60 a month at most**. Unmeasured until a box exists.
+Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* That was on a g6.2xlarge at about $0.98 an awake hour. On 2026-12-29 the box became a g5.2xlarge at about $1.21 (see [The move](#the-move-2026-12-29)), and Alex chose "Yes, keep $60 a month": the cap dropped to **32 awake hours**, about $39, plus the disk (about $21, billed always): **about $60 a month at most**. The count started again at zero on the new box's disk; the old box had used well under an hour this month.
 
 - **The number** is `monthlyAwakeHours` in [`limits.json`](./limits.json). The box reads it at every wake, so changing it is a push to `main`.
 - **The box counts its own awake time** for the calendar month (UTC), boot included, in `/var/lib/aweborn-gpu/awake.json` (`src/meter.ts`). Past the cap it refuses new work, lets the running job finish, fails what was waiting, marks its instance `aweborn:capped=yes` (`box/cap-tag.sh`) and shuts down.
@@ -100,7 +137,7 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 1. ~~Read `/var/log/aweborn-gpu-setup.log` on the box and write the times down.~~ **Done 2026-12-28** (the table at the top).
 2. ~~The keeper's key into `~/keys`.~~ **Done 2026-12-28.**
 3. ~~`infra/set-secret.sh push GPU_WORKER_TOKEN GPU_AWS_ACCESS_KEY_ID GPU_AWS_SECRET_ACCESS_KEY`.~~ **Done 2026-12-28**, at Alex's word.
-4. ~~`infra/k3s/genai-service-deployment.yaml`.~~ **Done 2026-12-28:** `GPU_WORKER_URL` is the address `http://100.68.200.107:8190` (names do not resolve inside the pod; the cluster's DNS does not ask Tailscale), `GPU_INSTANCE_ID`, and the three secrets. A connection from the genai pod to that address leaves the server through Tailscale with no manifest change. Proven the same night from inside the pod.
+4. ~~`infra/k3s/genai-service-deployment.yaml`.~~ **Done 2026-12-28, changed 2026-12-29 for the new box:** `GPU_WORKER_URL` is the address `http://100.95.239.94:8190` (names do not resolve inside the pod; the cluster's DNS does not ask Tailscale), `GPU_INSTANCE_ID`, and the three secrets. A connection from the genai pod to that address leaves the server through Tailscale with no manifest change. Proven the same night from inside the pod.
 5. Pin `ComfyRef` in the stack to the ComfyUI version that made the test pictures, and add `aweborn-gpu` to `ORDER` in `infra/cfn-preview.sh`.
 6. Compare pictures side by side with today's provider. Only then: `IMAGE_PROVIDER=ours` on the genai service, and `GPU_WAKE_ON_ARRIVAL=1` on the sync service. Privacy's list of AI providers changes in the same push.
 
@@ -110,11 +147,11 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 |---|---|---|---|
 | `WORKER_TOKEN` | box | required | Shared with the genai service (24+ characters) |
 | `IDLE_MINUTES`, `SLEEP_WHEN_IDLE` | box | 15, `1` (set by the stack) | Quiet time before the box sleeps |
-| `monthlyAwakeHours` in `limits.json` | repo | 40 | The month's cap on awake time (`MONTHLY_AWAKE_HOURS` on the box overrides it) |
+| `monthlyAwakeHours` in `limits.json` | repo | 32 | The month's cap on awake time (`MONTHLY_AWAKE_HOURS` on the box overrides it) |
 | `GPU_WORKER_URL` | genai | unset = no box | Where the worker is |
 | `GPU_WORKER_TOKEN` | genai | — | The same token |
 | `GPU_INSTANCE_ID`, `GPU_AWS_ACCESS_KEY_ID`, `GPU_AWS_SECRET_ACCESS_KEY`, `GPU_REGION` | genai | — | What to start, and the key that may start it |
-| `GPU_USD_PER_HOUR` | genai | `0.98` | An awake hour's price; a draw is the card's seconds at this rate × 100 |
+| `GPU_USD_PER_HOUR` | genai | `0.98`; the deployment sets `1.21` | An awake hour's price; a draw is the card's seconds at this rate × 100 |
 | `IMAGE_PROVIDER` | genai | unset = today's provider | `ours`: pictures for everyone are made on the box |
 | `GPU_IMAGE_RECIPE` | genai | `z-image-turbo` | Which recipe makes them |
 | `GPU_WAKE_ON_ARRIVAL` | sync | unset = off | `1`: a player entering a world wakes the box (at most one call a minute) |
@@ -124,5 +161,7 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 - **Checked, with no GPU:** the worker against a pretend ComfyUI (`npm test` here: queueing one at a time, the same id twice, clearing the card between models, failures, the token, the idle clock, the month's cap, that nothing is left on disk or in a log); the genai service with a pretend EC2 and this real worker (`server/genai-service/src/gpu.test.ts`: asleep → started → job → bytes → stored WebP → cost; a job lost to a sleep is sent again; a capped box is not started and pictures go to today's provider); the sync service's wake call (`gpu-wake.test.ts`); the template with `cfn-lint`; the scripts with `shellcheck`.
 - **Checked on the first box (2026-12-28):** the stack creates; `box/setup.sh` runs through to the pictures; the Z-Image-Turbo recipe makes a picture; the hashes in `models.json` match the real bytes; the box sleeps by itself; the box may set and clear its own `aweborn:capped` tag. Found there and fixed: a repeat of the same prompt and seed came back from ComfyUI's cache pointing at a deleted file (each job's save node now carries the job's id).
 - **Checked 2026-12-28 from the game server:** the genai pod reaches the worker with its own settings (`/health` 200 in 165 ms).
+- **Checked on the second box (2026-12-29, A10G):** `infra/move-gpu-zone.sh` (a refused zone rolls back and leaves the old box alone; a type and zone with a card free replaces it); first boot fetches every file in `models.json`, from our bucket where we have it; the hashes of `Chroma1-HD.safetensors` and `t5xxl_fp8_e4m3fn_scaled.safetensors` match the real bytes and both are now in our bucket; the `chroma1-hd` recipe makes a picture; the card is cleared between models and both directions work; the same seed twice comes back (but only the save step runs: the smoke test's "warm picture" time, 0.5 s, is ComfyUI's cache, not a measurement).
+- **Not checked for Chroma:** anything about what it draws beyond four pictures; the first picture after a cold start; sizes other than 1024 × 1024; whether the fixed negative prompt changes anything.
 - **Not checked yet:** that IAM refuses the keeper's start while the box is marked capped; that the genai pod can reach the Tailnet.
 - **Not built:** the on-box safety checks, 18+ models, sounds, music, voice and 3D recipes, mana for an awake box's idle time, an alarm when the box has been awake too long.

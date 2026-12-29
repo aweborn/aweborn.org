@@ -1,5 +1,5 @@
 {
-  "note": "Every weight file the box may load: where it goes in ComfyUI's models folder, where it came from, its SHA-256 and its licence. box/fetch-weights.sh refuses a file whose hash differs. Hashes are from Hugging Face's own file listing, read 2026-12-23 (Z-Image) and 2026-12-29 (Chroma); the first fetch on the box is the first time the bytes themselves are checked against them.",
+  "note": "Every weight file the box may load: where it goes in ComfyUI's models folder, where it came from, its SHA-256 and its licence. box/fetch-weights.sh refuses a file whose hash differs. Hashes are from Hugging Face's own file listing, read 2026-12-23 (Z-Image) and 2026-12-29 (Chroma); every file here has since been fetched on a box and matched (Z-Image 2026-12-28, Chroma and T5-XXL 2026-12-29), and is in our bucket.",
   "files": [
     {
       "file": "z_image_turbo_bf16.safetensors",

@@ -17,7 +17,7 @@
  *   GPU_INSTANCE_ID               the EC2 instance to start
  *   GPU_AWS_ACCESS_KEY_ID / GPU_AWS_SECRET_ACCESS_KEY   the keeper user (may start that one instance)
  *   GPU_REGION                    default us-east-1
- *   GPU_USD_PER_HOUR              what an awake hour costs, for mana (default 0.98, g6.2xlarge)
+ *   GPU_USD_PER_HOUR              what an awake hour costs, for mana (default 0.98, a g6.2xlarge; the deployment sets 1.21 for the g5.2xlarge)
  *   IMAGE_PROVIDER=ours           pictures for everyone are made on the box (default: today's provider)
  *   GPU_IMAGE_RECIPE              default z-image-turbo
  */
@@ -104,7 +104,7 @@ export class GpuUnavailable extends Error {}
 let waking: Promise<WakeResult> | null = null;
 let lastStart = 0;
 
-// The month's cap (server/gpu-worker/src/meter.ts, Alex 2026-12-28: 40 awake hours).
+// The month's cap (server/gpu-worker/src/meter.ts, Alex 2026-12-28: 40 awake hours; 32 since 2026-12-29, on a dearer machine).
 // Once the box says it is used up, nothing here starts it until next month.
 // Every few minutes a wake() looks again, in case the cap was raised.
 let cappedUntil = 0;
