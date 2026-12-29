@@ -13,7 +13,11 @@ Aweborn's own models run on one machine with a graphics card: the stack `aweborn
 | Weights | all three matched their hashes and are in our bucket |
 | Sleep | shut itself down 15 quiet minutes after the last picture; EC2 reported stopped about 7 minutes later |
 
-**Not measured yet:** the first wait that matters, from a stopped box to a first picture (boot, then the 30 s load). Still to do: [After the box exists](#after-the-box-exists), from step 2. What is proven is listed under [Checked, and not](#checked-and-not).
+**The first wait, measured 2026-12-28: about 2.6 minutes** from a stopped box to a first picture (64 s from the start call to the worker answering, then 91 s for the first picture while the weights load from a cold disk; the 30 s above was with the weights still in memory from the download).
+
+**AWS refused the start for 38 minutes that night** (about 60 tries, `InsufficientInstanceCapacity`: no g6.2xlarge free in us-east-1c, the tightest of the five zones at the time). A stopped box is tied to its zone. The genai service falls back to today's provider when that happens; it happened again the next night (16 refusals in the first 9 minutes), so the move to a roomier zone is prepared: `AWS_PROFILE=aweborn infra/move-gpu-zone.sh us-east-1b` (us-east-1b scored best for this machine type on 2026-12-28). **Not run yet;** it needs Alex's AWS sign-in on the Mac.
+
+**Side by side with today's provider (2026-12-28, eight prompts):** today's (MAI Image 2.6 Flash through OpenRouter) made the better picture on most: more detail, and it follows words like "towering", "crooked" and "low-poly" more closely. Ours was even or slightly ahead on two. Both took about 10 s warm; ours cost about $0.0027 of card time against $0.0196, before the box's idle time and disk. Ours wrote the world's name on a card painting until it was given today's wrapper text, so the game must send that wrapper to the box too. The pictures are in Alex's Drive (aweborn folder, `gpu-comparison-2026-12-28`), not in this repository. Whether to switch is Alex's call; the switch is off. Still to do: [After the box exists](#after-the-box-exists), from step 2. What is proven is listed under [Checked, and not](#checked-and-not).
 
 ## How it fits together
 
@@ -42,7 +46,8 @@ Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* At about $0.98 an a
 - **The mark is the lock.** The keeper's key is refused by IAM while the tag is on, so nothing can keep restarting a capped box. The genai service reads the tag, does not try, and makes pictures with today's provider until the mark is gone.
 - **A new month** clears the mark (the stack's `aweborn-gpu-monthly-cap-reset` schedule, 00:01 UTC on the 1st).
 - **Raising the cap mid-month:** change `limits.json`, push, then clear the mark by hand: `aws ec2 delete-tags --resources <instance id> --tags Key=aweborn:capped`. The genai service notices within five minutes of the next player arriving.
-- **Not built yet:** an AWS budget as an outer net (it needs the instance to exist), and an alarm when the cap is reached.
+- **The outer net** is an AWS budget ([infra/cloudformation-gpu-budget.yml](../../infra/cloudformation-gpu-budget.yml), `infra/create-gpu-budget.sh`): $60 a month on EC2 spend; past it AWS stops the box and attaches a policy that denies the keeper's start. AWS's cost data lags by up to a day, so it is good to within about $25. A new month does not undo the lock; the script prints the one command that does. **Created 2026-12-28** (stack `aweborn-gpu-budget`; both actions on standby; never fired).
+- **Not built yet:** an alarm when the box's own cap is reached.
 
 ## What is here
 
@@ -91,7 +96,7 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 1. ~~Read `/var/log/aweborn-gpu-setup.log` on the box and write the times down.~~ **Done 2026-12-28** (the table at the top).
 2. ~~The keeper's key into `~/keys`.~~ **Done 2026-12-28.**
 3. ~~`infra/set-secret.sh push GPU_WORKER_TOKEN GPU_AWS_ACCESS_KEY_ID GPU_AWS_SECRET_ACCESS_KEY`.~~ **Done 2026-12-28**, at Alex's word.
-4. ~~`infra/k3s/genai-service-deployment.yaml`.~~ **Done 2026-12-28:** `GPU_WORKER_URL` is the address `http://100.68.200.107:8190` (names do not resolve inside the pod; the cluster's DNS does not ask Tailscale), `GPU_INSTANCE_ID`, and the three secrets. A connection from the genai pod to that address leaves the server through Tailscale with no manifest change. **Not proven until the first real wake from the game server:** the reply path and the Tailnet grant.
+4. ~~`infra/k3s/genai-service-deployment.yaml`.~~ **Done 2026-12-28:** `GPU_WORKER_URL` is the address `http://100.68.200.107:8190` (names do not resolve inside the pod; the cluster's DNS does not ask Tailscale), `GPU_INSTANCE_ID`, and the three secrets. A connection from the genai pod to that address leaves the server through Tailscale with no manifest change. Proven the same night from inside the pod.
 5. Pin `ComfyRef` in the stack to the ComfyUI version that made the test pictures, and add `aweborn-gpu` to `ORDER` in `infra/cfn-preview.sh`.
 6. Compare pictures side by side with today's provider. Only then: `IMAGE_PROVIDER=ours` on the genai service, and `GPU_WAKE_ON_ARRIVAL=1` on the sync service. Privacy's list of AI providers changes in the same push.
 
@@ -114,5 +119,6 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 
 - **Checked, with no GPU:** the worker against a pretend ComfyUI (`npm test` here: queueing one at a time, the same id twice, clearing the card between models, failures, the token, the idle clock, the month's cap, that nothing is left on disk or in a log); the genai service with a pretend EC2 and this real worker (`server/genai-service/src/gpu.test.ts`: asleep → started → job → bytes → stored WebP → cost; a job lost to a sleep is sent again; a capped box is not started and pictures go to today's provider); the sync service's wake call (`gpu-wake.test.ts`); the template with `cfn-lint`; the scripts with `shellcheck`.
 - **Checked on the first box (2026-12-28):** the stack creates; `box/setup.sh` runs through to the pictures; the Z-Image-Turbo recipe makes a picture; the hashes in `models.json` match the real bytes; the box sleeps by itself; the box may set and clear its own `aweborn:capped` tag. Found there and fixed: a repeat of the same prompt and seed came back from ComfyUI's cache pointing at a deleted file (each job's save node now carries the job's id).
-- **Not checked yet:** the first wait from a stopped box; that IAM refuses the keeper's start while the box is marked capped; that the genai pod can reach the Tailnet.
+- **Checked 2026-12-28 from the game server:** the genai pod reaches the worker with its own settings (`/health` 200 in 165 ms).
+- **Not checked yet:** that IAM refuses the keeper's start while the box is marked capped; that the genai pod can reach the Tailnet.
 - **Not built:** the on-box safety checks, 18+ models, sounds, music, voice and 3D recipes, mana for an awake box's idle time, an alarm when the box has been awake too long.

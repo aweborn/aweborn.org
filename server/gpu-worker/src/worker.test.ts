@@ -4,7 +4,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
-import { mkdtempSync, existsSync } from "node:fs";
+import { mkdtempSync, existsSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -57,6 +57,32 @@ test("the shipped recipes load, and a graph is filled with typed values", () => 
   assert.equal(z.workflow["27"].inputs.text, "{{prompt}}", "the recipe itself is untouched");
   const random = resolveInputs(z, { prompt: "x" }).seed;
   assert.ok(Number.isInteger(random) && (random as number) >= 0, "a seed is drawn when none is given");
+});
+
+test("chroma1-hd loads, fills, and carries its fixed guard in the negative prompt", () => {
+  const recipes = loadRecipes(RECIPES);
+  const c = recipes.get("chroma1-hd")!;
+  assert.ok(c, "chroma1-hd is there");
+  assert.equal(c.kind, "image");
+  const inputs = resolveInputs(c, { prompt: "a tea merchant", seed: 7 });
+  assert.deepEqual({ w: inputs.width, h: inputs.height, steps: inputs.steps }, { w: 1024, h: 1024, steps: 26 });
+  const g = fill(c, inputs, "job-9");
+  assert.equal(g["748"].inputs.text, "a tea merchant");
+  assert.equal(g["718"].inputs.noise_seed, 7, "a seed stays a number");
+  assert.equal(g["734"].inputs.steps, 26);
+  assert.equal(g["740"].inputs.filename_prefix, "aweborn-job-9", "the save node carries the job's id");
+  assert.ok(!JSON.stringify(g).includes("{{"), "no placeholder is left");
+  const negative = String(g["749"].inputs.text);
+  for (const word of ["child", "minor", "teenager", "underage", "young-looking"]) assert.ok(negative.includes(word), `the negative prompt names "${word}"`);
+  assert.ok(!negative.includes("a tea merchant"), "a caller's words never reach the negative prompt");
+  assert.throws(() => resolveInputs(c, { prompt: "x", negative: "none" }), RecipeError, "a caller cannot replace it");
+  assert.throws(() => resolveInputs(c, { prompt: "x", steps: 41 }), RecipeError);
+  assert.throws(() => resolveInputs(c, { prompt: "x", cfg: 9 }), RecipeError);
+});
+
+test("every weight file a recipe names is in models.json", () => {
+  const known = new Set((JSON.parse(readFileSync(fileURLToPath(new URL("../models.json", import.meta.url)), "utf8")) as { files: { file: string }[] }).files.map((f) => f.file));
+  for (const r of loadRecipes(RECIPES).values()) for (const m of r.models) assert.ok(known.has(m), `${r.name}: ${m}`);
 });
 
 test("inputs outside the recipe's limits are refused", () => {
