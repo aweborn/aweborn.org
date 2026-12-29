@@ -114,11 +114,11 @@ spec:
                   optional: true
             # The password Google Ads uses to fetch the conversions file (GET /api/ads/conversions.csv,
             # ad-clicks.ts). Missing = that route does not exist; nothing is reported to Google.
-            - name: AD_CONVERSIONS_TOKEN
+            - name: GOOGLE_ADS_CONVERSIONS_TOKEN
               valueFrom:
                 secretKeyRef:
                   name: aweborn-secrets
-                  key: AD_CONVERSIONS_TOKEN
+                  key: GOOGLE_ADS_CONVERSIONS_TOKEN
                   optional: true
           volumeMounts:
             - name: sync-data

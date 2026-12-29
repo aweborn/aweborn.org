@@ -1235,16 +1235,16 @@ async function handleAdClick(req: IncomingMessage, res: ServerResponse): Promise
 
 /**
  * GET /api/ads/conversions.csv (ad-clicks.ts): the file Google Ads fetches on a schedule. Basic auth:
- * any user name, the password is $AD_CONVERSIONS_TOKEN. While that is unset the route does not exist.
+ * any user name, the password is $GOOGLE_ADS_CONVERSIONS_TOKEN. While that is unset the route does not exist.
  */
-const AD_CONVERSIONS_TOKEN = process.env.AD_CONVERSIONS_TOKEN ?? "";
+const GOOGLE_ADS_CONVERSIONS_TOKEN = process.env.GOOGLE_ADS_CONVERSIONS_TOKEN ?? "";
 function handleAdConversions(req: IncomingMessage, res: ServerResponse): void {
-  if (!AD_CONVERSIONS_TOKEN) { res.writeHead(404); res.end(); return; }
+  if (!GOOGLE_ADS_CONVERSIONS_TOKEN) { res.writeHead(404); res.end(); return; }
   if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); res.end(); return; }
   const basic = /^Basic\s+(.+)$/i.exec(req.headers.authorization ?? "");
   const decoded = basic ? Buffer.from(basic[1], "base64").toString("utf8") : "";
   const got = Buffer.from(decoded.slice(decoded.indexOf(":") + 1));
-  const want = Buffer.from(AD_CONVERSIONS_TOKEN);
+  const want = Buffer.from(GOOGLE_ADS_CONVERSIONS_TOKEN);
   if (!basic || !decoded.includes(":") || got.length !== want.length || !timingSafeEqual(got, want)) {
     res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Aweborn conversions"', "Cache-Control": "no-store" });
     res.end();

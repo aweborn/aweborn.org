@@ -156,6 +156,8 @@ Built by the engineering agent in one pull request. Nothing is locked and there 
 
 ### Readings by engineering (not Alex's words; say if any is wrong)
 
+**Postponed (Alex, 2026-12-28):** *"We'll postpone all the 'readings between the lines of the spec' to after all the slices are in."* Engineering keeps building on these readings and adds each later slice's to its own list; Alex goes through them together once slice 4 is in.
+
 1. **The four places are fixed in code, not objects in Origin's world record.** Q9 says the interior is an ordinary world built with the game's own tools, and it is: everything else in it is. These four are fixed so that they exist before anyone has built anything, can't be carried off, and so the Wellkeeper can't be given a model-driven mind by accident (Q8). They follow the ground if builders raise it. Moving one is a one-line change in `shared/origin-interior.ts`.
 2. **"Returning" means this browser has opened the game before** (the visit count the game already keeps on the device). Slice 3 replaces it with the ladder's own answer (has finished the required tutorial).
 3. **A first visit with the Origin card is left exactly as it was** (in space, at the portal) until slice 3 gives it Firstlight. Landing a first-timer at the well beside the Wellkeeper would put him on a first-timer's path, which Q8 rules out.

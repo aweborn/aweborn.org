@@ -587,7 +587,7 @@ It's a sci-fi token that links the real world to the virtual one. Cards are chea
 4. App boots → reads world ID from the path → looks up the WorldEntry by ID
    (the client only subscribes to nearby sectors, so this needs a direct lookup by ID)
 5. Teleport: warp-arrival effect plays, player star placed at the world's resolvedPosition
-6. The player enters the world (Origin has no interior: the player arrives at the portal)
+6. The player enters the world (Origin's card: a first visit arrives at the portal in space, a returning player inside Origin at the Mana Well; Phase 11, slice 1)
 7. World Index: entry added (method = "link"; a card tap is a link) and marked visited on entry → first visit fires the reward
 ```
 

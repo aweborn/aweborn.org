@@ -33,8 +33,8 @@ Written from Google's help pages, not tried: no Google Ads account exists yet, s
 
 After the pull request is merged and deployed:
 
-1. **Make the password.** `infra/set-secret.sh generate AD_CONVERSIONS_TOKEN`. It writes `~/keys/AWEBORN_AD_CONVERSIONS_TOKEN.txt`, puts the value on the VPS and restarts the sync service. This is the one new secret, of the kind that can be reissued: it opens only that file (click codes and times). No agent needs it and none is given it. Its row is in [CONFIG.md](../../../CONFIG.md).
-2. **Check the file answers.** `curl -u google-ads:"$(cat ~/keys/AWEBORN_AD_CONVERSIONS_TOKEN.txt)" https://sync.aweborn.org/api/ads/conversions.csv` prints two header lines and, so far, nothing else.
+1. **Make the password.** `infra/set-secret.sh generate GOOGLE_ADS_CONVERSIONS_TOKEN`. It writes `~/keys/AWEBORN_GOOGLE_ADS_CONVERSIONS_TOKEN.txt`, puts the value on the VPS and restarts the sync service. This is the one new secret, of the kind that can be reissued: it opens only that file (click codes and times). No agent needs it and none is given it. Its row is in [CONFIG.md](../../../CONFIG.md).
+2. **Check the file answers.** `curl -u google-ads:"$(cat ~/keys/AWEBORN_GOOGLE_ADS_CONVERSIONS_TOKEN.txt)" https://sync.aweborn.org/api/ads/conversions.csv` prints two header lines and, so far, nothing else.
 
 In the Google Ads account, once it exists:
 

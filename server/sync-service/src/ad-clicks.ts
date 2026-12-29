@@ -10,7 +10,7 @@
  *   GET  /api/ads/click              { pending } for the session's own player: is a code held that would be
  *                                    reported if they saved now? The Save panel says so before they decide
  *   GET  /api/ads/conversions.csv    the file Google Ads fetches on a schedule (Basic auth,
- *                                    password $AD_CONVERSIONS_TOKEN; 404 while that is unset)
+ *                                    password $GOOGLE_ADS_CONVERSIONS_TOKEN; 404 while that is unset)
  *
  * Kept: one row per player, in a table of its own: the code, when they arrived, their player
  * id, and (once it happens) when the player was saved. Not in the session record and not in
