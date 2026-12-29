@@ -219,3 +219,22 @@ test("matches: awe once per match, capped per rolling day", () => {
   assert.equal(p.match("c1", 30, "m5", 70).xp, 30);
   assert.equal(p.view("c1").xp, 100);
 });
+
+test("a teacher shows a tool: only after the required set, for no awe, and it is the player's across characters", () => {
+  const { p } = fresh();
+  assert.equal(p.teach("c1", "plant"), null, "not before the first flight");
+  assert.deepEqual(p.view("c1").stats.taught, {});
+  p.playedBefore("c1");
+  const xp = p.view("c1").xp;
+  assert.equal(p.teach("c1", "library"), null, "the Library has no teacher");
+  const d = p.teach("c1", "plant");
+  assert.ok(d);
+  assert.equal(d!.xp, 0, "being shown is not doing");
+  assert.deepEqual(p.view("c1").stats.taught, { plant: true });
+  assert.equal(p.view("c1").xp, xp);
+  assert.equal(p.view("c1").chapter, 5, "being shown does not move the ladder: using the tool does");
+  p.teach("c1", "plant");
+  assert.deepEqual(p.view("c1").stats.taught, { plant: true }, "a second showing changes nothing");
+  for (const t of ["plan", "create", "game"] as const) p.teach("c1", t);
+  assert.deepEqual(p.view("c1").stats.taught, { plant: true, plan: true, create: true, game: true });
+});

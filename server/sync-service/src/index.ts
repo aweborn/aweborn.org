@@ -37,7 +37,7 @@ import { removeOwnAsset, uploadAssetThumb, handleTrashAdmin } from "./trash.js";
 import { SIGN_IN_MESSAGE } from "./admission.js";
 import { parseWorldRequest, worldsLeftToday, cleanWorldName, WORLDS_PER_DAY, WORLD_NAME_MAX } from "./world-create.js";
 import { listMutes, setMute, fileReport, handleReportsAdmin, isPlayerId } from "./moderation.js";
-import { CLIENT_SKILLS, type Skill } from "../../../shared/progress.js";
+import { CLIENT_SKILLS, TAUGHT_TOOLS, type Skill, type Tool } from "../../../shared/progress.js";
 import type { ProgressDelta } from "./progress.js";
 import { isNature } from "../../../shared/sky.js";
 import { RunwayWatch } from "./runway.js";
@@ -312,6 +312,8 @@ function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
  *   POST /api/player/world/claim  { worldId, token } → admin: this character becomes creator of an Aweborn world
  *   POST /api/player/progress/played-before  → { delta, progress }  "I've played before": the required set
  *        (chapters 1 to 4) counts as learned; no awe for it (Phase 11, Q2)
+ *   POST /api/player/progress/taught  { tool } → { delta, progress }  a teacher in Firstlight showed a tool
+ *        (plant, plan, create, game): it is open from now on; 409 until the required set is done (Phase 11, Q12)
  *   POST /api/player/progress/restore-before-village  { token } → { restored }  admin: every character's
  *        chapter back to what it was before the village's ladder (Phase 11, Q5)
  *   POST /api/player/origin/builder  { token, on? } → admin: this character builds in Origin (`on: false` steps down).
@@ -793,6 +795,16 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
   // it opens nothing that costs anything (making still needs a saved player and mana, as always)
   if (path === "/api/player/progress/played-before" && req.method === "POST") {
     const delta = rooms.progress.playedBefore(session.playerId);
+    return json(200, { delta, progress: rooms.progress.view(session.playerId) });
+  }
+  // A teacher in Firstlight showed a tool (Phase 11, slice 4): the tool is open from now on. Any session:
+  // it opens nothing that costs anything (making still needs a saved player and mana, as always)
+  if (path === "/api/player/progress/taught" && req.method === "POST") {
+    const body = (await readJson(req).catch(() => null)) as { tool?: unknown } | null;
+    const tool = typeof body?.tool === "string" ? body.tool : "";
+    if (!(TAUGHT_TOOLS as readonly string[]).includes(tool)) return json(400, { error: "bad_tool" });
+    const delta = rooms.progress.teach(session.playerId, tool as Tool);
+    if (!delta) return json(409, { error: "not_yet", message: "Finish your first flight, then come back." });
     return json(200, { delta, progress: rooms.progress.view(session.playerId) });
   }
   // Admin: put every character's chapter back to what it was before the village's ladder (Phase 11, Q5).

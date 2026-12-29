@@ -7315,3 +7315,11 @@ html.touch-ui .wellkeeper-sheet {
 /* In the Make sheet's tab row the lock takes the glyph's place, so the row stays as wide as it was */
 .make-tab:has(.tool-lock) .make-tab-glyph { display: none; }
 .make-tab .tool-lock { margin-left: 0.25rem; }
+
+/* Phase 11, slice 4: a teacher's sheet. It is the Wellkeeper's sheet in the village's own colour
+   (no gold frame: gold is the well's, and a teacher never speaks about money). */
+.teacher-sheet {
+  background: linear-gradient(160deg, rgba(22, 36, 48, 0.92), rgba(12, 14, 32, 0.92));
+  border-color: rgba(140, 190, 230, 0.4);
+}
+.teacher-sheet .wellkeeper-give:disabled { opacity: 0.6; cursor: default; }

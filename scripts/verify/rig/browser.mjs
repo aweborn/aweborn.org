@@ -34,7 +34,8 @@ export async function open(browser, url = WEB, viewport = "phone", context = nul
  * Since Phase 11's tutorial a player who has not done the required set lands in Firstlight,
  * whatever link they opened, and that is decided while the app starts. So a rig player has
  * "played before" already when the app loads: from a plain page of the site (no app on it),
- * the browser gets its guest session and makes the app's own "I've played before" call.
+ * the browser gets its guest session and makes the app's own "I've played before" call, then
+ * the calls the four teachers' "Show me" buttons make, so no tool is locked.
  * A script about the tutorial or the ladder passes `{ firstTimer: true }` and skips this.
  * `{ flyLeft: true }` is the player who used to be "new, in space, with the controls guide up":
  * the tutorial's steps on the ground are behind them (reported the way the app reports a skill),
@@ -51,7 +52,11 @@ async function playedBeforeBoot(page, flyLeft = false) {
       const done = flyLeft
         ? call("/api/player/progress/report", { ...json, body: JSON.stringify({ skills: ["walk", "sprint", "jump", "place", "leave"] }) })
         : call("/api/player/progress/played-before", { method: "POST" });
-      if (await done) return true;
+      if (await done) {
+        // …and the four teachers have shown them their tools (slice 4), so every tool is open as it was
+        if (!flyLeft) for (const tool of ["plant", "plan", "create", "game"]) await call("/api/player/progress/taught", { ...json, body: JSON.stringify({ tool }) });
+        return true;
+      }
       await new Promise((r) => setTimeout(r, 500));
     }
     return false;

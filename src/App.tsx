@@ -58,6 +58,7 @@ const PlayerActions = late('PlayerActions')
 const DonationModal = late('DonationModal')
 const MoreSheet = late('MoreSheet')
 const WellkeeperSheet = late('WellkeeperSheet')
+const TeacherSheet = late('TeacherSheet')
 const LifePanel = late('LifePanel')
 const MadeFromPanel = late('MadeFromPanel')
 const WorldIndex = late('WorldIndex')
@@ -241,6 +242,8 @@ export default function App() {
 
       {/* The Wellkeeper's sheet: talking to him inside Origin leads to the giving sheet below (Phase 11) */}
       {isLoaded && webglSupported && <WellkeeperSheet />}
+      {/* A teacher's sheet: talking to one in Firstlight shows a tool and opens it (Phase 11, slice 4) */}
+      {isLoaded && webglSupported && <TeacherSheet />}
 
       {/* Donation modal (with the late interface: not mounted before the scene, or it would ask for that code early) */}
       {isLoaded && (

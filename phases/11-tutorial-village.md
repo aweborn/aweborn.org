@@ -333,6 +333,62 @@ NOT_CHECKED_PLACEHOLDER
 - Readings 1, 4 and 9 are the ones to look at first.
 - Not a person has walked it. The first real phone should be yours.
 
+## Slice 4: the optional tutorials (built 2026-12-29, waits for Alex)
+
+**Status:** built on top of slice 3, in its own pull request labelled `needs-alex` (it stands on slices 2 and 3, which wait for Alex, and it adds one stored fact about a player, with the Privacy sentence in the same pull request).
+
+### What a player meets
+
+1. **Four teachers stand in Firstlight**, robed figures like the Wellkeeper, each in their own colour, with a name and one line over their head: **the World teacher** ("A world of your own") and **the Terrain teacher** ("Shape the land") either side of Origin's door, so they are the last two things passed on the way out (Q3); **the Making teacher** ("Make things from a thought") and **the Games teacher** ("Turn a world into a game") where the lane meets the village street. A small light over a teacher is bright while they still have their tool to show this player.
+2. **A teacher never speaks first.** Within two steps the use button says TALK (a tap on the teacher works too). Their sheet has two fixed lines, what the tool is and what it needs, and one button, **Show me**. That opens the tool for good, and the sheet then says where to go to use it ("Go out through the door, fly to a spot you like and open Plant."). A guest is told there that the tool needs a saved player, with the Save button.
+3. **Before the first flight** a teacher says "Finish your first flight, then come back and I will show you …" and offers nothing. The required tutorial is not interrupted: no teacher stands on its way.
+4. **A locked making tool names its teacher**: "Create unlocks when the Making teacher in Firstlight shows it to you." Your journey, which a locked tool's tap opens, has a button, **Take me to the Making teacher**, that puts the player inside Origin in front of that teacher, from anywhere. The talking is theirs to start.
+5. **The ladder is unchanged.** Being shown a tool opens it; using it once is still chapter 5's step, and pays what it paid. Being shown pays no awe.
+
+### Where they stand
+
+In Origin's coordinates (`shared/teachers.ts`): World (−4.6, 18) and Terrain (−4.6, 12), 5.5 m from the door at (0, 15), outside its reach; Making (18, 11.5) and Games (18, 16.5), east of the plots. Reach 2.2 m. Tests hold that each stands on the ground, off the plots, outside the private lane, clear of every fixture's reach and of each other, more than 8 m from the Wellkeeper, and that the required tutorial's way passes within reach of none.
+
+### How it is made
+
+| Part | Where |
+| --- | --- |
+| The teachers: places, names, fixed lines, who is in reach, what a sheet offers | `shared/teachers.ts` (pure; `shared/teachers.test.ts`) |
+| The lock: a making tool is open when its teacher has shown it (`stats.taught`), or it was already used on this ladder, or the player is past Maker | `shared/progress.ts` → `toolLock`, `TAUGHT_TOOLS`, `TOOL_TEACHER`, `TOOL_STEP` |
+| Stored with the ladder: `taught` inside the progress row's stats; shared across one player's characters | `server/sync-service/src/progress.ts` → `teach`, `inheritTaught` |
+| `POST /api/player/progress/taught { tool }`: 400 for a tool no teacher shows, 409 before the required set is done | `server/sync-service/src/index.ts` |
+| The figures and their labels | `src/components/Firstlight.tsx` → `TeacherFigure` |
+| Who is in reach, TALK, the sheet | `Scene.tsx` (interior loop), `originStore.ts`, `src/components/TeacherSheet.tsx` (the Wellkeeper's sheet slot, in the village's colour, not the well's gold) |
+| "Take me to the teacher" | `Journey.tsx`, `src/systems/firstlight.ts` → `goToTeacher` |
+
+No model, no texture and no new download: plain shapes (Q9). No new table: `taught` rides in the stats the ladder already keeps, and is erased with them.
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **A teacher shows; the doing happens outside.** None of the four tools can be used inside Origin (it is closed to building, and a world is planted out in space), so a teacher's tutorial is two lines and "Show me", then where to go. A guided first use of each tool in a world of the player's own is a larger piece and is not built.
+2. **Each making tool is now behind its own teacher**, which slice 2 left to this slice (its reading 2). After the first flight the four tools stay locked until their teachers are seen; the two beside the door are passed on the way out.
+3. **"I've played before" still opens the tool it was tapped from** (slice 2's promise): tapped from a locked Create, it marks the required set learned and Create shown. Tapped from the tutorial's card, it opens the required set only, and the four tools name their teachers.
+4. **Nobody who has used a tool on this ladder is locked out of it**: a tool whose chapter 5 step is already ticked, and every tool for a player past Maker, is open whatever the teachers have shown. Players restored to their old chapter (slice 2's way back) are past Maker and meet no lock.
+5. **An existing player, after the start-again (Q5), sees the teachers like anyone else**: four short visits, or one tap per tool from a lock.
+6. **Games has a teacher but no step on the ladder** (chapter 5 is object, terrain, world, as decided). The Games teacher only opens the tool.
+7. **"Sign-in where the tool needs a saved player"** is read as: the teacher says so and offers the Save button after showing the tool; a guest may still be shown it. The server's rules on who may make are unchanged.
+8. **The teachers' names** are the plain ones Q14 gave ("teachers"): the World teacher, the Terrain teacher, the Making teacher, the Games teacher. Their lines are engineering's draft.
+9. **Teachers' lines are fixed text, not a model**, like the Wellkeeper's, and none mentions giving. A tested rule.
+
+### Checked
+
+CHECKED4_PLACEHOLDER
+
+### Not checked
+
+NOT_CHECKED4_PLACEHOLDER
+
+### For Alex
+
+- Readings 1 to 3 first: is "show and send" enough for a first version of the optional tutorials, and should the four tools wait for their teachers after "I've played before"?
+- The teachers' lines and where they stand (`shared/teachers.ts`), on a phone.
+- This pull request stands on slices 2 and 3; it merges after them.
+
 ## Decisions
 
 | Date | Decision |

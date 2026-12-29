@@ -18,8 +18,10 @@ const _v = new THREE.Vector3()
 export const sceneHints = {
   /** Space: a world is close enough that ENTER (F) would go in. */
   canEnter: false,
-  /** World: what the button says while `canEnter` (a portal is ENTER; Origin's Wellkeeper is TALK, its door LEAVE). */
+  /** World: what the button says while `canEnter` (a portal is ENTER; Origin's Wellkeeper and Firstlight's teachers are TALK, its door LEAVE). */
   enterLabel: 'ENTER' as 'ENTER' | 'TALK' | 'LEAVE',
+  /** Who TALK talks to, as the button's name for a screen reader says it. */
+  talkTo: 'the Wellkeeper',
   /** World: an object is in front of the player within reach of KICK (C) / GRAB (G). */
   hasTargetObject: false,
   /** World: the player is currently carrying a grabbed object (GRAB becomes DROP). */

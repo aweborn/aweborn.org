@@ -26,6 +26,7 @@ import {
   REQUIRED_CHAPTERS,
   REQUIRED_SKILLS,
   SKILLS,
+  TAUGHT_TOOLS,
   WARP_CHAPTER,
   XP,
   chapterFor,
@@ -38,6 +39,7 @@ import {
   type ProgressStats,
   type ProgressView,
   type Skill,
+  type Tool,
 } from "../../../shared/progress.js";
 
 /** Fastest flight is 80 u/s; allow a little slack per report. */
@@ -159,6 +161,7 @@ export class Progress {
 
   view(characterId: string): ProgressView & { levelsSinceWarp: number } {
     this.inheritRequired(characterId);
+    this.inheritTaught(characterId);
     const r = this.load(characterId);
     const stats = parseStats(r.stats);
     const v = progressView(r.xp, stats, r.chapter, this.worldsInFrontier());
@@ -178,6 +181,26 @@ export class Progress {
       .prepare(`SELECT 1 FROM progress WHERE chapter > ? AND character_id IN (${others.map(() => "?").join(",")}) LIMIT 1`)
       .get(REQUIRED_CHAPTERS, ...others);
     if (done) this.playedBefore(characterId);
+  }
+
+  /**
+   * What a teacher showed one of a player's characters, every one of them has been shown: a tool
+   * is the player's to know, not the character's. Only once this character's own required set is
+   * done (which `inheritRequired` has just seen to).
+   */
+  private inheritTaught(characterId: string): void {
+    const r = this.load(characterId);
+    if (r.chapter <= REQUIRED_CHAPTERS) return;
+    const mine = parseStats(r.stats).taught;
+    if (TAUGHT_TOOLS.every((t) => mine[t])) return;
+    const others = this.siblings(characterId);
+    if (others.length === 0) return;
+    const rows = this.db
+      .prepare(`SELECT stats FROM progress WHERE character_id IN (${others.map(() => "?").join(",")})`)
+      .all(...others) as Array<{ stats: string }>;
+    const more = TAUGHT_TOOLS.filter((t) => !mine[t] && rows.some((o) => parseStats(o.stats).taught[t]));
+    if (more.length === 0) return;
+    this.mutate(characterId, (_r, stats) => { for (const t of more) stats.taught[t] = true; return 0; }, false);
   }
 
   /** What admission needs (`baseCap`). */
@@ -234,6 +257,17 @@ export class Progress {
       if (xp > 0) stats.visits += 1;
       return xp;
     });
+  }
+
+  /**
+   * A teacher in Firstlight showed a tool (Phase 11, slice 4, Q12): the tool is open from now on.
+   * Only once the required set is done (the teachers say so before that), and for no awe: being
+   * shown is not doing. Null when it changed nothing (not a taught tool, or not yet).
+   */
+  teach(characterId: string, tool: Tool): ProgressDelta | null {
+    if (!TAUGHT_TOOLS.includes(tool)) return null;
+    if (this.load(characterId).chapter <= REQUIRED_CHAPTERS) return null;
+    return this.mutate(characterId, (_r, stats) => { stats.taught[tool] = true; return 0; }, false);
   }
 
   /** Someone else's first visit to a world you made: the main XP source for makers. */
@@ -353,9 +387,12 @@ function parseStats(s: string): ProgressStats {
     }
     const learned: ProgressStats["learned"] = {};
     for (const k of SKILLS) if (v.learned?.[k] === true) learned[k] = true;
+    const taught: ProgressStats["taught"] = {};
+    for (const k of TAUGHT_TOOLS) if (v.taught?.[k] === true) taught[k] = true;
     return {
       skills,
       learned,
+      taught,
       visits: num(v.visits),
       sightings: num(v.sightings),
       distance: num(v.distance),

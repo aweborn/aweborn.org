@@ -18,6 +18,7 @@ import { useLastCard } from '../lib/lastCard'
 import { useSheetStore } from '../stores/sheetStore'
 import { useWorldIndexStore } from '../stores/worldIndexStore'
 import { useChatStore } from '../stores/chatStore'
+import { useOriginStore } from '../stores/originStore'
 import { useKeyLabel } from '../stores/keybindingStore'
 import { playedBefore, useProgressStore } from '../stores/progressStore'
 import { landInFirstlight } from '../systems/firstlight'
@@ -29,6 +30,7 @@ export function TutorialCard() {
   const sheet = useSheetStore((s) => s.sheet)
   const indexOpen = useWorldIndexStore((s) => s.open)
   const chatOpen = useChatStore((s) => s.open)
+  const talkingTo = useOriginStore((s) => s.talkingTo)
   // A level or chapter toast sits where the card does and says what comes next: one thing at a time
   const toast = useProgressStore((s) => s.toast)
   const keys: Record<string, string> = {
@@ -42,7 +44,7 @@ export function TutorialCard() {
   const finished = useTutorialStore((s) => s.finished)
   const card = useLastCard((s) => s.card)
 
-  if (notice || sheet || indexOpen || chatOpen || toast) return null
+  if (notice || sheet || indexOpen || chatOpen || toast || talkingTo) return null
   // The tutorial just ended in this page: say so once, and offer the world their card was for (Q1b), however far it is
   if (!step) {
     if (!finished || world !== null) return null

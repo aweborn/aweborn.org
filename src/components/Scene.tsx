@@ -20,6 +20,7 @@ import { ORIGIN_FIXTURES, WELL_RADIUS, WELL_RIM_HEIGHT, originFixtureAt } from '
 import { useLastCard } from '../lib/lastCard'
 import { companyShown } from '@aweborn/shared/firstlight'
 import { useOriginStore } from '../stores/originStore'
+import { teacherAt } from '@aweborn/shared/teachers'
 import { doorOpen } from '../lib/door'
 import { canEditHere, canMoveHere, closedToMe } from '../lib/worldActor'
 import { cameraClipFraction } from '@aweborn/shared/cameraClip'
@@ -898,13 +899,21 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
     const view = useProgressStore.getState().view
     const portalSealed = !!view && !view.requiredDone
     const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || (lastCard !== null && !portalSealed))
-    sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal || useFixture
-    sceneHints.enterLabel = !useFixture ? 'ENTER' : fixture?.id === 'wellkeeper' ? 'TALK' : fixture?.id === 'door' ? 'LEAVE' : 'ENTER'
+    // Firstlight's teachers (slice 4): none stands within reach of a fixture, so one or the other
+    const teacher = activeWorldId === ORIGIN_WORLD_ID && !useFixture ? teacherAt(x, z) : null
+    sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal || useFixture || teacher !== null
+    sceneHints.enterLabel = teacher ? 'TALK' : !useFixture ? 'ENTER' : fixture?.id === 'wellkeeper' ? 'TALK' : fixture?.id === 'door' ? 'LEAVE' : 'ENTER'
+    sceneHints.talkTo = teacher ? teacher.name.replace(/^The/, 'the') : 'the Wellkeeper'
     useOriginStore.getState().setNear(fixture && useFixture ? fixture.id : null)
+    useOriginStore.getState().setNearTeacher(teacher ? teacher.id : null)
 
     if (doc) {
       // Not while ghost flying: the body neither kicks nor walks through a portal
       if (inputManager.getEvents().justPressed.has('interact') && !ghostCam.active) {
+        if (teacher) {
+          useOriginStore.getState().setTalkingTo(teacher.id)
+          return
+        }
         if (fixture && useFixture) {
           if (fixture.id === 'wellkeeper') useOriginStore.getState().setTalking(true)
           else if (fixture.id === 'door') useUniverseStore.getState().exitWorld(true)
