@@ -6,13 +6,15 @@
  * awe events grant XP and **never** move the high-water line (Alex,
  * 2026-10-27, a deviation from ROADMAP logged in Phase 05).
  *
- * Chapters are the beginner ladder, warp last (2026-10-14):
- *   1 First light   fly + steer
- *   2 Pilot         drive mode, brake, approach a world
- *   3 Visitor       enter + leave a world
- *   4 Builder       place + move/arrange objects
+ * Chapters are the one ladder (Phase 11, Q6, Alex 2026-12-27: "merge the tutorials and
+ * chapters and levels. The tutorials will carry the player through the first few levels and
+ * then they need to exit the tutorial to go into space"). Warp last (2026-10-14):
+ *   1 First steps   walk, sprint, jump                      ┐
+ *   2 Builder       place something                         │ the required set (Q3):
+ *   3 Out the door  leave a world                           │ the village teaches these
+ *   4 First flight  fly                                     ┘
  *   5 Maker         every maker tool once (make an object, shape terrain,
- *                   plant a world)
+ *                   plant a world): the optional tutorials
  *   6 Explorer      master every core skill (3 uses), visit N, sight M, fly 5,000 u,
  *                   one flight ≥ 1,000 u from Origin
  *   7 Warp          K-warp + "Warp here" unlocked
@@ -22,6 +24,8 @@
  */
 
 export const SKILLS = [
+  // On foot (Phase 11): the first things the village teaches
+  "walk", "sprint", "jump",
   "move", "steer", "drive", "brake", "approach",
   "enter", "leave",
   "place", "arrange",
@@ -32,7 +36,10 @@ export const SKILLS = [
 export type Skill = (typeof SKILLS)[number];
 
 export const SKILL_LABELS: Record<Skill, string> = {
-  move: "Fly (thrust)",
+  walk: "Walk",
+  sprint: "Sprint",
+  jump: "Jump",
+  move: "Fly",
   steer: "Steer",
   drive: "Switch flight mode",
   brake: "Stop",
@@ -61,10 +68,10 @@ export const SERVER_SKILLS: readonly Skill[] = ["enter", "mesh", "world", "pictu
 export const CLIENT_SKILLS: readonly Skill[] = SKILLS.filter((s) => !SERVER_SKILLS.includes(s));
 
 export const CHAPTERS = [
-  { n: 1, name: "First light", skills: ["move", "steer"] as Skill[] },
-  { n: 2, name: "Pilot", skills: ["drive", "brake", "approach"] as Skill[] },
-  { n: 3, name: "Visitor", skills: ["enter", "leave"] as Skill[] },
-  { n: 4, name: "Builder", skills: ["place", "arrange"] as Skill[] },
+  { n: 1, name: "First steps", skills: ["walk", "sprint", "jump"] as Skill[] },
+  { n: 2, name: "Builder", skills: ["place"] as Skill[] },
+  { n: 3, name: "Out the door", skills: ["leave"] as Skill[] },
+  { n: 4, name: "First flight", skills: ["move"] as Skill[] },
   { n: 5, name: "Maker", skills: ["mesh", "terrain", "world"] as Skill[] },
   { n: 6, name: "Explorer", skills: [] as Skill[] },
   { n: 7, name: "Warp", skills: [] as Skill[] },
@@ -72,12 +79,58 @@ export const CHAPTERS = [
 
 export const WARP_CHAPTER = 7;
 
-/** What reaching a chapter opens up (Journey panel; enforced by caps, the leash and the warp gate). Chapters 1–4 only teach. */
+/** The required set (Q3) is chapters 1 to this one; finishing it is "the tutorial is done". */
+export const REQUIRED_CHAPTERS = 4;
+/** What the required set teaches, in order. "I've played before" (Q2) marks exactly these as learned. */
+export const REQUIRED_SKILLS: readonly Skill[] = CHAPTERS.slice(0, REQUIRED_CHAPTERS).flatMap((c) => c.skills);
+
+/** What reaching a chapter opens up (Journey panel; enforced by the locks below, caps, the leash and the warp gate). */
 export const CHAPTER_UNLOCKS: Partial<Record<number, string>> = {
-  5: "Make with mana: 600 a day",
+  2: "The Library: place things",
+  5: "Create, Plan, Plant a world and Games · make with mana: 600 a day",
   6: "Fly beyond the Frontier · 1,000 mana a day",
   7: "Warp anywhere · fly without limits · more mana every level",
 };
+
+/**
+ * The locks (Phase 11, slice 2): "players who have never played always start with everything
+ * locked until they complete the tutorial associated with the feature" (Alex, 2026-12-27).
+ * A tool opens when the player reaches its chapter. The Library opens with chapter 2, because
+ * chapter 2's step is placing something; the making tools open when the required set is done.
+ * A lock teaches; it guards nothing (mana and saved-player rules are enforced where they
+ * always were), so it lives in the app and the server does not repeat it.
+ */
+export const TOOLS = ["library", "create", "plan", "plant", "game"] as const;
+export type Tool = (typeof TOOLS)[number];
+
+export const TOOL_LABELS: Record<Tool, string> = {
+  library: "The Library",
+  create: "Create",
+  plan: "Plan",
+  plant: "Plant a world",
+  game: "Games",
+};
+
+/** The chapter a player must have reached for the tool to open. */
+export const TOOL_CHAPTER: Record<Tool, number> = {
+  library: 2,
+  create: REQUIRED_CHAPTERS + 1,
+  plan: REQUIRED_CHAPTERS + 1,
+  plant: REQUIRED_CHAPTERS + 1,
+  game: REQUIRED_CHAPTERS + 1,
+};
+
+/** Null when the tool is open at this chapter; otherwise what to say: what unlocks it and what is left to do. */
+export function toolLock(tool: Tool, chapter: number, learned: Partial<Record<Skill, true>> = {}): string | null {
+  const need = TOOL_CHAPTER[tool];
+  if (chapter >= need) return null;
+  const through = CHAPTERS[need - 2];
+  const left = CHAPTERS.slice(Math.max(0, chapter - 1), need - 1)
+    .flatMap((c) => c.skills)
+    .filter((s) => !learned[s])
+    .map((s) => SKILL_LABELS[s].toLowerCase());
+  return `${TOOL_LABELS[tool]} unlocks when you finish ${through.name}. Still to do: ${left.join(", ")}.`;
+}
 
 /** Chapter 6 (Alex, 2026-10-14 evening). */
 export const EXPLORER = {
@@ -131,8 +184,15 @@ export function creationXp(mana: number): number {
 }
 
 export interface ProgressStats {
-  /** Skill → successful uses. */
+  /** Skill → successful uses. Mastery and the level's breadth are counted from these. */
   skills: Partial<Record<Skill, number>>;
+  /**
+   * The ladder's own record: the skills this character has done **on the ladder** (chapters
+   * 1 to 5 tick from these, not from `skills`). Kept apart from the counts so that starting
+   * everyone at the beginning (Q5, 2026-12-27) empties this and nothing else: awe, level and
+   * mastery stay.
+   */
+  learned: Partial<Record<Skill, true>>;
   visits: number;
   sightings: number;
   /** Total distance flown (u), warp leaps excluded. */
@@ -142,7 +202,7 @@ export interface ProgressStats {
 }
 
 export function emptyStats(): ProgressStats {
-  return { skills: {}, visits: 0, sightings: 0, distance: 0, farthest: 0 };
+  return { skills: {}, learned: {}, visits: 0, sightings: 0, distance: 0, farthest: 0 };
 }
 
 /** Mastered skills (all of them count for the level breadth gate; chapter 6 passes EXPLORER_SKILLS). */
@@ -174,7 +234,7 @@ export function chapterSteps(n: number, stats: ProgressStats, worldsInFrontier: 
   const ch = CHAPTERS[n - 1];
   if (!ch) return [];
   if (n <= 5) {
-    return ch.skills.map((s) => ({ id: s, label: SKILL_LABELS[s], have: Math.min(1, stats.skills[s] ?? 0), need: 1 }));
+    return ch.skills.map((s) => ({ id: s, label: SKILL_LABELS[s], have: stats.learned[s] ? 1 : 0, need: 1 }));
   }
   if (n === 6) {
     const t = explorerTargets(worldsInFrontier);
@@ -210,6 +270,8 @@ export interface ProgressView {
   chapterName: string;
   steps: ChapterStep[];
   warpUnlocked: boolean;
+  /** The required set (chapters 1 to 4) is done: the tutorial is behind this character. */
+  requiredDone: boolean;
   stats: ProgressStats;
 }
 
@@ -227,6 +289,7 @@ export function progressView(xp: number, stats: ProgressStats, chapter: number, 
     chapterName: CHAPTERS[chapter - 1]?.name ?? "",
     steps: chapterSteps(chapter, stats, worldsInFrontier),
     warpUnlocked: chapter >= WARP_CHAPTER,
+    requiredDone: chapter > REQUIRED_CHAPTERS,
     stats,
   };
 }

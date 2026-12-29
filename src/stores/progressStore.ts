@@ -20,8 +20,8 @@
  */
 
 import { create } from 'zustand'
-import type { ProgressView, Skill } from '@aweborn/shared/progress'
-import { CLIENT_SKILLS, masteryUses } from '@aweborn/shared/progress'
+import type { ProgressView, Skill, Tool } from '@aweborn/shared/progress'
+import { CLIENT_SKILLS, masteryUses, toolLock } from '@aweborn/shared/progress'
 import { ORIGIN_POSITION } from '@aweborn/shared/crdt-schema'
 import { AUTH_URL, getPlayerSnapshot, playerReady, subscribePlayer, type Player } from '../lib/player'
 import { useUniverseStore } from './universeStore'
@@ -57,6 +57,8 @@ interface ProgressState {
   toast: ProgressToast | null
   /** The Journey panel is open. */
   open: boolean
+  /** The locked tool whose tap opened the panel (Phase 11): the panel says what unlocks it. */
+  lockedTool: Tool | null
   setOpen: (open: boolean) => void
   dismissToast: () => void
 }
@@ -65,7 +67,8 @@ export const useProgressStore = create<ProgressState>((set) => ({
   view: null,
   toast: null,
   open: false,
-  setOpen: (open) => set({ open }),
+  lockedTool: null,
+  setOpen: (open) => set({ open, lockedTool: null }),
   dismissToast: () => set({ toast: null }),
 }))
 
@@ -87,9 +90,36 @@ let toastTimer: ReturnType<typeof setTimeout> | null = null
 
 const canReport = () => !!player && !player.isGuest
 
+/** Nothing more to gain from reporting it: mastered, and ticked on the ladder (a ladder started again still needs it). */
 function mastered(skill: Skill): boolean {
-  const n = get().view?.stats.skills[skill] ?? 0
-  return n >= masteryUses(skill)
+  const stats = get().view?.stats
+  return (stats?.skills[skill] ?? 0) >= masteryUses(skill) && !!stats?.learned?.[skill]
+}
+
+/**
+ * Why a tool is locked for this player right now, or null when it is open (Phase 11: a new
+ * player starts with every tool locked). No progress (no session, an outage, still loading)
+ * means no lock, the same as the leash and warp.
+ */
+export function toolLockNow(tool: Tool): string | null {
+  const v = get().view
+  return v ? toolLock(tool, v.chapter, v.stats.learned) : null
+}
+
+/** A locked tool was tapped: Your journey opens and says what unlocks it. */
+export function showLock(tool: Tool): void {
+  set({ open: true, lockedTool: tool })
+}
+
+/** "I've played before" (Q2): the required set is learned at once. True when the server took it. */
+export async function playedBefore(): Promise<boolean> {
+  if (!canReport()) return false
+  const me = player
+  const res = await fetch(`${AUTH_URL}/api/player/progress/played-before`, { method: 'POST', credentials: 'include' }).catch(() => null)
+  if (!res?.ok || player !== me) return false
+  const body = (await res.json().catch(() => null)) as { progress?: ProgressView } | null
+  if (body?.progress) adoptView(body.progress)
+  return !!body?.progress
 }
 
 /** New view from the server: raise a toast if a level or chapter was gained since the last one. */
@@ -235,6 +265,6 @@ export function startProgress(): void {
     if (document.visibilityState === 'hidden') void flush()
   })
   if (import.meta.env.DEV) {
-    ;(window as unknown as { awebornProgress: unknown }).awebornProgress = { store: useProgressStore, progress, refresh: refreshProgress, flush }
+    ;(window as unknown as { awebornProgress: unknown }).awebornProgress = { store: useProgressStore, progress, refresh: refreshProgress, flush, playedBefore }
   }
 }

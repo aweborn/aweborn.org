@@ -54,7 +54,7 @@ import { FORMER_PLAYER_ID } from "../../../shared/names.js";
 import { WorldAuthority, CreateLimiter } from "./world-authority.js";
 import { TERRAIN_LOCK_NOTICE, MATCH_BUILD_NOTICE } from "../../../shared/arena.js";
 import type { Bounds } from "../../../shared/game.js";
-import { listCharacters } from "./identity.js";
+import { accountOfCharacter, listCharacters } from "./identity.js";
 import { isWorldOwnerId, isClosedWorld, canEditObject, coCreatorsField, sameValue, type WorldActor } from "../../../shared/world-policy.js";
 import { SimHost } from "./sim-host.js";
 import { sqliteSimStore } from "./sim-store.js";
@@ -190,7 +190,11 @@ export class RoomManager {
       this.applyFrontier();
     });
     this.admission = new ManaAdmission(this.mana);
-    this.progress = new Progress(getDb(), () => this.worldsInFrontier());
+    this.progress = new Progress(getDb(), () => this.worldsInFrontier(), Date.now, (characterId) => {
+      // The other characters of the same saved player (Phase 11, Q2: signing in restores the unlocks)
+      const account = accountOfCharacter(characterId);
+      return account ? listCharacters(account).map((c) => c.id).filter((id) => id !== characterId) : [];
+    });
 
     console.log("[rooms] room manager initialized");
   }

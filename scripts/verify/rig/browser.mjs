@@ -90,15 +90,22 @@ export async function waitFor(fn, ms = 30000, every = 250) {
  * server, so the next load has its player. So a page that came up as a guest is loaded again
  * (up to `loads` times) instead of failing the script. Before 2026-12-28 this threw, and
  * check-delete-player.mjs could not run on the operations server.
+ *
+ * Since Phase 11 a new player starts with every tool locked. The rig's players have "played
+ * before" (the app's own skip, the same call its button makes), so scripts about other things
+ * find the tools open. A script about the ladder itself passes `{ firstTimer: true }`.
  */
-export async function session(page, ms = 40000, loads = 5) {
+export async function session(page, ms = 40000, loads = 5, { firstTimer = false } = {}) {
   const snapshot = () => page.evaluate(async () => {
     const p = (await import("/src/lib/player.ts")).getPlayerSnapshot();
     return p ? { id: p.playerId, guest: p.isGuest } : null;
   });
   for (let load = 1; load <= loads; load++) {
     const p = await waitFor(snapshot, ms);
-    if (p && !p.guest) return p.id;
+    if (p && !p.guest) {
+      if (!firstTimer) await playedBefore(page);
+      return p.id;
+    }
     if (!p) break; // the app never started: loading again would hide that
     if (load < loads) {
       console.log(`sign-in ran past the app's 5 s on this machine; loading the page again (${load})`);
@@ -107,6 +114,13 @@ export async function session(page, ms = 40000, loads = 5) {
   }
   throw new Error(`no session after ${loads} loads`);
 }
+
+/** The app's "I've played before": the required set counts as learned and the tools open. */
+export const playedBefore = (page) =>
+  page.evaluate(async () => {
+    const m = await import("/src/stores/progressStore.ts");
+    for (let i = 0; i < 20 && !(await m.playedBefore()); i++) await new Promise((r) => setTimeout(r, 500));
+  });
 
 let emailN = 0;
 /**

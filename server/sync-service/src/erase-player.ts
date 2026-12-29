@@ -355,6 +355,8 @@ function eraseRowsNow(db: SqlDb, target: EraseTarget): EraseCounts {
   // 5. Playing: progress and awe, where they stood, flight, the World Index, the 18+ choice, asks to build
   each("xp_event", "DELETE FROM xp_event WHERE character_id IN (:ids)");
   each("progress", "DELETE FROM progress WHERE character_id IN (:ids)");
+  // The copy kept from before the village's ladder (Phase 11): theirs goes with them
+  each("progress_before_village", "DELETE FROM progress_before_village WHERE character_id IN (:ids)");
   // Other makers keep the awe this player's first visits gave them; the visitor's account id leaves the entry
   // (the entry's id keeps it unique, as the account id did)
   each("xp_event", "UPDATE xp_event SET ref = substr(ref, 1, length(ref) - length(?)) || 'former-' || id WHERE kind = 'reaction' AND substr(ref, length(ref) - length(?)) = ':' || ?", accountId, accountId, accountId);

@@ -12,6 +12,7 @@ import { usePresence } from '../hooks/usePresence'
 import { matchesBinding, useKeyLabel } from '../stores/keybindingStore'
 import { ManaSeal, useCanChannel } from './ManaSeal'
 import { useSheet } from '../stores/sheetStore'
+import { LockMark } from './LockMark'
 import { MakeTabs } from './MakeTabs'
 import { audio } from '../audio/engine'
 import { refreshProgress } from '../stores/progressStore'
@@ -424,6 +425,7 @@ export function CreatePanel() {
           onClick={() => setOpen(true)}
         >
           ✦ Create <kbd>{createKey}</kbd>
+          <LockMark tool="create" />
         </button>
       )}
     </div>

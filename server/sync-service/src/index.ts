@@ -310,6 +310,10 @@ function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
  *   POST /api/player/world/name  { worldId, name } → { worldId, name }  the creator renames their world (never Origin;
  *        the id, and so its cards and links, stays)
  *   POST /api/player/world/claim  { worldId, token } → admin: this character becomes creator of an Aweborn world
+ *   POST /api/player/progress/played-before  → { delta, progress }  "I've played before": the required set
+ *        (chapters 1 to 4) counts as learned; no awe for it (Phase 11, Q2)
+ *   POST /api/player/progress/restore-before-village  { token } → { restored }  admin: every character's
+ *        chapter back to what it was before the village's ladder (Phase 11, Q5)
  *   POST /api/player/origin/builder  { token, on? } → admin: this character builds in Origin (`on: false` steps down).
  *        Origin is closed to everyone else (Phase 11; shared/world-policy.ts → isClosedWorld)
  *   POST /api/player/world/builders  { worldId, add | remove } → { worldId, coCreators }
@@ -784,6 +788,22 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
     const f = body.flight;
     if (f && typeof f.distance === "number" && typeof f.farthest === "number") add(rooms.progress.flight(session.playerId, f.distance, f.farthest));
     return json(200, { delta, progress: rooms.progress.view(session.playerId) });
+  }
+  // "I've played before" (Phase 11, Q2): the required set is learned at once. Any session, guests too:
+  // it opens nothing that costs anything (making still needs a saved player and mana, as always)
+  if (path === "/api/player/progress/played-before" && req.method === "POST") {
+    const delta = rooms.progress.playedBefore(session.playerId);
+    return json(200, { delta, progress: rooms.progress.view(session.playerId) });
+  }
+  // Admin: put every character's chapter back to what it was before the village's ladder (Phase 11, Q5).
+  // The copy is `progress_before_village`; a chapter earned since is never lowered.
+  if (path === "/api/player/progress/restore-before-village" && req.method === "POST") {
+    const body = (await readJson(req).catch(() => null)) as { token?: unknown } | null;
+    if (!MANA_ADMIN_TOKEN) return json(503, { error: "admin_disabled" });
+    if (!adminTokenMatches(body?.token)) return json(401, { error: "unauthorized", message: "Wrong token." });
+    const restored = rooms.progress.restoreBeforeVillage();
+    console.log(`[progress] chapters from before the village put back for ${restored} character(s)`);
+    return json(200, { restored });
   }
   // Where this character stands (saved as they move; restored on any device)
   if (path === "/api/player/location" && req.method === "GET") {

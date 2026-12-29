@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { makeEstimate, clampSeconds, isMakeKind, MAKE_SKILL, MAKE_KINDS } from "./make-costs.ts";
-import { SKILLS, EXPLORER_SKILLS, SERVER_SKILLS, CLIENT_SKILLS, chapterFor, emptyStats, masteryUses } from "./progress.ts";
+import { CHAPTERS, SKILLS, EXPLORER_SKILLS, SERVER_SKILLS, CLIENT_SKILLS, chapterFor, emptyStats, masteryUses } from "./progress.ts";
 
 test("estimates follow MANA_COSTS", () => {
   assert.equal(makeEstimate("model"), 60);
@@ -36,6 +36,7 @@ test("every kind maps to a real, server-observed skill", () => {
 test("media skills don't gate the Explorer chapter", () => {
   const s = emptyStats();
   for (const k of EXPLORER_SKILLS) s.skills[k] = masteryUses(k);
+  for (const c of CHAPTERS) for (const k of c.skills) s.learned[k] = true;
   s.visits = 99; s.sightings = 99; s.distance = 99999; s.farthest = 99999;
   assert.equal(chapterFor(s, 50), 7);
 });

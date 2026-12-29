@@ -50,6 +50,7 @@ const LAZY_SCHEMA = `
   CREATE TABLE character_location (characterId TEXT PRIMARY KEY, data TEXT NOT NULL, updatedAt INTEGER NOT NULL);
   CREATE TABLE world_index (accountId TEXT NOT NULL, worldId TEXT NOT NULL, characterId TEXT, discoveredAt INTEGER NOT NULL, state TEXT, method TEXT, edition TEXT, visitCount INTEGER, visitedAt INTEGER, lastVisitedAt INTEGER, PRIMARY KEY (accountId, worldId));
   CREATE TABLE progress (character_id TEXT PRIMARY KEY, xp INTEGER NOT NULL DEFAULT 0, stats TEXT NOT NULL, chapter INTEGER NOT NULL DEFAULT 1, floor INTEGER NOT NULL DEFAULT 1, warp_at INTEGER, level_at_warp INTEGER, flight_at INTEGER, updated_at INTEGER NOT NULL);
+  CREATE TABLE progress_before_village (character_id TEXT, xp INT, stats TEXT, chapter INT, floor INT, warp_at INT, level_at_warp INT, flight_at INT, updated_at INT, saved_at INT);
   CREATE TABLE xp_event (id INTEGER PRIMARY KEY AUTOINCREMENT, character_id TEXT NOT NULL, kind TEXT NOT NULL, amount INTEGER NOT NULL, ref TEXT, at INTEGER NOT NULL);
   CREATE UNIQUE INDEX xp_event_ref ON xp_event(character_id, kind, ref) WHERE ref IS NOT NULL;
   CREATE TABLE mana_ledger (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, kind TEXT NOT NULL, amount_mm INTEGER NOT NULL, creative_mm INTEGER NOT NULL DEFAULT 0, source TEXT, restricted INTEGER NOT NULL DEFAULT 0, fn TEXT, purpose TEXT, player_id TEXT, ref TEXT, note TEXT, nature TEXT, period_days REAL, public_name TEXT);
@@ -92,7 +93,7 @@ const LAZY_SCHEMA = `
 const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no player data" | "delete + anonymise"> = {
   user: "delete", session: "delete", account: "delete", passkey: "delete", verification: "delete",
   character: "delete", session_character: "delete", character_location: "delete", world_index: "delete",
-  progress: "delete", xp_event: "delete + anonymise", age_door: "delete", age_check: "delete",
+  progress: "delete", progress_before_village: "delete", xp_event: "delete + anonymise", age_door: "delete", age_check: "delete",
   build_requests: "delete", build_request_inbox: "delete", player_mute: "delete", report: "delete + anonymise",
   chat_messages: "detach", safety_flag: "delete", plan_sessions: "detach", plan_events: "detach", research_identity: "delete",
   world_plans: "anonymise", creations: "delete", animations: "anonymise",
@@ -144,6 +145,7 @@ function seed() {
   for (const [id, acct] of [[A1, ACCT_A], [A2, ACCT_A], [B1, ACCT_B]]) {
     run("INSERT INTO character_location VALUES (?, '{}', 1)", id);
     run("INSERT INTO progress VALUES (?, 120, '{}', 3, 1, NULL, NULL, NULL, 1)", id);
+    run("INSERT INTO progress_before_village VALUES (?, 120, '{}', 6, 5, NULL, NULL, NULL, 1, 2)", id);
     run("INSERT INTO xp_event (character_id, kind, amount, ref, at) VALUES (?, 'visit', 10, ?, 1)", id, W2);
     run("INSERT INTO sim_last_known VALUES (?, '{}', 1)", id);
     run("INSERT INTO flight_samples VALUES (?, 1, 0, 0, 0, 0)", id);
@@ -234,7 +236,7 @@ test("after the erase nothing holds the player's ids, e-mail, names or passkey; 
   // The other player: every mention of them is still there, except what named the deleted player beside them
   for (const s of KEPT) assert.ok(count(after, s) > 0, `${s} is gone`);
   const tableOf = (text: string, table: string) => text.split("\n").filter((l) => l.startsWith(`${table} `));
-  for (const table of ["user", "session", "account", "passkey", "character", "character_location", "progress", "world_index", "age_door",
+  for (const table of ["user", "session", "account", "passkey", "character", "character_location", "progress", "progress_before_village", "world_index", "age_door",
     "safety_flag", "research_identity", "creations", "sim_last_known", "flight_samples", "play_sessions", "ad_clicks",
     "mind_memory", "mind_library_memory", "session_character"]) {
     // Theirs: a row that names them, or hangs off one of their keys (the seed tags those "-one" / "-two")

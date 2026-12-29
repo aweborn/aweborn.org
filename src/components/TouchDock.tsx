@@ -3,6 +3,7 @@ import { useUniverseStore } from '../stores/universeStore'
 import { useIndexEntries, useWorldIndexStore } from '../stores/worldIndexStore'
 import { useChatStore } from '../stores/chatStore'
 import { useSheetStore } from '../stores/sheetStore'
+import { LockMark } from './LockMark'
 import { useBuildRequestsStore } from '../lib/builders'
 
 /**
@@ -74,6 +75,7 @@ export function TouchDock() {
         >
           <span className="touch-dock-icon" aria-hidden="true">🧱</span>
           <span className="touch-dock-label">Make</span>
+          <LockMark tool="library" />
         </button>
       ) : (
         <button
@@ -86,6 +88,7 @@ export function TouchDock() {
         >
           <span className="touch-dock-icon" aria-hidden="true">🌱</span>
           <span className="touch-dock-label">Plant</span>
+          <LockMark tool="plant" />
         </button>
       )}
       <button

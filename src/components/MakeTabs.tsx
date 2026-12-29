@@ -2,6 +2,8 @@ import { useEffect, useRef } from 'react'
 import { useSheetStore, type SheetName } from '../stores/sheetStore'
 import { useScrollHint } from '../hooks/useScrollHint'
 import { useOwnsCurrentWorld } from '../lib/worldActor'
+import { TOOLS, type Tool } from '@aweborn/shared/progress'
+import { LockMark } from './LockMark'
 
 const TABS: [SheetName, string][] = [
   ['library', '▦ Library'],
@@ -43,6 +45,7 @@ export function MakeTabs({ current }: { current: SheetName }) {
               (2026-12-10: 🎯 Game sat cut off at the right edge of a 390 px screen, behind a sideways scroll) */}
           <span className="make-tab-glyph" aria-hidden="true">{label.slice(0, label.indexOf(' ') + 1)}</span>
           {label.slice(label.indexOf(' ') + 1)}
+          {(TOOLS as readonly string[]).includes(name) && <LockMark tool={name as Tool} />}
         </button>
       ))}
     </nav>

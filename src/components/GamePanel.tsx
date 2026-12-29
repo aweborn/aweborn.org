@@ -4,6 +4,7 @@ import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import { useUniverseStore } from '../stores/universeStore'
 import { useWorldStore } from '../stores/worldStore'
 import { useSheet, useSheetStore } from '../stores/sheetStore'
+import { LockMark } from './LockMark'
 import { useOwnsCurrentWorld } from '../lib/worldActor'
 import { saveGame, useGameDraftStore } from '../lib/game'
 import { useScrollHint } from '../hooks/useScrollHint'
@@ -88,6 +89,7 @@ export function GamePanel() {
     return (
       <button id="game-open" className="planner-open game-open" type="button" onClick={() => setOpen(true)}>
         🎯 Game{saved ? '' : ' · set up'}
+        <LockMark tool="game" />
       </button>
     )
   }

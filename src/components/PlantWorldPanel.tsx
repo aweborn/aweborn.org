@@ -11,6 +11,7 @@ import { markMeaningfulMoment } from '../lib/onramp'
 import { ManaSeal, useCanChannel } from './ManaSeal'
 import { MakeTabs } from './MakeTabs'
 import { useSheet } from '../stores/sheetStore'
+import { LockMark } from './LockMark'
 import { WorldBuilders } from './BuildersPanel'
 import { isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { getDoorSnapshot, refreshAdultNames, subscribeDoor } from '../lib/door'
@@ -87,6 +88,7 @@ export function PlantWorldPanel() {
           title="Plant a world here (Y)"
         >
           <span aria-hidden="true">🌱</span> Plant a world <kbd>Y</kbd>
+          <LockMark tool="plant" />
         </button>
       )}
       {open && !canChannel && <ManaSeal kind="world" onClose={close} />}
