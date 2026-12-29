@@ -60,12 +60,12 @@ CI reaches AWS through OIDC roles, so there are **no AWS keys in GitHub**. Tails
 |-----------|------------------------|---------|
 | AWS account / region | `285037497167` / `us-east-1` (template defaults, manifests) | everything |
 | Route53 hosted zone | `Z08362011L7H2GNY83C20`: `Default:` in `cloudformation-*.yml` | website, mail, CI stacks |
-| GitHub OIDC subject | `repo:aweborn@261697435/aweborn.org@1329275111:ref:refs/heads/main`: `Default:` in `cloudformation-backups.yml`, `-ci.yml` | AWS role trust |
+| GitHub OIDC subject | `repo:aweborn@261697435/aweborn.org@1329275111:ref:refs/heads/main`: `Default:` in `cloudformation-backups.yml`, `-ci.yml`. The read-only infra role also trusts `…:pull_request` (`GitHubPullRequestSubject` in `-ci.yml`, 2026-12-28) | AWS role trust |
 | Mail domain / recipients | `aweborn.org`; `hello@`, `privacy@`; sender `Aweborn <hello@aweborn.org>` (`email.ts`, `MAIL_FROM` override) | `aweborn-mail`, sync-service |
 | VPS | bundle `medium_3_0` (4 GB; resized 2026-11-10; instance `aweborn-vps-4` since the 2026-11-22 move to this account), AZ `us-east-1a`, Tailnet name `aweborn-vps`: `cloudformation-vps.yml` | VPS stack, CI, SSH |
 | Service env | `PORT`, `HOST`, `DB_PATH`, `NODE_ENV`, `BETTER_AUTH_URL`, `AWS_REGION`, `LLM_MODEL`, `LLM_API_URL`, backup `KEEP_*`: `value:` in `infra/k3s/*-deployment.yaml` | pods |
 | Frontend | `VITE_SYNC_URL`, `VITE_API_ENDPOINT`, `VITE_STRIPE_PUBLISHABLE_KEY` (publishable, safe): `.env`, `.env.production` | Vite build |
-| CI role ARNs | `AWS_BACKUP_ROLE_ARN`, `AWS_INFRA_PREVIEW_ROLE_ARN`: GitHub repo **variables**; `VPS_KNOWN_HOST` pin: variable | workflows |
+| CI role ARNs | `AWS_BACKUP_ROLE_ARN`, `AWS_INFRA_PREVIEW_ROLE_ARN`, `AWS_INFRA_APPLY_ROLE_ARN` (not set yet, 2026-12-28; HANDOFF → Infrastructure stacks): GitHub repo **variables**; `VPS_KNOWN_HOST` pin: variable | workflows |
 | Deploy role / region / CDN | `arn:aws:iam::285037497167:role/aweborn-github-deploy`, `us-east-1`, CloudFront `E29ZTT5F8DU5CT`: plaintext in `deploy.yml`, `backup.yml` | workflows |
 | Tailscale CI identity | client ID `THpqTuVanZ11CNTRL-kGb9s6ts1211CNTRL`, audience `api.tailscale.com/<client ID>`, tag `tag:ci`: plaintext in `deploy.yml`, `backup.yml` | workflows |
 

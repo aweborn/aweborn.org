@@ -33,6 +33,8 @@ export interface GpuDeps {
   /** EC2's word for the instance. */
   boxState(): Promise<BoxState>;
   startBox(): Promise<void>;
+  /** Has the box marked itself over the month's cap (tag aweborn:capped=yes)? Unset: never. */
+  boxCapped?(): Promise<boolean>;
   fetch: typeof fetch;
   /** How long ready() waits for a stopped box to answer. */
   readyTimeoutMs: number;
@@ -50,6 +52,7 @@ function fromEnv(): GpuDeps | null {
         credentials: { accessKeyId: key, secretAccessKey: process.env.GPU_AWS_SECRET_ACCESS_KEY ?? "" },
       })
     : null;
+  let tagged = false;
   return {
     workerUrl,
     token: process.env.GPU_WORKER_TOKEN ?? "",
@@ -57,8 +60,11 @@ function fromEnv(): GpuDeps | null {
     async boxState() {
       if (!ec2) return "unknown";
       const out = await ec2.send(new DescribeInstancesCommand({ InstanceIds: [id] }));
-      return (out.Reservations?.[0]?.Instances?.[0]?.State?.Name as BoxState | undefined) ?? "unknown";
+      const inst = out.Reservations?.[0]?.Instances?.[0];
+      tagged = inst?.Tags?.some((t) => t.Key === "aweborn:capped" && t.Value === "yes") ?? false;
+      return (inst?.State?.Name as BoxState | undefined) ?? "unknown";
     },
+    boxCapped: async () => tagged, // as of the last boxState()
     async startBox() {
       if (ec2) await ec2.send(new StartInstancesCommand({ InstanceIds: [id] }));
     },
@@ -69,7 +75,7 @@ function fromEnv(): GpuDeps | null {
 }
 
 let deps: GpuDeps | null = fromEnv();
-export function setGpuForTests(d: GpuDeps | null): void { deps = d; waking = null; lastStart = 0; }
+export function setGpuForTests(d: GpuDeps | null): void { deps = d; waking = null; lastStart = 0; cappedUntil = 0; capChecked = 0; }
 export const gpuConfigured = (): boolean => deps !== null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -85,25 +91,51 @@ async function call(path: string, init: RequestInit = {}, timeoutMs = 5000): Pro
   } catch { return null; }
 }
 
-async function healthy(): Promise<boolean> {
+async function health(): Promise<{ ok: boolean; capped: boolean }> {
   const res = await call("/health", {}, 3000);
-  if (!res?.ok) return false;
-  return ((await res.json().catch(() => ({}))) as { ok?: boolean }).ok === true;
+  if (!res?.ok) return { ok: false, capped: false };
+  const h = (await res.json().catch(() => ({}))) as { ok?: boolean; capped?: boolean };
+  return { ok: h.ok === true, capped: h.capped === true };
 }
 
-let waking: Promise<"awake" | "starting" | "off"> | null = null;
+export type WakeResult = "awake" | "starting" | "off" | "capped";
+let waking: Promise<WakeResult> | null = null;
 let lastStart = 0;
 
+// The month's cap (server/gpu-worker/src/meter.ts, Alex 2026-12-28: 40 awake hours).
+// Once the box says it is used up, nothing here starts it until next month.
+// Every few minutes a wake() looks again, in case the cap was raised.
+let cappedUntil = 0;
+let capChecked = 0;
+const CAP_RECHECK_MS = 5 * 60_000;
+function nextMonth(): number { const d = new Date(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1); }
+function setCapped(yes: boolean): void {
+  if (yes && Date.now() >= cappedUntil) console.log("[gpu] this month's awake hours are used up: not starting the box until next month");
+  cappedUntil = yes ? nextMonth() : 0;
+  capChecked = Date.now();
+}
+/** True while the box is over its month's cap: callers use today's provider instead. */
+export const gpuCapped = (): boolean => Date.now() < cappedUntil;
+
 /** Starts the box if it is stopped; tells an awake worker a player is here. Never waits for the box to boot. */
-export function wake(): Promise<"awake" | "starting" | "off"> {
+export function wake(): Promise<WakeResult> {
   if (!deps) return Promise.resolve("off");
+  if (gpuCapped() && Date.now() - capChecked < CAP_RECHECK_MS) return Promise.resolve("capped");
   waking ??= (async () => {
     try {
-      if (await healthy()) {
+      const h = await health();
+      if (h.ok && h.capped) { setCapped(true); return "capped" as const; }
+      if (h.ok) {
+        setCapped(false);
         await call("/awake", { method: "POST" });
         return "awake" as const;
       }
       const state = await deps!.boxState().catch(() => "unknown" as BoxState);
+      if (state !== "unknown") {
+        const capped = (await deps!.boxCapped?.().catch(() => false)) ?? false;
+        setCapped(capped);
+        if (capped) return "capped" as const;
+      }
       // "stopping": EC2 refuses a start until it has stopped; the next wake() starts it.
       if (state === "stopped" && Date.now() - lastStart > 20_000) {
         lastStart = Date.now();
@@ -112,6 +144,8 @@ export function wake(): Promise<"awake" | "starting" | "off"> {
       }
       return "starting" as const;
     } catch (err) {
+      // The keeper's key is refused while the box is marked capped.
+      if (err instanceof Error && err.name === "UnauthorizedOperation") { setCapped(true); return "capped" as const; }
       console.error("[gpu] wake failed:", err instanceof Error ? err.message : err);
       return "starting" as const;
     } finally {
@@ -126,7 +160,9 @@ export async function ready(): Promise<void> {
   if (!deps) throw new Error("no GPU box is configured");
   const until = Date.now() + deps.readyTimeoutMs;
   for (;;) {
-    if ((await wake()) === "awake") return;
+    const w = await wake();
+    if (w === "awake") return;
+    if (w === "capped") throw new Error("this month's GPU hours are used up");
     if (Date.now() > until) throw new Error(`the GPU box did not answer within ${Math.round(deps.readyTimeoutMs / 1000)} seconds`);
     await sleep(deps.pollMs);
   }

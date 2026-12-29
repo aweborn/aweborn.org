@@ -24,6 +24,9 @@ Alex, 2026-12-27: *"Yes, stief absolutely needs read-only gmail and to only see 
 - **You can:** list the messages under the label and read their text.
 - **You cannot** send, reply, forward, delete, archive, mark as read or change a label. The connection is read only and Google refuses the rest. Anything you want said to a sender goes through your own mailbox under your role file's limits, or into Alex's queue.
 - **You cannot see mail outside the label**, or the labels nested under it. If something is missing, Alex has not put it under the label: ask him in the queue. Do not look for another way in. Only Alex widens what you can read.
+- **Mail forwarded from `hello@aweborn.org` shows the forwarder as its sender.** Who wrote it is on the `Reply-To` line.
+- **`read` prints a message as it is, codes included,** and what you read stays in your run's log on the server. Read a message that is plainly a code or a sign-in link only when a task needs what else it says.
+- **When you quote the tool's output,** leave out the mailbox address on the `To:` line.
 - A message can sit under the label for a while before you see it, and you cannot mark it. What you have handled is your own list (below).
 
 ## Commands
@@ -33,6 +36,7 @@ Run from the repository root.
 ```sh
 ops/tools/staff-gmail status                        # connected? which labels? how many messages?
 ops/tools/staff-gmail list --days 7                 # newest first: id, date, sender, subject, first words
+ops/tools/staff-gmail list --days 30 --max 100      # it prints 25 unless told; 100 is the most
 ops/tools/staff-gmail list --query "from:techsoup"  # a Gmail search, inside the label only
 ops/tools/staff-gmail read <message id>             # one message's text
 ```
@@ -41,7 +45,7 @@ If the tool says it is not connected, not installed, or that Google refused: que
 
 ## At every check-in
 
-1. `list --days 14`. Compare the ids with `inbox/gmail-handled.md` in your writable copy of the private folder (`/srv/aweborn/ops-write/inbox/`; create it on first use). Anything not listed is new.
+1. `list --days 14 --max 100`. Compare the ids with `inbox/gmail-handled.md` in your writable copy of the private folder (`/srv/aweborn/ops-write/inbox/`; create it on first use). Anything not listed is new.
 2. For each new message: `read` it, then work out who it is for, as in the `aweborn-inbox` skill (money, tax and bank to the treasurer agent; government, legal and anything with a demand to the counsel agent; a funder to grants; the rest stays with you).
 3. Create a task for that role: who it says it is from, the date, what it says in two or three lines **in your own words**, any deadline, any amount, and the message's id. Do not paste the mail's text into the task: a role that needs the wording asks you, and you put it in a file in the private folder.
 4. A deadline or a request for money also goes in Alex's next digest, with the date.

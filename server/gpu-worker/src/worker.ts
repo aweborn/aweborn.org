@@ -11,6 +11,7 @@
  *    seconds and sizes.
  */
 import type { Comfy, ComfyFile } from "./comfy.ts";
+import type { Meter } from "./meter.ts";
 import { fill, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
 
 export type JobStatus = "queued" | "running" | "done" | "failed";
@@ -39,6 +40,12 @@ export interface WorkerOptions {
   idleMs: number;
   /** Called once when the box has had nothing to do for idleMs (main.ts shuts the machine down). */
   onIdle?: () => void;
+  /** The month's awake time and its cap (meter.ts). Unset: no cap. */
+  meter?: Meter;
+  /** Called once when the month's awake hours are used up (main.ts marks the box and shuts it down). */
+  onCapped?: () => void;
+  /** How long a capped box stays up so a caller can hear why, before onCapped. */
+  capLingerMs?: number;
   jobTimeoutMs?: number;
   resultTtlMs?: number;
   maxQueued?: number;
@@ -65,6 +72,10 @@ export function createWorker(o: WorkerOptions) {
   let loaded: string | null = null; // the weights on the card, as a recipe's model list
   let lastActive = now();
   let idleFired = false;
+  const capLingerMs = o.capLingerMs ?? 60_000;
+  let cappedAt: number | null = null;
+  let capFired = false;
+  const CAPPED = "this month's GPU hours are used up";
 
   const view = (j: Held): Job => ({ id: j.id, recipe: j.recipe, status: j.status, error: j.error, seconds: j.seconds, bytes: j.bytes, contentType: j.contentType });
 
@@ -129,13 +140,34 @@ export function createWorker(o: WorkerOptions) {
 
   const timer = setInterval(() => {
     sweep();
+    if (o.meter) {
+      o.meter.tick();
+      if (!o.meter.capped()) { cappedAt = null; capFired = false; }
+      else {
+        if (cappedAt === null) {
+          cappedAt = now();
+          const i = o.meter.info();
+          log(`[worker] the cap is reached: ${i.awakeHours} of ${i.capHours} awake hours in ${i.month}. Refusing work.`);
+        }
+        // What is running finishes; what is waiting does not start.
+        for (const id of queue.splice(0)) {
+          const j = jobs.get(id);
+          if (j) { j.status = "failed"; j.error = CAPPED; j.inputs = {}; j.doneAt = now(); }
+        }
+        if (!capFired && !running && now() - cappedAt >= capLingerMs) {
+          capFired = true;
+          o.onCapped?.();
+        }
+        return;
+      }
+    }
     if (!o.onIdle || idleFired || running || queue.length) return;
     if (now() - lastActive >= o.idleMs) {
       idleFired = true;
       log(`[worker] quiet for ${Math.round(o.idleMs / 60_000)} minutes: asking the box to sleep`);
       o.onIdle();
     }
-  }, Math.min(15_000, Math.max(25, Math.floor(o.idleMs / 4))));
+  }, Math.min(15_000, Math.max(25, Math.floor(Math.min(o.idleMs, o.meter ? capLingerMs : o.idleMs) / 4))));
   timer.unref();
 
   return {
@@ -148,6 +180,7 @@ export function createWorker(o: WorkerOptions) {
       if (existing) return view(existing); // asking twice is safe: the caller may have restarted
       const recipe = typeof name === "string" ? o.recipes.get(name) : undefined;
       if (!recipe) throw new WorkerError(404, "unknown recipe");
+      if (o.meter?.capped()) throw new WorkerError(503, CAPPED);
       if (queue.length >= maxQueued) throw new WorkerError(503, "the queue is full");
       let inputs: Record<string, string | number>;
       try {
@@ -192,6 +225,8 @@ export function createWorker(o: WorkerOptions) {
         idleForMs: now() - lastActive,
         sleepsInMs: o.onIdle ? Math.max(0, o.idleMs - (now() - lastActive)) : null,
         gpu: up ? await o.comfy.gpu() : null,
+        capped: o.meter?.capped() ?? false,
+        month: o.meter?.info() ?? null,
       };
     },
 

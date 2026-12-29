@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo } from 'react'
+import { ABOUT_LINE } from '../lib/about'
 
 interface FallbackSceneProps {
   onReady: () => void
@@ -109,6 +110,8 @@ export function FallbackScene({ onReady, onDonate }: FallbackSceneProps) {
       >
         {showHelp ? '▾ Hide instructions' : '▸ Want the full 3D experience?'}
       </button>
+
+      <p id="fallback-about" className="pa-about">{ABOUT_LINE}</p>
 
       {showHelp && (
         <div className="fallback-help-panel">

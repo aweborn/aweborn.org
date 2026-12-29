@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ABOUT_LINE } from '../lib/about'
 
 interface LoadingScreenProps {
   progress: number
@@ -51,6 +52,9 @@ export function LoadingScreen({ progress, onComplete }: LoadingScreenProps) {
       <div className="loading-bar-container" role="progressbar" aria-label="Loading">
         <div className={`loading-bar${progress >= 100 ? ' is-done' : ''}`} />
       </div>
+
+      {/* Who Aweborn is: the same line, in the same place, as the boot splash in index.html */}
+      <p id="loading-about" className="loading-about">{ABOUT_LINE}</p>
     </div>
   )
 }

@@ -90,3 +90,4 @@ These already hold everywhere in this repository. They are listed here because a
 | 2026-12-23 | "Start here" rewritten as the handover of the chat that built the operations server and turned on Engineering: what waits for Alex, what nobody has started, and where each is written down |
 | 2026-12-23 | The engineering agent resumed at 12:28 and given its first task, AWE-47: two pull requests merged themselves and deployed; a third, labelled `needs-alex`, was reviewed in three rounds and merged at 14:55 ([engineering-setup.md](./engineering-setup.md), "The first run") |
 | 2026-12-27 | [staff-gmail.md](./staff-gmail.md): read-only access to the `aweborn` label of Alex's Gmail for Stief, prepared by the engineering agent (AWE-90). Not connected: the server step and Alex's approval at Google are still to do |
+| 2026-12-28 | Stief's read-only access to the `aweborn` label of Alex's Gmail is connected and was used for the first time ([staff-gmail.md](./staff-gmail.md)) |

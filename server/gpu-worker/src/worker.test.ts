@@ -12,6 +12,7 @@ import { comfyClient } from "./comfy.ts";
 import { fakeComfy } from "./fake-comfy.ts";
 import { fill, loadRecipes, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
 import { workerServer } from "./server.ts";
+import { createMeter } from "./meter.ts";
 import { createWorker } from "./worker.ts";
 
 const RECIPES = fileURLToPath(new URL("../recipes", import.meta.url));
@@ -161,4 +162,48 @@ test("a quiet box asks to sleep once; work and \"a player is here\" push that ba
     await sleep(300);
     assert.equal(slept, 1);
   } finally { r.close(); }
+});
+
+test("the month's count survives a sleep, adds each boot once, and starts again in a new month", () => {
+  const file = join(mkdtempSync(join(tmpdir(), "aw-meter-")), "state", "awake.json");
+  let t = Date.UTC(2027, 0, 10, 12);
+  const now = () => t;
+  const a = createMeter({ file, capHours: 1, now, bootId: "boot-1", uptimeSeconds: 60, log: () => {} });
+  t += 600_000; a.tick();
+  assert.equal(a.info().awakeHours, 0.18, "ten minutes and the minute of boot");
+  // The worker restarts in the same boot: the boot is not added again.
+  const b = createMeter({ file, capHours: 1, now, bootId: "boot-1", uptimeSeconds: 700, log: () => {} });
+  assert.equal(b.info().awakeHours, 0.18);
+  // A new wake of the machine.
+  const c = createMeter({ file, capHours: 1, now, bootId: "boot-2", uptimeSeconds: 60, log: () => {} });
+  t += 50 * 60_000; c.tick();
+  assert.equal(c.capped(), true, "62 minutes against a cap of one hour");
+  t = Date.UTC(2027, 1, 1, 0, 5); c.tick();
+  assert.deepEqual({ capped: c.capped(), month: c.info().month }, { capped: false, month: "2027-02" });
+});
+
+test("past the cap: new work is refused, waiting work fails, the running job finishes, then the box is told once", async () => {
+  let t = 0;
+  const meter = createMeter({ capHours: 1, now: () => Date.UTC(2027, 0, 10) + t, log: () => {} });
+  let cappedCalls = 0, slept = 0;
+  const outputDir = mkdtempSync(join(tmpdir(), "aw-comfy-out-"));
+  const fake = fakeComfy(outputDir, { runMs: 150 });
+  const comfyUrl = await listen(fake.server);
+  const worker = createWorker({ comfy: comfyClient(comfyUrl, { outputDir, pollMs: 10 }), recipes: loadRecipes(RECIPES), idleMs: 60_000, onIdle: () => slept++, meter, onCapped: () => cappedCalls++, capLingerMs: 100, log: () => {} });
+  try {
+    const job = (id: string) => worker.submit({ id, recipe: "z-image-turbo", inputs: { prompt: "x" } });
+    job("running"); job("waiting");
+    assert.equal((await worker.health()).capped, false);
+    t = 3600_000; // an hour later by the meter's clock
+    await sleep(80);
+    assert.equal((await worker.health()).capped, true);
+    assert.throws(() => job("late"), /used up/);
+    assert.equal(worker.status("waiting")?.status, "failed");
+    assert.match(worker.status("waiting")?.error ?? "", /used up/);
+    assert.equal(cappedCalls, 0, "not while a job is on the card");
+    await sleep(400);
+    assert.equal(worker.status("running")?.status, "done");
+    assert.equal(cappedCalls, 1, "told once, after the linger");
+    assert.equal(slept, 0, "the cap, not the idle clock, put it to sleep");
+  } finally { worker.stop(); fake.server.close(); }
 });

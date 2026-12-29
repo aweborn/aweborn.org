@@ -1,37 +1,256 @@
 name: Infra check
 
-# Keeps the repo the source of truth for AWS infrastructure, READ-ONLY.
-# For every CloudFormation stack (infra/cfn-preview.sh):
-#   • validate the repo template
-#   • preview a change set: what the repo has that the deployed stack doesn't
-#   • weekly + on demand: detect drift (console/CLI edits outside CloudFormation)
-# Nothing is ever applied: the role (infra/cloudformation-ci.yml) is denied
-# ExecuteChangeSet/UpdateStack. Apply by hand after reading the report
-# (HANDOFF.md → Infrastructure stacks).
+# Keeps the repo the source of truth for AWS infrastructure.
 #
-# Result:  ✅ in sync → pass
-#          🟡 undeployed in-place changes → pass with a warning (go apply them)
+# On a pull request that changes a template (job "preview", READ-ONLY):
+#   • shows what the pull request's templates would change, as a comment on the
+#     pull request, and what the apply step would do with it after a merge.
+#   It runs main's copy of the scripts and takes only the template files from
+#   the pull request, so a pull request's code never runs with AWS credentials.
+#
+# On a push to main that changes a template (job "apply"):
+#   • applies a stack only when every change is a Modify, in place, of a
+#     resource that already exists, or a row that only follows such a change
+#     (infra/cfn-apply.sh, infra/cfn-classify.mjs).
+#     Anything added, removed, replaced or possibly replaced: nothing is applied
+#     for that stack and the summary says why. Never aweborn-vps.
+#   Its role (InfraApplyRole in infra/cloudformation-ci.yml) cannot create or
+#   delete a resource or write IAM. The two scripts are pinned by checksum
+#   below: this file is the one thing the engineering agent cannot push, so a
+#   change to what gets applied, or how, passes through Alex.
+#
+# Then, and on Mondays and on demand (job "check", READ-ONLY, as before):
+#   • validate each template, preview a change set (repo vs deployed)
+#   • weekly + on demand: detect drift (console/CLI edits outside CloudFormation)
+#   Its role is denied ExecuteChangeSet/UpdateStack.
+#
+# Result of "check":  ✅ in sync → pass
+#          🟡 undeployed in-place changes → pass with a warning
 #          🛑 replacement pending / drift, ❌ invalid → FAIL (GitHub emails you)
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "infra/cloudformation*.yml"
+      - "infra/cloudformation*.json"
+      - "infra/cfn-*"
+      - "infra/test/**"
   push:
     branches: [main]
     paths:
       - "infra/cloudformation*.yml"
-      - "infra/cfn-preview.sh"
+      - "infra/cloudformation*.json"
+      - "infra/cfn-*"
+      - "infra/test/**"
       - ".github/workflows/infra.yml"
   schedule:
     - cron: "17 13 * * 1" # Mondays 13:17 UTC, with drift detection
   workflow_dispatch:
+    inputs:
+      apply:
+        description: "Also run the apply step (in-place changes only) before the check"
+        type: boolean
+        default: false
 
-concurrency:
-  group: infra-check
-  cancel-in-progress: true
+# Each job asks for what it needs; nothing by default.
+permissions: {}
 
 jobs:
-  check:
+  # The classifier's and the apply script's tests. No AWS, no credentials.
+  # On a pull request this runs the pull request's own code, which is why it
+  # is a job of its own with read access to the code and nothing else.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Tests of the apply rule (no AWS)
+        run: node --test infra/test/*.test.mjs
+
+  # Pull request: what would its templates change? Read-only role.
+  # A pull request from a fork gets no AWS token from GitHub, so it is skipped.
+  preview:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    concurrency:
+      group: infra-preview-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      id-token: write       # AWS OIDC, read-only role
+      contents: read
+      pull-requests: write  # the comment with the report
+    steps:
+      # main's scripts: the code that runs with the role.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      # The pull request as it would be after the merge (GitHub's merge commit
+      # for it, so a branch that is behind main does not show main's newer
+      # templates as reverted). To one side; nothing in it is ever run.
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          path: pr
+          persist-credentials: false
+
+      - name: Take the templates from the pull request (files only, as data)
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          for f in pr/infra/cloudformation*.yml pr/infra/cloudformation*.stack-policy.json; do
+            # A link could point at a file on the runner; only plain files.
+            if [[ -L "$f" || ! -f "$f" ]]; then
+              echo "::error::$f is not a plain file. Not reading it."; exit 1
+            fi
+            cp -- "$f" "infra/$(basename -- "$f")"
+          done
+          rm -rf pr
+
+      - name: Check configuration
+        env:
+          ROLE: ${{ vars.AWS_INFRA_PREVIEW_ROLE_ARN }}
+        run: |
+          [[ -n "$ROLE" ]] || { echo "::error title=Infra check not configured::Set repo variable AWS_INFRA_PREVIEW_ROLE_ARN (HANDOFF.md → Infrastructure stacks)"; exit 1; }
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_INFRA_PREVIEW_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Preview the pull request's templates vs deployed
+        id: preview
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          export CFN_PREVIEW_TITLE="pull request #$PR at \`${HEAD_SHA:0:7}\`, merged with main"
+          set +e
+          infra/cfn-preview.sh > "$RUNNER_TEMP/report.md"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/report.md"
+          echo "rc=$rc" >> "$GITHUB_OUTPUT"
+
+      - name: Put the report on the pull request
+        if: always() && steps.preview.outputs.rc != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          marker='<!-- infra-preview -->'
+          {
+            echo "$marker"
+            head -c 60000 "$RUNNER_TEMP/report.md"
+            echo
+            echo "<sub>Read-only: the change sets were deleted and nothing was applied. Scripts from \`main\` at \`${BASE_SHA:0:7}\`, templates from this pull request. This comment is replaced on every push.</sub>"
+          } > "$RUNNER_TEMP/comment.md"
+          id="$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- infra-preview -->"))) | .id' | tail -n 1)"
+          if [[ -n "$id" ]]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F "body=@$RUNNER_TEMP/comment.md" >/dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F "body=@$RUNNER_TEMP/comment.md" >/dev/null
+          fi
+
+      - name: Result
+        env:
+          RC: ${{ steps.preview.outputs.rc }}
+        run: |
+          case "$RC" in
+            0) echo "The pull request's templates match what is deployed." ;;
+            3) echo "::notice title=Infra changes in this pull request::See the comment on the pull request for what would change and what the apply step would do after a merge." ;;
+            2) echo "::error title=Infra needs attention::A change in this pull request REPLACES or REMOVES a resource (or a stack's guard is off). See the comment on the pull request."; exit 1 ;;
+            *) echo "::error title=Infra preview failed::See the log."; exit 1 ;;
+          esac
+
+  # After a merge: apply what is maintenance, hold everything else.
+  apply:
+    if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.apply)
+    needs: tests # a failing test means nothing is applied
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # One apply at a time, and a running one is never cancelled half way.
+    concurrency:
+      group: infra-apply
+      cancel-in-progress: false
+    permissions:
+      id-token: write # AWS OIDC, the apply role
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # The engineering agent can change files under infra/ but not this file.
+      # These two decide what is applied and apply it, so they are pinned here:
+      # after a change to either, update the checksum (sha256sum <file>) in the
+      # same breath as reading the change.
+      - name: The apply scripts are the ones Alex pinned
+        run: |
+          sha256sum --check --strict <<'PINS' || { echo "::error title=Apply scripts changed::infra/cfn-apply.sh or infra/cfn-classify.mjs differs from the version pinned in .github/workflows/infra.yml. Nothing was applied. Read the change, then update the pin."; exit 1; }
+          00624e8e1f09641ffdfc06b038b3e740065cbca62f98639005bd03e239215ea2  infra/cfn-apply.sh
+          5d276bfcb4d8fcc904a884253b7b701c460a80662c1f6cab4432eae4e5edd611  infra/cfn-classify.mjs
+          PINS
+
+      - name: Check configuration
+        id: cfg
+        env:
+          ROLE: ${{ vars.AWS_INFRA_APPLY_ROLE_ARN }}
+        run: |
+          if [[ -n "$ROLE" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice title=Apply step not set up::Repo variable AWS_INFRA_APPLY_ROLE_ARN is not set, so nothing is applied (HANDOFF.md → Infrastructure stacks)."
+          fi
+
+      - uses: actions/setup-node@v5
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          node-version: '22'
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        if: steps.cfg.outputs.ready == 'true'
+        with:
+          role-to-assume: ${{ vars.AWS_INFRA_APPLY_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: Apply in-place changes; hold everything else
+        if: steps.cfg.outputs.ready == 'true'
+        run: |
+          set +e
+          infra/cfn-apply.sh
+          rc=$?
+          set -e
+          case $rc in
+            0) echo "Applied, or already in sync." ;;
+            4) echo "::warning title=Infra change waits for Alex::At least one stack has a change that is not in place to an existing resource. Nothing was applied for it. See the job summary." ;;
+            *) echo "::error title=Infra apply failed::See the job summary and the log."; exit 1 ;;
+          esac
+
+  # Repo vs deployed for every stack, read-only. Runs after "apply" on a push,
+  # so it reports what is still not deployed.
+  check:
+    needs: [apply]
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: infra-check
+      cancel-in-progress: true
     permissions:
       id-token: write # AWS OIDC, read-only role
       contents: read

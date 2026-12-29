@@ -15,6 +15,8 @@ import { DatabaseSync } from "node:sqlite";
 import { launch, open, sleep, session, savedPlayer, plantWorld, enterWorld, waitFor, api, RIG_DIR, WEB, SYNC, VIEWPORTS } from "./browser.mjs";
 import { checklist, player, recordOf, RACE, GOAL } from "./match-kit.mjs";
 
+const ORIGIN_WORLD_ID = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
+
 const { ok, until, done } = checklist();
 const DB = `${RIG_DIR}/universe.db`;
 const EMAIL = `leaving-${Date.now()}@rig.test`;
@@ -81,6 +83,11 @@ ok((await api(pb, "/api/player/character/name", { name: "Bartholomew" })).status
 const W = await plantWorld(pa, "Erase Arena");
 ok((await api(pa, "/api/player/world/game", { worldId: W, game: RACE })).status === 200, "they made the world a game");
 ok((await api(pa, "/api/player/door", { show: true })).data?.show === true, "they turned the 18+ switch on");
+// Origin has an inside since Phase 11, with a chat log of its own: a line there is scrubbed too
+// (the database scan at the end fails if Origin's document still holds their id)
+await enterWorld(pa, ORIGIN_WORLD_ID);
+await say(pa, ORIGIN_WORLD_ID, "a line by the well");
+await sleep(1200);
 await Promise.all([enterWorld(pa, W), enterWorld(pa2, W), enterWorld(pb, W)]);
 const A = player(pa, "A", W), B = player(pb, "B", W);
 
@@ -342,7 +349,7 @@ await sleep(1500);
   ok(users === 1, "one account has that e-mail: the new one");
   const audit = db.prepare("SELECT at, characters, counts FROM erase_audit ORDER BY id DESC LIMIT 1").get();
   const counts = JSON.parse(audit.counts);
-  ok(audit.characters === 2 && counts.user === 1 && counts.character === 2 && counts.session >= 2 && counts["world.objects"] === 2 && counts["world.chat"] >= 2 && counts.chat_messages === 3 && counts.plan_sessions === 2 && counts.matches === 1 && counts.age_door === 1,
+  ok(audit.characters === 2 && counts.user === 1 && counts.character === 2 && counts.session >= 2 && counts["world.objects"] === 2 && counts["world.chat"] >= 3 && counts.chat_messages === 4 && counts.plan_sessions === 2 && counts.matches === 1 && counts.age_door === 1,
     "the audit line: when, how many characters, how many rows of what", JSON.stringify(counts));
   ok(!needles.some((s) => audit.counts.includes(s)), "and nothing about who");
   ok(db.prepare("SELECT COUNT(*) AS n FROM mana_ledger").get().n >= 0 && db.prepare("SELECT COUNT(*) AS n FROM mana_ledger WHERE player_id IN (?, ?)").get(idA, idA2).n === 0, "the ledger holds no entry linked to them");

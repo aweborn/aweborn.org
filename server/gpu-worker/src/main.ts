@@ -9,10 +9,19 @@
  *   SLEEP_WHEN_IDLE    "1" to shut the machine down when idle. EC2 then stops it
  *                      (the stack sets shutdown behaviour to "stop"), and a stopped
  *                      box costs only its disk. Anything else: never sleeps.
+ *   MONTHLY_AWAKE_HOURS  the month's cap on awake time. Default: ../limits.json (40).
+ *   AWAKE_STATE_FILE     where the month's count is kept (default /var/lib/aweborn-gpu/awake.json)
+ *
+ * Past the cap the worker refuses work, marks the instance `aweborn:capped=yes`
+ * (box/cap-tag.sh; the key that starts the box is refused while that tag is on)
+ * and shuts the machine down. The stack clears the tag on the 1st of each month.
  */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { uptime } from "node:os";
 import { fileURLToPath } from "node:url";
 import { comfyClient } from "./comfy.ts";
+import { createMeter } from "./meter.ts";
 import { loadRecipes } from "./recipes.ts";
 import { workerServer } from "./server.ts";
 import { createWorker } from "./worker.ts";
@@ -26,18 +35,40 @@ const sleeps = process.env.SLEEP_WHEN_IDLE === "1";
 const recipes = loadRecipes(fileURLToPath(new URL("../recipes", import.meta.url)));
 const comfy = comfyClient(process.env.COMFY_URL ?? "http://127.0.0.1:8188", { outputDir: process.env.COMFY_OUTPUT_DIR });
 
+const read = (path: string): string => { try { return readFileSync(path, "utf8").trim(); } catch { return ""; } };
+const fromFile = (() => { try { return Number((JSON.parse(read(fileURLToPath(new URL("../limits.json", import.meta.url)))) as { monthlyAwakeHours?: unknown }).monthlyAwakeHours); } catch { return NaN; } })();
+const fromEnv = Number(process.env.MONTHLY_AWAKE_HOURS ?? "");
+const capHours = fromEnv > 0 ? fromEnv : fromFile > 0 ? fromFile : 40;
+const meter = createMeter({
+  file: process.env.AWAKE_STATE_FILE ?? "/var/lib/aweborn-gpu/awake.json",
+  capHours,
+  bootId: read("/proc/sys/kernel/random/boot_id") || undefined,
+  uptimeSeconds: uptime(),
+});
+const capTag = fileURLToPath(new URL("../box/cap-tag.sh", import.meta.url));
+const shutdown = () => {
+  // The one command the worker's user may run as root (box/setup.sh writes the sudoers line).
+  spawn("sudo", ["-n", "/sbin/shutdown", "-h", "now"], { stdio: "ignore", detached: true }).unref();
+};
+// Under the cap (a new month, or the cap was raised): make sure the mark is off.
+if (sleeps && !meter.capped()) spawn("bash", [capTag, "clear"], { stdio: "ignore", detached: true }).unref();
+
 const worker = createWorker({
   comfy,
   recipes,
   idleMs: idleMinutes * 60_000,
-  onIdle: sleeps
+  meter,
+  onCapped: sleeps
     ? () => {
-        // The one command the worker's user may run as root (box/setup.sh writes the sudoers line).
-        spawn("sudo", ["-n", "/sbin/shutdown", "-h", "now"], { stdio: "ignore", detached: true }).unref();
+        const r = spawnSync("bash", [capTag, "set"], { stdio: "ignore", timeout: 30_000 });
+        if (r.status !== 0) console.error("[worker] could not mark the instance as capped; shutting down anyway");
+        shutdown();
       }
     : undefined,
+  onIdle: sleeps
+    ? shutdown : undefined,
 });
 
 workerServer(worker, token).listen(port, host, () => {
-  console.log(`[worker] listening on ${host}:${port}; recipes: ${[...recipes.keys()].join(", ")}; ${sleeps ? `sleeps after ${idleMinutes} quiet minutes` : "never sleeps"}`);
+  console.log(`[worker] listening on ${host}:${port}; recipes: ${[...recipes.keys()].join(", ")}; ${sleeps ? `sleeps after ${idleMinutes} quiet minutes` : "never sleeps"}; ${meter.info().awakeHours} of ${capHours} awake hours used in ${meter.info().month}`);
 });

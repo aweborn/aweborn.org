@@ -99,7 +99,7 @@ export const useWorldIndexStore = create<WorldIndexState>((set) => ({
 
 // ── Helpers (also used by the UI) ────────────────────────────────────
 
-/** Origin has no interior: its card shows face-up as soon as it's sighted. */
+/** Origin is where everyone starts, not a discovery: its card shows face-up as soon as it's sighted. */
 export function isFaceUp(e: WorldIndexEntry): boolean {
   return e.state === 'visited' || e.worldId === ORIGIN_WORLD_ID
 }
@@ -457,7 +457,7 @@ function onEnterWorld(worldId: string): void {
 /**
  * Teleported to a world by link or card tap (TeleportSystem): sighted,
  * method "link". The teleport then enters it, which makes it visited
- * (Origin has no interior, so it stays sighted).
+ * (Origin stays sighted: going inside it is not counted as a visit, here or on the server).
  */
 export function recordArrival(world: WorldLookup): void {
   if (!owner) {

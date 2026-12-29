@@ -15,6 +15,7 @@ import { DisplaySettings } from './DisplaySettings'
 import { KeybindingsButton, KeybindingsPanel } from './KeybindingsPanel'
 import { useKeybindingStore, keyCapLabel } from '../stores/keybindingStore'
 import { DEF_BY_ID } from '@aweborn/shared/keybindings'
+import { ORIGIN_WORLD_ENTRY, ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 
 // ── Mod Slot Labels (shared with ••• More, in StarModSlots) ──────────
 
@@ -105,7 +106,7 @@ export function HUD() {
 
   // Get the name of the active world if inside one
   const worldName = isInWorld && activeWorldId
-    ? worlds.get(activeWorldId)?.name ?? 'Unknown World'
+    ? worlds.get(activeWorldId)?.name ?? (activeWorldId === ORIGIN_WORLD_ID ? ORIGIN_WORLD_ENTRY.name : 'Unknown World')
     : null
 
   // ── FPS counter + live key state polling ──

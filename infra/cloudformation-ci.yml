@@ -5,17 +5,31 @@ Description: >
   preview) and that nothing drifted (detect drift). The role can create and
   delete change sets but can never execute one, update, create or delete a
   stack, read the backup objects, or read the Stripe Lambda's environment.
+  A pull request may use it too, to show what its templates would change.
+  A second role, for the job "apply" (main only), executes a change set on
+  three named stacks and can update their Lambda functions in place; it
+  cannot create or delete anything, and cannot change IAM.
 
   Deploy (by hand; this stack is itself checked by the workflow):
     aws cloudformation deploy --stack-name aweborn-ci \
       --template-file infra/cloudformation-ci.yml --capabilities CAPABILITY_NAMED_IAM
     gh variable set AWS_INFRA_PREVIEW_ROLE_ARN -R aweborn/aweborn.org --body <RoleArn>
+    gh variable set AWS_INFRA_APPLY_ROLE_ARN -R aweborn/aweborn.org --body <ApplyRoleArn>
 
 Parameters:
   GitHubSubject:
     Type: String
     # Immutable OIDC subject format (numeric owner/repo IDs); main only.
     Default: "repo:aweborn@261697435/aweborn.org@1329275111:ref:refs/heads/main"
+  GitHubPullRequestSubject:
+    Type: String
+    # The subject GitHub gives a workflow run that a pull request started.
+    # Trusted by the READ-ONLY preview role only, never by the deploy or apply
+    # roles. A pull request from a fork gets no token at all (GitHub's rule).
+    # Not yet seen in a real token (2026-12-28): if the preview on a pull
+    # request fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity",
+    # this value is what to correct.
+    Default: "repo:aweborn@261697435/aweborn.org@1329275111:pull_request"
   HostedZoneId:
     Type: String
     Default: Z08362011L7H2GNY83C20
@@ -66,7 +80,7 @@ Resources:
     Type: AWS::IAM::Role
     Properties:
       RoleName: aweborn-github-infra-preview
-      Description: Read-only CloudFormation preview + drift detection for the aweborn stacks (main only)
+      Description: Read-only CloudFormation preview + drift detection for the aweborn stacks (main, and pull requests in this repository)
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
         Version: "2012-10-17"
@@ -78,7 +92,11 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+                # Either of the two (a list under StringEquals means "any of").
+                # Pull requests since 2026-12-28 (Alex: "test before merge is great idea").
+                token.actions.githubusercontent.com:sub:
+                  - !Ref GitHubSubject
+                  - !Ref GitHubPullRequestSubject
       Policies:
         - PolicyName: cfn-preview-and-drift
           PolicyDocument:
@@ -239,8 +257,187 @@ Resources:
                   - s3:GetObject*
                 Resource: "*"
 
+  # The job "apply" of .github/workflows/infra.yml (main only): after a merge it
+  # executes a change set whose every change is a Modify, in place, of a Lambda
+  # function that already exists (infra/cfn-apply.sh, infra/cfn-classify.mjs).
+  # Alex, 2026-12-28: "I would really like you to be able to test all this and
+  # deploy if it's maintenance related. The things I don't want you to do are
+  # add resources that cost money."
+  #
+  # CloudFormation makes each change with THIS role's permissions (no service
+  # role is passed). So what the role cannot do, a change set cannot do, whatever
+  # a script decides: it has no action that creates or deletes a resource, and
+  # none that writes IAM. A change set that needs one fails and rolls back.
+  # To let the workflow apply another resource type: add the type's update
+  # permissions here (the type's registry schema, handlers.update.permissions)
+  # and the type to APPLY_TYPES in infra/cfn-classify.mjs.
+  InfraApplyRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aweborn-github-infra-apply
+      Description: infra.yml job apply - execute in-place change sets on aweborn-website, -mail and -staff (main only)
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !Sub "arn:aws:iam::${AWS::AccountId}:oidc-provider/token.actions.githubusercontent.com"
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Ref GitHubSubject
+      Policies:
+        - PolicyName: cfn-apply-in-place
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: TemplateChecks
+                Effect: Allow
+                Action:
+                  - cloudformation:ValidateTemplate
+                  - cloudformation:GetTemplateSummary
+                Resource: "*"
+              # The same three stacks as APPLY_STACKS in infra/cfn-classify.mjs
+              # (a test compares the two). Not aweborn-vps, not aweborn-ci (this
+              # stack: the role would be changing its own permissions), not aweborn-ops.
+              - Sid: ApplyOnTheseStacks
+                Effect: Allow
+                Action:
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:ExecuteChangeSet
+                Resource:
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aweborn-website/*"
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aweborn-mail/*"
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aweborn-staff/*"
+              # What CloudFormation's updater of AWS::Lambda::Function needs for
+              # our functions (the type's registry schema, read 2026-12-28), less
+              # what ours do not use: no VPC, no KMS key, no code from S3 or a
+              # container, no code signing, no versions. The four functions of
+              # the three stacks only; not the IMDS hardeners of aweborn-vps and
+              # aweborn-ops. lambda:GetFunction shows a function's environment,
+              # the Stripe key included: updating a function cannot be had without it.
+              - Sid: UpdateFunctions
+                Effect: Allow
+                Action:
+                  - lambda:GetFunction
+                  - lambda:UpdateFunctionConfiguration
+                  - lambda:UpdateFunctionCode
+                  - lambda:TagResource
+                  - lambda:UntagResource
+                  - lambda:GetRuntimeManagementConfig
+                  - lambda:PutRuntimeManagementConfig
+                  - lambda:GetFunctionCodeSigningConfig
+                  - lambda:GetFunctionRecursionConfig
+                  - lambda:PutFunctionRecursionConfig
+                  - lambda:PutFunctionConcurrency
+                  - lambda:DeleteFunctionConcurrency
+                Resource:
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aweborn-stripe-checkout"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aweborn-stripe-webhook"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aweborn-mail-*"
+                  - !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:aweborn-staff-*"
+              # Updating a function hands it its role again. Only to Lambda, and
+              # only the roles those four functions already run as.
+              - Sid: HandFunctionsTheirOwnRoles
+                Effect: Allow
+                Action: iam:PassRole
+                Resource:
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-stripe-checkout-role"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-stripe-webhook-role"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-mail-*"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-staff-*"
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+
+              # Found by the first real run (2026-12-28, run 52386131624): all
+              # three updates were let through, failed on these two reads and
+              # rolled back. CloudFormation reads a function's role to resolve
+              # its Arn, and checks a template parameter of type
+              # AWS::Route53::HostedZone::Id (aweborn-mail) when it executes.
+              # Both are read-only.
+              - Sid: ReadWhatAnUpdateLooksUp
+                Effect: Allow
+                Action: iam:GetRole
+                Resource:
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-stripe-checkout-role"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-stripe-webhook-role"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-mail-*"
+                  - !Sub "arn:aws:iam::${AWS::AccountId}:role/aweborn-staff-*"
+              - Sid: CheckHostedZoneParameters
+                Effect: Allow
+                Action: route53:GetHostedZone
+                Resource: "arn:aws:route53:::hostedzone/*"
+              # Second run (52390015533): mail and staff applied; the website
+              # stack updated both functions, then could not read the API's
+              # ApiEndpoint attribute and rolled back. Read-only, the same
+              # resource the preview role reads.
+              - Sid: ReadTheApi
+                Effect: Allow
+                Action: apigateway:GET
+                Resource: !Sub "arn:aws:apigateway:${AWS::Region}::/apis*"
+              # Third run (52392416903): the API read worked; the website stack
+              # then could not read the site distribution's DomainName and
+              # rolled back. Both failures were attributes the template's
+              # Outputs look up; DomainName is the last of them (the template
+              # was read through for every attribute on 2026-12-28). The
+              # CloudFront function's ARN is looked up by a resource, so its
+              # read is here too. All read-only.
+              - Sid: ReadTheSiteDistribution
+                Effect: Allow
+                Action:
+                  - cloudfront:GetDistribution
+                  - cloudfront:ListTagsForResource
+                  - cloudfront:DescribeFunction
+                Resource:
+                  - !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
+                  - !Sub "arn:aws:cloudfront::${AWS::AccountId}:function/*"
+
+              # Belt and braces: explicit denies win over anything above.
+              - Sid: NeverOutsideAChangeSetAndNeverTheGuards
+                Effect: Deny
+                Action:
+                  - cloudformation:CreateStack
+                  - cloudformation:UpdateStack
+                  - cloudformation:DeleteStack
+                  - cloudformation:SetStackPolicy
+                  - cloudformation:UpdateTerminationProtection
+                  - cloudformation:ContinueUpdateRollback
+                Resource: "*"
+              - Sid: NeverTheseStacks
+                Effect: Deny
+                Action: cloudformation:*
+                Resource:
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aweborn-vps/*"
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aweborn-ci/*"
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/aweborn-ops*/*"
+              - Sid: NeverCreateDeleteOrWriteIam
+                Effect: Deny
+                Action:
+                  - lambda:CreateFunction
+                  - lambda:DeleteFunction
+                  - lambda:AddPermission
+                  - lambda:RemovePermission
+                  - lambda:CreateFunctionUrlConfig
+                  - lambda:UpdateFunctionUrlConfig
+                  - iam:Create*
+                  - iam:Delete*
+                  - iam:Put*
+                  - iam:Attach*
+                  - iam:Detach*
+                  - iam:Update*
+                Resource: "*"
+
 Outputs:
   DeployRoleArn:
     Value: !GetAtt DeployRole.Arn
   RoleArn:
     Value: !GetAtt InfraPreviewRole.Arn
+  ApplyRoleArn:
+    Value: !GetAtt InfraApplyRole.Arn

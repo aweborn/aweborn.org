@@ -1,3 +1,4 @@
+import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import * as THREE from 'three'
 import { playerReady, getPlayerSnapshot, subscribePlayer, AUTH_URL, type Player } from '../lib/player'
 import { useUniverseStore } from './universeStore'
@@ -166,7 +167,8 @@ async function restore(): Promise<void> {
     // Only go back inside once the world is known (it may be gone); the spot is applied on entry
     const id = loc.world.id
     const known = await new Promise<boolean>((resolve) => {
-      if (useUniverseStore.getState().worlds.has(id)) return resolve(true)
+      // Origin is always there (it is kept out of the worlds map; universeStore → refreshWorlds)
+      if (id === ORIGIN_WORLD_ID || useUniverseStore.getState().worlds.has(id)) return resolve(true)
       const t = setTimeout(() => done(false), WORLD_WAIT_MS)
       const unsub = useUniverseStore.subscribe((s) => {
         if (s.worlds.has(id)) done(true)

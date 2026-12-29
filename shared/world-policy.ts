@@ -21,6 +21,7 @@
  */
 import { inBounds, type Bounds } from "./game.js";
 import { FORMER_PLAYER_ID } from "./names.js";
+import { ORIGIN_WORLD_ID } from "./crdt-schema.js";
 
 export type Rec = Record<string, unknown>;
 
@@ -70,6 +71,16 @@ export const OBJECT_LIMITS = { maxScale: 100, minScale: 0.02, maxXZ: 4000, minY:
 
 /** Kicks: fastest legal kick (KICK_SPEED 7 + lift 3 ≈ 7.6 today) and farthest legal landing. */
 export const KICK_LIMITS = { maxSpeed: 12, maxSettleDistance: 40 } as const;
+
+/**
+ * A closed world (Phase 11, Q9): only its builders change anything in it. Everyone else
+ * walks, talks and looks; they place nothing, move nothing and kick nothing. Origin is the
+ * one closed world: it is Aweborn's own, "edited only by Alex and staff", and its builders
+ * are named with the admin token (sync-service, `/api/player/origin/builder`).
+ */
+export function isClosedWorld(worldId: string | null | undefined): boolean {
+  return worldId === ORIGIN_WORLD_ID;
+}
 
 /** Is this playerId the world's creator or one of its co-creators? */
 export function isWorldOwnerId(

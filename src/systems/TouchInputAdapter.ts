@@ -602,13 +602,17 @@ export class TouchInputAdapter {
 
   /** World: KICK switches to ENTER when standing next to a portal. */
   private _syncWorldInteractButton(canEnterPortal: boolean): void {
-    if (!this._enterBtn || canEnterPortal === this._enterShown) return
+    const label = canEnterPortal ? sceneHints.enterLabel : 'KICK'
+    if (!this._enterBtn || (canEnterPortal === this._enterShown && this._enterBtn.textContent === label)) return
     this._enterShown = canEnterPortal
-    this._enterBtn.textContent = canEnterPortal ? 'ENTER' : 'KICK'
-    this._enterBtn.setAttribute(
-      'aria-label',
-      canEnterPortal ? 'Enter the nearby portal' : 'Kick the object in front of you',
-    )
+    this._enterBtn.textContent = label
+    const names = {
+      ENTER: 'Enter the nearby portal',
+      TALK: 'Talk to the Wellkeeper',
+      LEAVE: 'Leave through the door',
+      KICK: 'Kick the object in front of you',
+    } as const
+    this._enterBtn.setAttribute('aria-label', names[label])
   }
 
   /** Inside worlds: walking layout (JUMP big under the thumb, KICK above it); hide behind modals. */

@@ -9,9 +9,14 @@
  */
 import { useCallback } from 'react'
 import { create } from 'zustand'
+import { CLOSED_WORLD_NOTICE, closedToMe } from '../lib/worldActor'
+import { useChatStore } from './chatStore'
 
 export type SheetName = 'library' | 'create' | 'plan' | 'plant' | 'game' | 'more' | 'mana'
 type Next = boolean | ((open: boolean) => boolean)
+
+/** The sheets that make or place things in the world the player stands in. */
+const MAKE_SHEETS: ReadonlySet<SheetName> = new Set(['library', 'create', 'plan', 'game', 'plant'])
 
 interface SheetState {
   sheet: SheetName | null
@@ -24,6 +29,12 @@ export const useSheetStore = create<SheetState>((set, get) => ({
   setSheet: (name, next) => {
     const isOpen = get().sheet === name
     const open = typeof next === 'function' ? next(isOpen) : next
+    // A closed world (Origin, Phase 11) is not made in, except by its builders: say so instead of
+    // opening a sheet whose every result the server would take back (and spending mana on it)
+    if (open && MAKE_SHEETS.has(name) && closedToMe()) {
+      useChatStore.getState().showNotice(CLOSED_WORLD_NOTICE)
+      return
+    }
     if (open) set({ sheet: name })
     else if (isOpen) set({ sheet: null })
   },

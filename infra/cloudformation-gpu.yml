@@ -160,6 +160,21 @@ Resources:
               - Effect: Allow
                 Action: s3:ListBucket
                 Resource: !GetAtt WeightsBucket.Arn
+        # The month's cap (server/gpu-worker/src/meter.ts): past it the box marks
+        # itself aweborn:capped=yes, and the keeper below can no longer start it.
+        # It may set and clear that one tag, on GPU-worker instances only.
+        - PolicyName: mark-itself-capped
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [ec2:CreateTags, ec2:DeleteTags]
+                Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/*'
+                Condition:
+                  StringEquals:
+                    'aws:ResourceTag/aweborn:role': gpu-worker
+                  'ForAllValues:StringEquals':
+                    'aws:TagKeys': ['aweborn:capped']
 
   BoxProfile:
     Type: AWS::IAM::InstanceProfile
@@ -259,6 +274,10 @@ Resources:
               - Effect: Allow
                 Action: ec2:StartInstances
                 Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}'
+                # Not while the box says the month's awake hours are used up.
+                Condition:
+                  StringNotEquals:
+                    'aws:ResourceTag/aweborn:capped': 'yes'
               - Effect: Allow
                 Action: ec2:DescribeInstances
                 Resource: '*'
@@ -285,6 +304,12 @@ Resources:
               - Effect: Allow
                 Action: ec2:StopInstances
                 Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}'
+              - Effect: Allow
+                Action: ec2:DeleteTags
+                Resource: !Sub 'arn:aws:ec2:${AWS::Region}:${AWS::AccountId}:instance/${Box}'
+                Condition:
+                  'ForAllValues:StringEquals':
+                    'aws:TagKeys': ['aweborn:capped']
 
   DailyStopSchedule:
     Type: AWS::Scheduler::Schedule
@@ -299,6 +324,22 @@ Resources:
         Arn: arn:aws:scheduler:::aws-sdk:ec2:stopInstances
         RoleArn: !GetAtt DailyStopRole.Arn
         Input: !Sub '{"InstanceIds":["${Box}"]}'
+
+  # A new month: the cap's mark comes off, so the keeper can start the box again.
+  # (The box's own count is by calendar month in UTC and resets by itself.)
+  MonthlyCapReset:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Name: aweborn-gpu-monthly-cap-reset
+      Description: Clears aweborn:capped on the GPU box at the start of each month
+      ScheduleExpression: 'cron(1 0 1 * ? *)'
+      ScheduleExpressionTimezone: UTC
+      FlexibleTimeWindow:
+        Mode: 'OFF'
+      Target:
+        Arn: arn:aws:scheduler:::aws-sdk:ec2:deleteTags
+        RoleArn: !GetAtt DailyStopRole.Arn
+        Input: !Sub '{"Resources":["${Box}"],"Tags":[{"Key":"aweborn:capped"}]}'
 
 Outputs:
   InstanceId:
