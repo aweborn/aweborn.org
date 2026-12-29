@@ -9,7 +9,8 @@
  *   DELETE      sign-in (user, account, passkey, session, verification), characters,
  *               where they stood, World Index, progress and awe, the 18+ choice, asks to
  *               build, mutes, the research identity link, what minds remember about
- *               them, safety flags, flight samples, reports against them, unpaid card orders
+ *               them, safety flags, flight samples, reports against them, unpaid card orders,
+ *               the code from a tap on one of our ads (ad-clicks.ts)
  *   DETACH      what they wrote stays as written, with nothing that says whose it was
  *               (Alex, 2026-11-24: a world's history keeps no gaps). Chat, the research
  *               copy and the visible log: the sender becomes FORMER_PLAYER_ID ("A former
@@ -360,6 +361,8 @@ function eraseRowsNow(db: SqlDb, target: EraseTarget): EraseCounts {
   each("character_location", "DELETE FROM character_location WHERE characterId IN (:ids)");
   each("flight_samples", "DELETE FROM flight_samples WHERE player_id IN (:ids)");
   each("play_sessions", "DELETE FROM play_sessions WHERE player_id IN (:ids)");
+  // The code from a tap on one of our ads (ad-clicks.ts). What was already reported to Google can't be taken back
+  each("ad_clicks", "DELETE FROM ad_clicks WHERE player_id IN (:ids)");
   each("sim_last_known", "DELETE FROM sim_last_known WHERE player_id IN (:ids)");
   each("world_index", "DELETE FROM world_index WHERE accountId = ?", accountId);
   each("world_index", "UPDATE world_index SET characterId = NULL WHERE characterId IN (:ids)");

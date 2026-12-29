@@ -5,6 +5,7 @@ import { initDb, closeDb, getDb, getStats as getDbStats } from "./persistence.js
 import { RoomManager } from "./rooms.js";
 import { initAuth, getIdentity, getRawSession, isTrustedOrigin, authMethods, setPlayerPassword, deleteStanding, renewSessionCookie } from "./auth.js";
 import { PlaySessions } from "./play-sessions.js";
+import { AdClicks } from "./ad-clicks.js";
 import { buildInsights } from "./insights.js";
 import { cleanSessionReport } from "../../../shared/session-report.js";
 import { accountOfCharacter, listCharacters, recordDiscovery, switchCharacter, waysIn, worldIndex, cleanLocation, saveLocation, loadLocation, setCharacterName, characterNameAt, characterNames } from "./identity.js";
@@ -64,6 +65,16 @@ const authHandler = auth ? toNodeHandler(auth) : null;
 const rooms = new RoomManager();
 /** How each opening of the game went: length, first load, frames (play-sessions.ts; Alex, 2026-12-23). */
 const playSessions = new PlaySessions(getDb());
+/** Arrivals from Aweborn's ads on Google, and which led to a saved player (ad-clicks.ts; Alex, 2026-12-27). */
+const adClicks = new AdClicks(getDb() as unknown as SqlDb);
+setInterval(() => {
+  try {
+    const n = adClicks.sweep();
+    if (n) console.log(`[ad-clicks] ${n} arrival(s) from an ad led to a saved player`);
+  } catch (err) {
+    console.error("[ad-clicks] sweep failed:", (err as Error).message);
+  }
+}, 60_000).unref();
 rooms.sweepWorldSounds();
 hookWorldMusic(rooms);
 hookCardPaintings(rooms);
@@ -1190,6 +1201,60 @@ async function handleSessionReport(req: IncomingMessage, res: ServerResponse): P
   send(outcome === "saved" ? 204 : outcome === "not_yours" ? 403 : 429);
 }
 
+/**
+ * /api/ads/click (ad-clicks.ts). GET: is a code held for this session's player ({ pending }).
+ * POST: the page's own code hands over the click code Google put in an
+ * ad's link. Our own pages only, and only for a session with a player that is not saved yet. The answer
+ * is the same whatever was done with it. A browser that sends Global Privacy Control has its code dropped.
+ */
+async function handleAdClick(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const origin = req.headers.origin;
+  const headers: Record<string, string> = { "Cache-Control": "no-store", Vary: "Origin" };
+  if (isTrustedOrigin(origin)) { headers["Access-Control-Allow-Origin"] = origin; headers["Access-Control-Allow-Credentials"] = "true"; }
+  const send = (status: number) => { res.writeHead(status, headers); res.end(); };
+  if (req.method === "GET") {
+    // Is a code held for this player? Asked by the Save panel, which says so before they save
+    if (!isTrustedOrigin(origin)) return send(403);
+    const who = auth ? await getRawSession(auth, fromNodeHeaders(req.headers)).catch(() => null) : null;
+    res.writeHead(200, { ...headers, "Content-Type": "application/json" });
+    res.end(JSON.stringify({ pending: !!who && who.isAnonymous && adClicks.pending(who.playerId) }));
+    return;
+  }
+  if (req.method !== "POST") return send(405);
+  if (!isTrustedOrigin(origin)) return send(403);
+  const body = (await readJson(req, 1024).catch(() => null)) as { gclid?: unknown } | null;
+  if (!body) return send(400);
+  const session = auth ? await getRawSession(auth, fromNodeHeaders(req.headers)).catch(() => null) : null;
+  const outcome = adClicks.keep(body.gclid, {
+    playerId: session?.playerId ?? null,
+    saved: session ? !session.isAnonymous : false,
+    gpc: req.headers["sec-gpc"] === "1",
+  });
+  send(outcome === "not_a_code" ? 400 : outcome === "busy" ? 429 : 204);
+}
+
+/**
+ * GET /api/ads/conversions.csv (ad-clicks.ts): the file Google Ads fetches on a schedule. Basic auth:
+ * any user name, the password is $AD_CONVERSIONS_TOKEN. While that is unset the route does not exist.
+ */
+const AD_CONVERSIONS_TOKEN = process.env.AD_CONVERSIONS_TOKEN ?? "";
+function handleAdConversions(req: IncomingMessage, res: ServerResponse): void {
+  if (!AD_CONVERSIONS_TOKEN) { res.writeHead(404); res.end(); return; }
+  if (req.method !== "GET" && req.method !== "HEAD") { res.writeHead(405); res.end(); return; }
+  const basic = /^Basic\s+(.+)$/i.exec(req.headers.authorization ?? "");
+  const decoded = basic ? Buffer.from(basic[1], "base64").toString("utf8") : "";
+  const got = Buffer.from(decoded.slice(decoded.indexOf(":") + 1));
+  const want = Buffer.from(AD_CONVERSIONS_TOKEN);
+  if (!basic || !decoded.includes(":") || got.length !== want.length || !timingSafeEqual(got, want)) {
+    res.writeHead(401, { "WWW-Authenticate": 'Basic realm="Aweborn conversions"', "Cache-Control": "no-store" });
+    res.end();
+    return;
+  }
+  const file = adClicks.csv();
+  res.writeHead(200, { "Content-Type": "text/csv; charset=utf-8", "Cache-Control": "no-store" });
+  res.end(req.method === "HEAD" ? undefined : file);
+}
+
 function bearerMatches(req: IncomingMessage, token: string): boolean {
   if (!token) return false;
   const got = Buffer.from((req.headers.authorization ?? "").replace(/^Bearer\s+/i, ""));
@@ -1464,6 +1529,12 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
   if (req.url?.startsWith("/api/admin/") && handleReportsAdmin(req, res, req.url.split("?")[0], MANA_ADMIN_TOKEN, corsHeaders(req), readJson)) return;
   // Play sessions (play-sessions.ts): the client's report of how this opening of the game is going
   if (req.url?.split("?")[0] === "/api/telemetry/session") return void handleSessionReport(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+  // Ads that lead to Aweborn (ad-clicks.ts): the click code on arrival, and the file Google Ads fetches
+  if (req.url?.split("?")[0] === "/api/ads/click") return void handleAdClick(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+  if (req.url?.split("?")[0] === "/api/ads/conversions.csv") {
+    try { handleAdConversions(req, res); } catch (err) { console.error("[ad-clicks]", (err as Error).message); if (!res.headersSent) res.writeHead(500); res.end(); }
+    return;
+  }
   // Insights (insights.ts): GET /api/admin/insights?days=30 (admin). Counts, rates and percentiles only; no ids.
   if (req.url?.split("?")[0] === "/api/admin/insights" && req.method === "GET") {
     const send = (status: number, body: unknown) => {

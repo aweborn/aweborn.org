@@ -39,6 +39,7 @@ import {
   type SignInMethods,
   type WayIn,
 } from '../lib/player'
+import { adClickPending } from '../lib/adClick'
 import { canPromptNow, onMeaningfulMoment, recordPrompted, trackPlaytime } from '../lib/onramp'
 import { EmailSignIn } from './EmailSignIn'
 import { SetPassword } from './SetPassword'
@@ -123,6 +124,14 @@ export function PlayerAccount() {
   }, [shown, player])
 
   const isAnonymous = player?.isAnonymous ?? false
+  /** This player came from one of our ads and saving would be reported to Google: say so before they save. */
+  const [fromAd, setFromAd] = useState(false)
+  useEffect(() => {
+    if (!shown || !isAnonymous) return
+    let live = true
+    void adClickPending().then((p) => { if (live) setFromAd(p) })
+    return () => { live = false }
+  }, [shown, isAnonymous])
   const canSave = Boolean(methods?.enabled && (methods.passkey || methods.google || methods.email))
 
   useEffect(() => {
@@ -490,6 +499,12 @@ export function PlayerAccount() {
                   <button type="button" id="player-notice-signin" className="pa-link" onClick={() => pickTab('signin')}>
                     Sign in instead
                   </button>
+                </div>
+              )}
+              {fromAd && (
+                <div className="pa-notice pa-notice--ad" role="note" id="player-ad-notice">
+                  <span>You came from one of our ads on Google. If you save a player, we tell Google the ad worked.</span>
+                  <a className="pa-link" id="player-ad-privacy" href="/privacy.html#ads" target="_blank" rel="noopener">What we send</a>
                 </div>
               )}
               {methods?.passkey && (

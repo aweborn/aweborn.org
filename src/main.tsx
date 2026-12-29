@@ -1,3 +1,5 @@
+// First: whether this browser has been here before, read before anything writes to its storage
+import './lib/firstVisit'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
@@ -6,11 +8,14 @@ import { useUniverseStore } from './stores/universeStore'
 import { takeJoinLink } from './lib/mesh'
 import { takeDeviceLinkUrl } from './lib/deviceLink'
 import { markSession, startSessionTelemetry } from './lib/sessionTelemetry'
+import { reportAdClick } from './lib/adClick'
 import { installPeerAssets } from './lib/peerAssets'
 import { recoverFromMissingCode } from './lib/lateCode'
 
 // How this opening of the game goes: load time, frames, time spent (Privacy: "How a session went")
 startSessionTelemetry()
+// Arrived from one of our ads on Google: hand the click code to our server (Privacy: "Ads that lead to Aweborn")
+reportAdClick()
 
 // A deploy can replace this build between the page and its code arriving: reload once for the new one
 recoverFromMissingCode()

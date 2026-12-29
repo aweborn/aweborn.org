@@ -19,8 +19,11 @@
 
 export const SESSION_REPORT_VERSION = 1;
 
-/** How a session started: a world link (every card is one), or the plain address. */
-export type SessionEntry = "world-link" | "direct";
+/**
+ * How a session started: one of our ads on Google (its link carried a click code; this says so
+ * and never holds the code), a world link (every card is one), or the plain address.
+ */
+export type SessionEntry = "ad" | "world-link" | "direct";
 /** The 3D scene: it drew, the device has no WebGL, or it crashed into the fallback. */
 export type SessionGl = "ok" | "none" | "crashed";
 /** The first-time controls guide: still showing, finished by doing, closed with ×, or done on an earlier visit. */
@@ -133,7 +136,7 @@ export function cleanSessionReport(raw: unknown): SessionReport | null {
     sid: r.sid,
     build: typeof r.build === "string" && BUILD.test(r.build) ? r.build : "unknown",
     visit: int(r.visit, 1, 100_000, 1),
-    entry: oneOf<SessionEntry>(r.entry, ["world-link", "direct"], "direct"),
+    entry: oneOf<SessionEntry>(r.entry, ["ad", "world-link", "direct"], "direct"),
     standalone: r.standalone === true,
     automated: r.automated === true,
     device: {

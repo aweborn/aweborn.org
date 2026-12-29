@@ -21,7 +21,7 @@ sleep 1
 # first one ran under a waiting copy of this shell that kept the caller's output open, so
 # "up.sh | tail" never returned (it cost a session and the engineering agent ten minutes each).
 ( cd server/sync-service && DB_PATH="$DIR/universe.db" PORT="$SYNC" DEV_FIXED_OTP=123456 DEV_NO_RATE_LIMIT=1 \
-  BETTER_AUTH_SECRET=local-dev-secret-local-dev-secret-0000 MANA_ADMIN_TOKEN=dev-admin MAIL_TRANSPORT=console \
+  BETTER_AUTH_SECRET=local-dev-secret-local-dev-secret-0000 MANA_ADMIN_TOKEN=dev-admin AD_CONVERSIONS_TOKEN=dev-ads MAIL_TRANSPORT=console \
   BETTER_AUTH_URL="http://localhost:$SYNC" \
   exec nohup node --no-warnings --experimental-transform-types --import ../../scripts/verify/rig/hooks.mjs src/index.ts "--rig=${N}" ) > "$DIR/sync.log" 2>&1 < /dev/null &
 VITE_SYNC_URL="ws://localhost:$SYNC" nohup node scripts/verify/rig/web.mjs "$WEB" > "$DIR/web.log" 2>&1 < /dev/null &
