@@ -2,7 +2,7 @@
 // once, in the game; a browser on its first visit is not, and is not shown it later either.
 // The card is on screen, readable and clear of the controls at four screen sizes, closes with
 // its button and stays closed. Run against the rig (up.sh). `VP=phone|small|landscape|desktop` for one size.
-import { launch, open, waitFor, sleep, session, WEB, RIG_DIR, VIEWPORTS } from "./browser.mjs";
+import { launch, open, waitFor, sleep, session, playedBefore, WEB, RIG_DIR, VIEWPORTS } from "./browser.mjs";
 
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
@@ -11,7 +11,7 @@ const sizes = process.env.VP ? [process.env.VP] : Object.keys(VIEWPORTS);
 // On a slow machine a sign-in can run past the game's own time limit and the page stays a guest: load it again
 const signedIn = async (page) => {
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (await session(page, 45000, 1).catch(() => null)) return;
+    if (await session(page, 45000, 1, { firstTimer: true }).catch(() => null)) return; // the player is as open() made it
     await page.reload({ waitUntil: "domcontentloaded" });
   }
   throw new Error("no session after three tries");
@@ -23,7 +23,7 @@ const browser = await launch();
 
 // 1. A first visit: no notice, and the browser is marked as up to date
 const ctx = await browser.createBrowserContext();
-let page = await open(browser, WEB, "phone", ctx);
+let page = await open(browser, WEB, "phone", ctx, { flyLeft: true }); // new, at the portal, the tutorial's card up
 await up(page);
 check("a first visit shows no notice", !(await page.$("#privacy-notice")));
 check("and marks this browser as up to date", (await mark(page)) === "2026-12-28", `(${await mark(page)})`);
@@ -31,15 +31,16 @@ await page.reload({ waitUntil: "domcontentloaded" });
 await up(page);
 check("the same browser, back again with its player, is still not shown it", !(await page.$("#privacy-notice")));
 
-// 2. A returning player who still has the controls guide on screen: the notice waits for it
+// 2. A returning player who still has the tutorial's card on screen: the notice waits for it
 await page.evaluate((k) => localStorage.removeItem(k), KEY);
 await page.reload({ waitUntil: "domcontentloaded" });
 await up(page);
-const waiting = await page.evaluate(() => { const n = document.getElementById("privacy-notice"); return { guide: !!document.getElementById("onboarding-hint"), there: !!n, drawn: !!n && n.getClientRects().length > 0 }; });
-check("while the controls guide is up, the notice is held back", waiting.guide && waiting.there && !waiting.drawn, `(${JSON.stringify(waiting)})`);
+const waiting = await page.evaluate(() => { const n = document.getElementById("privacy-notice"); return { guide: !!document.getElementById("tutorial-card"), there: !!n, drawn: !!n && n.getClientRects().length > 0 }; });
+check("while the tutorial's card is up, the notice is held back", waiting.guide && waiting.there && !waiting.drawn, `(${JSON.stringify(waiting)})`);
 
-// 3. A browser that had its player before the change and has done the guide: the notice, at each size
-await page.evaluate(() => localStorage.setItem("aweborn.onboarding.v1", "done"));
+// 3. A browser that had its player before the change and has finished the tutorial: the notice, at each size
+await playedBefore(page);
+await waitFor(() => page.evaluate(() => !document.getElementById("tutorial-card")), 20000);
 await page.close();
 for (const vp of sizes) {
   page = await open(browser, WEB, vp, ctx);

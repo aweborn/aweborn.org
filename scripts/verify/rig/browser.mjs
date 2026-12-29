@@ -15,7 +15,7 @@ export async function launch() {
 }
 
 /** A page at one of VIEWPORTS (or [w, h, touch]); page.errors collects page errors and console errors. */
-export async function open(browser, url = WEB, viewport = "phone", context = null) {
+export async function open(browser, url = WEB, viewport = "phone", context = null, { firstTimer = false, flyLeft = false } = {}) {
   const [width, height, touch] = Array.isArray(viewport) ? viewport : VIEWPORTS[viewport];
   const page = await (context ?? browser).newPage();
   await page.setViewport({ width, height, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
@@ -25,8 +25,38 @@ export async function open(browser, url = WEB, viewport = "phone", context = nul
   await stubCdn(page);
   // SLOW=<n> divides the page's CPU by n: how a walkthrough is checked against a machine that draws a frame or two a second
   if (Number(process.env.SLOW) > 1) await (await page.createCDPSession()).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SLOW) });
+  if (!firstTimer || flyLeft) await playedBeforeBoot(page, flyLeft);
   await page.goto(url, { waitUntil: "domcontentloaded" });
   return page;
+}
+
+/**
+ * Since Phase 11's tutorial a player who has not done the required set lands in Firstlight,
+ * whatever link they opened, and that is decided while the app starts. So a rig player has
+ * "played before" already when the app loads: from a plain page of the site (no app on it),
+ * the browser gets its guest session and makes the app's own "I've played before" call.
+ * A script about the tutorial or the ladder passes `{ firstTimer: true }` and skips this.
+ * `{ flyLeft: true }` is the player who used to be "new, in space, with the controls guide up":
+ * the tutorial's steps on the ground are behind them (reported the way the app reports a skill),
+ * flying is left, so the app starts them at the portal with the tutorial's card on screen.
+ */
+async function playedBeforeBoot(page, flyLeft = false) {
+  await page.goto(`${WEB}privacy.html`, { waitUntil: "domcontentloaded" });
+  const ok = await page.evaluate(async (auth, flyLeft) => {
+    const call = (path, init) => fetch(`${auth}${path}`, { credentials: "include", ...init }).then((r) => (r.ok ? r.json().catch(() => ({})) : null)).catch(() => null);
+    const json = { method: "POST", headers: { "content-type": "application/json" }, body: "{}" };
+    for (let i = 0; i < 20; i++) {
+      const have = await call("/api/auth/get-session");
+      if (!have?.user && !(await call("/api/auth/sign-in/anonymous", json))) { await new Promise((r) => setTimeout(r, 500)); continue; }
+      const done = flyLeft
+        ? call("/api/player/progress/report", { ...json, body: JSON.stringify({ skills: ["walk", "sprint", "jump", "place", "leave"] }) })
+        : call("/api/player/progress/played-before", { method: "POST" });
+      if (await done) return true;
+      await new Promise((r) => setTimeout(r, 500));
+    }
+    return false;
+  }, SYNC, flyLeft);
+  if (!ok) console.log("note: this rig player could not be marked as having played before; the app will land it in Firstlight");
 }
 
 /**
@@ -95,7 +125,7 @@ export async function waitFor(fn, ms = 30000, every = 250) {
  * before" (the app's own skip, the same call its button makes), so scripts about other things
  * find the tools open. A script about the ladder itself passes `{ firstTimer: true }`.
  */
-export async function session(page, ms = 40000, loads = 5, { firstTimer = false } = {}) {
+export async function session(page, ms = 40000, loads = 5, { firstTimer = false, flyLeft = false } = {}) {
   const snapshot = () => page.evaluate(async () => {
     const p = (await import("/src/lib/player.ts")).getPlayerSnapshot();
     return p ? { id: p.playerId, guest: p.isGuest } : null;
@@ -103,7 +133,7 @@ export async function session(page, ms = 40000, loads = 5, { firstTimer = false 
   for (let load = 1; load <= loads; load++) {
     const p = await waitFor(snapshot, ms);
     if (p && !p.guest) {
-      if (!firstTimer) await playedBefore(page);
+      if (!firstTimer && !flyLeft) await playedBefore(page);
       return p.id;
     }
     if (!p) break; // the app never started: loading again would hide that

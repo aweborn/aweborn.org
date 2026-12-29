@@ -34,7 +34,7 @@ import { recordArrival, useWorldIndexStore } from '../stores/worldIndexStore'
 import { grantLeashTo } from './leash'
 import { forgetCard, rememberCard } from '../lib/lastCard'
 import { hasPlayedBefore } from '../lib/sessionTelemetry'
-import { landInFirstlight } from './firstlight'
+import { landInFirstlight, setLandedHook } from './firstlight'
 
 // ── Config ───────────────────────────────────────────────────────────
 
@@ -253,7 +253,7 @@ class TeleportSystem {
         return
       }
       // No card at all: someone who has not finished the required set still starts in Firstlight (Phase 11)
-      if ((await landInFirstlight()) === 'village') this.arrivedInFirstlight()
+      await landInFirstlight()
       return
     }
     window.history.replaceState(null, '', '/')
@@ -312,8 +312,7 @@ class TeleportSystem {
       rememberCard(result.world)
       // Any card lands a first-timer in Firstlight (Q1); the card's world is where the pointer leads once they fly (Q1b)
       const land = await landInFirstlight()
-      if (land === 'village') { this.arrivedInFirstlight(); return true }
-      if (land === 'space') return true
+      if (land === 'village' || land === 'space') return true
       this.teleportTo(result.world, land === 'done')
       return true
     }
@@ -322,10 +321,11 @@ class TeleportSystem {
   }
 
   /** Landed in Firstlight instead of where a card or a saved place pointed: that settles the arrival. */
-  private arrivedInFirstlight(): void {
+  arrivedInFirstlight(): void {
     this.arrivals++ // the saved place stands down (locationStore → restore)
     this._waitingFor = null
     takeWaitingTap()
+    if (this._enterTimer) { clearTimeout(this._enterTimer); this._enterTimer = null } // a card that was on its way into its world
     this._snapRequested = true
     showNotice({ kind: 'arrived', title: 'Firstlight', detail: 'Where everyone starts', color: '#e8b94a' })
   }
@@ -409,3 +409,4 @@ class TeleportSystem {
 
 /** Singleton teleport system. */
 export const teleportSystem = new TeleportSystem()
+setLandedHook(() => teleportSystem.arrivedInFirstlight())

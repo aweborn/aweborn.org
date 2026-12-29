@@ -13,12 +13,13 @@ import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import { STEP_WORDS, TUTORIAL_STEPS, landing } from '@aweborn/shared/firstlight'
 import { useTutorialStore } from '../stores/tutorialStore'
 import { useUniverseStore } from '../stores/universeStore'
-import { useTeleportStore } from '../systems/TeleportSystem'
+import { teleportSystem, useTeleportStore } from '../systems/TeleportSystem'
+import { useLastCard } from '../lib/lastCard'
 import { useSheetStore } from '../stores/sheetStore'
 import { useWorldIndexStore } from '../stores/worldIndexStore'
 import { useChatStore } from '../stores/chatStore'
 import { useKeyLabel } from '../stores/keybindingStore'
-import { playedBefore } from '../stores/progressStore'
+import { playedBefore, useProgressStore } from '../stores/progressStore'
 import { landInFirstlight } from '../systems/firstlight'
 
 export function TutorialCard() {
@@ -28,6 +29,8 @@ export function TutorialCard() {
   const sheet = useSheetStore((s) => s.sheet)
   const indexOpen = useWorldIndexStore((s) => s.open)
   const chatOpen = useChatStore((s) => s.open)
+  // A level or chapter toast sits where the card does and says what comes next: one thing at a time
+  const toast = useProgressStore((s) => s.toast)
   const keys: Record<string, string> = {
     forward: useKeyLabel('thrust'),
     sprint: useKeyLabel('warp'),
@@ -36,8 +39,27 @@ export function TutorialCard() {
     use: useKeyLabel('kick'),
   }
   const [skipping, setSkipping] = useState<'no' | 'busy' | 'failed'>('no')
+  const finished = useTutorialStore((s) => s.finished)
+  const card = useLastCard((s) => s.card)
 
-  if (!step || notice || sheet || indexOpen || chatOpen) return null
+  if (notice || sheet || indexOpen || chatOpen || toast) return null
+  // The tutorial just ended in this page: say so once, and offer the world their card was for (Q1b), however far it is
+  if (!step) {
+    if (!finished || world !== null) return null
+    const there = card && card.id !== ORIGIN_WORLD_ID ? card : null
+    const close = () => useTutorialStore.getState().setFinished(false)
+    return (
+      <aside id="tutorial-card" className="tutorial-card tutorial-card--space tutorial-card--away" aria-live="polite" aria-label="First steps" data-step="done">
+        <div className="tutorial-card__top">
+          <strong className="tutorial-card__title">You can fly</strong>
+        </div>
+        {there
+          ? <button type="button" id="tutorial-go" className="tutorial-card__back" onClick={() => { close(); void teleportSystem.teleportToId(there.id) }}>Take me to {there.name}</button>
+          : <p className="tutorial-card__line">Follow the arrow to a world.</p>}
+        <button type="button" id="tutorial-close" className="tutorial-card__skip" onClick={close}>{there ? 'I’ll fly' : 'Close'}</button>
+      </aside>
+    )
+  }
 
   const touch = document.documentElement.classList.contains('touch-ui')
   const words = STEP_WORDS[step]
@@ -50,7 +72,7 @@ export function TutorialCard() {
   }
 
   return (
-    <aside id="tutorial-card" className="tutorial-card" aria-live="polite" aria-label="First steps" data-step={step}>
+    <aside id="tutorial-card" className={`tutorial-card${world === null ? ' tutorial-card--space' : ''}${away ? ' tutorial-card--away' : ''}`} aria-live="polite" aria-label="First steps" data-step={step}>
       <div className="tutorial-card__top">
         <span className="tutorial-card__count">{TUTORIAL_STEPS.indexOf(step) + 1} / {TUTORIAL_STEPS.length}</span>
         <strong className="tutorial-card__title">{away ? 'Your next step is in Firstlight' : words.title}</strong>

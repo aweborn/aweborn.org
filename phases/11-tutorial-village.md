@@ -1,6 +1,6 @@
 # Phase 11: Origin's interior and the tutorial village
 
-**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is built and waits for Alex in a pull request labelled `needs-alex`, because merging it starts every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). Slice 3 (the required tutorial) is next and is built on top of slice 2.**
+**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is built and waits for Alex in a pull request labelled `needs-alex`, because merging it starts every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). Slice 3 (the required tutorial, Firstlight) is built on top of slice 2 and waits for Alex in its own pull request: [what a player meets, the readings, what was checked](#slice-3-the-required-tutorial-built-2026-12-28-waits-for-alex). Slice 4 (the optional tutorials) is next.**
 **Depends on:**
 - [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
 - [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
@@ -271,6 +271,68 @@ Chapters 1 to 4 are **the required set** (Q3: move, sprint, jump, place a block,
 - Merging this resets every existing player's ladder (see "Existing players"). Reading 6 is the one to look at first.
 - After the merge, `progress_before_village` holds the copy. Nothing removes it; say when it can go.
 
+## Slice 3: the required tutorial (built 2026-12-28, waits for Alex)
+
+Built by the engineering agent on top of slice 2, in its own pull request, labelled `needs-alex`: it stands on slice 2 (which waits for Alex), it changes one line of what a session's record holds, and it changes where every card lands for anyone who has not finished the required set.
+
+### What a player meets
+
+1. **Any card, any link, or no link at all: someone who has not finished the required set starts in Firstlight** (Q1), inside Origin, at the foot of a lane with a light ahead. The notice says "Firstlight · Where everyone starts". The card's world is remembered (slice 1's card portal).
+2. **One card on screen says the one step in hand**, with its number out of seven, in a line for a thumb or a line that names the player's own keys. It has no "Next": doing the thing moves it on. It carries "I've played before" (Q2), the same as Your journey's.
+3. **Walk to the light, sprint to the next light, jump**, alone: nobody else is drawn in the lane, and a player in the lane is drawn to nobody (Q4). On a phone only the move stick is on screen at first; JUMP joins at the jump, the look stick at the gate, the dock (with Make) at the plot, and the rest when leaving is the step (Q11).
+4. **Through the gate into the shared village.** Other players fade in over the last six metres before the gate; there is no cut.
+5. **A block on their own plot.** Six plots stand either side of the village street; each player always has the same one, lit. The Library opens inside Origin for this step only. The block appears for that player alone, is held only in that page and is gone on a reload; **Origin's record is never written** (Q4).
+6. **Out through Origin's door** (slice 1's door; a beam marks it), then **fly**. In space the pointer locks onto the world their card was for, however far it is (Q1b). Holding THRUST finishes the required set: the tools unlock (slice 2), **the card portal inside Origin unseals** (Q1b; it says "Sealed until you have flown" until then), and the card says goodbye once: "You can fly", with **Take me to *the card's world*** and "I'll fly".
+7. **Next time, their cards open their own worlds**, and Origin's card lands at the well (Q10).
+
+Someone who leaves Firstlight early (the "hold to leave" chip is still there) keeps the same step; the card then says "Your next step is in Firstlight" with a button that takes them back.
+
+### Where it stands
+
+All of it is on Origin's own ground, which is 40 m across like every world's. The lane runs up the east side (x = 16, from z = −17 to the gate at z = 6.5); the street and its plots are in the north-east corner, beside the door (0, 15). The way from the first step to the door stays more than 12 m from the Mana Well and the Wellkeeper (Q8), and a test holds that. The numbers are in [`shared/firstlight.ts`](../shared/firstlight.ts): steps are data pinned to places (Q9).
+
+**The first layout did not fit.** It put Firstlight beyond the door, out to z = 72; the game holds a player inside ±19.5 m, so the first-timer in the first rig run stood at the edge of the world with the first light out of reach. The walkthrough caught it; a test now holds every place inside the ground.
+
+### How it is made
+
+- [`shared/firstlight.ts`](../shared/firstlight.ts): the places, the steps and their order (the ladder's required set plus the walk through the gate), which step a player is on (read from the ladder's `learned`, so the village and Your journey cannot disagree), where each step lands a player, who is drawn to whom, each player's plot, which touch controls a step shows, and the words. Pure, with tests.
+- `src/systems/firstlight.ts`: keeps the step current; lands a player (`landInFirstlight`); points at the card's world. A browser remembers, per player, that the required set is done, so a returning player's card opens without waiting for the ladder to be read.
+- `src/systems/TeleportSystem.ts`: a card or link, and a start with no link, ask `landInFirstlight` first. With no progress to read (no session, an outage, six seconds without an answer) the start does not wait: the card opens its world as before. If the ladder answers later, within two minutes of the page opening, the player is put in Firstlight then, once. After that, or if they left on purpose, the card on screen offers the way back and nothing moves them.
+- `src/components/Firstlight.tsx`: the lane's stones, two lights, the gate, the plots, the practice blocks. Plain shapes, no models or textures (Q9). `TutorialCard.tsx`: the card. `OnboardingHint.tsx` is removed.
+- `src/stores/heldItemStore.ts`: in Origin, at the block step, PLACE sets a practice block on the player's plot instead of refusing; `sheetStore.ts` lets the Library open there for that step.
+- `src/index.css`: the card (in the old guide's place), and the touch controls hidden by step.
+- **The session record** has one new number, `tut_step`: the furthest step reached, 0 to 8 ([telemetry notes](../docs/telemetry/README.md)). Privacy's "How a session went" says "how far through the first steps, the tutorial in Firstlight, you got" where it said "the controls guide", and "On your device" names the new browser mark. Same pull request (Q13).
+- `scripts/verify/rig/browser.mjs`: rig players have "played before" before the app starts, because where a player lands is now decided at start ([rig README](../scripts/verify/rig/README.md#rig-players-have-played-before)).
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **"A first-timer" is read as "anyone who has not finished the required set"**, not "a browser's first visit". So an existing player, whose ladder slice 2 starts again (Q5), also lands in Firstlight on their next visit, wherever they left off, with "I've played before" on the card. That is Q5's "moved to the tutorial village".
+2. **A visit with no card lands in Firstlight too.** Q1 speaks of cards; a first-timer who types the address would otherwise be in space with "Walk to the light" on screen.
+3. **Firstlight is drawn by code from data, not built as blocks in Origin's world record** (the same reading as slice 1's fixtures). Q9 wants the interior built with the game's own tools by Alex and staff; what is here is the least the tutorial needs to exist before anyone has built anything. Builders can raise a village around it; the lights, gate and plots stand on whatever ground is there.
+4. **The village is small because Origin is 40 m across.** A larger village needs Origin's ground made larger, which is a change to the world record and to the server's edge for every world or for this one. Not done; say if it is wanted.
+5. **The Wellkeeper and the well can be seen from the lane on a wide screen**, some 14 m off to one side (on an upright phone they are out of view at the start). They are not on the way and nothing points at them. On 40 m of ground there is nowhere they could not be seen from; a wall or trees built there would hide them.
+6. **The lane's privacy is in the app only.** A learner's position still reaches the server and other players' apps as everyone's does; it is not drawn. Nothing about who is where is new.
+7. **A practice block counts when it lands on the plot or when the player stands on it** (a block lands two metres ahead; asking a first-timer to aim it would be a step of its own).
+8. **With flying left and a card tapped, the player starts in space where a plain visit starts**, and the pointer leads to the card's world. The card does not teleport them into it: flying is the step.
+   **"Take me to …" at the end is engineering's addition.** Q1b says the pointer leads to the card's world and the portal opens from the next visit. A card's world can be thousands of units away, past the Frontier a new player is held inside (Q7), so a pointer alone would lead some people nowhere they can reach. The button appears once, after they have flown, and does what tapping the card again would do.
+9. **`worlds` and `t_world` in the session record no longer count Origin.** Slice 1 made Origin enterable and these began counting it; with every first-timer landing inside, "went into a world" would be true for everyone at once and the measure Q13 asks for would be lost.
+10. **The old guide's numbers (`ob_step`, `ob_state`) stop moving.** They are kept in the record so old rows read the same. **For whoever reads the numbers:** `t_move` is still the star's first movement in space, which a first-timer now reaches only after the door; movement in the first minute is `tut_step` ≥ 2 from this build on. Old build against new should be read with that in mind.
+11. **Privacy's change is read as small** (one measure of the first minute replaced by another of the same kind), so the in-game "this page changed" notice is not raised for it. Alex or Counsel may read it otherwise.
+
+### Checked
+
+CHECKED_PLACEHOLDER
+
+### Not checked
+
+NOT_CHECKED_PLACEHOLDER
+
+### For Alex
+
+- This merges after slice 2: its branch contains slice 2. Slice 2 can go first by itself (the old controls guide is still there until this one lands), or both together by merging this one.
+- Readings 1, 4 and 9 are the ones to look at first.
+- Not a person has walked it. The first real phone should be yours.
+
 ## Decisions
 
 | Date | Decision |
@@ -296,6 +358,7 @@ Chapters 1 to 4 are **the required set** (Q3: move, sprint, jump, place a block,
 
 | Date | What |
 | --- | --- |
+| 2026-12-28 | **Slice 3 built by the engineering agent** (task AWE-116), in a pull request on top of slice 2 that waits for Alex (`needs-alex`): anyone who has not finished the required set starts in Firstlight, inside Origin, whatever card they tapped; one card on screen says the step in hand; walk, sprint and jump alone in a lane with one control at a time on a phone; through a gate into the shared village; a block on the player's own plot that only they see; out by the door and fly, with the pointer on their card's world; then the card portal unseals. The old controls guide is removed; the session record gains the furthest step reached and Privacy says so. The first layout stood outside Origin's 40 m of ground and the first rig run caught it. [Slice 3](#slice-3-the-required-tutorial-built-2026-12-28-waits-for-alex). |
 | 2026-12-28 | **Slice 2 built by the engineering agent** (task AWE-116), in a pull request that waits for Alex (`needs-alex`): the first four chapters are now the required set (walk, sprint, jump; place something; leave; fly); a new player's tools are locked and say what unlocks them; “I’ve played before”; signing in restores the unlocks; existing players start the ladder again, with a copy kept and a way back. Details, seven readings to confirm, what was checked and what was not: [Slice 2](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). |
 | 2026-12-28 | **Slice 1 built by the engineering agent** (task AWE-116): Origin has an inside, with the Mana Well, the Wellkeeper, the card portal and a door; the portal in space is its door; a returning player's Origin card lands at the well; Origin is closed to building except for builders named with the admin token. Privacy gained one sentence (the last card, kept on the device). Details, seven readings to confirm, and what was and was not checked: [Slice 1](#slice-1-origin-has-an-inside-built-2026-12-28). Next: slice 2. |
 | 2026-12-27 | Q13, Q14 and the build order decided; Q5 reversed (existing players restart in the village). **Grill closed; released to engineering.** Alex then confirmed the Q5 reset covers the ladder only. Still unconfirmed: the reading of Q4. |

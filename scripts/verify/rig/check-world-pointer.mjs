@@ -44,7 +44,7 @@ const hud = (page) => page.evaluate(async () => {
     big: !!document.querySelector(".hud-lock-indicator--newcomer"), marker: box(".hud-lock-diamond"), diamond: !!document.querySelector(".hud-lock-diamond"),
     others: {
       radar: box("#radar"), stick: box(".touch-joystick-base"), thrust: box("#touch-btn-thrust"),
-      chip: box("#hud-target-chip"), guide: box("#onboarding-hint"), mode: box("#touch-btn-mode"), warp: box("#touch-btn-warp"),
+      chip: box("#hud-target-chip"), guide: box("#tutorial-card"), mode: box("#touch-btn-mode"), warp: box("#touch-btn-warp"),
       speed: box(".hud-speed"), dock: box(".touch-dock"), keys: box(".hud-keyboard"),
     },
   };
@@ -183,7 +183,8 @@ const stopDistanceCompare = (page) => page.evaluate(() => { window.__dist.stop =
 
 for (const size of SIZES) {
   const ctx = await browser.createBrowserContext();
-  const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx);
+  // New, with flying left to do: out at the portal with the tutorial's card up (where a first-timer used to start)
+  const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx, { flyLeft: true });
   const [vw, vh] = [page.viewport().width, page.viewport().height];
   await waitFor(() => page.$(".canvas-container canvas"), 60000);
 
@@ -208,7 +209,7 @@ for (const size of SIZES) {
     if (where === "left") check(`${size}: world left → the arrow is on the left edge`, cx < vw * 0.4, `(x ${Math.round(cx)} of ${vw})`);
     if (where === "left") {
       // The guide steps aside for an arrival notice; the sweep below needs it on the page
-      await waitFor(() => page.$("#onboarding-hint"), 30000);
+      await waitFor(() => page.$("#tutorial-card"), 30000);
       // Every direction, not only the three the world happens to be in: where the arrow and its
       // label would sit for each of 72 directions, against the HUD's parts as they are on this page
       const sweep = await page.evaluate(async () => {
@@ -217,7 +218,7 @@ for (const size of SIZES) {
         const [w, hgt] = [window.innerWidth, window.innerHeight];
         const box = tp.pointerBox(w, hgt, touch);
         const lr = document.querySelector(".hud-target-pointer-label").getBoundingClientRect();
-        const parts = ["#radar", ".hud-speed", "#hud-target-chip", "#onboarding-hint", ".touch-joystick-base", "#touch-btn-thrust", "#touch-btn-mode", "#touch-btn-warp", ".touch-dock", ".hud-keyboard", ".hud-top-left", ".hud-top-right"]
+        const parts = ["#radar", ".hud-speed", "#hud-target-chip", "#tutorial-card", ".touch-joystick-base", "#touch-btn-thrust", "#touch-btn-mode", "#touch-btn-warp", ".touch-dock", ".hud-keyboard", ".hud-top-left", ".hud-top-right"]
           .map((s) => [s, document.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r && r.width);
         const hit = (a, r) => a.l < r.right && a.r > r.left && a.t < r.bottom && a.b > r.top;
         const bad = [];
@@ -231,8 +232,8 @@ for (const size of SIZES) {
         }
         return { bad, parts: parts.map(([s]) => s) };
       });
-      check(`${size}: in every direction the arrow and its label are inside the screen and clear of the HUD`, sweep.bad.length === 0 && sweep.parts.includes("#onboarding-hint"),
-        sweep.bad.length ? `(${sweep.bad.slice(0, 4).join("; ")}${sweep.bad.length > 4 ? ` and ${sweep.bad.length - 4} more` : ""})` : `(against ${sweep.parts.length} parts, the guide ${sweep.parts.includes("#onboarding-hint") ? "among them" : "MISSING"})`);
+      check(`${size}: in every direction the arrow and its label are inside the screen and clear of the HUD`, sweep.bad.length === 0 && sweep.parts.includes("#tutorial-card"),
+        sweep.bad.length ? `(${sweep.bad.slice(0, 4).join("; ")}${sweep.bad.length > 4 ? ` and ${sweep.bad.length - 4} more` : ""})` : `(against ${sweep.parts.length} parts, the guide ${sweep.parts.includes("#tutorial-card") ? "among them" : "MISSING"})`);
     }
     check(`${size}: world ${where} → no lock marker floats in the middle of the screen`, !h.diamond);
     if (where === "behind") {

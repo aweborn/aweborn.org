@@ -216,7 +216,7 @@ function buildInMatch(item: HeldItem, game: Game | null, worldId: string | null)
 }
 
 /** Said when a learner's block misses their plot. */
-export const PRACTICE_PLOT_NOTICE = 'Stand on your plot (the lit one) and place it there.'
+export const PRACTICE_PLOT_NOTICE = 'Walk to your plot (the lit one) and place it there.'
 /** Said when a learner holds something that is not a block or a shape. */
 export const PRACTICE_KIND_NOTICE = 'Pick a block or a shape for your plot.'
 
@@ -229,7 +229,9 @@ function placePractice(item: HeldItem): string | null {
   if (item.kind !== 'block' && item.kind !== 'shape') return say(PRACTICE_KIND_NOTICE)
   const { plot, addPractice } = useTutorialStore.getState()
   const pos = computePlacementTarget(item, interiorController.state)
-  if (!plot || !onPlot(plot, pos.x, pos.z)) return say(PRACTICE_PLOT_NOTICE)
+  // A block lands two metres ahead: it counts when it lands on the plot, or when the learner stands on it
+  const me = interiorController.state
+  if (!plot || !(onPlot(plot, pos.x, pos.z) || onPlot(plot, me.x, me.z))) return say(PRACTICE_PLOT_NOTICE)
   const id = addPractice({ x: pos.x, y: pos.y, z: pos.z, color: item.kind === 'block' ? item.block.color : item.color })
   progress.use('place')
   return id

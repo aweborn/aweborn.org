@@ -47,7 +47,7 @@ const browser = await launch();
 // The rig has no web fonts (stand-ins are used); every other failed request counts as an error
 const errors = [];
 async function openPlayer(ctx, opts) {
-  const p = await open(browser, WEB, size, ctx);
+  const p = await open(browser, WEB, size, ctx, opts);
   p.on("pageerror", (e) => errors.push(String(e)));
   p.on("response", (r) => { if (r.status() >= 400 && !/@fontsource/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
   await ready(p);

@@ -47,7 +47,7 @@ Asked for by Alex, 2026-12-23: *"A really good starting baseline is just retenti
 | `rtt` | Median round trip to the game server in ms (from the heartbeat pings) |
 | `ob_step`, `ob_state` | The old controls guide (retired 2026-12-28 with Phase 11's tutorial; rows from before keep their values): steps got through (0–3) and `showing`, `completed` (entered a world), `dismissed`, or `before` (done on an earlier visit). New rows hold 0 and `showing` or `before` |
 | `tut_step` | The furthest step of the required tutorial this session reached (`shared/firstlight.ts` → `stepNumber`): 0 no ladder was read, 1 walk, 2 sprint, 3 jump, 4 the gate, 5 a block, 6 the door, 7 flying, 8 the required set is done |
-| `worlds` | Worlds entered this session |
+| `worlds` | Worlds entered this session. Origin is not counted (since 2026-12-28: a first-timer now lands inside it, in Firstlight, and that is not a world gone into). The same holds for `t_world`, the time to the first world |
 | `gl` | `ok`, `none` (the device has no WebGL) or `crashed` (the scene fell back) |
 
 Frame times come from the page's own animation frames, so they include everything that makes the game feel slow, not just drawing. A gap over 2 s is taken as the tab coming back and not counted.

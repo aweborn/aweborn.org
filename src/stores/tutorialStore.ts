@@ -19,6 +19,9 @@ interface TutorialState {
   /** This player's plot in Firstlight; null until the player is known. */
   plot: Spot | null
   practice: PracticeBlock[]
+  /** The required set was finished in this page, by flying: the card says goodbye once. */
+  finished: boolean
+  setFinished: (finished: boolean) => void
   setStep: (step: TutorialStep | null) => void
   setPlot: (plot: Spot | null) => void
   addPractice: (b: Omit<PracticeBlock, 'id'>) => string
@@ -31,6 +34,8 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
   step: null,
   plot: null,
   practice: [],
+  finished: false,
+  setFinished: (finished) => set({ finished }),
   setStep: (step) => { if (step !== get().step) set({ step }) },
   setPlot: (plot) => { if (plot?.x !== get().plot?.x || plot?.z !== get().plot?.z) set({ plot }) },
   addPractice: (b) => {

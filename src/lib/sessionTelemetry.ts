@@ -21,7 +21,7 @@ import { useQualityStore } from '../stores/qualityStore'
 import { useUniverseStore } from '../stores/universeStore'
 import { flightController } from '../systems/FlightController'
 import { interiorController } from '../systems/InteriorController'
-import { parseTeleportLink } from '@aweborn/shared/crdt-schema'
+import { ORIGIN_WORLD_ID, parseTeleportLink } from '@aweborn/shared/crdt-schema'
 import { arrivedByAd } from './adClick'
 
 /** While visible, the numbers so far are sent this often. */
@@ -234,7 +234,8 @@ export function startSessionTelemetry(): void {
     useUniverseStore.subscribe((s) => {
       if (s.activeWorldId === inside) return
       inside = s.activeWorldId
-      if (!inside) return
+      // Origin is where everyone starts (since Phase 11 a first-timer lands inside it): not a world gone into
+      if (!inside || inside === ORIGIN_WORLD_ID) return
       worlds++
       if (marks.world === null) marks.world = sinceStart()
     })

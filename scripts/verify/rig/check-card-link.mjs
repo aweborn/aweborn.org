@@ -1,7 +1,7 @@
 // A card tap (teleport link) decides where you arrive, also for a player this browser
 // already knows (2026-12-10: the saved spot used to be restored on top of the teleport).
-// Origin's card: a first visit arrives at the portal; a returning player lands inside Origin, at
-// the Mana Well (Phase 11, slice 1; check-origin-inside.mjs walks the inside). Run against the rig
+// Origin's card: a first-timer lands in Firstlight (Phase 11, slice 3; check-firstlight.mjs walks it); a
+// returning player lands inside Origin, at the Mana Well (slice 1; check-origin-inside.mjs walks the inside). Run against the rig
 // or `npm run dev` + the sync-service.
 import { launch, open, waitFor, sleep, WEB } from "./browser.mjs";
 
@@ -17,14 +17,15 @@ let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
 
 const browser = await launch();
-// 1. A brand-new player taps the Origin card
+// 1. A brand-new player taps the Origin card: since Phase 11's tutorial they land in Firstlight, inside Origin
 let ctx = await browser.createBrowserContext();
-let page = await open(browser, WEB + "w/" + ORIGIN, "phone", ctx);
+let page = await open(browser, WEB + "w/" + ORIGIN, "phone", ctx, { firstTimer: true });
 await waitFor(() => page.$(".touch-overlay"), 60000);
-await sleep(2000);
+const inWorld = (page) => page.evaluate(async () => (await import("/src/stores/universeStore.ts")).useUniverseStore.getState().activeWorldId);
+await waitFor(async () => (await inWorld(page)) === ORIGIN, 40000);
 let s = await probe(page);
-check("new player: arrives at the portal", s.dist > 13 && s.dist < 17, `(${s.dist.toFixed(1)} u from Origin)`);
-check("new player: the arrival notice shows", s.notice === "The Aweborn Portal", `(${s.notice})`);
+check("new player: lands inside Origin, in Firstlight", (await inWorld(page)) === ORIGIN, `(in ${await inWorld(page)})`);
+check("new player: the arrival notice says so", s.notice === "Where everyone starts", `(${s.notice})`);
 check("new player: the address bar is back to /", s.path === "/");
 await ctx.close();
 

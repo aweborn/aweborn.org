@@ -7,9 +7,11 @@
  *
  * "Tutorial steps are data pinned to places" (Q9): this file is that data. The places use
  * the same coordinates as `origin-interior.ts` (the Mana Well at 0, 0; a returning player
- * arrives at z = 8 facing the well; the door is at z = 15, behind them). Firstlight lies on
- * the far side of the door (z > 15), so the way from the first step to the door never passes
- * the well or the Wellkeeper: a first-timer is not asked for money (Q8).
+ * arrives at z = 8 facing the well; the door is at z = 15, behind them), and all of them lie
+ * on Origin's own ground, which is 40 m across like every world's (a player is held inside
+ * ±19.5 m). Firstlight is the east and north-east of it: a lane up the east side, then the
+ * village in the corner beside the door. The way from the first step to the door stays more
+ * than twelve metres from the well and the Wellkeeper: a first-timer is not asked for money (Q8).
  *
  * Which step a player is on comes from the ladder (`shared/progress.ts` → `learned`), so the
  * village and Your journey can never disagree. Pure: the app draws it, tests hold it.
@@ -20,25 +22,23 @@ import type { Skill } from "./progress.js";
 export interface Spot { x: number; z: number }
 
 export const FIRSTLIGHT = {
-  /** Where a first-timer stands first, facing −z: the way to walk is straight ahead. */
-  start: { x: 0, z: 64 } as Spot,
+  /** Where a first-timer stands first, facing +z: the way to walk is straight ahead. */
+  start: { x: 16, z: -17 } as Spot,
   /** The first light: walking to it is the first step. */
-  walkLight: { x: 0, z: 56 } as Spot,
+  walkLight: { x: 16, z: -9.5 } as Spot,
   /** The second light, further off: far enough that sprinting is felt. */
-  sprintLight: { x: 0, z: 43 } as Spot,
-  /** The gate at the end of the path. South of it a learner is alone; north of it is the shared village. */
-  gate: { x: 0, z: 35 } as Spot,
-  /** The village green, with the plots around it. */
-  green: { x: 0, z: 27 } as Spot,
-  /** How far from the green's middle the plots stand, and how many there are. */
-  plotRing: 6,
-  plots: 8,
-  /** A plot is this far across; a block counts when it lands within it. */
+  sprintLight: { x: 16, z: 2.5 } as Spot,
+  /** The gate at the end of the lane. Before it a learner is alone; past it is the shared village. */
+  gate: { x: 16, z: 6.5 } as Spot,
+  /** The village street, between the two rows of plots; it leads west to the door. */
+  green: { x: 10, z: 13.75 } as Spot,
+  /** The plots: rows either side of the street, in columns. */
+  plotRows: [10.5, 17] as readonly number[],
+  plotColumns: [6.5, 10, 13.5] as readonly number[],
+  /** A plot is this far across. */
   plotSize: 3,
-  /** Half the width of the lane a learner is alone in. */
-  laneHalfWidth: 10,
-  /** The lane's far end (behind the start). */
-  laneEnd: 72,
+  /** Half the width of the lane a learner is alone in (it runs from the world's south edge to the gate). */
+  laneHalfWidth: 3.5,
   /** Origin's door: the way out to the stars. */
   door: { x: ORIGIN_FIXTURES.door.x, z: ORIGIN_FIXTURES.door.z } as Spot,
 } as const;
@@ -63,7 +63,7 @@ export const STEP_SKILL: Record<TutorialStep, Skill | null> = {
 
 /** Alone here: nobody else is shown to a learner in the lane, and a learner in it is shown to nobody (Q4). */
 export function inPrivateLane(x: number, z: number): boolean {
-  return z > FIRSTLIGHT.gate.z && z < FIRSTLIGHT.laneEnd && Math.abs(x) < FIRSTLIGHT.laneHalfWidth;
+  return z < FIRSTLIGHT.gate.z && Math.abs(x - FIRSTLIGHT.start.x) < FIRSTLIGHT.laneHalfWidth;
 }
 
 /**
@@ -74,7 +74,7 @@ export function inPrivateLane(x: number, z: number): boolean {
 export function companyShown(me: Spot, other: Spot): number {
   if (inPrivateLane(other.x, other.z)) return 0;
   if (!inPrivateLane(me.x, me.z)) return 1;
-  const toGate = me.z - FIRSTLIGHT.gate.z;
+  const toGate = FIRSTLIGHT.gate.z - me.z;
   return Math.max(0, Math.min(1, 1 - toGate / 6));
 }
 
@@ -111,7 +111,7 @@ export function stepPlace(step: TutorialStep, plot: Spot): Spot | null {
 
 /**
  * Where someone who has not finished the required set lands inside Origin, and which way they
- * face: at the start for the first steps, inside the gate for the block, on the green facing the
+ * face: at the start for the first steps, inside the gate for the block, on the street facing the
  * door when leaving is next. Null when the next step is flying: they are put in space at the portal.
  */
 export function landing(step: TutorialStep): { at: Spot; face: Spot } | null {
@@ -122,22 +122,17 @@ export function landing(step: TutorialStep): { at: Spot; face: Spot } | null {
     case "village":
       return { at: FIRSTLIGHT.start, face: FIRSTLIGHT.walkLight };
     case "place":
-      return { at: { x: 0, z: FIRSTLIGHT.gate.z - 3 }, face: FIRSTLIGHT.green };
+      return { at: { x: FIRSTLIGHT.gate.x, z: FIRSTLIGHT.gate.z + 2.5 }, face: FIRSTLIGHT.green };
     case "leave":
-      return { at: { x: 0, z: FIRSTLIGHT.green.z - 3 }, face: FIRSTLIGHT.door };
+      return { at: { x: FIRSTLIGHT.green.x - 3, z: FIRSTLIGHT.green.z }, face: FIRSTLIGHT.door };
     case "fly":
       return null;
   }
 }
 
-/** The plots, around the green. The one nearest the door's side is left out so the way to the door stays clear. */
+/** The plots: a row either side of the street. */
 export function plotSpots(): Spot[] {
-  const out: Spot[] = [];
-  for (let i = 0; i < FIRSTLIGHT.plots; i++) {
-    const a = (i / FIRSTLIGHT.plots) * Math.PI * 2 + Math.PI / FIRSTLIGHT.plots;
-    out.push({ x: Math.round((FIRSTLIGHT.green.x + Math.sin(a) * FIRSTLIGHT.plotRing) * 100) / 100, z: Math.round((FIRSTLIGHT.green.z + Math.cos(a) * FIRSTLIGHT.plotRing) * 100) / 100 });
-  }
-  return out;
+  return FIRSTLIGHT.plotRows.flatMap((z) => FIRSTLIGHT.plotColumns.map((x) => ({ x, z })));
 }
 
 /** A player's own plot: always the same one for the same player, spread evenly over the plots. */

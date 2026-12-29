@@ -39,10 +39,19 @@ export function currentStep(): TutorialStep | null {
 }
 
 let pointed = false
+/** Has this page put the player in Firstlight (or found there was no need)? Once is enough: after that, where they go is theirs. */
+let landed = false
+let onLanded: () => void = () => {}
+/** TeleportSystem's part of a landing (the saved place stands down, the notice): set by it, so this file need not import it. */
+export function setLandedHook(fn: () => void): void { onLanded = fn }
+/** A ladder that answers after the start has decided still lands the player, for this long after the page opened. */
+const LATE_LANDING_MS = 120_000
 
 function tick(): void {
   const step = currentStep()
   const store = useTutorialStore.getState()
+  // The last step just fell away: the tutorial ended here, in this page (the card says so once; TutorialCard.tsx)
+  if (store.step === 'fly' && step === null && useProgressStore.getState().view?.requiredDone) store.setFinished(true)
   store.setStep(step)
   const me = getPlayerSnapshot()
   store.setPlot(me && !me.isGuest ? plotFor(me.playerId) : null)
@@ -54,10 +63,18 @@ function tick(): void {
   const view = useProgressStore.getState().view
   if (view) noteTutorial(stepNumber(step))
   if (view?.requiredDone && me && !me.isGuest) rememberDone(me.playerId)
+  // The ladder came too late for the start to wait for it (a slow phone, a slow network): land them now, once
+  if (!landed && step && landing(step) && useUniverseStore.getState().activeWorldId !== ORIGIN_WORLD_ID && performance.now() < LATE_LANDING_MS) {
+    landed = true
+    void landInFirstlight()
+  }
   // Out of the door with flying left to do: the pointer leads to the world of the card they came with (Q1b)
   if (step === 'fly' && useUniverseStore.getState().activeWorldId === null && !pointed) {
     const card = useLastCard.getState().card
-    if (card && warpSystem.lockOnto(card.id)) pointed = true
+    // (Origin's own card has nowhere to lead: the newcomer's pointer picks the nearest world, as before.)
+    // A lock with no range, as the World Index's is: the card's world may be far beyond what a nearby lock reaches
+    const world = card && card.id !== ORIGIN_WORLD_ID ? useUniverseStore.getState().worlds.get(card.id) : null
+    if (world) { warpSystem.lockRemote(world); pointed = true }
   }
 }
 
@@ -86,10 +103,11 @@ function rememberDone(playerId: string): void {
 
 /** The ladder's answer, once it has been read: is the required set done? Null if it does not come (no session, an outage). */
 async function ladder(): Promise<{ done: true } | { done: false; learned: ProgressView['stats']['learned'] } | null> {
-  const deadline = Date.now() + LADDER_WAIT_MS
-  const p = await Promise.race([playerReady, new Promise<null>((r) => setTimeout(() => r(null), LADDER_WAIT_MS))])
-  if (!p || p.isGuest) return null
+  // Sign-in has its own limit (lib/player.ts, 5 s, then a guest); the ladder gets its wait after that
+  const p = await playerReady
+  if (p.isGuest) return null
   if (knownDone(p.playerId)) return { done: true }
+  const deadline = Date.now() + LADDER_WAIT_MS
   while (Date.now() < deadline) {
     const view = useProgressStore.getState().view
     if (view) return view.requiredDone ? { done: true } : { done: false, learned: view.stats.learned }
@@ -109,6 +127,7 @@ async function ladder(): Promise<{ done: true } | { done: false; learned: Progre
 export async function landInFirstlight(): Promise<'village' | 'space' | 'done' | null> {
   const l = await ladder()
   if (!l) return null
+  landed = true
   if (l.done) return 'done'
   // Asked from outside any place, so the walk through the gate is not a landing of its own
   const step = tutorialStep(l.learned, { in: 'space' })
@@ -127,5 +146,6 @@ export async function landInFirstlight(): Promise<'village' | 'space' | 'done' |
     interiorController.restoreOnNextReset({ x: at.x, z: at.z, fx: dx / len, fz: dz / len })
     useUniverseStore.getState().enterWorld(ORIGIN_WORLD_ID)
   }
+  onLanded()
   return 'village'
 }

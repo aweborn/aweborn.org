@@ -6057,6 +6057,27 @@ html.touch-ui .tutorial-card { top: calc(114px + env(safe-area-inset-top, 0px));
     padding: 8px 12px;
   }
 }
+/* In space the target chip (and on an upright phone the radar) are up there: the card goes under them,
+   and ends above where the pointer's arrow can be (shared/targetPointer.ts → pointerBox) */
+.tutorial-card--space { top: 150px; }
+/* At a desk there is room beside the chip: the card stands to its right, at the old height */
+@media (min-width: 1100px) {
+  html:not(.touch-ui) .tutorial-card--space { top: 68px; left: calc(50% + 120px); transform: none; }
+}
+html.touch-ui .tutorial-card--space { top: calc(164px + env(safe-area-inset-top, 0px)); }
+/* A phone on its side has room for the whole chip or the card, not both: the chip keeps its name and distance */
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui .tutorial-card--space { top: calc(82px + env(safe-area-inset-top, 0px)); padding: 6px 12px; }
+  /* …and the card is kept short: its line and its second button share a row */
+  html.touch-ui .tutorial-card--space .tutorial-card__line { grid-column: 1; }
+  html.touch-ui .tutorial-card--space .tutorial-card__skip { grid-column: 2; margin: 2px -6px -4px 0; }
+  html.touch-ui body:has(#tutorial-card) .hud-target-switch { display: none; }
+}
+/* A block in hand: its chip sits where the card does on a phone, so the card goes below it */
+html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(140px + env(safe-area-inset-top, 0px)); }
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(78px + env(safe-area-inset-top, 0px)); }
+}
 .tutorial-card__top { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; }
 .tutorial-card__count {
   font-family: var(--font-mono);
@@ -6094,6 +6115,10 @@ html.touch-ui .tutorial-card { top: calc(114px + env(safe-area-inset-top, 0px));
   text-underline-offset: 3px;
   cursor: pointer;
 }
+/* Away from Firstlight: the way back and the skip share a row, so the card stays short */
+.tutorial-card--away .tutorial-card__back { grid-column: 1; padding: 0 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tutorial-card--away .tutorial-card__skip { grid-column: 2; margin: 8px -6px -6px 0; }
+.tutorial-card--away .tutorial-card__line { grid-column: 1; }
 .tutorial-card__skip:hover { color: var(--color-text-primary); }
 .tutorial-card__skip:disabled { opacity: 0.6; cursor: default; }
 
