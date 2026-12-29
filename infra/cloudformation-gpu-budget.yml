@@ -9,7 +9,7 @@ Description: >
   day's running (about $25), not to the dollar. Credits are not counted
   off: a month paid for by the TechSoup credit still trips it.
   Create with infra/create-gpu-budget.sh after the box exists.
-  WRITTEN 2026-12-28, NOT YET CREATED: nothing here has fired for real.
+  Created 2026-12-28. Nothing here has fired for real.
 
 Parameters:
   InstanceId:

@@ -46,7 +46,7 @@ Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* At about $0.98 an a
 - **The mark is the lock.** The keeper's key is refused by IAM while the tag is on, so nothing can keep restarting a capped box. The genai service reads the tag, does not try, and makes pictures with today's provider until the mark is gone.
 - **A new month** clears the mark (the stack's `aweborn-gpu-monthly-cap-reset` schedule, 00:01 UTC on the 1st).
 - **Raising the cap mid-month:** change `limits.json`, push, then clear the mark by hand: `aws ec2 delete-tags --resources <instance id> --tags Key=aweborn:capped`. The genai service notices within five minutes of the next player arriving.
-- **The outer net** is an AWS budget ([infra/cloudformation-gpu-budget.yml](../../infra/cloudformation-gpu-budget.yml), `infra/create-gpu-budget.sh`): $60 a month on EC2 spend; past it AWS stops the box and attaches a policy that denies the keeper's start. AWS's cost data lags by up to a day, so it is good to within about $25. A new month does not undo the lock; the script prints the one command that does. **Written 2026-12-28, not created yet.**
+- **The outer net** is an AWS budget ([infra/cloudformation-gpu-budget.yml](../../infra/cloudformation-gpu-budget.yml), `infra/create-gpu-budget.sh`): $60 a month on EC2 spend; past it AWS stops the box and attaches a policy that denies the keeper's start. AWS's cost data lags by up to a day, so it is good to within about $25. A new month does not undo the lock; the script prints the one command that does. **Created 2026-12-28** (stack `aweborn-gpu-budget`; both actions on standby; never fired).
 - **Not built yet:** an alarm when the box's own cap is reached.
 
 ## What is here

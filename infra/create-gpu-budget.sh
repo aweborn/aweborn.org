@@ -7,7 +7,7 @@
 #   AWS_PROFILE=aweborn infra/create-gpu-budget.sh
 #   MONTHLY_USD=80 NOTIFY_EMAIL=someone@aweborn.org infra/create-gpu-budget.sh
 #
-# NOT YET RUN (2026-12-28).
+# Run 2026-12-28: the stack exists; run again to change the limit or the address.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . infra/ops-common.sh
