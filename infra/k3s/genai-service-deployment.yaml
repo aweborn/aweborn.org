@@ -93,6 +93,34 @@ spec:
                   name: aweborn-secrets
                   key: ASSETS_AWS_SECRET_ACCESS_KEY
                   optional: true
+            # Aweborn's own GPU box (stack aweborn-gpu, server/gpu-worker). Wired 2026-12-28 with
+            # the switch OFF: pictures stay with today's provider until IMAGE_PROVIDER=ours is
+            # set here, after Alex compares them side by side. The address, not the name: the
+            # cluster's DNS does not ask Tailscale.
+            - name: GPU_WORKER_URL
+              value: http://100.68.200.107:8190
+            - name: GPU_INSTANCE_ID
+              value: i-0523269a9ba070a2f
+            - name: GPU_REGION
+              value: us-east-1
+            - name: GPU_WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: GPU_WORKER_TOKEN
+                  optional: true
+            - name: GPU_AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: GPU_AWS_ACCESS_KEY_ID
+                  optional: true
+            - name: GPU_AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: GPU_AWS_SECRET_ACCESS_KEY
+                  optional: true
           volumeMounts:
             - name: genai-data
               mountPath: /data

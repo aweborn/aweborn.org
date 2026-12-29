@@ -2,7 +2,7 @@
 
 Aweborn's own models run on one machine with a graphics card: the stack `aweborn-gpu` ([infra/cloudformation-gpu.yml](../../infra/cloudformation-gpu.yml)). This folder is what runs on it. The plan and why: [docs/research/2026-12-self-hosted-models](../../docs/research/2026-12-self-hosted-models/README.md).
 
-**State, 2026-12-28: the box exists and makes pictures; the game server does not use it yet.** AWS granted the GPU limit on 2026-12-24 (8 vCPUs), Alex set a spend cap of 40 awake hours a month and said to start it, and stack `aweborn-gpu` was created that evening (g6.2xlarge, one L4). What the first boot measured:
+**State, 2026-12-28: the box exists and makes pictures; the game server knows where it is, with the switch off.** AWS granted the GPU limit on 2026-12-24 (8 vCPUs), Alex set a spend cap of 40 awake hours a month and said to start it, and stack `aweborn-gpu` was created that evening (g6.2xlarge, one L4). What the first boot measured:
 
 | | |
 |---|---|
@@ -89,10 +89,9 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 ## After the box exists
 
 1. ~~Read `/var/log/aweborn-gpu-setup.log` on the box and write the times down.~~ **Done 2026-12-28** (the table at the top).
-2. Make the keeper's key straight into `~/keys` (never a stack output), as for the asset writer:
-   `aws iam create-access-key --user-name aweborn-gpu-keeper` → `AWEBORN_GPU_AWS_ACCESS_KEY_ID.txt`, `AWEBORN_GPU_AWS_SECRET_ACCESS_KEY.txt`.
-3. `infra/set-secret.sh push GPU_WORKER_TOKEN GPU_AWS_ACCESS_KEY_ID GPU_AWS_SECRET_ACCESS_KEY`
-4. In `infra/k3s/genai-service-deployment.yaml`: `GPU_WORKER_URL` (the box's Tailnet address, port 8190), `GPU_INSTANCE_ID` (the stack's output), and the three secrets. Use the address, `http://100.68.200.107:8190`: names do not resolve inside the pod (the cluster's DNS does not ask Tailscale). Checked 2026-12-28: a connection from the genai pod to that address leaves the server through Tailscale with no manifest change. Not proven until the first real wake: the reply path and the Tailnet grant.
+2. ~~The keeper's key into `~/keys`.~~ **Done 2026-12-28.**
+3. ~~`infra/set-secret.sh push GPU_WORKER_TOKEN GPU_AWS_ACCESS_KEY_ID GPU_AWS_SECRET_ACCESS_KEY`.~~ **Done 2026-12-28**, at Alex's word.
+4. ~~`infra/k3s/genai-service-deployment.yaml`.~~ **Done 2026-12-28:** `GPU_WORKER_URL` is the address `http://100.68.200.107:8190` (names do not resolve inside the pod; the cluster's DNS does not ask Tailscale), `GPU_INSTANCE_ID`, and the three secrets. A connection from the genai pod to that address leaves the server through Tailscale with no manifest change. **Not proven until the first real wake from the game server:** the reply path and the Tailnet grant.
 5. Pin `ComfyRef` in the stack to the ComfyUI version that made the test pictures, and add `aweborn-gpu` to `ORDER` in `infra/cfn-preview.sh`.
 6. Compare pictures side by side with today's provider. Only then: `IMAGE_PROVIDER=ours` on the genai service, and `GPU_WAKE_ON_ARRIVAL=1` on the sync service. Privacy's list of AI providers changes in the same push.
 
