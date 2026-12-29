@@ -78,6 +78,8 @@ player asks for a picture ─► genai job ─► POST /jobs ──────�
 
 `http://aweborn-vps:1241/` from one of Alex's devices on the Tailnet (2026-12-29: *"just something that I can use from here without you"*). Type a prompt, pick a model, get the picture; it wakes the box if it is asleep, so the first picture after a quiet spell takes a few minutes. It is for trying models, not for players: nothing is stored (a picture is held in memory for ten minutes), no prompt is logged, and the month's cap applies. It is `server/genai-service/src/operator-server.ts`, run as the `gpu-operator` Deployment in `infra/k3s/genai-service-deployment.yaml` on a hostPort the firewall does not open, as for the insights service. The Tailnet policy must let Alex's devices reach `tag:server:1241`.
 
+**Tighten** (2026-12-29, Alex: *"a prompt rewriter"*, *"make sure [it] can handle 18 plus"*): a button that rewrites a scene told as a story into the kind of prompt Z-Image-Turbo follows (objects first, mood said as light and colour) and puts it back in the box to edit. It uses the 18+ text model on the verified hosts with zero retention (`llm.ts`, `adult: true`), refuses the hard lines, and logs nothing. Not yet tried against the real model when this was written.
+
 ## 18+ pictures: the frame and the check
 
 Written 2026-12-29. **The judge is installed and was measured on the box that evening: it missed one of twelve pictures of children and teenagers** ([the measurement](#the-judge-measured-2026-12-29)). Nothing asks the box for an 18+ picture yet.

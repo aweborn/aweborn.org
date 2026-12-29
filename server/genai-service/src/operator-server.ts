@@ -15,12 +15,33 @@
  *  - The month's cap and the box's own limits apply as for any other job.
  *
  *   PORT               default 1241
+ *   OPENROUTER_API_KEY   for "Tighten" (below). Unset: the button says so.
+ *   REWRITE_MODEL        default deepseek/deepseek-v4.1-flash (the 18+ text model)
  *   OPERATOR_RECIPES   what the page offers (default "z-image-turbo,chroma1-hd")
  *   GPU_*              as for the genai service (gpu.ts)
  */
 import { randomUUID } from "node:crypto";
 import express from "express";
 import { gpuConfigured, runOnBox, wake } from "./gpu.js";
+import { chat, llmConfigured } from "./llm.js";
+
+/**
+ * "Tighten" (Alex, 2026-12-29: "a prompt rewriter", "make sure [it] can handle 18 plus").
+ * Z-Image-Turbo drops objects and mood from a scene told as a story. This turns the
+ * scene into the kind of prompt it follows, and puts the result back in the box so
+ * Alex sees and can edit what will be sent. It goes to the 18+ text model on the
+ * verified hosts (llm.ts: zero retention, no fallback), so adult scenes are handled
+ * and nothing is kept. The hard lines are in the instructions; nothing is logged.
+ */
+const REWRITE_MODEL = process.env.REWRITE_MODEL ?? "deepseek/deepseek-v4.1-flash";
+export const REWRITE_SYSTEM = `You rewrite a scene description into one prompt for a text-to-image model that loses detail in long or story-like text.
+Rules:
+- Keep every object, figure, action and place the writer named. Add none. Do not soften or remove adult content between adults.
+- First sentence: the subject and the most important objects, with their positions.
+- Then the setting, then the mood said visually: lighting, colour, weather, time of day, camera distance and angle, art style if one was given.
+- Concrete nouns and adjectives. No story, no dialogue, no "we see". 120 words at most. One paragraph.
+- Hard lines: if the scene has anyone under 18, or anyone described as young-looking, childlike or a student, in a nude, sexual or suggestive way, or a real named person in such a way, answer exactly REFUSED.
+Answer with the prompt only.`;
 
 const PORT = parseInt(process.env.PORT ?? "1241", 10);
 const HOST = process.env.HOST ?? "0.0.0.0";
@@ -85,6 +106,19 @@ app.get("/made/:id/picture.png", (req, res) => {
   res.end(m.png);
 });
 
+app.post("/rewrite", (req, res) => {
+  const { prompt } = (req.body ?? {}) as { prompt?: unknown };
+  if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000) return void res.status(400).json({ error: "a prompt of 1 to 2000 characters is required" });
+  if (!llmConfigured()) return void res.status(503).json({ error: "the rewriter has no key on this server" });
+  void chat({ model: REWRITE_MODEL, adult: true, noReasoning: true, maxTokens: 400, temperature: 0.4, messages: [{ role: "system", content: REWRITE_SYSTEM }, { role: "user", content: prompt }] }, AbortSignal.timeout(45_000))
+    .then((out) => {
+      const text = out.content.trim().replace(/^"|"$/g, "");
+      if (!text || /^REFUSED\b/.test(text)) return void res.status(422).json({ error: "the rewriter will not write that one" });
+      res.json({ prompt: text.slice(0, 2000) });
+    })
+    .catch((err) => void res.status(502).json({ error: err instanceof Error ? err.message.slice(0, 120) : "the rewriter did not answer" }));
+});
+
 app.post("/wake", (_req, res) => { void wake().then((state) => res.json({ state })); });
 
 app.get("/", (_req, res) => {
@@ -109,6 +143,7 @@ const PAGE = `<!doctype html>
   textarea, select, button { font: inherit; font-size: 16px; border-radius: 12px; border: 1px solid #2a3040; background: #161a22; color: inherit; padding: 12px; width: 100%; }
   textarea { min-height: 96px; resize: vertical; }
   .row { display: flex; gap: 8px; } .row select { flex: 1; }
+  button.quiet { background: #161a22; border-color: #2a3040; color: #c9d1e0; font-weight: 500; }
   button { min-height: 48px; background: #6d5df6; border-color: #6d5df6; color: #fff; font-weight: 600; flex: 1; }
   button:disabled { opacity: .5; }
   a { color: #a99bff; }
@@ -118,6 +153,7 @@ const PAGE = `<!doctype html>
   <div id="out"><div id="status"></div></div>
   <textarea id="prompt" placeholder="What should it draw?" maxlength="2000"></textarea>
   <div class="row"><select id="recipe" aria-label="Model">__RECIPES__</select><button id="go">Make</button></div>
+  <button id="tighten" class="quiet">Tighten my scene into a prompt</button>
 </main><script>
   const $ = (id) => document.getElementById(id);
   const status = (t) => { $("status").textContent = t; };
@@ -151,6 +187,23 @@ const PAGE = `<!doctype html>
     $("go").disabled = false;
   }
   $("go").addEventListener("click", make);
+  let before = "";
+  $("tighten").addEventListener("click", async () => {
+    const prompt = $("prompt").value.trim();
+    if (!prompt) return status("Type a scene first.");
+    $("tighten").disabled = true;
+    status("Tightening…");
+    try {
+      const res = await fetch("rewrite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
+      const body = await res.json();
+      if (!res.ok) throw new Error(body.error || "refused");
+      before = prompt;
+      $("prompt").value = body.prompt;
+      status("Rewritten: edit it if you like, then Make. Tap this line to get your own words back.");
+    } catch (err) { status("Could not tighten it: " + err.message); }
+    $("tighten").disabled = false;
+  });
+  $("status").addEventListener("click", () => { if (before) { $("prompt").value = before; before = ""; status("Your own words are back."); } });
 </script></body></html>`;
 
 app.listen(PORT, HOST, () => console.log(`[operator] listening on ${HOST}:${PORT}; box ${gpuConfigured() ? "configured" : "NOT configured"}; models: ${RECIPES.join(", ")}`));

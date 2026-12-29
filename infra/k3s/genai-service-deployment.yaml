@@ -233,6 +233,13 @@ spec:
             - containerPort: 1241
               hostPort: 1241 # Tailnet only: not in the Lightsail firewall, no Caddy route
           env:
+            # "Tighten" on the page: the 18+ text model on the verified hosts (operator-server.ts)
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: OPENROUTER_API_KEY
+                  optional: true
             - name: PORT
               value: "1241"
             - name: GPU_WORKER_URL
