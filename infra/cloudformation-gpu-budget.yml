@@ -1,0 +1,141 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >
+  Aweborn GPU box - the outer net on its spend (stack aweborn-gpu-budget).
+  The exact cap is the box's own count of awake hours
+  (server/gpu-worker/README.md, "The spend cap"). This is the net under it:
+  an AWS budget on EC2 spend that, once the month's actual cost passes the
+  limit, stops the box and takes away the keeper's right to start it.
+  AWS's cost data lags by up to a day, so this is good to within about a
+  day's running (about $25), not to the dollar. Credits are not counted
+  off: a month paid for by the TechSoup credit still trips it.
+  Create with infra/create-gpu-budget.sh after the box exists.
+  WRITTEN 2026-12-28, NOT YET CREATED: nothing here has fired for real.
+
+Parameters:
+  InstanceId:
+    Type: AWS::EC2::Instance::Id
+    Description: The GPU box (the aweborn-gpu stack's InstanceId output).
+  KeeperUser:
+    Type: String
+    Default: aweborn-gpu-keeper
+    Description: The user whose key starts the box.
+  MonthlyUsd:
+    Type: Number
+    Default: 60
+    MinValue: 25
+    Description: >
+      The month's limit in dollars for all EC2 spend in the account (the box
+      and its disk; the game server and ops are Lightsail and are not counted).
+      40 awake hours at $0.98 is about $39, plus about $21 of disk.
+  NotifyEmail:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    Description: Who AWS tells when the net fires.
+
+Resources:
+  Budget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: aweborn-gpu-monthly
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyUsd
+          Unit: USD
+        CostFilters:
+          Service:
+            - Amazon Elastic Compute Cloud - Compute
+            - EC2 - Other
+        CostTypes:
+          IncludeCredit: false
+          IncludeRefund: false
+          IncludeTax: true
+          IncludeSupport: false
+          UseBlended: false
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref NotifyEmail
+
+  # Attached to the keeper by the budget when the limit is passed. To undo
+  # (a new month does NOT detach it by itself):
+  #   aws iam detach-user-policy --user-name aweborn-gpu-keeper --policy-arn <this policy>
+  KeeperLock:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: aweborn-gpu-over-budget
+      Description: Over the month's GPU budget - the keeper may not start the box
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Action: ec2:StartInstances
+            Resource: '*'
+
+  ActionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aweborn-gpu-budget-action
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: budgets.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                'aws:SourceAccount': !Ref AWS::AccountId
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AWSBudgetsActions_RolePolicyForResourceAdministrationWithSSM
+      Policies:
+        - PolicyName: lock-the-keeper
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [iam:AttachUserPolicy, iam:DetachUserPolicy]
+                Resource: !Sub 'arn:aws:iam::${AWS::AccountId}:user/${KeeperUser}'
+                Condition:
+                  ArnEquals:
+                    'iam:PolicyARN': !Ref KeeperLock
+
+  StopTheBox:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref Budget
+      NotificationType: ACTUAL
+      ActionType: RUN_SSM_DOCUMENTS
+      ActionThreshold: { Type: PERCENTAGE, Value: 100 }
+      ApprovalModel: AUTOMATIC
+      ExecutionRoleArn: !GetAtt ActionRole.Arn
+      Definition:
+        SsmActionDefinition:
+          Subtype: STOP_EC2_INSTANCES
+          Region: !Ref AWS::Region
+          InstanceIds: [!Ref InstanceId]
+      Subscribers:
+        - Type: EMAIL
+          Address: !Ref NotifyEmail
+
+  LockTheKeeper:
+    Type: AWS::Budgets::BudgetsAction
+    Properties:
+      BudgetName: !Ref Budget
+      NotificationType: ACTUAL
+      ActionType: APPLY_IAM_POLICY
+      ActionThreshold: { Type: PERCENTAGE, Value: 100 }
+      ApprovalModel: AUTOMATIC
+      ExecutionRoleArn: !GetAtt ActionRole.Arn
+      Definition:
+        IamActionDefinition:
+          PolicyArn: !Ref KeeperLock
+          Users: [!Ref KeeperUser]
+      Subscribers:
+        - Type: EMAIL
+          Address: !Ref NotifyEmail
