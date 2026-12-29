@@ -58,7 +58,7 @@ User → CloudFront (CDN) → S3 (static Vite/React app)
 | `src/App.tsx` | Root — WebGL detection, routes to 3D or 2D fallback |
 | `src/components/Scene.tsx` | R3F Canvas wrapper, post-processing, loading progress |
 | `src/components/Environment.tsx` | Cosmic scene — starfield, clouds, floating islands, nebula rings, lights |
-| `src/components/DonationPortal.tsx` | 3D glowing orb that triggers the donation modal on click |
+| `src/components/DonationPortal.tsx` | The Aweborn Portal in space: a 3D glowing orb. Since Phase 11 (slice 1) it is Origin's door: a click or ENTER beside it goes inside Origin, where the Wellkeeper opens the donation modal (`OriginInterior.tsx`, `WellkeeperSheet.tsx`) |
 | `src/components/DonationModal.tsx` | Three-step modal: amount selection → embedded Stripe Payment Element → success animation |
 | `src/components/HUD.tsx` | Heads-up display — brand mark, donate prompt |
 | `src/components/LoadingScreen.tsx` | Animated loading screen with progress bar |
@@ -98,7 +98,7 @@ User → CloudFront (CDN) → S3 (static Vite/React app)
 
 - World IDs are lowercase UUIDv4 (`isWorldId()` in `shared/crdt-schema.ts`), e.g. `5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7`.
 - **Origin** (the Aweborn Portal at `(0, 0, 0)`) is a real world with permanent ID `5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7` (`ORIGIN_WORLD_ID`). The server seeds it on boot; the client hides it from `worlds` since the portal has its own rendering.
-- Arrival: every link lands **inside** its world (Origin: at the portal, no interior). Query strings are ignored, so older `?a=in` links still work.
+- Arrival: every link lands **inside** its world. Origin's own card lands inside Origin, at the Mana Well, for a returning player; a first visit still arrives in space at the portal ([Phase 11](./phases/11-tutorial-village.md), slice 1). Query strings are ignored, so older `?a=in` links still work.
 - Lookup: `GET https://sync.aweborn.org/worlds/<id>` → `200 {id,name,color,solidified,sector,position,isOrigin}`, `400 invalid_id`, `404 not_found` (shown as "This world has faded"). CORS allows aweborn.org, localhost, and `CORS_ORIGINS`.
 - After handling the link, the client resets the URL to `/`. CloudFront serves `index.html` for unknown paths, so no infra is involved.
 

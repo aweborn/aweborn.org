@@ -1,3 +1,4 @@
+import { ORIGIN_WORLD_ENTRY, ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import { useCallback, useEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { useUniverseStore } from '../stores/universeStore'
 import { useManaTracker, refreshMana, type UsageStat } from '../stores/manaTrackerStore'
@@ -50,7 +51,7 @@ export function ManaTracker() {
   const activeWorldId = useUniverseStore((s) => s.activeWorldId)
   const worlds = useUniverseStore((s) => s.worlds)
   const isInWorld = activeWorldId !== null
-  const worldName = activeWorldId ? (worlds.get(activeWorldId)?.name ?? activeWorldId) : null
+  const worldName = activeWorldId ? (worlds.get(activeWorldId)?.name ?? (activeWorldId === ORIGIN_WORLD_ID ? ORIGIN_WORLD_ENTRY.name : activeWorldId)) : null
   const skyFlow = useSkyStore((s) => s.flow)
 
   const pillRef = useRef<HTMLButtonElement | null>(null)

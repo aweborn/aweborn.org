@@ -19,7 +19,8 @@ import { placeOnTerrain } from '../stores/worldVoxels'
 import { useAtmosphere } from '../hooks/useAtmosphere'
 import { useQualityTier } from '../stores/qualityStore'
 import type { BlueprintSky } from '@aweborn/shared/blueprint'
-import { RETURN_PORTAL_XZ, type WorldEntry } from '@aweborn/shared/crdt-schema'
+import { ORIGIN_WORLD_ID, RETURN_PORTAL_XZ, type WorldEntry } from '@aweborn/shared/crdt-schema'
+import { OriginInterior } from './OriginInterior'
 import { useHeldItemStore, computePlacementTarget, computeTerrainTarget } from '../stores/heldItemStore'
 import { interiorController } from '../systems/InteriorController'
 import { useKeyLabel } from '../stores/keybindingStore'
@@ -741,6 +742,9 @@ export function WorldInterior() {
 
       {/* Nested child worlds planted inside this world */}
       <ChildWorldPortals parentWorldId={activeWorldId} />
+
+      {/* Origin's own fixed places: the Mana Well, the Wellkeeper, the card portal, the door (Phase 11) */}
+      {activeWorldId === ORIGIN_WORLD_ID && <OriginInterior />}
 
       {/* Live ghost preview of the item held in hand */}
       <HeldItemPreview />

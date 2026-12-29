@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Aweborn worlds (admin) | Aweborn</title>
-    <meta name="description" content="Admin only: take over one of Aweborn's own worlds." />
+    <meta name="description" content="Admin only: take over one of Aweborn's own worlds, or build in Origin." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <style>
       :root { color-scheme: dark; --bg: #050510; --glass: rgba(10, 10, 46, 0.6); --border: rgba(238, 240, 246, 0.12); --text: #eef0f6; --dim: rgba(238, 240, 246, 0.55); --accent: #e8b94a; --danger: #ff9a86; }
@@ -31,7 +31,7 @@
       <p class="sub">
         Makes the player you're signed in as (in this browser) the creator of one of Aweborn's own worlds, like Lost.
         Then it works like any player's world: you shape it, add builders and answer asks to build. Origin and
-        players' worlds can't be taken over.
+        players' worlds can't be taken over (for Origin, see below).
       </p>
       <form id="claim" autocomplete="off">
         <label for="claim-token">Admin token</label>
@@ -41,6 +41,17 @@
         <button type="submit" id="claim-go">Make me its creator</button>
       </form>
       <p class="msg" id="claim-msg" role="status"></p>
+
+      <h1 style="margin-top: 40px">Build in Origin</h1>
+      <p class="sub">
+        Origin is closed: only its builders place, move or shape anything inside it. This makes the player you're
+        signed in as (in this browser) one of them, or takes that back. It uses the admin token above.
+      </p>
+      <form id="origin" autocomplete="off">
+        <button type="submit" id="origin-on">Let me build in Origin</button>
+        <button type="button" id="origin-off" style="background: none; color: var(--text); border: 1px solid var(--border)">Stop building in Origin</button>
+      </form>
+      <p class="msg" id="origin-msg" role="status"></p>
     </main>
     <script>
       const API = location.hostname === 'localhost' ? 'http://localhost:1234' : 'https://sync.aweborn.org'
@@ -74,6 +85,30 @@
           go.disabled = false
         }
       }
+
+      const originMsg = $('origin-msg')
+      async function originBuilder(on) {
+        sessionStorage.setItem('aweborn-admin', tokenEl.value.trim())
+        const say2 = (text, kind) => { originMsg.textContent = text; originMsg.className = 'msg' + (kind ? ' ' + kind : '') }
+        if (!tokenEl.value.trim()) return say2('Enter the admin token above.', 'err')
+        say2('Working…')
+        try {
+          const res = await fetch(API + '/api/player/origin/builder', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ on, token: tokenEl.value.trim() }),
+          })
+          const j = await res.json().catch(() => ({}))
+          if (res.status === 401 && !j.message) throw new Error('Not signed in to the game in this browser. Open aweborn.org here first.')
+          if (!res.ok) throw new Error(j.message || j.error || 'Failed (' + res.status + ')')
+          say2(on ? 'Done: you build in Origin now. Reload the game to see it.' : 'Done: you no longer build in Origin.', 'ok')
+        } catch (err) {
+          say2(err.message, 'err')
+        }
+      }
+      $('origin').onsubmit = (e) => { e.preventDefault(); originBuilder(true) }
+      $('origin-off').onclick = () => originBuilder(false)
     </script>
   </body>
 </html>

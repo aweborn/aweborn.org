@@ -56,6 +56,7 @@ const HeldItemBar = late('HeldItemBar')
 const PlayerActions = late('PlayerActions')
 const DonationModal = late('DonationModal')
 const MoreSheet = late('MoreSheet')
+const WellkeeperSheet = late('WellkeeperSheet')
 const LifePanel = late('LifePanel')
 const MadeFromPanel = late('MadeFromPanel')
 const WorldIndex = late('WorldIndex')
@@ -148,7 +149,7 @@ export default function App() {
     setShowDonationModal(false)
   }, [])
 
-  // ••• More → Give (touch) opens the same gift modal as the Origin portal.
+  // ••• More → Give and the Wellkeeper inside Origin open the same giving sheet (Phase 11, Q8).
   useEffect(() => {
     window.addEventListener(OPEN_GIVE_EVENT, handlePortalActivate)
     return () => window.removeEventListener(OPEN_GIVE_EVENT, handlePortalActivate)
@@ -166,10 +167,7 @@ export default function App() {
             />
           }
         >
-          <Scene
-            onPortalActivate={handlePortalActivate}
-            onProgress={setLoadingProgress}
-          />
+          <Scene onProgress={setLoadingProgress} />
         </CanvasErrorBoundary>
       ) : (
         <FallbackScene
@@ -235,6 +233,9 @@ export default function App() {
 
       {/* Tap a shooting star: what that mana paid for */}
       {isLoaded && webglSupported && <StarCaption />}
+
+      {/* The Wellkeeper's sheet: talking to him inside Origin leads to the giving sheet below (Phase 11) */}
+      {isLoaded && webglSupported && <WellkeeperSheet />}
 
       {/* Donation modal (with the late interface: not mounted before the scene, or it would ask for that code early) */}
       {isLoaded && (

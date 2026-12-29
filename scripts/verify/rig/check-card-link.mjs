@@ -1,6 +1,8 @@
 // A card tap (teleport link) decides where you arrive, also for a player this browser
 // already knows (2026-12-10: the saved spot used to be restored on top of the teleport).
-// Origin's card arrives at the portal. Run against the rig or `npm run dev` + the sync-service.
+// Origin's card: a first visit arrives at the portal; a returning player lands inside Origin, at
+// the Mana Well (Phase 11, slice 1; check-origin-inside.mjs walks the inside). Run against the rig
+// or `npm run dev` + the sync-service.
 import { launch, open, waitFor, sleep, WEB } from "./browser.mjs";
 
 const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
@@ -38,7 +40,9 @@ page = await open(browser, WEB + "w/" + ORIGIN, "phone", ctx);
 await waitFor(() => page.$(".touch-overlay"), 60000);
 await sleep(6000); // past the saved-spot read (server wait is 3 s)
 s = await probe(page);
-check("returning player: the card still takes them to the portal", s.dist > 13 && s.dist < 17, `(${s.dist.toFixed(1)} u from Origin)`);
+const inside = await page.evaluate(async () => (await import("/src/stores/universeStore.ts")).useUniverseStore.getState().activeWorldId);
+check("returning player: the card takes them inside Origin, not back to the saved spot", inside === ORIGIN, `(in ${inside})`);
+check("returning player: in space they are beside the portal (where the door lets them out)", s.dist > 13 && s.dist < 17, `(${s.dist.toFixed(1)} u from Origin)`);
 await page.close();
 // 3. …and a plain reload afterwards returns to where they were (the saved spot still works)
 page = await open(browser, WEB, "phone", ctx);

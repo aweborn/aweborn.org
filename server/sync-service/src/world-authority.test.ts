@@ -469,3 +469,54 @@ test("an 18+ file stands only in an 18+ world that holds adult content, and the 
   assert.equal(adult.act(alice, (d) => d.getMap("meta").set("music", SONG)), 0);
   assert.equal(adult.server.getMap("meta").get("music"), SONG);
 });
+
+test("a closed world (Origin): someone who isn't a builder places nothing, moves nothing, kicks nothing", () => {
+  const { server, client, authority, obj } = setup();
+  const send = (actor: WorldActor, closed: boolean, edit: (doc: Y.Doc) => void) => {
+    const updates: Uint8Array[] = [];
+    const h = (u: Uint8Array, origin: unknown) => {
+      if (origin !== "server") updates.push(u);
+    };
+    client.on("update", h);
+    edit(client);
+    client.off("update", h);
+    const out = { reverted: 0, closed: 0, playing: 0 };
+    for (const u of updates) {
+      const r = authority.apply(u, "client", actor, undefined, [], false, closed);
+      out.reverted += r.reverted;
+      out.closed += r.closed;
+      out.playing += r.playing;
+    }
+    return out;
+  };
+  const before = server.getMap("objects").size;
+
+  // Placing as yourself is fine in any other world; here it is taken back, on their screen too
+  const placed = send(bob, true, (d) => addObject(d, "b2", BOB));
+  assert.equal(placed.reverted, 1);
+  assert.equal(placed.closed, 1);
+  assert.equal(placed.playing, 0, "a closed world is not a match");
+  assert.equal(obj(server, "b2"), undefined);
+  assert.equal(obj(client, "b2"), undefined);
+
+  // Their own object from before the world closed: not moved, not removed
+  assert.equal(send(bob, true, (d) => (d.getMap("objects").get("b1") as Y.Map<unknown>).set("x", 9)).reverted, 1);
+  assert.equal(obj(server, "b1")?.x, 0);
+  assert.equal(send(bob, true, (d) => d.getMap("objects").delete("b1")).reverted, 1);
+  assert.equal(obj(client, "b1")?.placedBy, BOB);
+
+  // A kick is legal everywhere else, even for a guest
+  const kick = { vx: 1, vy: 2, vz: 1, t: 5 };
+  assert.equal(send(guest, true, (d) => (d.getMap("objects").get("a1") as Y.Map<unknown>).set("kick", kick)).reverted, 1);
+  assert.equal(obj(server, "a1")?.kick, undefined);
+
+  // The ground and the world's own facts
+  assert.equal(send(bob, true, (d) => d.getMap("terrain").set("seed", 8)).reverted, 1);
+  assert.equal(server.getMap("terrain").get("seed"), 7);
+  assert.equal(server.getMap("objects").size, before);
+
+  // A builder is not closed out (rooms.ts passes `closed` only for non-owners)
+  const built = send(alice, false, (d) => addObject(d, "a2", ALICE));
+  assert.equal(built.reverted, 0);
+  assert.equal(obj(server, "a2")?.placedBy, ALICE);
+});

@@ -66,6 +66,14 @@ let started = false
 let lastSentAt = -Infinity
 
 /** A milestone of the first load, kept the first time it happens. */
+/**
+ * Has this browser opened the game before this visit? Read from the visit count this file
+ * already keeps (nothing new is stored). With storage blocked every visit looks like the first.
+ */
+export function hasPlayedBefore(): boolean {
+  return visit > 1
+}
+
 export function markSession(name: 'app' | 'scene'): void {
   if (marks[name] === null) marks[name] = sinceStart()
 }

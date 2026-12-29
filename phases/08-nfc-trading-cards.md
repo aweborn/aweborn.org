@@ -15,7 +15,7 @@ Turn Aweborn worlds into **physical NFC trading cards**. Tap a phone to a card a
 |---------|----------|
 | URL | `https://aweborn.org/w/<uuidv4>` (no params; `?a=in` on older links is ignored) |
 | World IDs | **Migrate from 5-char random → UUIDv4** (`crypto.randomUUID()`) before any card is printed |
-| Arrival | **Every card and link lands the player inside the world**, like opening a game pack: tap and you're in (Alex, 2026-10-13; replaces per-card orbit/inside modes). Origin has no interior, so its card arrives at the portal |
+| Arrival | **Every card and link lands the player inside the world**, like opening a game pack: tap and you're in (Alex, 2026-10-13; replaces per-card orbit/inside modes). Origin's card: until 2026-12-28 Origin had no interior and its card arrived at the portal; since [Phase 11](./11-tutorial-village.md) slice 1 a returning player lands inside Origin, at the Mana Well, and only a first visit still arrives at the portal |
 | Card front | World art (since 2026-12-23: a painting of the world in the Origin card's style, never a screenshot), name, creator, coordinates + sector, set name + set number |
 | Card back | **Static Aweborn logo design, identical on every card** |
 | Chip | NTAG213 (≈60-byte payload fits in its 144 bytes), NDEF URI record, **locked read-only** |
