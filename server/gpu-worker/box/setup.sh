@@ -37,7 +37,7 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader \
 
 # 2. Tools.
 apt-get update -y
-apt-get install -y git curl ca-certificates jq python3-venv python3-pip
+apt-get install -y git curl ca-certificates jq python3-venv python3-pip cmake build-essential
 if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]]; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
   apt-get install -y nodejs
@@ -61,6 +61,23 @@ echo "ComfyUI at $(sudo -u aweborn git -C "$COMFY" describe --tags --always)"
 # 4. The weights, each checked against the hash in models.json.
 sudo -u aweborn -H env WEIGHTS_BUCKET="${WEIGHTS_BUCKET:-}" MODELS_DIR="$COMFY/models" bash "$WORKER/box/fetch-weights.sh"
 
+# 4b. The judge: the vision model that checks every 18+ picture (src/adult.ts).
+#     llama.cpp (MIT) built here for the card, at a fixed tag; its weights came with step 4.
+#     First built on the box 2026-12-29 (16 minutes on 8 cores, almost all of it the CUDA part).
+JUDGE=/opt/judge
+LLAMA_REF="${LLAMA_REF:-b13808}"
+JUDGE_MODELS="$COMFY/models/judge"
+mkdir -p "$JUDGE"; chown aweborn:aweborn "$JUDGE"
+if [[ ! -x "$JUDGE/llama.cpp/build/bin/llama-server" ]]; then
+  sudo -u aweborn -H bash -euo pipefail <<LLAMA
+[[ -d "$JUDGE/llama.cpp/.git" ]] || git clone --depth 1 --branch "$LLAMA_REF" https://github.com/ggml-org/llama.cpp "$JUDGE/llama.cpp"
+cd "$JUDGE/llama.cpp"
+export PATH=/usr/local/cuda/bin:\$PATH
+cmake -B build -DGGML_CUDA=ON -DLLAMA_CURL=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build --target llama-server -j "\$(nproc)"
+LLAMA
+fi
+
 # 5. The worker.
 sudo -u aweborn -H bash -c "cd '$WORKER' && npm ci --omit=dev"
 {
@@ -71,6 +88,8 @@ sudo -u aweborn -H bash -c "cd '$WORKER' && npm ci --omit=dev"
   echo "IDLE_MINUTES=${IDLE_MINUTES:-15}"
   echo "SLEEP_WHEN_IDLE=1"
   echo "AWAKE_STATE_FILE=/var/lib/aweborn-gpu/awake.json"
+  echo "JUDGE_URL=http://127.0.0.1:8189"
+  echo "JUDGE_MODEL=judge"
 } > "$ENV_FILE.new"
 install -m 600 -o root -g root "$ENV_FILE.new" "$ENV_FILE"; rm -f "$ENV_FILE.new"
 
@@ -92,6 +111,26 @@ Wants=network-online.target
 User=aweborn
 WorkingDirectory=$COMFY
 ExecStart=$VENV/bin/python main.py --listen 127.0.0.1 --port 8188
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+# The judge sits on the card beside ComfyUI (7.2 GB of 23). ComfyUI takes the whole card when the
+# judge is not on it, so the judge asks ComfyUI to let go before it loads (seen 2026-12-29: without
+# this a restarted judge could not load, and every 18+ job was refused until ComfyUI was cleared).
+cat > /etc/systemd/system/aweborn-judge.service <<UNIT
+[Unit]
+Description=The judge: a vision model that checks every 18+ picture (127.0.0.1 only)
+After=network-online.target
+
+[Service]
+User=aweborn
+ExecStartPre=-/usr/bin/curl -s -m 20 -o /dev/null -X POST -H "Content-Type: application/json" -d '{"unload_models":true,"free_memory":true}' http://127.0.0.1:8188/free
+ExecStartPre=/bin/sleep 3
+ExecStart=$JUDGE/llama.cpp/build/bin/llama-server --host 127.0.0.1 --port 8189 --alias judge -m $JUDGE_MODELS/Qwen3VL-8B-Instruct-Q4_K_M.gguf --mmproj $JUDGE_MODELS/mmproj-Qwen3VL-8B-Instruct-F16.gguf -ngl 99 -c 4096 --parallel 1 --no-webui
 Restart=always
 RestartSec=3
 
@@ -121,7 +160,7 @@ WantedBy=multi-user.target
 UNIT
 
 systemctl daemon-reload
-systemctl enable --now aweborn-comfy.service aweborn-gpu-worker.service
+systemctl enable --now aweborn-judge.service aweborn-comfy.service aweborn-gpu-worker.service
 
 # 6. Proof: one real picture through the worker, from this box.
 bash "$WORKER/box/smoke.sh"
