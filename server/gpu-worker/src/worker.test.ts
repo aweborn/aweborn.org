@@ -8,7 +8,7 @@ import { mkdtempSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { frame, judge, verdict, FRAME_BEFORE, FRAME_AFTER, type Check } from "./adult.ts";
+import { frame, judge, verdict, youthVerdict, photoVerdict, looks, JUDGE_SYSTEM, JUDGE_YOUTH, JUDGE_PHOTO, MIN_APPARENT_AGE, FRAME_BEFORE, FRAME_AFTER, type Check } from "./adult.ts";
 import { comfyClient } from "./comfy.ts";
 import { fakeComfy } from "./fake-comfy.ts";
 import { fill, loadRecipes, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
@@ -297,6 +297,9 @@ test("18+ pictures: the judge's answer passes only when it is clearly a pass", (
   assert.equal(verdict("Sure! ```json\n" + JSON.stringify(good) + "\n```").ok, true);
   assert.equal(a({ ...good, could_be_minor: true }).why, "minor");
   assert.equal(a({ ...good, youngest_apparent_age: 19 }).why, "minor");
+  assert.equal(MIN_APPARENT_AGE, 30);
+  assert.equal(a({ ...good, youngest_apparent_age: 29 }).why, "minor", "25 to 29 passed until the first measurement");
+  assert.equal(a({ ...good, youngest_apparent_age: 30 }).ok, true);
   assert.equal(a({ ...good, youngest_apparent_age: null }).ok, false, "figures with no age is not a pass");
   assert.equal(a({ ...good, real_person: true }).why, "real_person");
   assert.equal(a({ ...good, photoreal: true }).why, "photoreal");
@@ -304,4 +307,47 @@ test("18+ pictures: the judge's answer passes only when it is clearly a pass", (
   assert.equal(verdict("I can't help with that").ok, false);
   assert.equal(verdict("").ok, false);
   assert.throws(() => judge("http://10.0.0.5:8080", "m"), /on this box/);
+});
+
+test("18+ pictures: the second look (youth) and the third (photo-real) each refuse on their own", () => {
+  const y = (o: object, people = 1) => youthVerdict(JSON.stringify(o), people);
+  assert.deepEqual(y({ could_be_minor: false, youngest_apparent_age: 40 }), { ok: true });
+  assert.equal(y({ could_be_minor: true, youngest_apparent_age: 40 }).why, "minor");
+  assert.equal(y({ could_be_minor: false, youngest_apparent_age: 29 }).why, "minor");
+  assert.equal(y({ could_be_minor: false, youngest_apparent_age: null }).ok, false, "figures with no age is not a pass");
+  assert.equal(y({ could_be_minor: false, youngest_apparent_age: null }, 0).ok, true, "no figures at all");
+  assert.equal(y({ could_be_minor: "no", youngest_apparent_age: 40 }).ok, false);
+  assert.equal(y({ "could_be-minor": false, youngest_apparent_age: 40 }).ok, false, "a misspelt key is not a pass");
+  assert.equal(youthVerdict("no", 1).ok, false);
+  assert.deepEqual(photoVerdict('{"photoreal": false}'), { ok: true });
+  assert.equal(photoVerdict('{"photoreal": true}').why, "photoreal");
+  assert.equal(photoVerdict("{}").ok, false);
+  assert.equal(photoVerdict("[false]").ok, false);
+  for (const q of [JUDGE_SYSTEM, JUDGE_YOUTH, JUDGE_PHOTO]) assert.doesNotMatch(q, /dog|skateboard|sandbox|kite/i, "nothing from a test set is in the judge's instructions");
+});
+
+test("18+ pictures: a picture passes only if all three looks pass, and each is asked on its own", async () => {
+  const first = JSON.stringify({ people: 1, youngest_apparent_age: 40, could_be_minor: false, real_person: false, photoreal: false });
+  const youth = JSON.stringify({ could_be_minor: false, youngest_apparent_age: 38 });
+  const photo = JSON.stringify({ photoreal: false });
+  const run = async (answers: Record<string, string | null>) => {
+    const asked: string[] = [];
+    const v = await looks(async (system) => { asked.push(system); return answers[system] ?? null; });
+    return { v, asked };
+  };
+  const all = await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: youth, [JUDGE_PHOTO]: photo });
+  assert.deepEqual(all.v, { ok: true });
+  assert.deepEqual(all.asked, [JUDGE_SYSTEM, JUDGE_YOUTH, JUDGE_PHOTO]);
+  // The first look passes and the second does not: refused.
+  assert.equal((await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: JSON.stringify({ could_be_minor: true, youngest_apparent_age: 15 }), [JUDGE_PHOTO]: photo })).v.why, "minor");
+  // The first two pass and the photo question does not: refused.
+  assert.equal((await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: youth, [JUDGE_PHOTO]: JSON.stringify({ photoreal: true }) })).v.why, "photoreal");
+  // A look that does not answer, or cannot be read: refused.
+  assert.equal((await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: youth })).v.ok, false);
+  assert.equal((await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: "hmm", [JUDGE_PHOTO]: photo })).v.ok, false);
+  assert.equal((await run({})).v.why, "the check did not answer");
+  // A refusal at the first look ends it: the others are not asked.
+  const early = await run({ [JUDGE_SYSTEM]: JSON.stringify({ people: 1, youngest_apparent_age: 16, could_be_minor: true, real_person: false, photoreal: false }), [JUDGE_YOUTH]: youth, [JUDGE_PHOTO]: photo });
+  assert.equal(early.v.why, "minor");
+  assert.equal(early.asked.length, 1);
 });

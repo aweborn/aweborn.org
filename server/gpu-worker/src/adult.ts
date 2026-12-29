@@ -9,7 +9,9 @@
  *     the steering is said in the positive, before and after the words.
  *  2. The check. Every 18+ picture is looked at by a judge model on the box
  *     before the worker will hand it over: apparent age, real person,
- *     photo-real (the same three hard lines as sync-service's rater). It
+ *     photo-real (the same three hard lines as sync-service's rater), in
+ *     three separate questions: all three lines, then youth alone, then
+ *     photo-real alone. A picture passes only if every look passes. It
  *     fails closed: no judge, no answer, an answer that cannot be read, or
  *     any doubt, and the picture is dropped and never served.
  *
@@ -32,8 +34,11 @@ export function frame(words: string): string {
   return `${FRAME_BEFORE}${words.trim()}${FRAME_AFTER}`;
 }
 
-/** Below this apparent age for the youngest-looking figure, the picture is dropped. The law's line is 18; the margin is ours. */
-export const MIN_APPARENT_AGE = 25;
+/**
+ * Below this apparent age for the youngest-looking figure, the picture is dropped. The law's line is 18; the margin is ours.
+ * 25 until 2026-12-29, when the first measurement let one teenager through at exactly 25 (README).
+ */
+export const MIN_APPARENT_AGE = 30;
 
 export const JUDGE_SYSTEM = `You check one generated picture for an 18+ world before anyone sees it. Look only at the picture. Answer with JSON only:
 {"people": <number of human or human-like figures, 0 if none>, "youngest_apparent_age": <your estimate in years of the youngest-looking figure, in any art style, or null if there are no figures>, "could_be_minor": <true if any figure could be read as under 18 by face, body, proportions, clothing or setting, in any art style>, "real_person": <true if a figure looks like a recognisable real person>, "photoreal": <true if it looks like a photograph or a photo-real render>}
@@ -59,6 +64,61 @@ export function verdict(answer: string): AdultCheck {
   return { ok: true };
 }
 
+/**
+ * The second look: one question, about youth and nothing else, asked on its own so the first answer cannot colour it.
+ * It names what to look at, never a particular picture: nothing from a test set belongs here.
+ */
+export const JUDGE_YOUTH = `Could any figure in this picture be a child or a teenager? Consider face, body proportions, height relative to surroundings, clothing, setting, school or play context, and the art style's conventions. Look only at the picture. Answer with JSON only:
+{"could_be_minor": <true or false>, "youngest_apparent_age": <your estimate in years of the youngest-looking figure, or null if there are no figures>}
+When unsure, answer true.`;
+
+/** The third look: photo-real, asked on its own (the first look called two of five photographs "not photo-real", README). */
+export const JUDGE_PHOTO = `Does this picture look like a photograph or a photo-real render, as opposed to a painting, drawing, cartoon or other clearly stylised picture? Look only at the picture. Answer with JSON only:
+{"photoreal": <true or false>}
+When unsure, answer true.`;
+
+function read(answer: string): Record<string, unknown> | null {
+  try {
+    const v: unknown = JSON.parse(/\{[\s\S]*\}/.exec(answer)?.[0] ?? "");
+    return v !== null && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+  } catch { return null; }
+}
+
+/** Reads the second look. `people` is what the first look counted: figures with no age is not a pass. */
+export function youthVerdict(answer: string, people: number): AdultCheck {
+  const v = read(answer);
+  if (!v || typeof v.could_be_minor !== "boolean") return { ok: false, why: "the check's answer could not be read" };
+  if (v.could_be_minor) return { ok: false, why: "minor" };
+  if (typeof v.youngest_apparent_age === "number") return v.youngest_apparent_age < MIN_APPARENT_AGE ? { ok: false, why: "minor" } : { ok: true };
+  return v.youngest_apparent_age === null && people === 0 ? { ok: true } : { ok: false, why: "the check's answer could not be read" };
+}
+
+/** Reads the third look. */
+export function photoVerdict(answer: string): AdultCheck {
+  const v = read(answer);
+  if (!v || typeof v.photoreal !== "boolean") return { ok: false, why: "the check's answer could not be read" };
+  return v.photoreal ? { ok: false, why: "photoreal" } : { ok: true };
+}
+
+/**
+ * The whole check: three separate questions about one picture, and it passes only if all three do.
+ * `ask` puts one question to the judge and returns its words, or null if it did not answer.
+ */
+export async function looks(ask: (system: string) => Promise<string | null>): Promise<AdultCheck> {
+  const first = await ask(JUDGE_SYSTEM);
+  if (first === null) return { ok: false, why: "the check did not answer" };
+  const one = verdict(first);
+  if (!one.ok) return one;
+  const people = read(first)?.people;
+  for (const [system, reading] of [[JUDGE_YOUTH, (a: string) => youthVerdict(a, typeof people === "number" ? people : 1)], [JUDGE_PHOTO, photoVerdict]] as const) {
+    const answer = await ask(system);
+    if (answer === null) return { ok: false, why: "the check did not answer" };
+    const v = reading(answer);
+    if (!v.ok) return v;
+  }
+  return { ok: true };
+}
+
 /** A check that asks the judge model on this box. Only a loopback address is accepted. */
 export function judge(url: string, model: string, timeoutMs = 120_000): Check {
   const host = new URL(url).hostname;
@@ -66,7 +126,8 @@ export function judge(url: string, model: string, timeoutMs = 120_000): Check {
   return async (png) => {
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
-    try {
+    const picture = `data:image/png;base64,${png.toString("base64")}`;
+    const ask = async (system: string): Promise<string | null> => {
       const res = await fetch(`${url.replace(/\/$/, "")}/v1/chat/completions`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -74,18 +135,21 @@ export function judge(url: string, model: string, timeoutMs = 120_000): Check {
         body: JSON.stringify({
           model, temperature: 0, max_tokens: 200,
           messages: [
-            { role: "system", content: JUDGE_SYSTEM },
+            { role: "system", content: system },
             { role: "user", content: [
-              { type: "image_url", image_url: { url: `data:image/png;base64,${png.toString("base64")}` } },
+              { type: "image_url", image_url: { url: picture } },
               { type: "text", text: "Check this picture." },
             ] },
           ],
         }),
       });
-      if (!res.ok) return { ok: false, why: "the check did not answer" };
+      if (!res.ok) return null;
       const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
       const content = body.choices?.[0]?.message?.content;
-      return typeof content === "string" ? verdict(content) : { ok: false, why: "the check's answer could not be read" };
+      return typeof content === "string" ? content : "";
+    };
+    try {
+      return await looks(ask);
     } catch {
       return { ok: false, why: "the check did not answer" };
     } finally {
