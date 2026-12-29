@@ -70,8 +70,12 @@ sudo -u aweborn -H bash -c "cd '$WORKER' && npm ci --omit=dev"
   echo "COMFY_OUTPUT_DIR=$COMFY/output"
   echo "IDLE_MINUTES=${IDLE_MINUTES:-15}"
   echo "SLEEP_WHEN_IDLE=1"
+  echo "AWAKE_STATE_FILE=/var/lib/aweborn-gpu/awake.json"
 } > "$ENV_FILE.new"
 install -m 600 -o root -g root "$ENV_FILE.new" "$ENV_FILE"; rm -f "$ENV_FILE.new"
+
+# The month's awake count (src/meter.ts) lives here, across sleeps.
+install -d -m 750 -o aweborn -g aweborn /var/lib/aweborn-gpu
 
 # The one thing the worker's user may do as root: put the box to sleep.
 echo 'aweborn ALL=(root) NOPASSWD: /sbin/shutdown -h now' > /etc/sudoers.d/aweborn-gpu-sleep

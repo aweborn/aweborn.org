@@ -21,6 +21,17 @@ player asks for a picture ─► genai job ─► POST /jobs ──────�
 - **Nothing is kept on the box.** A result lives in memory until it is collected; its file and ComfyUI's record of the prompt are deleted as soon as the bytes are read. No log line carries what a player wrote.
 - **The worker never publishes.** It hands bytes to the genai service, which decides where a file lives (the public library, or the private home for 18+ files).
 
+## The spend cap: 40 awake hours a month
+
+Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* At about $0.98 an awake hour that is about $39, plus the disk (about $21, billed always): **about $60 a month at most**. Unmeasured until a box exists.
+
+- **The number** is `monthlyAwakeHours` in [`limits.json`](./limits.json). The box reads it at every wake, so changing it is a push to `main`.
+- **The box counts its own awake time** for the calendar month (UTC), boot included, in `/var/lib/aweborn-gpu/awake.json` (`src/meter.ts`). Past the cap it refuses new work, lets the running job finish, fails what was waiting, marks its instance `aweborn:capped=yes` (`box/cap-tag.sh`) and shuts down.
+- **The mark is the lock.** The keeper's key is refused by IAM while the tag is on, so nothing can keep restarting a capped box. The genai service reads the tag, does not try, and makes pictures with today's provider until the mark is gone.
+- **A new month** clears the mark (the stack's `aweborn-gpu-monthly-cap-reset` schedule, 00:01 UTC on the 1st).
+- **Raising the cap mid-month:** change `limits.json`, push, then clear the mark by hand: `aws ec2 delete-tags --resources <instance id> --tags Key=aweborn:capped`. The genai service notices within five minutes of the next player arriving.
+- **Not built yet:** an AWS budget as an outer net (it needs the instance to exist), and an alarm when the cap is reached.
+
 ## What is here
 
 | Path | What |
@@ -79,6 +90,7 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 |---|---|---|---|
 | `WORKER_TOKEN` | box | required | Shared with the genai service (24+ characters) |
 | `IDLE_MINUTES`, `SLEEP_WHEN_IDLE` | box | 15, `1` (set by the stack) | Quiet time before the box sleeps |
+| `monthlyAwakeHours` in `limits.json` | repo | 40 | The month's cap on awake time (`MONTHLY_AWAKE_HOURS` on the box overrides it) |
 | `GPU_WORKER_URL` | genai | unset = no box | Where the worker is |
 | `GPU_WORKER_TOKEN` | genai | — | The same token |
 | `GPU_INSTANCE_ID`, `GPU_AWS_ACCESS_KEY_ID`, `GPU_AWS_SECRET_ACCESS_KEY`, `GPU_REGION` | genai | — | What to start, and the key that may start it |
@@ -89,6 +101,6 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 
 ## Checked, and not
 
-- **Checked, with no GPU:** the worker against a pretend ComfyUI (`npm test` here: queueing one at a time, the same id twice, clearing the card between models, failures, the token, the idle clock, that nothing is left on disk or in a log); the genai service with a pretend EC2 and this real worker (`server/genai-service/src/gpu.test.ts`: asleep → started → job → bytes → stored WebP → cost; a job lost to a sleep is sent again); the sync service's wake call (`gpu-wake.test.ts`); the template with `cfn-lint`; the scripts with `shellcheck`.
-- **Not checked, and cannot be until there is a box:** that the stack creates; that `box/setup.sh` runs through; that the Z-Image-Turbo recipe makes a picture (the graph is ComfyUI's own published template, transcribed); the hashes in `models.json` against the real bytes (they are from Hugging Face's file listing); the first wait and the time per picture; that the genai pod can reach the Tailnet.
+- **Checked, with no GPU:** the worker against a pretend ComfyUI (`npm test` here: queueing one at a time, the same id twice, clearing the card between models, failures, the token, the idle clock, the month's cap, that nothing is left on disk or in a log); the genai service with a pretend EC2 and this real worker (`server/genai-service/src/gpu.test.ts`: asleep → started → job → bytes → stored WebP → cost; a job lost to a sleep is sent again; a capped box is not started and pictures go to today's provider); the sync service's wake call (`gpu-wake.test.ts`); the template with `cfn-lint`; the scripts with `shellcheck`.
+- **Not checked, and cannot be until there is a box:** that the stack creates; that `box/setup.sh` runs through; that the Z-Image-Turbo recipe makes a picture (the graph is ComfyUI's own published template, transcribed); the hashes in `models.json` against the real bytes (they are from Hugging Face's file listing); the first wait and the time per picture; that the box can tag itself and that IAM then refuses the keeper's start; that the genai pod can reach the Tailnet.
 - **Not built:** the on-box safety checks, 18+ models, sounds, music, voice and 3D recipes, mana for an awake box's idle time, an alarm when the box has been awake too long.

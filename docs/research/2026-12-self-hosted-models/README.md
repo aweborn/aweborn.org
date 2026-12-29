@@ -194,6 +194,8 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 3. **Chroma first for 18+ pictures; Illustrious held back** until measured (recommended).
 4. **The first wait.** Accept 2 to 3 minutes after a quiet spell, or keep today's providers as the fast path for worlds for everyone until use is steady.
 
+**Decided 2026-12-28, the spend cap.** Alex asked whether the service can be capped at a maximum spend; the answer was 40 awake hours a month (about $39 of GPU time plus about $21 of disk, about $60 in all, against about $735 if it never slept). Alex: *"That's perfect 40 awake hours a month."* How it holds: [server/gpu-worker/README.md](../../../server/gpu-worker/README.md#the-spend-cap-40-awake-hours-a-month).
+
 ## For the counsel agent and Stief
 
 - **Still needed:** NCMEC registration and the runbook; hash matching for uploads; the age check vendor.
