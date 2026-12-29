@@ -25,7 +25,7 @@ import { inBounds, stageOf, type Game } from '@aweborn/shared/game'
 import { MATCH_BUILD_KIND_NOTICE, MATCH_BUILD_NOTICE, MATCH_BUILD_OUTSIDE_NOTICE, TERRAIN_LOCK_NOTICE, canBuildInMatch } from '@aweborn/shared/arena'
 import { matchLocksCell } from '../lib/arenaCopy'
 import { matchGame, sendMatch, useMatchStore } from '../lib/match'
-import { ownsCurrentWorld } from '../lib/worldActor'
+import { CLOSED_WORLD_NOTICE, closedToMe, ownsCurrentWorld } from '../lib/worldActor'
 
 export type HeldItem =
   | { kind: 'block'; block: LibraryBlock }
@@ -225,6 +225,11 @@ export function placeEquippedItem(playerId: string): string | null {
   const match = useMatchStore.getState()
   if (match.playing) {
     buildInMatch(item, matchGame(), match.worldId ?? useUniverseStore.getState().activeWorldId)
+    return null
+  }
+  // A closed world (Origin) changes only for its builders: say so instead of letting the server snap it back
+  if (closedToMe()) {
+    useChatStore.getState().showNotice(CLOSED_WORLD_NOTICE)
     return null
   }
   if (item.kind === 'terrain') {

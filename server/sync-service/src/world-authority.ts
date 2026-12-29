@@ -45,6 +45,8 @@ export interface ApplyResult {
   locked: number;
   /** Changes refused because the actor is playing a match (Phase 10; owners included). */
   playing: number;
+  /** Changes refused because the world is closed and the actor is not one of its builders (Phase 11). */
+  closed: number;
 }
 
 /** The terrain's size in cells from the stored `terrain.voxel` JSON, or null. */
@@ -165,8 +167,15 @@ export class WorldAuthority {
    * `playing` (Alex, 2026-12-23): the actor is in a running match. A match changes only its
    * own copy of the arena, so nothing they send changes the live world: every object, map
    * and terrain change in the update is reverted, owners included.
+   *
+   * `closed` (Phase 11, Q9; shared/world-policy.ts → isClosedWorld): the world is closed and
+   * the actor is not one of its builders. Like `playing`, everything in the update is
+   * reverted: they place nothing, move nothing, kick nothing.
    */
-  apply(update: Uint8Array, origin: unknown, actor: WorldActor, allowCreate: () => boolean = () => true, terrainLocks: readonly Bounds[] = [], playing = false): ApplyResult {
+  apply(update: Uint8Array, origin: unknown, actor: WorldActor, allowCreate: () => boolean = () => true, terrainLocks: readonly Bounds[] = [], playing = false, closed = false): ApplyResult {
+    // Either way nothing in the update is kept; `playing` wins the count when both hold
+    const shut = closed && !playing;
+    playing = playing || closed;
     this.acceptDirty();
     Y.applyUpdate(this.doc, update, origin);
 
@@ -307,7 +316,7 @@ export class WorldAuthority {
     for (const k of editKeys) this.dirtyEdits.add(k);
     this.acceptDirty();
 
-    return { reverted: fixes.length - nudges - marks, nudged: nudges, details, locked, playing: inMatch };
+    return { reverted: fixes.length - nudges - marks, nudged: nudges, details, locked, playing: shut ? 0 : inMatch, closed: shut ? inMatch : 0 };
   }
 }
 

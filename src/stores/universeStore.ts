@@ -20,6 +20,7 @@ import {
   positionToSector,
   adjacentSectorKeys,
   ORIGIN_WORLD_ID,
+  ORIGIN_WORLD_ENTRY,
   worldSoundFields,
   worldTierField,
   worldLookField,
@@ -42,6 +43,12 @@ import {
 interface UniverseState {
   /** All known worlds (from Universe CRDT) */
   worlds: Map<string, WorldEntry>;
+
+  /**
+   * Origin's own entry. It is kept out of `worlds` (see refreshWorlds), but since Phase 11 it
+   * is a world players stand in, so who builds there (`coCreators`) has to be readable.
+   */
+  origin: WorldEntry;
 
   /** Universe mana totals (server-written `mana` map; null until synced) */
   mana: ManaState | null;
@@ -190,6 +197,12 @@ function refreshWorlds(doc: Y.Doc): Map<string, WorldEntry> {
   return worlds;
 }
 
+/** Origin's entry from the universe doc (the built-in one until it has synced). */
+function readOrigin(doc: Y.Doc): WorldEntry {
+  const m = doc.getMap("worlds").get(ORIGIN_WORLD_ID);
+  return m instanceof Y.Map ? ymapToWorldEntry(m as Y.Map<unknown>) : ORIGIN_WORLD_ENTRY;
+}
+
 /** Read the server-written mana map (null if it hasn't synced yet). */
 function readMana(doc: Y.Doc): ManaState | null {
   const m = doc.getMap("mana");
@@ -248,6 +261,7 @@ function wireWorldDoc(
 export const useUniverseStore = create<UniverseState>((set, get) => {
   return {
     worlds: new Map<string, WorldEntry>(),
+    origin: ORIGIN_WORLD_ENTRY,
     mana: null,
     cameraPosition: { x: 0, y: 0, z: 0 },
     currentSector: { sx: 0, sy: 0, sz: 0 },
@@ -268,17 +282,17 @@ export const useUniverseStore = create<UniverseState>((set, get) => {
       const cachedUniverse = loadUniverseDoc();
       if (!cachedUniverse) return;
       const doc = createUniverseDoc((d) =>
-        set({ worlds: refreshWorlds(d), mana: readMana(d) }),
+        set({ worlds: refreshWorlds(d), origin: readOrigin(d), mana: readMana(d) }),
       );
       Y.applyUpdate(doc, cachedUniverse, "remote");
-      set({ universeDoc: doc, worlds: refreshWorlds(doc), mana: readMana(doc) });
+      set({ universeDoc: doc, worlds: refreshWorlds(doc), origin: readOrigin(doc), mana: readMana(doc) });
     },
 
     applyUniverseUpdate: (update, _isFullSync) => {
       let doc = get().universeDoc;
       if (!doc) {
         doc = createUniverseDoc((d) =>
-          set({ worlds: refreshWorlds(d), mana: readMana(d) }),
+          set({ worlds: refreshWorlds(d), origin: readOrigin(d), mana: readMana(d) }),
         );
       }
 
@@ -288,6 +302,7 @@ export const useUniverseStore = create<UniverseState>((set, get) => {
       set({
         universeDoc: doc,
         worlds: refreshWorlds(doc),
+        origin: readOrigin(doc),
         mana: readMana(doc),
       });
     },
@@ -367,7 +382,7 @@ export const useUniverseStore = create<UniverseState>((set, get) => {
       // Cold offline entry (world not synced yet): show the Universe entry's name/colour until the doc syncs.
       // Never write it into the doc: local writes tagged "remote" are never sent, and every later write from
       // this client builds on them, so the server would hold all of them as pending forever (found 2026-10-28).
-      const entry = get().worlds.get(worldId);
+      const entry = worldId === ORIGIN_WORLD_ID ? get().origin : get().worlds.get(worldId);
       const fallbackMeta = entry
         ? {
             name: entry.name,

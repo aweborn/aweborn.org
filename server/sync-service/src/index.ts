@@ -10,7 +10,7 @@ import { cleanSessionReport } from "../../../shared/session-report.js";
 import { accountOfCharacter, listCharacters, recordDiscovery, switchCharacter, waysIn, worldIndex, cleanLocation, saveLocation, loadLocation, setCharacterName, characterNameAt, characterNames } from "./identity.js";
 import type { Identity } from "./identity.js";
 import { parseRoomPath, isWorldId, ORIGIN_WORLD_ID } from "../../../shared/crdt-schema.js";
-import { cleanCoCreators, isWorldOwnerId, planBuilderChange, type BuilderChange } from "../../../shared/world-policy.js";
+import { cleanCoCreators, isWorldOwnerId, planBuilderChange, MAX_CO_CREATORS, type BuilderChange } from "../../../shared/world-policy.js";
 import { BuildRequests, type SqlDb } from "./build-requests.js";
 import { WorldGames } from "./game.js";
 import { MatchStore } from "./match-store.js";
@@ -299,6 +299,8 @@ function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
  *   POST /api/player/world/name  { worldId, name } → { worldId, name }  the creator renames their world (never Origin;
  *        the id, and so its cards and links, stays)
  *   POST /api/player/world/claim  { worldId, token } → admin: this character becomes creator of an Aweborn world
+ *   POST /api/player/origin/builder  { token, on? } → admin: this character builds in Origin (`on: false` steps down).
+ *        Origin is closed to everyone else (Phase 11; shared/world-policy.ts → isClosedWorld)
  *   POST /api/player/world/builders  { worldId, add | remove } → { worldId, coCreators }
  *        Creator + builders add; only the creator removes; anyone steps down (shared/world-policy.ts).
  *   GET  /api/match/world?worldId=  → { matches }   a world's finished matches (Phase 10; any session)
@@ -905,6 +907,23 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
     buildRequests.syncOwners(worldId, ownersOf(worldId));
     console.log(`[worlds] ${worldId} now belongs to ${session.playerId}`);
     return json(200, { worldId, creator: session.playerId, name: rooms.lookupWorld(worldId)?.name ?? "" });
+  }
+  // Build in Origin (admin, Phase 11 Q9: "edited only by Alex and staff"). Origin is a closed world: nobody
+  // changes it but its builders, and nobody becomes one except here, holding the admin token and a sign-in.
+  // `on: false` steps down. Its creator stays `system`; the builders route above refuses Origin, so a
+  // builder of Origin can't name another without the token.
+  if (path === "/api/player/origin/builder" && req.method === "POST") {
+    const body = (await readJson(req).catch(() => null)) as { on?: unknown; token?: unknown } | null;
+    if (!MANA_ADMIN_TOKEN) return json(503, { error: "admin_disabled" });
+    if (!adminTokenMatches(body?.token)) return json(401, { error: "unauthorized", message: "Wrong token." });
+    if (session.isAnonymous) return json(403, { error: "sign_in_required", message: "Save your player first, then try again." });
+    const on = body?.on !== false;
+    const before = rooms.lookupWorld(ORIGIN_WORLD_ID)?.coCreators ?? [];
+    const next = on ? [...new Set([...before, session.playerId])] : before.filter((id) => id !== session.playerId);
+    if (next.length > MAX_CO_CREATORS) return json(409, { error: "full", message: `Up to ${MAX_CO_CREATORS} builders per world.` });
+    if (!setBuilders(ORIGIN_WORLD_ID, next, before)) return json(500, { error: "internal" });
+    console.log(`[worlds] Origin: ${session.playerId} ${on ? "builds here now" : "stepped down"} (${next.length} builder(s))`);
+    return json(200, { worldId: ORIGIN_WORLD_ID, builder: on, coCreators: next });
   }
   // Builders, one change at a time (2026-11-07): the creator and builders add; the creator removes; anyone steps down
   if (path === "/api/player/world/builders" && req.method === "POST") {

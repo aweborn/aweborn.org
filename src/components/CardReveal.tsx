@@ -8,7 +8,7 @@ import { WorldCard } from './WorldCard'
 /**
  * First-visit card reveal (Phase 08B): the face-down card appears, flips to
  * show the world's art, holds, then flies into the HUD's World Index chip.
- * Origin gets it on first sighting (it has no interior): everyone's first card.
+ * Origin gets it on first sighting (it is where everyone starts): everyone's first card.
  */
 
 const REVEAL_MS = 3800

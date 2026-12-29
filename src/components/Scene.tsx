@@ -15,9 +15,12 @@ import { GravityFieldLines } from './GravityFieldLines'
 import { SlingshotArc } from './SlingshotArc'
 import { PortalBeacon } from './PortalBeacon'
 import { useUniverseStore } from '../stores/universeStore'
-import { RETURN_PORTAL_XZ, ORIGIN_POSITION, isAdultWorld } from '@aweborn/shared/crdt-schema'
+import { RETURN_PORTAL_XZ, ORIGIN_POSITION, ORIGIN_WORLD_ID, isAdultWorld } from '@aweborn/shared/crdt-schema'
+import { ORIGIN_FIXTURES, WELL_RADIUS, WELL_RIM_HEIGHT, originFixtureAt } from '@aweborn/shared/origin-interior'
+import { useLastCard } from '../lib/lastCard'
+import { useOriginStore } from '../stores/originStore'
 import { doorOpen } from '../lib/door'
-import { canEditHere, canMoveHere } from '../lib/worldActor'
+import { canEditHere, canMoveHere, closedToMe } from '../lib/worldActor'
 import { cameraClipFraction } from '@aweborn/shared/cameraClip'
 import { useChatStore } from '../stores/chatStore'
 import { useWorldStore, kickObject, settleObject, moveObject, duplicateObject, recolorObject } from '../stores/worldStore'
@@ -87,7 +90,6 @@ export let _slingshotActive = false
 export let _slingshotWorldPos: THREE.Vector3 | null = null
 
 interface SceneProps {
-  onPortalActivate: () => void
   onProgress: (progress: number) => void
 }
 
@@ -367,17 +369,45 @@ function FlightSystem() {
       // Keep worldPos alive briefly for fade-out (SlingshotArc handles its own fade)
     }
 
-    // ── World entry: press F near a world ──
-    const canEnter = !!gravResult.nearestWorld && gravResult.nearestDistance < 3.0
+    // ── World entry: press F near a world, or at the portal, which is Origin's door (Phase 11) ──
+    const atWorld = !!gravResult.nearestWorld && gravResult.nearestDistance < 3.0
+    const atPortal = !atWorld && distanceToOrigin(pos) < PORTAL_DOOR_DISTANCE
+    const canEnter = atWorld || atPortal
     sceneHints.canEnter = canEnter // touch: ENTER only shows when it would work
-    if (canEnter && !skillHold.current.canEnter && speedSqBefore > 1) progress.use('approach') // flown in, not spawned beside it
-    skillHold.current.canEnter = canEnter
-    if (events.justPressed.has('interact') && canEnter && gravResult.nearestWorld) {
-      useUniverseStore.getState().enterWorld(gravResult.nearestWorld.id)
+    sceneHints.enterLabel = 'ENTER'
+    // Flown in, not spawned beside it. The portal doesn't count: everyone starts next to it.
+    if (atWorld && !skillHold.current.canEnter && speedSqBefore > 1) progress.use('approach')
+    skillHold.current.canEnter = atWorld
+    if (events.justPressed.has('interact') && canEnter) {
+      useUniverseStore.getState().enterWorld(gravResult.nearestWorld && atWorld ? gravResult.nearestWorld.id : ORIGIN_WORLD_ID)
     }
   })
 
   return null
+}
+
+/**
+ * How near the portal (u) ENTER goes into Origin. Its ring has radius 3 and its halo 2.5,
+ * so this is "at the portal" from any side, like the 3.0 a world uses for its own size.
+ */
+const PORTAL_DOOR_DISTANCE = 5
+/** How near (u) a tap or click on the portal goes in. Further out it says to fly closer. */
+const PORTAL_TAP_DISTANCE = 40
+
+function distanceToOrigin(p: { x: number; y: number; z: number }): number {
+  return Math.hypot(p.x - ORIGIN_POSITION.x, p.y - ORIGIN_POSITION.y, p.z - ORIGIN_POSITION.z)
+}
+
+/**
+ * A tap or click on the portal in space. It used to open the giving sheet; giving now happens
+ * inside, at the Wellkeeper (Phase 11, Q8), and the portal is Origin's door.
+ */
+function enterOriginByTap(): void {
+  if (distanceToOrigin(flightController.position) > PORTAL_TAP_DISTANCE) {
+    useChatStore.getState().showNotice('Fly closer to the portal to go inside Origin.')
+    return
+  }
+  useUniverseStore.getState().enterWorld(ORIGIN_WORLD_ID)
 }
 
 /**
@@ -402,7 +432,7 @@ function WorldEscapeHandler() {
  * Universe view — the star map with worlds, players, and the portal.
  * Hidden when the player is inside a world.
  */
-function UniverseView({ onPortalActivate, playerColor }: { onPortalActivate: () => void; playerColor: string }) {
+function UniverseView({ playerColor }: { playerColor: string }) {
   return (
     <>
       {/* Environment — the cosmos (starfield, clouds, nebula) */}
@@ -426,8 +456,8 @@ function UniverseView({ onPortalActivate, playerColor }: { onPortalActivate: () 
       {/* Warp visual effects (charge streaks, leap flash, arrival) */}
       <WarpEffect />
 
-      {/* Donation Portal — the discoverable object */}
-      <DonationPortal onActivate={onPortalActivate} />
+      {/* The Aweborn Portal: Origin's door (the giving sheet moved inside, to the Wellkeeper) */}
+      <DonationPortal onActivate={enterOriginByTap} />
 
       {/* Portal Beacon — faint golden light beam for wayfinding */}
       <PortalBeacon />
@@ -463,6 +493,15 @@ const CAM_DISTANCES = { 1: 3, 2: 4.5, 3: 9, 4: 20 } as const
 const CAM_KEYS: Record<string, keyof typeof CAM_DISTANCES> = { cameraClose: 1, cameraMedium: 2, cameraFar: 3, cameraCinematic: 4 }
 const NO_BOXES: Box[] = []
 const EYE_HEIGHT = 1.5
+/** The Mana Well's stone, as the box the body collides with. */
+const ORIGIN_WELL_BOX: Box = {
+  minX: ORIGIN_FIXTURES.well.x - WELL_RADIUS * 0.8,
+  maxX: ORIGIN_FIXTURES.well.x + WELL_RADIUS * 0.8,
+  minZ: ORIGIN_FIXTURES.well.z - WELL_RADIUS * 0.8,
+  maxZ: ORIGIN_FIXTURES.well.z + WELL_RADIUS * 0.8,
+  minY: -1,
+  maxY: WELL_RIM_HEIGHT,
+}
 
 function InteriorSystem({ playerColor }: { playerColor: string }) {
   const { camera } = useThree()
@@ -507,9 +546,15 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
     // the players are on the stage, and a floor just over its ceiling is not theirs to bump.
     // `step`: a lobby marked a little above the ground is walked into, not jumped into.
     if (lobbyBox && !inMatch) out.push({ ...lobbyFloor(lobbyBox), step: true })
+    // Origin's Mana Well is stone: walked around, or jumped onto, not through (Phase 11)
+    if (activeWorldId === ORIGIN_WORLD_ID) {
+      const { x: wx, z: wz } = ORIGIN_FIXTURES.well
+      const ground = voxelTerrain ? placeOnTerrain(voxelTerrain, [wx + voxelTerrain.size[0] / 2, 0, wz + voxelTerrain.size[2] / 2]).y : 0
+      out.push({ ...ORIGIN_WELL_BOX, minY: ground - 1, maxY: ground + WELL_RIM_HEIGHT })
+    }
     return [...out, ...real, ...ghost]
     // eslint-disable-next-line react-hooks/exhaustive-deps -- editsRev: chunksAround reads the edit overlay
-  }, [objects, ghostVisible, ghostTerrain, voxelTerrain, heldId, shapes, pcx, pcz, editsRev, lobbyBox, inMatch])
+  }, [objects, ghostVisible, ghostTerrain, voxelTerrain, heldId, shapes, pcx, pcz, editsRev, lobbyBox, inMatch, activeWorldId])
 
   /** Stop carrying (set down, deleted, or the server refused our moves). */
   const endCarry = () => {
@@ -844,11 +889,24 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         }
       }
     }
-    sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal
+    // Origin's own places (Phase 11): the Wellkeeper, the card portal, the door out. A sealed
+    // card portal (no card tapped yet) has nothing to enter, so the button stays KICK there.
+    const fixture = activeWorldId === ORIGIN_WORLD_ID ? originFixtureAt(x, z) : null
+    const lastCard = fixture?.id === 'cardPortal' ? useLastCard.getState().card : null
+    const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || lastCard !== null)
+    sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal || useFixture
+    sceneHints.enterLabel = !useFixture ? 'ENTER' : fixture?.id === 'wellkeeper' ? 'TALK' : fixture?.id === 'door' ? 'LEAVE' : 'ENTER'
+    useOriginStore.getState().setNear(fixture && useFixture ? fixture.id : null)
 
     if (doc) {
       // Not while ghost flying: the body neither kicks nor walks through a portal
       if (inputManager.getEvents().justPressed.has('interact') && !ghostCam.active) {
+        if (fixture && useFixture) {
+          if (fixture.id === 'wellkeeper') useOriginStore.getState().setTalking(true)
+          else if (fixture.id === 'door') useUniverseStore.getState().exitWorld(true)
+          else if (lastCard) void teleportSystem.teleportToId(lastCard.id)
+          return
+        }
         if (nearReturnPortal) {
           useUniverseStore.getState().exitWorld()
           return
@@ -857,8 +915,9 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
           useUniverseStore.getState().enterWorld(nearestChildWorldId)
           return
         }
-        // Kick what you see where you see it (a roaming creature flies from where it walks)
-        if (targetObj) kickObject(doc, targetObj.id, kickVelocity(s.fx, s.fz), playerId ?? undefined, roams(targetObj) ? livePosition(targetObj, true) : undefined)
+        // Kick what you see where you see it (a roaming creature flies from where it walks).
+        // Not in a closed world (Origin): the server would only put it back.
+        if (targetObj && !closedToMe()) kickObject(doc, targetObj.id, kickVelocity(s.fx, s.fz), playerId ?? undefined, roams(targetObj) ? livePosition(targetObj, true) : undefined)
       }
       // Land kicks: the kicker writes the landing (every client computes the same flight); anyone
       // else only if the kicker left before doing it. A roamer's home moves so its roam starts
@@ -974,7 +1033,7 @@ function QualityController() {
   )
 }
 
-function SceneContent({ onPortalActivate }: { onPortalActivate: () => void }) {
+function SceneContent() {
   const activeWorldId = useUniverseStore((s) => s.activeWorldId)
   const isInWorld = activeWorldId !== null
   const tier = useQualityTier()
@@ -1007,7 +1066,7 @@ function SceneContent({ onPortalActivate }: { onPortalActivate: () => void }) {
       ]} />
 
       {/* Universe view — star map (hidden when inside a world) */}
-      {!isInWorld && <UniverseView onPortalActivate={onPortalActivate} playerColor={playerColor} />}
+      {!isInWorld && <UniverseView playerColor={playerColor} />}
 
       {/* World interior — inside a world (shown when entered) */}
       {isInWorld && (
@@ -1034,7 +1093,7 @@ function SceneContent({ onPortalActivate }: { onPortalActivate: () => void }) {
   )
 }
 
-export function Scene({ onPortalActivate, onProgress }: SceneProps) {
+export function Scene({ onProgress }: SceneProps) {
   const [, setReady] = useState(false)
   const tier = useQualityTier()
   const composing = usePhotoStore((s) => s.composing)
@@ -1070,7 +1129,7 @@ export function Scene({ onPortalActivate, onProgress }: SceneProps) {
         onCreated={handleCreated}
       >
         <Suspense fallback={null}>
-          <SceneContent onPortalActivate={onPortalActivate} />
+          <SceneContent />
         </Suspense>
       </Canvas>
     </div>

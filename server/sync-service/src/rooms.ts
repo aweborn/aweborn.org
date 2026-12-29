@@ -55,7 +55,7 @@ import { WorldAuthority, CreateLimiter } from "./world-authority.js";
 import { TERRAIN_LOCK_NOTICE, MATCH_BUILD_NOTICE } from "../../../shared/arena.js";
 import type { Bounds } from "../../../shared/game.js";
 import { listCharacters } from "./identity.js";
-import { isWorldOwnerId, canEditObject, coCreatorsField, sameValue, type WorldActor } from "../../../shared/world-policy.js";
+import { isWorldOwnerId, isClosedWorld, canEditObject, coCreatorsField, sameValue, type WorldActor } from "../../../shared/world-policy.js";
 import { SimHost } from "./sim-host.js";
 import { sqliteSimStore } from "./sim-store.js";
 import { FlightTelemetry } from "./telemetry.js";
@@ -370,8 +370,8 @@ export class RoomManager {
    * it's not already in memory.
    */
   joinWorld(ws: WebSocket, worldId: string): Y.Doc | null {
-    // Origin is the portal: a real world entry, but it has no interior.
-    if (worldId === ORIGIN_WORLD_ID) return null;
+    // Origin has an inside since Phase 11 (slice 1): an ordinary world doc, closed to building
+    // except for its builders (applyWorldUpdate). The portal in space is its door.
     // 18+ worlds: only behind the 18+ door. Refused before anything is loaded or sent.
     if (!this.mayEnter(ws, worldId)) {
       if (ws.readyState === ws.OPEN) ws.send(this.encodeMessage("world-closed", new Uint8Array(0), worldId));
@@ -429,8 +429,14 @@ export class RoomManager {
     room.clients.add(ws);
 
     // World Index: entering a world is a visit (sighted → visited, or new).
+    // Not Origin: it is where everyone starts, not a discovery. Its card is face up from the
+    // first sighting, and a visit to it must not end a newcomer's "has visited no world yet"
+    // (the pointer to their first world hangs on that). Entering it still teaches "enter".
     const accountId = this.accountIds.get(ws);
-    if (accountId) {
+    if (accountId && worldId === ORIGIN_WORLD_ID) {
+      const characterId = this.playerIds.get(ws);
+      if (characterId) this.progress.useSkill(characterId, "enter");
+    } else if (accountId) {
       try {
         const characterId = this.playerIds.get(ws) ?? null;
         const entry = this.getWorldEntry(worldId);
@@ -655,7 +661,7 @@ export class RoomManager {
         }
         case "world-update": {
           // Client sent a CRDT update for a specific world
-          if (!message.worldId || message.worldId === ORIGIN_WORLD_ID) break;
+          if (!message.worldId) break;
           if (!this.mayEnter(ws, message.worldId)) break; // 18+ worlds: no edits from outside the door, online or replayed
           const room = this.worldRooms.get(message.worldId);
           if (room) {
@@ -854,7 +860,7 @@ export class RoomManager {
     const find = getDb().prepare("SELECT id FROM documents WHERE doc_type = 'world' AND instr(state_vector, CAST(? AS BLOB)) > 0");
     for (const id of playerIds) for (const r of find.all(id) as { id: string }[]) worldIds.add(r.id);
     for (const worldId of worldIds) {
-      if (worldId === ORIGIN_WORLD_ID) continue;
+      // Origin included: since Phase 11 it has a doc of its own, with chat and its builders' objects
       const r = this.withWorldDoc(worldId, (doc) => scrubWorldDoc(doc, playerIds));
       if (!r) continue;
       add("world.meta", r.meta);
@@ -1153,7 +1159,8 @@ export class RoomManager {
   }
 
   private setWorldPolicyKey(worldId: string, key: "allowPortals" | "coCreators" | "creator", value: unknown): boolean {
-    if (worldId === ORIGIN_WORLD_ID) return false;
+    // Origin keeps its creator (`system`) and plants no portals; only its builders change (Phase 11, Q9)
+    if (worldId === ORIGIN_WORLD_ID && key !== "coCreators") return false;
     const worlds = this.universeDoc.getMap("worlds");
     const worldMap = worlds.get(worldId) as Y.Map<unknown> | undefined;
     if (!worldMap) return false;
@@ -1427,7 +1434,9 @@ export class RoomManager {
   private applyWorldUpdate(authority: WorldAuthority, update: Uint8Array, ws: WebSocket, worldId: string): void {
     const actor = this.actorFor(ws, worldId);
     const inMatch = actor.id !== null && (this.playingIn?.(worldId, actor.id) ?? false);
-    const { reverted, details, locked, playing } = authority.apply(update, ws, actor, () => this.createLimiter.take(ws), this.terrainLocks?.(worldId) ?? [], inMatch);
+    // A closed world (Origin) changes only for its builders: everyone else's edits are reverted whole
+    const closed = isClosedWorld(worldId) && !actor.owner;
+    const { reverted, details, locked, playing } = authority.apply(update, ws, actor, () => this.createLimiter.take(ws), this.terrainLocks?.(worldId) ?? [], inMatch, closed);
     if (reverted) {
       console.warn(`[rooms] reverted ${reverted} change(s) in ${worldId} by ${actor.id ?? "guest"}: ${details.slice(0, 6).join(", ")}`);
     }

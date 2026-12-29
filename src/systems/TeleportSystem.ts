@@ -6,9 +6,14 @@
  *
  * Flow: parse the URL on boot → `GET /worlds/:id` on the sync-service →
  * reuse the warp arrival flash → **enter the world** (every link lands inside,
- * like opening a game pack; Alex, 2026-10-13) → show a notice. Origin has no
- * interior, so its link arrives at the portal. Older links may carry `?a=in`;
- * the query string is ignored.
+ * like opening a game pack; Alex, 2026-10-13) → show a notice. Older links may
+ * carry `?a=in`; the query string is ignored.
+ *
+ * Origin's card (Phase 11, slice 1): Origin has an inside now. A returning player
+ * lands inside it, at the Mana Well (Q10). Someone opening the game for the first
+ * time still arrives in space facing the portal, as before: the well and the
+ * Wellkeeper are not where a first visit starts (Q8), and the village they will
+ * land in is slice 3.
  *
  * Tapping a card while the app is open is a normal navigation (new page
  * load), so boot handling covers it. `teleportToId()` is the in-app entry
@@ -27,6 +32,8 @@ import { warpSystem } from './WarpSystem'
 import { useUniverseStore } from '../stores/universeStore'
 import { recordArrival, useWorldIndexStore } from '../stores/worldIndexStore'
 import { grantLeashTo } from './leash'
+import { forgetCard, rememberCard } from '../lib/lastCard'
+import { hasPlayedBefore } from '../lib/sessionTelemetry'
 
 // ── Config ───────────────────────────────────────────────────────────
 
@@ -41,8 +48,8 @@ export const SYNC_HTTP_URL = SYNC_URL.replace(/^ws/, 'http').replace(/\/+$/, '')
 const ORBIT_ARRIVAL_DISTANCE = 2.5
 
 /**
- * Origin's card is the special case: Origin has no interior, so its card arrives in
- * space facing the portal (other cards land inside their world). The portal is big
+ * Origin's card for a first visit: it arrives in space facing the portal (a returning
+ * player lands inside Origin; other cards land inside their world). The portal is big
  * (halo r≈2.5, ring r=3). Arrive far enough back that all of it and some sky fit a
  * portrait phone: at 6 it covered most of a 375 px wide screen and people couldn't
  * tell what they were looking at (playtest 2026-12-21). With the camera's start
@@ -240,7 +247,7 @@ class TeleportSystem {
       // No link this time: a card tapped while offline earlier may still be waiting
       const waiting = takeWaitingTap()
       if (waiting) {
-        if (navigator.onLine) await this.teleportToId(waiting)
+        if (navigator.onLine) await this.teleportToId(waiting, true)
         else this.waitForOnline(waiting)
       }
       return
@@ -255,11 +262,15 @@ class TeleportSystem {
       })
       return
     }
-    await this.teleportToId(link.worldId)
+    await this.teleportToId(link.worldId, true)
   }
 
-  /** Look up a world by ID and teleport into it. */
-  async teleportToId(worldId: string): Promise<boolean> {
+  /**
+   * Look up a world by ID and teleport into it. `card`: this is a card or link being
+   * opened (not a jump from inside the game), so its world becomes the last card tapped,
+   * which the card portal inside Origin leads to (Phase 11, Q1b).
+   */
+  async teleportToId(worldId: string, card = false): Promise<boolean> {
     useTeleportStore.setState({ pending: true })
     const result = await lookupWorld(worldId)
     useTeleportStore.setState({ pending: false })
@@ -276,6 +287,7 @@ class TeleportSystem {
         })
         return false
       }
+      if (result.reason === 'not_found') forgetCard(worldId) // the card portal stops pointing at a world that is gone
       showNotice(
         result.reason === 'not_found'
           ? {
@@ -292,6 +304,7 @@ class TeleportSystem {
       return false
     }
 
+    if (card) rememberCard(result.world)
     this.teleportTo(result.world)
     return true
   }
@@ -313,14 +326,14 @@ class TeleportSystem {
         setTimeout(() => {
           const id = this._waitingFor
           this._waitingFor = null
-          if (id && takeWaitingTap() === id) void this.teleportToId(id)
+          if (id && takeWaitingTap() === id) void this.teleportToId(id, true)
         }, 1500)
       },
       { once: true },
     )
   }
 
-  /** Teleport into an already-resolved world (Origin: to the portal). */
+  /** Teleport into an already-resolved world (Origin: inside for a returning player, to the portal on a first visit). */
   teleportTo(world: WorldLookup): void {
     this.arrivals++
     // Arriving anywhere settles an older offline tap (replayed or replaced)
@@ -340,8 +353,8 @@ class TeleportSystem {
     warpSystem.requestArrivalEffect()
     recordArrival(world) // sighted by link (a card tap is a link)
 
-    // The portal has no interior, so Origin's link arrives at the portal.
-    const enter = !world.isOrigin
+    // Origin: a returning player lands inside, at the well; a first visit stays out at the portal
+    const enter = !world.isOrigin || hasPlayedBefore()
     showNotice({
       kind: 'arrived',
       title: world.name,

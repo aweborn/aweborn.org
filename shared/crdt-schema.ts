@@ -569,8 +569,10 @@ export const ORIGIN_POSITION: Readonly<Vec3> = Object.freeze({ x: 0, y: 0, z: 0 
 /**
  * Origin's WorldEntry. The server seeds it into the Universe CRDT so
  * `/worlds/:id` and `/w/<id>` resolve it like any world, and the spatial
- * resolver keeps other worlds clear of the portal. Clients render and
- * simulate the portal specially (it has no interior).
+ * resolver keeps other worlds clear of the portal. In space, clients render
+ * and simulate the portal specially. Since Phase 11 it has an inside: an
+ * ordinary world doc, closed to building except for its builders
+ * (shared/world-policy.ts → isClosedWorld; shared/origin-interior.ts).
  */
 export const ORIGIN_WORLD_ENTRY: Readonly<WorldEntry> = Object.freeze({
   id: ORIGIN_WORLD_ID,
@@ -595,9 +597,9 @@ export const ORIGIN_WORLD_ENTRY: Readonly<WorldEntry> = Object.freeze({
  * This is a permanent public format (printed on NFC cards).
  *
  * Every link lands the player **inside** its world, like opening a game pack
- * (Alex, 2026-10-13). The only exception is Origin, which has no interior, so
- * its link arrives at the portal. Older links may carry `?a=in`; any query
- * string is ignored.
+ * (Alex, 2026-10-13). Origin's own link lands inside Origin for a returning
+ * player and at the portal on a first visit (Phase 11; TeleportSystem).
+ * Older links may carry `?a=in`; any query string is ignored.
  *
  * - `null`: not a teleport link (any other path).
  * - `{ worldId: null }`: looks like a link but the ID is malformed.

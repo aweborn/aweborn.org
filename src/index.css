@@ -7138,3 +7138,77 @@ html.touch-ui .make-kinds {
 .library-listen { display: grid; place-items: center; padding: 0; border: 1px solid rgba(255, 255, 255, 0.25); font: inherit; font-size: 22px; color: rgba(10, 8, 30, 0.8); cursor: pointer; opacity: 0.85; transition: opacity 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease; }
 .library-listen:hover, .library-listen:focus-visible { opacity: 1; transform: translateY(-1px); }
 .library-listen.is-on { opacity: 1; box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.8), 0 0 18px rgba(255, 255, 255, 0.35); }
+
+/* ── Origin's inside (Phase 11, slice 1) ───────────────────────────────── */
+/* What to do at a place: the key at a desk, the button's name on a phone */
+.origin-hint--touch { display: none; }
+html.touch-ui .origin-hint--keys { display: none; }
+html.touch-ui .origin-hint--touch { display: inline; }
+
+/* The Wellkeeper's sheet. Phone: the sheet slot above the thumbs (same as More). Desktop: a card
+   at the bottom middle, clear of the HUD's corners. */
+.wellkeeper-sheet {
+  position: fixed;
+  left: 50%;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(420px, 100vw - 32px);
+  max-height: calc(100dvh - 200px);
+  z-index: 41;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 14px 16px 16px;
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  background: linear-gradient(160deg, rgba(48, 34, 18, 0.9), rgba(12, 14, 32, 0.92));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(232, 185, 74, 0.4);
+  border-radius: 18px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.45);
+}
+html.touch-ui .wellkeeper-sheet {
+  left: 12px;
+  right: 12px;
+  width: auto;
+  transform: none;
+  bottom: calc(296px + env(safe-area-inset-bottom, 0px));
+  max-height: calc(100dvh - 296px - 72px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+}
+@media (orientation: landscape) {
+  html.touch-ui .wellkeeper-sheet {
+    top: calc(12px + env(safe-area-inset-top, 0px));
+    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
+    left: calc(168px + env(safe-area-inset-left, 0px));
+    right: calc(232px + env(safe-area-inset-right, 0px));
+    max-height: none;
+    gap: 6px;
+    padding: 8px 14px 10px;
+  }
+  /* A short screen: the three actions share one row, so both of his lines show without scrolling */
+  html.touch-ui .wellkeeper-give { flex: 2 1 0; min-height: 44px; padding: 6px 10px; font-size: 14px; }
+  html.touch-ui .wellkeeper-link, html.touch-ui .wellkeeper-later { flex: 1 1 0; font-size: 13px; padding: 6px 8px; }
+  html.touch-ui .wellkeeper-line { font-size: 14px; line-height: 1.35; }
+}
+.wellkeeper-head { flex: none; display: flex; align-items: center; justify-content: space-between; }
+.wellkeeper-title { margin: 0; font-family: var(--font-display); font-size: var(--text-lg); font-weight: 700; color: #ffd98a; }
+.wellkeeper-head .more-close { width: 44px; height: 44px; }
+.wellkeeper-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 8px; }
+.wellkeeper-line { margin: 0; font-size: 15px; line-height: 1.45; }
+.wellkeeper-level { margin: 0; font-size: 14px; color: #ffd98a; }
+.wellkeeper-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.wellkeeper-give {
+  flex: 1 1 100%; min-height: 48px; padding: 10px 16px; border: none; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 700; color: #1a1206; background: linear-gradient(135deg, #ffd27a, #ff9f5a);
+}
+.wellkeeper-give:active { transform: scale(0.98); }
+.wellkeeper-link {
+  flex: 1; min-height: 44px; display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; color: #ffd98a; text-decoration: underline; text-underline-offset: 3px;
+}
+.wellkeeper-later {
+  flex: 1; min-height: 44px; padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px;
+  color: var(--color-text-primary); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
+}

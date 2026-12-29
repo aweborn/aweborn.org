@@ -1,6 +1,6 @@
 # Phase 11: Origin's interior and the tutorial village
 
-**Status:** `[ ]` Not started. **The grill is closed (2026-12-27): every question is decided and Alex approved the build order. No code yet. Engineering: start at slice 1 of the [build order](#build-order-approved-by-alex-2026-12-27).**
+**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Engineering: slice 2 is next (one ladder and the locks); its pull request carries `needs-alex`, because it resets players' stored progress.**
 **Depends on:**
 - [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
 - [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
@@ -32,10 +32,10 @@ In short:
 
 | Thing | Today | What this phase changes |
 | --- | --- | --- |
-| Origin | A portal in space at the centre. **No interior** ([Phase 08](./08-nfc-trading-cards.md): "Origin has no interior, so its card arrives at the portal") | It becomes a world you stand in |
+| Origin | A portal in space at the centre. **No interior** (Phase 08, as it then said: "Origin has no interior, so its card arrives at the portal") | It becomes a world you stand in. **Done in slice 1** |
 | Where a card lands | *"Every card and link lands the player inside the world"* (Alex, 2026-10-13); never gated by level | A first-timer lands in the village instead. See Q1 |
 | First-minute guide | `OnboardingHint.tsx`: three text steps in a corner, whole HUD live, closable | Replaced by the village |
-| Giving | `DonationPortal.tsx` / `DonationModal.tsx` when the player sights Origin in space; the golden wave | Moves to an NPC at a well inside. See Q8 |
+| Giving | `DonationPortal.tsx` / `DonationModal.tsx` when the player sights Origin in space; the golden wave | Moves to an NPC at a well inside. See Q8. **Done in slice 1** |
 | Chapters and levels | `shared/progress.ts`: seven chapters, chapter 5 is "one tutorial per tool", warp at chapter 7, a soft leash until then (`leash.ts`). Shown in Your journey | Tutorials and chapters must become one ladder. See Q6 |
 | Guests | Fly, chat and browse free; gen AI needs a saved player ([AGENTS.md](../AGENTS.md)) | The required tutorial includes the planner. See Q3 |
 | Evidence | 20+ people watched opening from a card: they don't know how to move and can't find a world ([PLAYTEST.md](./PLAYTEST.md), 2026-12-21) | The reason for this phase |
@@ -124,6 +124,73 @@ Four slices, each shippable alone. Portrait phone first, as always.
 3. **The required tutorial.** A first-timer on any card lands in a private starting place (Q1, Q4): move, sprint, jump, alone, one control on screen at a time, camera following (Q11). A path leads into the shared village; a block is placed on the player's own plot; then out through the door and fly, with the pointer leading to the card's world and the card portal unsealing after (Q1b, Q3). Steps are data pinned to places (Q9). `OnboardingHint.tsx` and PLAYTEST item 10 retire. One telemetry mark per step, Privacy in the same push (Q13).
 4. **The optional tutorials.** Place a world and planner terrain first, beside the exit (Q3); then one building and NPC teacher per tool (Q12), sign-in where the tool needs a saved player.
 
+## Slice 1: Origin has an inside (built 2026-12-28)
+
+Built by the engineering agent in one pull request. Nothing is locked and there is no tutorial yet; that is slices 2 and 3.
+
+### What a player meets
+
+- **The portal in space is Origin's door.** Beside it (within 5 u) the ENTER button and the enter key go inside. A tap or click on the portal goes inside from up to 40 u away; further out it says to fly closer. **The portal no longer opens the giving sheet.** Give is still in ••• More.
+- **Inside, an arrival stands facing the Mana Well**, eight metres in front of it, with nothing in reach: nothing is asked of them. On a portrait phone the well is always in view; the Wellkeeper (right) and the card portal (left, behind the well) are both in view from the middle of the arrival area. Arrivals are scattered 2.25 m to either side so a crowd doesn't land on one spot, and from the edge of that one of the two is partly off screen until the player turns.
+- **The Mana Well** shows the universal pool: the height of the mana in it, its glow and a column of light above it follow the pool's level, the same number the sky is drawn from. Its label says the level in words (almost dry, running low, filling, full), by the sky's own bands. It is stone: walked around, not through.
+- **The Wellkeeper** stands beside the well and says nothing until a player walks up and presses TALK (or taps him). His sheet has two fixed lines, the well's level in words, **Give to the well** (opens the same giving sheet as before; Stripe untouched), a link to the giving page and **Not now**. Walking away closes it. His lines are in `shared/origin-interior.ts` and say only what `public/giving.html` says; a test fails if a word like "reward" or "unlock" gets into them.
+- **The card portal** shows the last card or link this browser opened and leads into that world. With no card yet it is dim and says "Tap a card and its world opens here". It is open to everyone in this slice; sealing it for a first-timer until they have flown is slice 3 (Q1b).
+- **The door** behind the arrival point leads back out to space, beside the portal. "Hold to leave" and Escape work as in any world.
+- **A returning player's Origin card lands inside, at the well** (Q10). A first visit with the Origin card still arrives in space facing the portal, exactly as before.
+- **Origin is closed to building.** Only its builders place, move, kick or shape anything there. For everyone else the Make sheets don't open and placing says "Origin is kept by Aweborn's builders. Fly out to a world to make things."; the server takes back anything sent anyway.
+
+### How it is made
+
+| Piece | Where |
+| --- | --- |
+| Where the four places stand, their reach, the well's level, the Wellkeeper's lines, reading back the last card | `shared/origin-interior.ts` (pure; tests beside it) |
+| "A closed world": only its builders change it | `shared/world-policy.ts` → `isClosedWorld`; enforced in `server/sync-service/src/world-authority.ts` (`closed`) and `rooms.ts` → `applyWorldUpdate`; the app's half in `src/lib/worldActor.ts` → `closedToMe`, `src/stores/sheetStore.ts`, `src/stores/heldItemStore.ts` |
+| Origin as a world room | `rooms.ts` → `joinWorld` no longer refuses it; its doc is made like any world's the first time someone enters |
+| Deleting a player | Origin now has chat and builders' objects, so `rooms.ts` → the erase pass no longer skips it: a deleted player's lines and objects there lose their name as in any world. `check-delete-player.mjs` chats inside Origin and scans the database for it |
+| Naming a builder of Origin | `POST /api/player/origin/builder` (admin token and a sign-in), with a form on `/admin-worlds.html` |
+| The places, drawn | `src/components/OriginInterior.tsx` (plain shapes, no models, no textures), mounted by `WorldInterior.tsx` |
+| Which place is in reach and what the button does | `src/components/Scene.tsx` → `InteriorSystem`; the button's word (TALK, LEAVE, ENTER) in `TouchInputAdapter.ts` |
+| The Wellkeeper's sheet | `src/components/WellkeeperSheet.tsx` |
+| The last card | `src/lib/lastCard.ts` (this browser's local storage only), written by `TeleportSystem.ts` |
+| The door in from space, the Origin card | `Scene.tsx` → `FlightSystem`, `enterOriginByTap`; `TeleportSystem.ts` → `teleportTo` |
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **The four places are fixed in code, not objects in Origin's world record.** Q9 says the interior is an ordinary world built with the game's own tools, and it is: everything else in it is. These four are fixed so that they exist before anyone has built anything, can't be carried off, and so the Wellkeeper can't be given a model-driven mind by accident (Q8). They follow the ground if builders raise it. Moving one is a one-line change in `shared/origin-interior.ts`.
+2. **"Returning" means this browser has opened the game before** (the visit count the game already keeps on the device). Slice 3 replaces it with the ladder's own answer (has finished the required tutorial).
+3. **A first visit with the Origin card is left exactly as it was** (in space, at the portal) until slice 3 gives it Firstlight. Landing a first-timer at the well beside the Wellkeeper would put him on a first-timer's path, which Q8 rules out.
+4. **Going inside Origin is not a discovery.** It teaches the "enter a world" skill, but it is not a visit: no awe for it, and it does not end a newcomer's "has visited no world yet", which the pointer to their first world hangs on.
+5. **"Edited only by Alex and staff" is done as: holding the admin token.** A signed-in player becomes a builder of Origin on `/admin-worlds.html` and can step down there. A builder of Origin cannot name another one from inside the game.
+6. **The well's level is said in words, not as a percentage.** The level is "how full the creative share feels" (`shared/mana-level.ts`); a percentage beside a giving button would read as a target.
+7. **A tap on the portal goes inside from up to 40 u; ENTER from 5 u.** The numbers are by arithmetic (the portal's ring has radius 3), not from a playtest.
+
+### Checked
+
+- Typecheck (site and sync-service), lint (no errors), every shared test, the sync-service tests.
+- New tests: `shared/origin-interior.test.ts` (8) and the closed world in `server/sync-service/src/world-authority.test.ts`.
+- `scripts/verify/rig/check-origin-inside.mjs`, against the real server and app in the rig: the first-visit card, the door in, the arrival, the well's stone, TALK, the sheet's lines, size and touch targets (44 px, on screen, clear of the stick, the buttons and the dock), the giving sheet opening from it, the sealed card portal, LEAVE, a world's card becoming the last card, a returning player's Origin card, a non-builder's placing refused in the app and taken back by the server, the admin route, a builder's block holding, and the card portal leading into the world. The sizes it passed at are in the pull request.
+- `check-origin-inside.mjs` passed at all four sizes on the final code: 390 × 844, 360 × 740, 844 × 390 and 1440 × 900.
+- `check-card-link.mjs` (updated: a returning player's Origin card now lands inside): passed.
+- `check-first-minute.mjs`: four flying checks fail on the operations server (letting go of THRUST, and the stick against a drag, at both phone sizes). **The same four fail on unchanged `main` on that machine**, run side by side the same hour; they time half a second of flight and the server draws about one frame in that time. Everything else in it passed.
+- `check-delete-player.mjs` (now also chats inside Origin) **could not be run on the operations server**: it opens three pages at once and the app's five-second sign-in wait runs out, on unchanged `main` as well. The Origin part was checked by hand in the rig instead: a saved player chatted inside Origin and deleted their player; a new visitor then saw the line from "a former player", and the server's audit line counted it.
+- The production build (`vite build`).
+
+### Not checked
+
+- **No person has seen it, and not on a real phone.** The pictures are from software-rendered Chrome on the operations server, with stand-in fonts.
+- **Frame rate.** The server draws slowly, so nothing here says how Origin runs on a mid-range phone. It adds about 20 small meshes, two point lights and four labels.
+- **The real giving sheet from the Wellkeeper.** The rig has no Stripe; the check sees the sheet open, not a payment form.
+- **A crowd.** Sixty people arriving at once inside Origin was not load-tested. Presence inside is the same nearest-30 as any world; arrivals scatter over 4.5 × 3 m.
+- **Building Origin with the planner or terrain tools as a builder.** A builder's block holds; shaping terrain, the planner and models there were not tried. The game tab, renaming, card paintings and planting a world inside stay refused for Origin, as before.
+- **The labels over the four places are small from the arrival point** (they grow as a player walks up, like a world portal's label). Whether that reads well enough is for a person on a real phone to say.
+- **Sound.** The music has had an "inside Origin" case since it was written (`MusicDriver.tsx`); it now plays for the first time and nobody has listened to it.
+
+### For Alex
+
+- To build in Origin: open the game signed in, then `/admin-worlds.html` → "Let me build in Origin" with the admin token.
+- `ROADMAP.md` line 590 still says "Origin has no interior: the player arrives at the portal". Engineering does not edit ROADMAP.
+- The space scene's portal keeps the file name `DonationPortal.tsx`; it was not renamed, to keep this change readable.
+
 ## Decisions
 
 | Date | Decision |
@@ -149,6 +216,7 @@ Four slices, each shippable alone. Portrait phone first, as always.
 
 | Date | What |
 | --- | --- |
+| 2026-12-28 | **Slice 1 built by the engineering agent** (task AWE-116): Origin has an inside, with the Mana Well, the Wellkeeper, the card portal and a door; the portal in space is its door; a returning player's Origin card lands at the well; Origin is closed to building except for builders named with the admin token. Privacy gained one sentence (the last card, kept on the device). Details, seven readings to confirm, and what was and was not checked: [Slice 1](#slice-1-origin-has-an-inside-built-2026-12-28). Next: slice 2. |
 | 2026-12-27 | Q13, Q14 and the build order decided; Q5 reversed (existing players restart in the village). **Grill closed; released to engineering.** Alex then confirmed the Q5 reset covers the ladder only. Still unconfirmed: the reading of Q4. |
 | 2026-12-27 | Q8 to Q12 decided. Open: Q13 (measuring), Q14 (names), and Alex has not confirmed the reading of Q4. |
 | 2026-12-27 | Q1b, Q4, Q5, Q6, Q7 decided. |
