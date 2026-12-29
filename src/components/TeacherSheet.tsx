@@ -55,7 +55,8 @@ export function TeacherSheet() {
         <button id="teacher-close" type="button" className="more-close" onClick={close} aria-label="Close">×</button>
       </header>
       <div className="wellkeeper-body">
-        {t.lines.map((line) => (
+        {/* Once the tool is open the sheet is short: where to go, and nothing to read again */}
+        {state !== 'shown' && t.lines.map((line) => (
           <p key={line} className="wellkeeper-line">{line}</p>
         ))}
         <p id="teacher-offer" className="wellkeeper-level" role="status">{teacherOffer(state, t)}</p>

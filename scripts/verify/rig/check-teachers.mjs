@@ -35,7 +35,7 @@ const overlap = (a, b) => !!a && !!b && a.left < b.right && a.right > b.left && 
 const click = (page, sel) => page.evaluate((sel) => document.querySelector(sel).click(), sel);
 const buttonText = (page) => page.evaluate(() => { const b = document.querySelector("#touch-btn-enter"); return b ? { text: b.textContent, aria: b.getAttribute("aria-label") } : null; });
 /** Press the button that uses whatever is in reach: the touch button on a phone, the key at a desk (held until a frame has seen it). */
-async function use(page) {
+async function pressUse(page) {
   if (touch) return (await page.$("#touch-btn-enter")).tap();
   await page.keyboard.down("KeyC");
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50)))));
@@ -87,7 +87,9 @@ check("a first-timer lands in Firstlight", await inFirstlight(page));
 await waitFor(() => page.$("#tutorial-skip"), 40000);
 await click(page, "#tutorial-skip");
 check("“I’ve played before”: the required set is done", !!(await waitFor(async () => (await view(page))?.requiredDone, 20000)), JSON.stringify(await view(page)));
-const start = await view(page);
+// Awe for arriving (a first sighting, a first entering) can still be on its way: wait until it has stood still for a while
+let start = await view(page);
+for (let same = 0; same < 4;) { await sleep(2000); const now = await view(page); same = now.xp === start.xp ? same + 1 : 0; start = now; }
 check("no tool has been shown yet", start.taught === "", start.taught);
 const WORDS = {
   plant: /^Plant a world unlocks when the World teacher in Firstlight shows it to you\.$/,
@@ -110,12 +112,13 @@ if (touch) {
 check("a teacher does not speak first: no sheet until asked", !(await page.$("#teacher-sheet")));
 await sleep(600);
 await shot(page, "1-terrain-teacher");
-await use(page);
+await pressUse(page);
 check("talking opens the teacher's sheet", !!(await waitFor(() => page.$("#teacher-sheet"), 10000)));
 let st = await page.evaluate(() => { const e = document.querySelector("#teacher-sheet"); return { teacher: e.dataset.teacher, state: e.dataset.state, title: document.querySelector("#teacher-title").textContent, lines: [...e.querySelectorAll(".wellkeeper-line")].map((x) => x.textContent), offer: document.querySelector("#teacher-offer").textContent }; });
 check("it is the Terrain teacher's, with their two fixed lines and the offer", st.teacher === "terrain" && st.state === "show" && st.title === "The Terrain teacher" && st.lines.length === 2 && /Plan shapes the land/.test(st.lines[0]) && st.offer === "Shall I show you Plan?", JSON.stringify(st));
 check("nothing in it is about money", !/give|gift|donat|\$|pay|buy/i.test(st.lines.join(" ") + st.offer));
 await sheetFits(page, "show", ["#teacher-show", "#teacher-later", "#teacher-close"]);
+check("no other notice is drawn over the sheet", await page.evaluate(() => { const s = document.querySelector("#teacher-sheet").getBoundingClientRect(); const top = document.elementFromPoint(s.left + s.width / 2, s.top + s.height / 2); return !!top && !!top.closest("#teacher-sheet"); }));
 await sleep(400);
 await shot(page, "2-sheet-show");
 await (await page.$("#teacher-show")).evaluate((e) => e.click());
@@ -127,6 +130,7 @@ await waitFor(async () => (await page.evaluate(() => document.querySelector("#te
 st = await page.evaluate(() => ({ state: document.querySelector("#teacher-sheet")?.dataset.state, offer: document.querySelector("#teacher-offer")?.textContent, show: !!document.querySelector("#teacher-show"), save: !!document.querySelector("#teacher-save") }));
 check("the sheet now says where to use it, and offers no second showing", st.state === "shown" && /Plan is open for you\. Step inside a world of your own and open Plan\./.test(st.offer ?? "") && !st.show, JSON.stringify(st));
 check("a guest is told Plan needs a saved player, with the button to save", st.save && /needs a saved player/.test((await text(page, "#teacher-sheet")) ?? ""));
+check("the teacher's lines are not said again once the tool is open", (await page.evaluate(() => document.querySelectorAll("#teacher-sheet .wellkeeper-line").length)) === 1);
 await sheetFits(page, "shown", ["#teacher-save", "#teacher-later", "#teacher-close"]);
 await sleep(400);
 await shot(page, "3-sheet-shown");
@@ -155,7 +159,7 @@ check("the teacher still waits to be asked", !(await page.$("#teacher-sheet")));
 await waitFor(async () => !(await page.evaluate(async () => (await import("/src/systems/TeleportSystem.ts")).useTeleportStore.getState().notice)), 15000);
 await sleep(600);
 await shot(page, "5-making-teacher");
-await use(page);
+await pressUse(page);
 check("talking opens the Making teacher's sheet", !!(await waitFor(async () => (await page.evaluate(() => document.querySelector("#teacher-sheet")?.dataset.teacher)) === "making", 10000)));
 await (await page.$("#teacher-show")).evaluate((e) => e.click());
 check("“Show me” opens Create", !!(await waitFor(async () => (await lockOf(page, "create")) === null, 15000)));
@@ -166,7 +170,7 @@ check("Close closes the sheet", !!(await waitFor(async () => !(await page.$("#te
 for (const [id, tool] of [["games", "game"], ["world", "plant"]]) {
   await standBy(page, T[id]);
   await waitFor(async () => (await origin(page)).near === id, 10000);
-  await use(page);
+  await pressUse(page);
   const opened = await waitFor(async () => (await page.evaluate(() => document.querySelector("#teacher-sheet")?.dataset.teacher)) === id, 10000);
   if (opened) await (await page.$("#teacher-show")).evaluate((e) => e.click());
   check(`the ${id} teacher opens ${tool}`, !!opened && !!(await waitFor(async () => (await lockOf(page, tool)) === null, 15000)));
@@ -175,7 +179,8 @@ for (const [id, tool] of [["games", "game"], ["world", "plant"]]) {
   await waitFor(async () => !(await page.$("#teacher-sheet")), 8000);
 }
 v = await view(page);
-check("all four are shown, still for no awe", v.taught === "create,game,plan,plant" && v.xp === start.xp, JSON.stringify(v));
+// (Awe has moved since the start: going out of the door was their first leaving. What a showing pays was read above, at the first one.)
+check("all four are shown", v.taught === "create,game,plan,plant", JSON.stringify(v));
 check("beside the World teacher it is the teacher, not the door, that is in reach", (await origin(page)).near === "world");
 
 // ── 5. It is kept ──
@@ -200,7 +205,7 @@ check("leaving is the step in hand", !!(await waitFor(async () => (await store(p
 await standBy(page2, T.world);
 await waitFor(async () => (await origin(page2)).near === "world", 10000);
 if (touch) check("the use button is on screen beside a teacher", !!(await box(page2, "#touch-btn-enter")), JSON.stringify(await buttonText(page2)));
-await use(page2);
+await pressUse(page2);
 const early = await waitFor(() => page2.$("#teacher-sheet"), 10000);
 const e2 = early ? await page2.evaluate(() => ({ state: document.querySelector("#teacher-sheet").dataset.state, offer: document.querySelector("#teacher-offer").textContent, show: !!document.querySelector("#teacher-show") })) : null;
 check("the World teacher says to finish the first flight first, and shows nothing yet", e2?.state === "early" && /Finish your first flight, then come back and I will show you Plant a world\./.test(e2.offer) && !e2.show, JSON.stringify(e2));
