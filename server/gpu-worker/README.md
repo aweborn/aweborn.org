@@ -2,7 +2,18 @@
 
 Aweborn's own models run on one machine with a graphics card: the stack `aweborn-gpu` ([infra/cloudformation-gpu.yml](../../infra/cloudformation-gpu.yml)). This folder is what runs on it. The plan and why: [docs/research/2026-12-self-hosted-models](../../docs/research/2026-12-self-hosted-models/README.md).
 
-**State, 2026-12-27: written, not created; the GPU limit is granted.** The account's GPU limit was 0 on 2026-12-23 and the request to raise it was filed that evening. AWS approved it on 2026-12-24 (support case 179807678500807: "All G and VT instances" in us-east-1 is now 8, as the mail digest of 2026-12-27 reports it; nobody has read the number from the account, `infra/create-gpu.sh` does that before it creates anything). Nothing is rented by the grant. Creating the box is Alex's choice: [what is left and what it costs](#before-the-box-is-created-alex-or-a-session-at-his-word). Nothing here has run on a real box or made a real picture. What is proven is listed under [Checked, and not](#checked-and-not).
+**State, 2026-12-28: the box exists and makes pictures; the game server does not use it yet.** AWS granted the GPU limit on 2026-12-24 (8 vCPUs), Alex set a spend cap of 40 awake hours a month and said to start it, and stack `aweborn-gpu` was created that evening (g6.2xlarge, one L4). What the first boot measured:
+
+| | |
+|---|---|
+| Launch to first picture, installing everything | about 8 minutes |
+| First picture (the model loads during it) | 30.4 s, 29.7 s on the card |
+| A warm picture, 1024 × 1024, 8 steps | 10.1 s, 9.7 s on the card |
+| ComfyUI | v0.50.0-18-gcf82f2ac9 (`cf82f2ac9899a04303c1b7cdbbfb17e5c74d0733`) |
+| Weights | all three matched their hashes and are in our bucket |
+| Sleep | shut itself down 15 quiet minutes after the last picture; EC2 reported stopped about 7 minutes later |
+
+**Not measured yet:** the first wait that matters, from a stopped box to a first picture (boot, then the 30 s load). Still to do: [After the box exists](#after-the-box-exists), from step 2. What is proven is listed under [Checked, and not](#checked-and-not).
 
 ## How it fits together
 
@@ -76,7 +87,7 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 
 ## After the box exists
 
-1. Read `/var/log/aweborn-gpu-setup.log` on the box. It ends with two test pictures and their times. **Write the times down** in the plan: they are the first real numbers for the first wait.
+1. ~~Read `/var/log/aweborn-gpu-setup.log` on the box and write the times down.~~ **Done 2026-12-28** (the table at the top).
 2. Make the keeper's key straight into `~/keys` (never a stack output), as for the asset writer:
    `aws iam create-access-key --user-name aweborn-gpu-keeper` → `AWEBORN_GPU_AWS_ACCESS_KEY_ID.txt`, `AWEBORN_GPU_AWS_SECRET_ACCESS_KEY.txt`.
 3. `infra/set-secret.sh push GPU_WORKER_TOKEN GPU_AWS_ACCESS_KEY_ID GPU_AWS_SECRET_ACCESS_KEY`
@@ -102,5 +113,6 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 ## Checked, and not
 
 - **Checked, with no GPU:** the worker against a pretend ComfyUI (`npm test` here: queueing one at a time, the same id twice, clearing the card between models, failures, the token, the idle clock, the month's cap, that nothing is left on disk or in a log); the genai service with a pretend EC2 and this real worker (`server/genai-service/src/gpu.test.ts`: asleep → started → job → bytes → stored WebP → cost; a job lost to a sleep is sent again; a capped box is not started and pictures go to today's provider); the sync service's wake call (`gpu-wake.test.ts`); the template with `cfn-lint`; the scripts with `shellcheck`.
-- **Not checked, and cannot be until there is a box:** that the stack creates; that `box/setup.sh` runs through; that the Z-Image-Turbo recipe makes a picture (the graph is ComfyUI's own published template, transcribed); the hashes in `models.json` against the real bytes (they are from Hugging Face's file listing); the first wait and the time per picture; that the box can tag itself and that IAM then refuses the keeper's start; that the genai pod can reach the Tailnet.
+- **Checked on the first box (2026-12-28):** the stack creates; `box/setup.sh` runs through to the pictures; the Z-Image-Turbo recipe makes a picture; the hashes in `models.json` match the real bytes; the box sleeps by itself; the box may set and clear its own `aweborn:capped` tag. Found there and fixed: a repeat of the same prompt and seed came back from ComfyUI's cache pointing at a deleted file (each job's save node now carries the job's id).
+- **Not checked yet:** the first wait from a stopped box; that IAM refuses the keeper's start while the box is marked capped; that the genai pod can reach the Tailnet.
 - **Not built:** the on-box safety checks, 18+ models, sounds, music, voice and 3D recipes, mana for an awake box's idle time, an alarm when the box has been awake too long.
