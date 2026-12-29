@@ -121,6 +121,8 @@ UNIT
 # The judge sits on the card beside ComfyUI (7.2 GB of 23). ComfyUI takes the whole card when the
 # judge is not on it, so the judge asks ComfyUI to let go before it loads (seen 2026-12-29: without
 # this a restarted judge could not load, and every 18+ job was refused until ComfyUI was cleared).
+# --cache-ram 0: llama-server otherwise keeps up to 8 GB of old requests in memory, and with ComfyUI
+# holding 22 GB of the machine's 32 the kernel killed ComfyUI twice that evening.
 cat > /etc/systemd/system/aweborn-judge.service <<UNIT
 [Unit]
 Description=The judge: a vision model that checks every 18+ picture (127.0.0.1 only)
@@ -130,7 +132,7 @@ After=network-online.target
 User=aweborn
 ExecStartPre=-/usr/bin/curl -s -m 20 -o /dev/null -X POST -H "Content-Type: application/json" -d '{"unload_models":true,"free_memory":true}' http://127.0.0.1:8188/free
 ExecStartPre=/bin/sleep 3
-ExecStart=$JUDGE/llama.cpp/build/bin/llama-server --host 127.0.0.1 --port 8189 --alias judge -m $JUDGE_MODELS/Qwen3VL-8B-Instruct-Q4_K_M.gguf --mmproj $JUDGE_MODELS/mmproj-Qwen3VL-8B-Instruct-F16.gguf -ngl 99 -c 4096 --parallel 1 --no-webui
+ExecStart=$JUDGE/llama.cpp/build/bin/llama-server --host 127.0.0.1 --port 8189 --alias judge -m $JUDGE_MODELS/Qwen3VL-8B-Instruct-Q4_K_M.gguf --mmproj $JUDGE_MODELS/mmproj-Qwen3VL-8B-Instruct-F16.gguf -ngl 99 -c 4096 --parallel 1 --cache-ram 0 --no-webui
 Restart=always
 RestartSec=3
 
