@@ -207,3 +207,16 @@ test("past the cap: new work is refused, waiting work fails, the running job fin
     assert.equal(slept, 0, "the cap, not the idle clock, put it to sleep");
   } finally { worker.stop(); fake.server.close(); }
 });
+
+test("the same inputs twice: each job's save node carries its own id, so ComfyUI cannot answer from its cache", async () => {
+  const r = await rig();
+  try {
+    for (const id of ["twin-1", "twin-2"]) {
+      await r.call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe: "z-image-turbo", inputs: { prompt: "a lighthouse", seed: 1 } }) });
+      assert.equal((await r.until(id)).status, "done");
+    }
+    const prefixes = r.fake.calls.filter((c) => c.path === "/prompt").map((c) => (c.body as { prompt: Record<string, { inputs: Record<string, unknown> }> }).prompt["9"].inputs.filename_prefix);
+    assert.deepEqual(prefixes, ["aweborn-twin-1", "aweborn-twin-2"]);
+    assert.throws(() => loadRecipes(RECIPES).get("z-image-turbo") && resolveInputs(loadRecipes(RECIPES).get("z-image-turbo")!, { prompt: "x", job: "y" }), /unknown input/, "a caller cannot set it");
+  } finally { r.close(); }
+});

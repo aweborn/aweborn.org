@@ -2,7 +2,9 @@
 # One real job through the worker on this box: asks for a picture, waits, and
 # checks that PNG bytes came back. Prints how long the first one took (the
 # model loads during it) and how long a second, warm one took.
-# Run on the box as root. Not yet run on a real box (2026-12-23).
+# Run on the box as root. First run 2026-12-28. Both pictures use the SAME
+# prompt and seed on purpose: a repeat must still come back (see {{job}} in
+# src/recipes.ts).
 set -euo pipefail
 set -a; . /etc/aweborn-gpu-worker.env; set +a
 URL="http://127.0.0.1:${PORT:-8190}"

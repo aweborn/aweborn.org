@@ -29,9 +29,11 @@ export function loadRecipes(dir: string): Map<string, Recipe> {
   const out = new Map<string, Recipe>();
   for (const f of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
     const r = JSON.parse(readFileSync(join(dir, f), "utf8")) as Recipe;
+    if (r.inputs?.job) throw new RecipeError(`recipe ${f}: "job" is the worker's own placeholder, not an input`);
     if (!NAME_RE.test(r.name) || `${r.name}.json` !== f) throw new RecipeError(`recipe ${f}: its name must match its file name`);
     if (!r.workflow?.[r.output?.node]) throw new RecipeError(`recipe ${f}: output node ${r.output?.node} is not in the graph`);
     for (const used of placeholders(r.workflow)) {
+      if (used === "job") continue; // the worker's own: the job's id (see fill)
       if (!r.inputs[used]) throw new RecipeError(`recipe ${f}: {{${used}}} is used but not listed under inputs`);
     }
     out.set(r.name, r);
@@ -69,9 +71,13 @@ export function resolveInputs(recipe: Recipe, given: Record<string, unknown>): R
 /**
  * The graph with every placeholder filled. A value that is exactly "{{name}}"
  * takes the input's own type (so a seed stays a number); a placeholder inside
- * longer text is spliced in as text.
+ * longer text is spliced in as text. {{job}} is the job's id: put it in the
+ * save node's file name, so that node always runs. Without it ComfyUI answers
+ * a repeat of the same inputs from its cache, pointing at a file the worker
+ * has already deleted (found on the first box, 2026-12-28).
  */
-export function fill(recipe: Recipe, inputs: Record<string, string | number>): Recipe["workflow"] {
+export function fill(recipe: Recipe, given: Record<string, string | number>, job = "job"): Recipe["workflow"] {
+  const inputs: Record<string, string | number> = { ...given, job };
   const walk = (v: unknown): unknown => {
     if (typeof v === "string") {
       const whole = /^\{\{(\w+)\}\}$/.exec(v);

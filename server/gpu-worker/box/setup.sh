@@ -2,8 +2,8 @@
 # First-boot setup of the GPU box. The stack's UserData (infra/cloudformation-gpu.yml)
 # joins the Tailnet, clones this repository and calls this script as root.
 #
-# NOT YET RUN on a real box (2026-12-27): the account's GPU limit was 0 when
-# this was written (granted 2026-12-24; the box is not created). Expect to fix things here on the first create. It logs to
+# First run 2026-12-28 on the first box: it ran through to the test pictures
+# (boot to first picture about 8 minutes). It logs to
 # /var/log/aweborn-gpu-setup.log and ends with a real picture or a clear failure.
 #
 #   WEIGHTS_BUCKET   Aweborn's own copy of the weights (from the stack)
@@ -56,7 +56,7 @@ git -C "$COMFY" checkout --detach "$COMFY_REF" 2>/dev/null || git -C "$COMFY" ch
 "$VENV/bin/pip" install --upgrade pip
 "$VENV/bin/pip" install -r "$COMFY/requirements.txt"
 COMFY
-echo "ComfyUI at $(git -C "$COMFY" describe --tags --always)"
+echo "ComfyUI at $(sudo -u aweborn git -C "$COMFY" describe --tags --always)"
 
 # 4. The weights, each checked against the hash in models.json.
 sudo -u aweborn -H env WEIGHTS_BUCKET="${WEIGHTS_BUCKET:-}" MODELS_DIR="$COMFY/models" bash "$WORKER/box/fetch-weights.sh"
