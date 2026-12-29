@@ -43,7 +43,7 @@ const COPIED = [
   "build", "visit", "entry", "standalone", "automated", "os", "browser", "touch", "vw", "vh", "dpr", "cores", "memory",
   "visible_ms", "t_ttfb", "t_app", "t_scene", "t_input", "t_move", "t_world",
   "frames", "frame_p50", "frame_p95", "slow_share", "stalls", "first_frames", "first_p50", "first_slow_share",
-  "q_setting", "q_tier", "q_declines", "rtt", "ob_step", "ob_state", "worlds", "gl",
+  "q_setting", "q_tier", "q_declines", "rtt", "ob_step", "ob_state", "worlds", "gl", "tut_step",
 ] as const;
 
 const DICTIONARY: Array<[string, string, string]> = [
@@ -86,6 +86,7 @@ const DICTIONARY: Array<[string, string, string]> = [
   ["sessions", "q_declines", "Times Auto stepped the quality down because frames were slow."],
   ["sessions", "rtt", "Median round trip to the game server, ms."],
   ["sessions", "ob_step", "Steps of the controls guide got through, 0 to 3."],
+  ["sessions", "tut_step", "The furthest step of the required tutorial reached: 0 none seen, 1 walk, 2 sprint, 3 jump, 4 the gate, 5 a block, 6 the door, 7 flying, 8 finished."],
   ["sessions", "ob_state", "showing, completed (entered a world), dismissed, or before (done on an earlier visit)."],
   ["sessions", "worlds", "Worlds entered this session."],
   ["sessions", "gl", "ok, none (no WebGL on the device) or crashed (the 3D scene fell back)."],
@@ -184,7 +185,7 @@ export function buildInsightsDb(source: SqlDb, target: SqlDb, opts: { now?: numb
       t_ttfb INTEGER, t_app INTEGER, t_scene INTEGER, t_input INTEGER, t_move INTEGER, t_world INTEGER,
       frames INTEGER, frame_p50 REAL, frame_p95 REAL, slow_share REAL, stalls INTEGER,
       first_frames INTEGER, first_p50 REAL, first_slow_share REAL,
-      q_setting TEXT, q_tier INTEGER, q_declines INTEGER, rtt INTEGER, ob_step INTEGER, ob_state TEXT, worlds INTEGER, gl TEXT
+      q_setting TEXT, q_tier INTEGER, q_declines INTEGER, rtt INTEGER, ob_step INTEGER, ob_state TEXT, worlds INTEGER, gl TEXT, tut_step INTEGER
     );
     CREATE INDEX idx_sessions_day ON sessions(day);
     CREATE INDEX idx_sessions_player ON sessions(player);

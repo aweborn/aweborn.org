@@ -26,6 +26,10 @@ import { MATCH_BUILD_KIND_NOTICE, MATCH_BUILD_NOTICE, MATCH_BUILD_OUTSIDE_NOTICE
 import { matchLocksCell } from '../lib/arenaCopy'
 import { matchGame, sendMatch, useMatchStore } from '../lib/match'
 import { CLOSED_WORLD_NOTICE, closedToMe, ownsCurrentWorld } from '../lib/worldActor'
+import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
+import { onPlot } from '@aweborn/shared/firstlight'
+import { useTutorialStore } from './tutorialStore'
+import { progress } from './progressStore'
 
 export type HeldItem =
   | { kind: 'block'; block: LibraryBlock }
@@ -211,6 +215,26 @@ function buildInMatch(item: HeldItem, game: Game | null, worldId: string | null)
   })
 }
 
+/** Said when a learner's block misses their plot. */
+export const PRACTICE_PLOT_NOTICE = 'Stand on your plot (the lit one) and place it there.'
+/** Said when a learner holds something that is not a block or a shape. */
+export const PRACTICE_KIND_NOTICE = 'Pick a block or a shape for your plot.'
+
+/**
+ * The tutorial's block (Phase 11, slice 3): set down on the learner's own plot in Firstlight.
+ * Nothing is written to Origin's record and nothing is sent: the block is this page's alone.
+ */
+function placePractice(item: HeldItem): string | null {
+  const say = (text: string) => { useChatStore.getState().showNotice(text); return null }
+  if (item.kind !== 'block' && item.kind !== 'shape') return say(PRACTICE_KIND_NOTICE)
+  const { plot, addPractice } = useTutorialStore.getState()
+  const pos = computePlacementTarget(item, interiorController.state)
+  if (!plot || !onPlot(plot, pos.x, pos.z)) return say(PRACTICE_PLOT_NOTICE)
+  const id = addPractice({ x: pos.x, y: pos.y, z: pos.z, color: item.kind === 'block' ? item.block.color : item.color })
+  progress.use('place')
+  return id
+}
+
 /**
  * Place the currently equipped item in front of the player.
  * Keeps the item in hand for repeat placement (Minecraft-style).
@@ -229,6 +253,8 @@ export function placeEquippedItem(playerId: string): string | null {
   }
   // A closed world (Origin) changes only for its builders: say so instead of letting the server snap it back
   if (closedToMe()) {
+    // Firstlight (Phase 11): a learner's block goes on their own plot, for them alone, and is thrown away (Q4)
+    if (useTutorialStore.getState().step === 'place' && useUniverseStore.getState().activeWorldId === ORIGIN_WORLD_ID) return placePractice(item)
     useChatStore.getState().showNotice(CLOSED_WORLD_NOTICE)
     return null
   }

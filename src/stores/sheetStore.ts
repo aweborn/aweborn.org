@@ -12,6 +12,7 @@ import { create } from 'zustand'
 import { CLOSED_WORLD_NOTICE, closedToMe } from '../lib/worldActor'
 import { useChatStore } from './chatStore'
 import { showLock, toolLockNow } from './progressStore'
+import { useTutorialStore } from './tutorialStore'
 import { TOOLS, type Tool } from '@aweborn/shared/progress'
 
 export type SheetName = 'library' | 'create' | 'plan' | 'plant' | 'game' | 'more' | 'mana'
@@ -33,7 +34,9 @@ export const useSheetStore = create<SheetState>((set, get) => ({
     const open = typeof next === 'function' ? next(isOpen) : next
     // A closed world (Origin, Phase 11) is not made in, except by its builders: say so instead of
     // opening a sheet whose every result the server would take back (and spending mana on it)
-    if (open && MAKE_SHEETS.has(name) && closedToMe()) {
+    // The one exception is Firstlight's block: a learner at that step picks it from the Library (slice 3)
+    const practice = name === 'library' && useTutorialStore.getState().step === 'place'
+    if (open && MAKE_SHEETS.has(name) && closedToMe() && !practice) {
       useChatStore.getState().showNotice(CLOSED_WORLD_NOTICE)
       return
     }

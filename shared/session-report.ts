@@ -99,6 +99,12 @@ export interface SessionReport {
     state: OnboardingState;
   };
   /** Worlds entered this session. */
+  /**
+   * How far through the required tutorial this session got (Phase 11, Q13): 0 = no tutorial
+   * seen, 1 to 7 = the step reached (walk, sprint, jump, the gate, a block, the door, flying),
+   * 8 = finished. `shared/firstlight.ts` → `stepNumber`.
+   */
+  tutorial: number;
   worlds: number;
   gl: SessionGl;
 }
@@ -170,6 +176,7 @@ export function cleanSessionReport(raw: unknown): SessionReport | null {
       step: int(onboarding.step, 0, 3),
       state: oneOf<OnboardingState>(onboarding.state, ["showing", "completed", "dismissed", "before"], "showing"),
     },
+    tutorial: int(r.tutorial, 0, 8),
     worlds: int(r.worlds, 0, 10_000),
     gl: oneOf<SessionGl>(r.gl, ["ok", "none", "crashed"], "ok"),
   };

@@ -62,6 +62,7 @@ let worlds = 0
 let declines = 0
 let gl: SessionGl = 'ok'
 let onboardingStep = 0
+let tutorialStep = 0
 let onboardingState: OnboardingState = 'showing'
 let started = false
 let lastSentAt = -Infinity
@@ -88,6 +89,11 @@ export function noteGl(state: SessionGl): void {
 export function noteOnboarding(step: number, state?: OnboardingState): void {
   onboardingStep = Math.max(onboardingStep, step)
   if (state) onboardingState = state
+}
+
+/** The required tutorial (Phase 11): the furthest step this session has reached (`stepNumber`, 1 to 8). */
+export function noteTutorial(step: number): void {
+  tutorialStep = Math.max(tutorialStep, step)
 }
 
 /** A measured round trip to the game server (serverClock.ts). */
@@ -135,6 +141,7 @@ function snapshot(): SessionReport {
     quality: { setting: q.setting, tier: q.setting === 'auto' ? q.autoTier : q.setting, declines },
     rtt: median(rtts),
     onboarding: { step: onboardingStep, state: onboardingState },
+    tutorial: tutorialStep,
     worlds,
     gl,
   }

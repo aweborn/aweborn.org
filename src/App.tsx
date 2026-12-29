@@ -13,7 +13,8 @@ import { SyncBridge } from './components/SyncBridge'
 import { PlantWorldPanel } from './components/PlantWorldPanel'
 import { TouchDock } from './components/TouchDock'
 import { TeleportToast } from './components/TeleportToast'
-import { OnboardingHint } from './components/OnboardingHint'
+import { TutorialCard } from './components/TutorialCard'
+import { startFirstlight } from './systems/firstlight'
 import { teleportSystem } from './systems/TeleportSystem'
 import { MeshPanelGate } from './components/MeshPanelGate'
 import { startWorldIndex } from './stores/worldIndexStore'
@@ -114,7 +115,7 @@ export default function App() {
 
   // Awe = experience (M3): levels, chapters, client-observed skills + distance.
   useEffect(() => {
-    if (webglSupported) startProgress()
+    if (webglSupported) { startProgress(); startFirstlight() }
   }, [webglSupported])
 
   // Remember where the player is, and put them back there on reload.
@@ -192,8 +193,8 @@ export default function App() {
       {/* Teleport link arrival / error notice */}
       {isLoaded && <TeleportToast />}
 
-      {/* 3-step controls onboarding hint */}
-      {isLoaded && webglSupported && <OnboardingHint />}
+      {/* The required tutorial's step (Phase 11) */}
+      {isLoaded && webglSupported && <TutorialCard />}
 
       {/* World Index (M) + first-visit card reveal */}
       {isLoaded && webglSupported && <WorldIndex />}

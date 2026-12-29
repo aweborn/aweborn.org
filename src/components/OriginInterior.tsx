@@ -11,6 +11,8 @@
  * button does. This file only draws them. Plain shapes, no models and no textures, so
  * Origin costs a first visit nothing to load (Q9).
  */
+import { Firstlight } from './Firstlight'
+import { useProgressStore } from '../stores/progressStore'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -178,6 +180,8 @@ function Wellkeeper() {
 function CardPortal() {
   const y = useGroundY('cardPortal')
   const card = useLastCard((s) => s.card)
+  // Lit but sealed for someone who has not yet left and flown (Q1b): the card's world is reached by flying first
+  const sealed = useProgressStore((s) => !!s.view && !s.view.requiredDone)
   const near = useOriginStore((s) => s.near === 'cardPortal')
   const { x, z } = ORIGIN_FIXTURES.cardPortal
   const ring = useRef<THREE.Mesh>(null!)
@@ -215,7 +219,7 @@ function CardPortal() {
         <meshStandardMaterial color={STONE} roughness={0.9} />
       </mesh>
       <PlaceLabel y={3.35} name={card ? `🌀 ${card.name}` : 'The card portal'}>
-        {card ? (near ? <UseHint button="ENTER" /> : 'Your last card leads here') : 'Tap a card and its world opens here'}
+        {card ? (sealed ? 'Sealed until you have flown' : near ? <UseHint button="ENTER" /> : 'Your last card leads here') : 'Tap a card and its world opens here'}
       </PlaceLabel>
     </group>
   )
@@ -266,6 +270,7 @@ export function OriginInterior() {
       <Wellkeeper />
       <CardPortal />
       <OriginDoor />
+      <Firstlight />
     </>
   )
 }
