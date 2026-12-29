@@ -66,3 +66,6 @@ can't act inside a ready check in time.
 
 Limits: Chrome renders in software here (5 to 10 frames a second), so the scripts wait
 on store state, not on time; fonts, Stripe and Google sign-in can't load (no network).
+
+Filming: [scripts/video](../../video/README.md) draws a video of the game frame by frame against the rig
+(2026-12-28), for a machine that is too slow to record it live.
