@@ -1,7 +1,7 @@
 // Origin has an inside (Phase 11, slice 1), against the real server and app.
 //
-//   1. Someone opening the game for the first time with the Origin card still arrives in
-//      space, facing the portal (the well and the Wellkeeper are not where a first visit starts).
+//   1. Someone who has played before, opening the game with no card, starts out in space.
+//      (A first-timer lands in Firstlight since slice 3: check-firstlight.mjs, check-card-link.mjs.)
 //   2. The portal is Origin's door: at it, ENTER goes inside. An arrival stands in front
 //      of the Mana Well with nothing in reach, so nothing is asked of them.
 //   3. The Wellkeeper: in reach the button says TALK; his sheet shows his fixed lines and
@@ -68,14 +68,14 @@ async function openAsPlayer(url) {
   }
 }
 
-// ── 1. A first visit with the Origin card ──
+// ── 1. A plain visit starts out in space ──
+// (A first-timer on any card lands in Firstlight, inside Origin: check-card-link.mjs and check-firstlight.mjs.
+// A rig player has played before, and Origin's card would take them straight inside, so this one opens no card.)
 let ctx = await browser.createBrowserContext();
-let page = await open(browser, WEB + "w/" + ORIGIN, size, ctx);
+let page = await open(browser, WEB, size, ctx);
 await ready(page);
 await sleep(2500);
-check("first visit, Origin card: stays out in space", (await inWorld(page)) === null);
-const d0 = await flightDist(page);
-check("first visit, Origin card: arrives facing the portal, as before", d0 > 13 && d0 < 17, `(${d0.toFixed(1)} u)`);
+check("a plain visit by someone who has played before: out in space", (await inWorld(page)) === null);
 
 // ── 2. The portal is the door ──
 await flyTo(page, 0, 0, 30);

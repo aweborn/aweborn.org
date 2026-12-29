@@ -312,6 +312,8 @@ class TeleportSystem {
       rememberCard(result.world)
       // Any card lands a first-timer in Firstlight (Q1); the card's world is where the pointer leads once they fly (Q1b)
       const land = await landInFirstlight()
+      // Flying is what is left and the card is Origin's own: out at the portal, facing it, as a first visit always was
+      if (land === 'space' && result.world.isOrigin) { this.teleportTo(result.world, 'outside'); return true }
       if (land === 'village' || land === 'space') return true
       this.teleportTo(result.world, land === 'done')
       return true
@@ -354,8 +356,12 @@ class TeleportSystem {
     )
   }
 
-  /** Teleport into an already-resolved world (Origin: inside for a returning player, to the portal on a first visit). */
-  teleportTo(world: WorldLookup, requiredDone = false): void {
+  /**
+   * Teleport into an already-resolved world (Origin: inside for a returning player, to the portal on a first visit).
+   * `requiredDone`: the ladder says the required set is behind them, so Origin's card lands inside;
+   * `'outside'`: stay out at the portal whatever this browser remembers (the tutorial's flying step).
+   */
+  teleportTo(world: WorldLookup, requiredDone: boolean | 'outside' = false): void {
     this.arrivals++
     // Arriving anywhere settles an older offline tap (replayed or replaced)
     this._waitingFor = null
@@ -375,7 +381,7 @@ class TeleportSystem {
     recordArrival(world) // sighted by link (a card tap is a link)
 
     // Origin: a returning player lands inside, at the well; a first visit stays out at the portal
-    const enter = !world.isOrigin || requiredDone || hasPlayedBefore()
+    const enter = !world.isOrigin || (requiredDone !== 'outside' && (requiredDone || hasPlayedBefore()))
     showNotice({
       kind: 'arrived',
       title: world.name,
