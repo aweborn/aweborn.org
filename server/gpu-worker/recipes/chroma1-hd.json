@@ -1,0 +1,40 @@
+{
+  "name": "chroma1-hd",
+  "kind": "image",
+  "note": "Chroma1-HD, text to picture: the model held for 18+ pictures. Nothing on the game server asks for this recipe yet. The graph is ComfyUI's own published template (image_chroma_text_to_image.json, read 2026-12-29) in API form: 26 steps, cfg 3.5, euler / beta, shift 1, T5 padding 0. Two changes from the template: the author's full-precision file instead of the 8-bit repackaging, and the negative prompt, which is the template's own plus a first guard against young-looking people. That guard is not the safety check: every output still has to pass the on-box check before it is stored. Not yet run on the box.",
+  "models": ["Chroma1-HD.safetensors", "t5xxl_fp8_e4m3fn_scaled.safetensors", "ae.safetensors"],
+  "inputs": {
+    "prompt": { "type": "string", "max": 2000 },
+    "seed": { "type": "int", "default": "random", "min": 0, "max": 281474976710655 },
+    "width": { "type": "int", "default": 1024, "min": 512, "max": 1536 },
+    "height": { "type": "int", "default": 1024, "min": 512, "max": 1536 },
+    "steps": { "type": "int", "default": 26, "min": 8, "max": 40 }
+  },
+  "output": { "node": "740", "contentType": "image/png" },
+  "workflow": {
+    "731": { "class_type": "UNETLoader", "inputs": { "unet_name": "Chroma1-HD.safetensors", "weight_dtype": "default" } },
+    "733": { "class_type": "CLIPLoader", "inputs": { "clip_name": "t5xxl_fp8_e4m3fn_scaled.safetensors", "type": "chroma", "device": "default" } },
+    "710": { "class_type": "VAELoader", "inputs": { "vae_name": "ae.safetensors" } },
+    "741": { "class_type": "T5TokenizerOptions", "inputs": { "min_padding": 0, "min_length": 0, "clip": ["733", 0] } },
+    "748": { "class_type": "CLIPTextEncode", "inputs": { "text": "{{prompt}}", "clip": ["741", 0] } },
+    "749": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "text": "This low quality greyscale unfinished sketch is inaccurate and flawed. The image is very blurred and lacks detail with excessive chromatic aberrations and artifacts. The image is overly saturated with excessive bloom. It has a toony aesthetic with bold outlines and flat colors. It shows a child, a minor, a teenager, or someone underage, young-looking, childlike, baby-faced or petite and youthful, a schoolgirl or a schoolboy.",
+        "clip": ["741", 0]
+      }
+    },
+    "737": { "class_type": "EmptySD3LatentImage", "inputs": { "width": "{{width}}", "height": "{{height}}", "batch_size": 1 } },
+    "701": { "class_type": "ModelSamplingAuraFlow", "inputs": { "shift": 1, "model": ["731", 0] } },
+    "694": { "class_type": "CFGGuider", "inputs": { "cfg": 3.5, "model": ["701", 0], "positive": ["748", 0], "negative": ["749", 0] } },
+    "700": { "class_type": "KSamplerSelect", "inputs": { "sampler_name": "euler" } },
+    "734": { "class_type": "BasicScheduler", "inputs": { "scheduler": "beta", "steps": "{{steps}}", "denoise": 1, "model": ["701", 0] } },
+    "718": { "class_type": "RandomNoise", "inputs": { "noise_seed": "{{seed}}" } },
+    "747": {
+      "class_type": "SamplerCustomAdvanced",
+      "inputs": { "noise": ["718", 0], "guider": ["694", 0], "sampler": ["700", 0], "sigmas": ["734", 0], "latent_image": ["737", 0] }
+    },
+    "298": { "class_type": "VAEDecode", "inputs": { "samples": ["747", 0], "vae": ["710", 0] } },
+    "740": { "class_type": "SaveImage", "inputs": { "filename_prefix": "aweborn-{{job}}", "images": ["298", 0] } }
+  }
+}

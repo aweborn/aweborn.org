@@ -196,7 +196,7 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 
 **Decided 2026-12-28, the spend cap.** Alex asked whether the service can be capped at a maximum spend; the answer was 40 awake hours a month (about $39 of GPU time plus about $21 of disk, about $60 in all, against about $735 if it never slept). Alex: *"That's perfect 40 awake hours a month."* How it holds: [server/gpu-worker/README.md](../../../server/gpu-worker/README.md#the-spend-cap-40-awake-hours-a-month).
 
-**Measured 2026-12-28, the first box.** A warm Z-Image-Turbo picture takes about 10 seconds on the L4, the first one after a start about 30 (the model loads). The wait from a stopped box is not measured yet. The numbers: [server/gpu-worker/README.md](../../../server/gpu-worker/README.md).
+**Measured 2026-12-28, the first box.** A warm Z-Image-Turbo picture takes about 10 seconds on the L4, the first one after a start about 30 (the model loads). From a stopped box the first picture took about 2.6 minutes, inside the 2 to 3 minute estimate. AWS also refused to start the box for 38 minutes that night (no machine free in its zone), which the plan had not counted on. Side by side on eight prompts, today's provider made the better picture on most. The numbers: [server/gpu-worker/README.md](../../../server/gpu-worker/README.md).
 
 ## For the counsel agent and Stief
 
