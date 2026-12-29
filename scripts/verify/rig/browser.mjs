@@ -78,16 +78,30 @@ export async function waitFor(fn, ms = 30000, every = 250) {
   return null;
 }
 
-/** Wait until the page's app has its session (a guest is made on first load); returns the playerId. */
-export async function session(page, ms = 40000) {
+/**
+ * Wait until the page's app has its session (a guest is made on first load); returns the playerId.
+ *
+ * Since Phase 11 a new player starts with every tool locked. The rig's players have "played
+ * before" (the app's own skip, the same call its button makes), so scripts about other things
+ * find the tools open. A script about the ladder itself passes `{ firstTimer: true }`.
+ */
+export async function session(page, ms = 40000, { firstTimer = false } = {}) {
   const id = await waitFor(() => page.evaluate(async () => {
     const m = await import("/src/lib/player.ts");
     const p = m.getPlayerSnapshot();
     return p && !p.isGuest ? p.playerId : null;
   }), ms);
   if (!id) throw new Error("no session after " + ms + " ms");
+  if (!firstTimer) await playedBefore(page);
   return id;
 }
+
+/** The app's "I've played before": the required set counts as learned and the tools open. */
+export const playedBefore = (page) =>
+  page.evaluate(async () => {
+    const m = await import("/src/stores/progressStore.ts");
+    for (let i = 0; i < 20 && !(await m.playedBefore()); i++) await new Promise((r) => setTimeout(r, 500));
+  });
 
 let emailN = 0;
 /**

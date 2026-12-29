@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { CHAPTERS, CHAPTER_UNLOCKS, WARP_CHAPTER } from '@aweborn/shared/progress'
-import { useProgressStore } from '../stores/progressStore'
+import { CHAPTERS, CHAPTER_UNLOCKS, WARP_CHAPTER, toolLock } from '@aweborn/shared/progress'
+import { playedBefore, useProgressStore } from '../stores/progressStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { inputManager } from '../systems/InputManager'
 import { useSheet, useSheetStore } from '../stores/sheetStore'
@@ -12,8 +12,11 @@ import { isTouchUi } from '../lib/touchUi'
  *   JourneyChip    desktop, top left under the World Index chip
  *   JourneyRow     ••• More → Me (touch)
  *   Journey        the panel: level + awe bar, the chapter ladder with the
- *                  current chapter's steps, and what each chapter unlocks
- *   ProgressToast  "Level 4" / "Chapter 2 · Pilot" when one is gained
+ *                  current chapter's steps, and what each chapter unlocks.
+ *                  A tap on a locked tool opens it with what unlocks that tool, and
+ *                  until the required set is done it offers "I've played before"
+ *                  (Phase 11, Q2)
+ *   ProgressToast  "Level 4" / "Chapter 2 · Builder" when one is gained
  */
 
 const fmt = (n: number) => Math.round(n).toLocaleString()
@@ -106,6 +109,20 @@ export function Journey() {
   }, [])
 
   const view = bar?.view
+  // A locked tool's tap brought the player here: say what unlocks it (Phase 11)
+  const lockedTool = useProgressStore((s) => s.lockedTool)
+  const lock = view && lockedTool ? toolLock(lockedTool, view.chapter, view.stats.learned) : null
+  const [skipping, setSkipping] = useState<'no' | 'busy' | 'failed'>('no')
+  const skip = useCallback(async () => {
+    setSkipping('busy')
+    const ok = await playedBefore()
+    setSkipping(ok ? 'no' : 'failed')
+    // The tool they came for is open now: close this and open it
+    if (ok && lockedTool) {
+      setOpen(false)
+      useSheetStore.getState().setSheet(lockedTool, true)
+    }
+  }, [lockedTool, setOpen])
   const gate = view && view.mastered < view.nextLevelMastered
   const unsaved = !!player?.isAnonymous && !!view && view.chapter >= 4 && view.chapter <= 5
 
@@ -127,6 +144,20 @@ export function Journey() {
           <p className="jr-empty">Your journey appears once you’re connected to the universe.</p>
         ) : (
           <>
+            {/* First, because a locked tool's tap is why the player is here (and a short landscape screen shows little) */}
+            {lock && <p id="journey-lock" className="jr-lock" role="status"><span aria-hidden="true">🔒 </span>{lock}</p>}
+            {!view.requiredDone && (
+              <div className="jr-skip">
+                <p className="jr-skip-text">
+                  Played Aweborn before? Skip the first steps: walking, placing, leaving and flying count as learned, and the tools open.
+                </p>
+                <button type="button" id="journey-played-before" className="jr-skip-btn" onClick={() => void skip()} disabled={skipping === 'busy'}>
+                  I’ve played before
+                </button>
+                {skipping === 'failed' && <p className="jr-skip-text" role="alert">That didn’t go through. Try again in a moment.</p>}
+              </div>
+            )}
+
             <section className="jr-level" aria-label="Level">
               <div className="jr-level-head">
                 <span className="jr-level-badge">

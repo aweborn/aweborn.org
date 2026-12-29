@@ -6702,6 +6702,43 @@ html.touch-ui #journey-chip { display: none; }
 .jr-step-label { flex: 1; min-width: 0; }
 .jr-step-count { flex: none; font-size: var(--text-xs); color: var(--color-text-tertiary); font-variant-numeric: tabular-nums; }
 .jr-note { margin: 0 0 var(--space-sm); font-size: var(--text-sm); color: #ffd9a0; }
+/* Phase 11: what unlocks the tool that was tapped, and "I've played before" */
+.jr-lock {
+  margin: 0 0 var(--space-sm);
+  padding: 0.6rem 0.75rem;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: #ffe9c4;
+  background: rgba(240, 190, 90, 0.12);
+  border: 1px solid rgba(240, 190, 90, 0.35);
+  border-radius: 0.75rem;
+}
+.jr-skip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  margin: 0 0 var(--space-md);
+  padding: 0.6rem 0.75rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.75rem;
+}
+.jr-skip-text { flex: 1 1 12rem; margin: 0; font-size: var(--text-sm); line-height: 1.45; color: var(--color-text-secondary); }
+.jr-skip-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 0 1rem;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-text-primary, #fff);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.jr-skip-btn:disabled { opacity: 0.6; cursor: default; }
 .jr-ways { margin: 0; font-size: var(--text-xs); line-height: 1.5; color: var(--color-text-tertiary); }
 
 /* Toast (popover="manual"; a fixed div where popover isn't supported) */
@@ -7212,3 +7249,18 @@ html.touch-ui .wellkeeper-sheet {
   flex: 1; min-height: 44px; padding: 8px 14px; border-radius: 999px; cursor: pointer; font: inherit; font-size: 14px;
   color: var(--color-text-primary); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--glass-border);
 }
+
+/* Phase 11, slice 2: a small lock on a tool's button until the ladder reaches it. On the
+   touch dock it sits in the button's corner like the count badge; on a desk it follows the label. */
+.tool-lock { margin-left: 0.35rem; font-size: 0.85em; }
+.touch-dock-btn .tool-lock {
+  position: absolute;
+  top: 2px;
+  right: 8px;
+  margin: 0;
+  font-size: 12px;
+  line-height: 16px;
+}
+/* In the Make sheet's tab row the lock takes the glyph's place, so the row stays as wide as it was */
+.make-tab:has(.tool-lock) .make-tab-glyph { display: none; }
+.make-tab .tool-lock { margin-left: 0.25rem; }

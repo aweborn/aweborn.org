@@ -12,11 +12,19 @@
  * World Index sightings until Phase 09 derives them on the server.
  *
  * Awe never touches the ledger or the high-water line (Alex, 2026-10-27).
+ *
+ * Phase 11 (Q5, Alex 2026-12-27: "existing players can be moved to the tutorial village
+ * and reset to the beginning"): the first boot with this code copies every row to
+ * `progress_before_village` and starts everyone's ladder at chapter 1. Awe, skill counts,
+ * visits, sightings and distance are not touched. `restoreBeforeVillage()` puts the
+ * chapters back.
  */
 
 import type Database from "better-sqlite3";
 import type { PlayerProgress } from "../../../shared/crdt-schema.js";
 import {
+  REQUIRED_CHAPTERS,
+  REQUIRED_SKILLS,
   SKILLS,
   WARP_CHAPTER,
   XP,
@@ -32,8 +40,6 @@ import {
   type Skill,
 } from "../../../shared/progress.js";
 
-/** Characters that existed before the ladder shipped start at Maker (they've already played; caps unchanged). */
-const LEGACY_FLOOR = 5;
 /** Fastest flight is 80 u/s; allow a little slack per report. */
 const MAX_FLIGHT_SPEED = 100;
 const FLIGHT_SLACK = 200;
@@ -62,8 +68,16 @@ export class Progress {
     /** Worlds inside the Frontier now (explorer thresholds shrink with a sparse universe). */
     private worldsInFrontier: () => number = () => 10,
     private now: () => number = Date.now,
+    /**
+     * The other characters of the same saved player. Signing in to a player who has done the
+     * required set restores the unlocks (Q2), and a device that signs in keeps playing its own
+     * character, so the required set is one thing for the whole player, not per character.
+     */
+    private siblings: (characterId: string) => string[] = () => [],
   ) {
-    const fresh = !db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'progress'`).get();
+    const fresh = !this.hasTable("progress");
+    // The copy's table is made with the first boot of the village's ladder: no table yet = not yet done
+    const copied = this.hasTable("progress_before_village");
     db.exec(`
       CREATE TABLE IF NOT EXISTS progress (
         character_id  TEXT PRIMARY KEY,
@@ -84,27 +98,86 @@ export class Progress {
         ref          TEXT,
         at           INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS progress_before_village (
+        character_id  TEXT PRIMARY KEY,
+        xp            INTEGER NOT NULL,
+        stats         TEXT    NOT NULL,
+        chapter       INTEGER NOT NULL,
+        floor         INTEGER NOT NULL,
+        warp_at       INTEGER,
+        level_at_warp INTEGER,
+        flight_at     INTEGER,
+        updated_at    INTEGER NOT NULL,
+        saved_at      INTEGER NOT NULL
+      );
       CREATE UNIQUE INDEX IF NOT EXISTS xp_event_ref ON xp_event(character_id, kind, ref) WHERE ref IS NOT NULL;
       CREATE INDEX IF NOT EXISTS xp_event_char_at ON xp_event(character_id, at);
     `);
-    const hasCharacters = !!db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'character'`).get();
-    if (fresh && hasCharacters) {
-      // One-time: everyone who already played keeps what they had (Maker caps).
-      const stats = JSON.stringify(emptyStats());
-      db.prepare(
-        `INSERT OR IGNORE INTO progress (character_id, stats, chapter, floor, updated_at)
-         SELECT id, ?, ?, ?, ? FROM character`,
-      ).run(stats, LEGACY_FLOOR, LEGACY_FLOOR, this.now());
-    }
+    if (!fresh && !copied) this.startEveryoneAtTheBeginning();
+  }
+
+  private hasTable(name: string): boolean {
+    return !!this.db.prepare(`SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?`).get(name);
+  }
+
+  /**
+   * Once (Q5): keep each character's row as it was, then start the ladder at chapter 1.
+   * Only `chapter` and `floor` change. The ladder's steps tick from `stats.learned`, which
+   * no row has yet, so every step starts undone while the counts behind level and mastery stay.
+   */
+  private startEveryoneAtTheBeginning(): void {
+    this.db.transaction(() => {
+      this.db
+        .prepare(
+          `INSERT INTO progress_before_village (character_id, xp, stats, chapter, floor, warp_at, level_at_warp, flight_at, updated_at, saved_at)
+           SELECT character_id, xp, stats, chapter, floor, warp_at, level_at_warp, flight_at, updated_at, ? FROM progress`,
+        )
+        .run(this.now());
+      this.db.prepare(`UPDATE progress SET chapter = 1, floor = 1`).run();
+    })();
+  }
+
+  /**
+   * Undo the above: every character gets back at least the chapter it had (a chapter
+   * earned since is kept if higher). Returns how many rows changed. Nothing calls this
+   * on its own; `POST /api/admin/progress/restore-before-village` does, with the admin token.
+   */
+  restoreBeforeVillage(): number {
+    return this.db
+      .prepare(
+        `UPDATE progress SET
+           chapter = MAX(chapter, (SELECT b.chapter FROM progress_before_village b WHERE b.character_id = progress.character_id)),
+           floor   = MAX(floor,   (SELECT b.floor   FROM progress_before_village b WHERE b.character_id = progress.character_id))
+         WHERE character_id IN (SELECT character_id FROM progress_before_village)
+           AND (chapter < (SELECT b.chapter FROM progress_before_village b WHERE b.character_id = progress.character_id)
+             OR floor   < (SELECT b.floor   FROM progress_before_village b WHERE b.character_id = progress.character_id))`,
+      )
+      .run().changes;
   }
 
   // ── Reading ──────────────────────────────────────────────────────
 
   view(characterId: string): ProgressView & { levelsSinceWarp: number } {
+    this.inheritRequired(characterId);
     const r = this.load(characterId);
     const stats = parseStats(r.stats);
     const v = progressView(r.xp, stats, r.chapter, this.worldsInFrontier());
     return { ...v, levelsSinceWarp: r.level_at_warp === null ? 0 : Math.max(0, v.level - r.level_at_warp) };
+  }
+
+  /**
+   * A character whose player has already done the required set on another character has done it
+   * too: the same as "I've played before", for no awe. Only the required set travels; the maker
+   * tools, the leash and warp stay each character's own, as they were.
+   */
+  private inheritRequired(characterId: string): void {
+    if (this.load(characterId).chapter > REQUIRED_CHAPTERS) return;
+    const others = this.siblings(characterId);
+    if (others.length === 0) return;
+    const done = this.db
+      .prepare(`SELECT 1 FROM progress WHERE chapter > ? AND character_id IN (${others.map(() => "?").join(",")}) LIMIT 1`)
+      .get(REQUIRED_CHAPTERS, ...others);
+    if (done) this.playedBefore(characterId);
   }
 
   /** What admission needs (`baseCap`). */
@@ -121,12 +194,28 @@ export class Progress {
       const before = stats.skills[skill] ?? 0;
       const after = before + Math.max(1, Math.floor(n));
       stats.skills[skill] = after;
+      stats.learned[skill] = true;
       let xp = 0;
       if (before === 0) xp += this.grant(r, "skill", XP.skillFirst, skill);
       const m = masteryUses(skill);
       if (before < m && after >= m) xp += this.grant(r, "mastery", XP.skillMastered, skill);
       return xp;
     });
+  }
+
+  /**
+   * "I've played before" (Q2): the required set counts as learned, at once. No awe is given
+   * for it: nothing was done, and the chapters passed this way pay nothing either.
+   */
+  playedBefore(characterId: string): ProgressDelta {
+    return this.mutate(
+      characterId,
+      (_r, stats) => {
+        for (const s of REQUIRED_SKILLS) stats.learned[s] = true;
+        return 0;
+      },
+      false,
+    );
   }
 
   /** First sighting of a world by this character's account. */
@@ -211,7 +300,7 @@ export class Progress {
   }
 
   /** Load → change → recompute chapter (never drops) → save, in one transaction. */
-  private mutate(characterId: string, fn: (r: Row, stats: ProgressStats) => number): ProgressDelta {
+  private mutate(characterId: string, fn: (r: Row, stats: ProgressStats) => number, award = true): ProgressDelta {
     return this.db.transaction((): ProgressDelta => {
       const r = this.load(characterId);
       const stats = parseStats(r.stats);
@@ -220,13 +309,14 @@ export class Progress {
       let xp = fn(r, stats);
 
       const computed = chapterFor(stats, this.worldsInFrontier(), Math.max(r.floor, r.chapter));
-      for (let n = r.chapter + 1; n <= computed; n++) xp += this.grant(r, "chapter", XP.chapter, String(n));
+      if (award) for (let n = r.chapter + 1; n <= computed; n++) xp += this.grant(r, "chapter", XP.chapter, String(n));
       r.chapter = Math.max(r.chapter, computed);
       const level = levelFor(r.xp, masteredCount(stats));
       let warpAt: number | null = null;
       if (chapterBefore < WARP_CHAPTER && r.chapter >= WARP_CHAPTER) {
         warpAt = this.now();
-        r.level_at_warp = level;
+        // Kept from the first time warp opened: a ladder walked again must not cost the levels earned since
+        r.level_at_warp ??= level;
       }
       this.db
         .prepare(
@@ -261,8 +351,11 @@ function parseStats(s: string): ProgressStats {
       const n = v.skills?.[k];
       if (typeof n === "number" && n > 0) skills[k] = n;
     }
+    const learned: ProgressStats["learned"] = {};
+    for (const k of SKILLS) if (v.learned?.[k] === true) learned[k] = true;
     return {
       skills,
+      learned,
       visits: num(v.visits),
       sightings: num(v.sightings),
       distance: num(v.distance),

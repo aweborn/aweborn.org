@@ -14,18 +14,140 @@ const fresh = (worlds = 10) => {
   return { db, p, tick: (ms: number) => (t += ms) };
 };
 
-test("a new character starts at chapter 1; flying + steering opens chapter 2", () => {
+test("a new character starts at chapter 1; walking, sprinting and jumping opens chapter 2", () => {
   const { p } = fresh();
   assert.equal(p.view("c1").chapter, 1);
   assert.deepEqual(p.playerProgress("c1"), { chapter: 1, warpUnlocked: false, levelsSinceWarp: 0 });
-  p.useSkill("c1", "move");
-  const d = p.useSkill("c1", "steer");
+  p.useSkill("c1", "walk");
+  p.useSkill("c1", "sprint");
+  const d = p.useSkill("c1", "jump");
   assert.equal(d.chapter, 2);
   const v = p.view("c1");
   assert.equal(v.chapter, 2);
-  assert.equal(v.chapterName, "Pilot");
-  assert.equal(v.xp, 2 * XP.skillFirst + XP.chapter);
-  assert.equal(v.steps.length, 3);
+  assert.equal(v.chapterName, "Builder");
+  assert.equal(v.xp, 3 * XP.skillFirst + XP.chapter);
+  assert.equal(v.steps.length, 1);
+  assert.equal(v.requiredDone, false);
+});
+
+test("the required set in order: steps, place, leave, fly; then the tutorial is behind them", () => {
+  const { p } = fresh();
+  for (const s of ["walk", "sprint", "jump", "place", "leave"] as const) p.useSkill("c1", s);
+  assert.equal(p.view("c1").chapter, 4);
+  assert.equal(p.view("c1").requiredDone, false);
+  assert.equal(p.useSkill("c1", "move").chapter, 5);
+  assert.equal(p.view("c1").requiredDone, true);
+});
+
+test("the ladder does not need its order: flying first still counts when the rest is done", () => {
+  const { p } = fresh();
+  p.useSkill("c1", "move");
+  p.useSkill("c1", "leave");
+  assert.equal(p.view("c1").chapter, 1);
+  for (const s of ["walk", "sprint", "jump", "place"] as const) p.useSkill("c1", s);
+  assert.equal(p.view("c1").chapter, 5);
+});
+
+test("I've played before: the required set is learned at once, for no awe", () => {
+  const { p } = fresh();
+  p.useSkill("c1", "walk");
+  const before = p.view("c1").xp;
+  const d = p.playedBefore("c1");
+  assert.deepEqual(d, { xp: 0, chapter: 5 });
+  const v = p.view("c1");
+  assert.equal(v.chapter, 5);
+  assert.equal(v.requiredDone, true);
+  assert.equal(v.xp, before, "no awe for skipping");
+  assert.equal(v.stats.skills.place, undefined, "nothing is counted as used");
+  assert.deepEqual(p.playedBefore("c1"), { xp: 0 }, "a second tap changes nothing");
+});
+
+test("signing in restores the unlocks: a character of a player who did the required set has done it too", () => {
+  const db = new Database(":memory:");
+  const account: Record<string, string[]> = { home: ["home", "phone"], phone: ["home", "phone"], stranger: ["stranger"] };
+  const p = new Progress(db, () => 10, Date.now, (id) => (account[id] ?? []).filter((c) => c !== id));
+  for (const s of ["walk", "sprint", "jump", "place", "leave", "move", "mesh"] as const) p.useSkill("home", s);
+  assert.equal(p.view("home").chapter, 5);
+  const v = p.view("phone");
+  assert.equal(v.chapter, 5, "the second device's character is past the required set");
+  assert.equal(v.xp, 0, "for no awe");
+  assert.equal(v.steps.find((s) => s.id === "mesh")?.have, 0, "the maker tools stay each character's own");
+  assert.equal(p.view("stranger").chapter, 1, "someone else's character is not touched");
+  // Half-way is not done: nothing travels until the required set is finished
+  const q = new Progress(new Database(":memory:"), () => 10, Date.now, (id) => (id === "b" ? ["a"] : ["b"]));
+  for (const s of ["walk", "sprint", "jump", "place"] as const) q.useSkill("a", s);
+  assert.equal(q.view("b").chapter, 1);
+});
+
+test("the village's ladder: everyone starts at the beginning once, and what they had is kept beside it", () => {
+  const db = new Database(":memory:");
+  let t = 5_000;
+  const old = new Progress(db, () => 2, () => t);
+  // An explorer with warp, from before
+  for (const k of SKILLS) old.useSkill("vet", k, masteryUses(k));
+  old.firstVisit("vet", "w1", 0);
+  old.firstVisit("vet", "w2", 0);
+  old.sighted("vet", "w1");
+  old.sighted("vet", "w2");
+  old.flight("vet", 6000, 1200);
+  for (let i = 0; i < 12; i++) { t += 600_000; old.flight("vet", 6000, 1200); }
+  old.useSkill("mid", "walk");
+  old.useSkill("mid", "sprint");
+  old.useSkill("mid", "jump");
+  const vet = old.view("vet");
+  assert.equal(vet.chapter, 7);
+  // The state of production before this code: no copy yet, no learned marks
+  db.exec("DROP TABLE progress_before_village");
+  db.exec(`UPDATE progress SET stats = json_remove(stats, '$.learned')`);
+
+  t = 9_000;
+  const p = new Progress(db, () => 2, () => t);
+  const now = p.view("vet");
+  assert.equal(now.chapter, 1, "the ladder starts again");
+  assert.equal(now.warpUnlocked, false);
+  assert.equal(now.steps.every((s) => s.have === 0), true, "every step undone");
+  assert.equal(now.xp, vet.xp, "awe untouched");
+  assert.equal(now.level, vet.level, "level untouched");
+  assert.equal(now.mastered, vet.mastered, "mastery untouched");
+  assert.deepEqual({ ...now.stats, learned: {} }, { ...vet.stats, learned: {} }, "counts, visits, sightings and distance untouched");
+  assert.equal(p.view("mid").chapter, 1);
+
+  const kept = db.prepare("SELECT character_id, chapter, floor, xp, saved_at FROM progress_before_village ORDER BY character_id").all();
+  assert.deepEqual(kept, [
+    { character_id: "mid", chapter: 2, floor: 1, xp: old.view("mid").xp, saved_at: 9_000 },
+    { character_id: "vet", chapter: 7, floor: 1, xp: vet.xp, saved_at: 9_000 },
+  ]);
+
+  // A second boot does nothing more
+  p.playedBefore("mid");
+  assert.equal(new Progress(db, () => 2, () => t).view("mid").chapter, 5);
+  assert.equal((db.prepare("SELECT COUNT(*) AS n FROM progress_before_village").get() as { n: number }).n, 2);
+
+  // Walking it again: no awe twice for the same chapters, and the levels since warp are not lost
+  const levelAtWarp = (db.prepare("SELECT level_at_warp AS l FROM progress WHERE character_id = 'vet'").get() as { l: number }).l;
+  p.playedBefore("vet");
+  for (const k of ["mesh", "terrain", "world"] as const) p.useSkill("vet", k);
+  const again = p.view("vet");
+  assert.equal(again.chapter, 7, "an explorer is back at warp after the required set and the three maker tools");
+  assert.equal(again.xp, vet.xp, "no chapter pays twice");
+  assert.equal((db.prepare("SELECT level_at_warp AS l FROM progress WHERE character_id = 'vet'").get() as { l: number }).l, levelAtWarp);
+});
+
+test("the kept copy can be put back: chapters return, and a chapter earned since is not lowered", () => {
+  const db = new Database(":memory:");
+  const old = new Progress(db, () => 2);
+  for (const s of ["walk", "sprint", "jump", "place"] as const) old.useSkill("a", s);
+  old.useSkill("b", "walk");
+  assert.equal(old.view("a").chapter, 3);
+  db.exec("DROP TABLE progress_before_village");
+  const p = new Progress(db, () => 2);
+  assert.equal(p.view("a").chapter, 1);
+  p.playedBefore("b"); // b has since gone further than they had been
+  assert.equal(p.restoreBeforeVillage(), 1);
+  assert.equal(p.view("a").chapter, 3);
+  assert.equal(p.view("b").chapter, 5);
+  assert.equal(p.restoreBeforeVillage(), 0, "putting it back twice changes nothing");
+  assert.equal(p.view("newcomer").chapter, 1, "someone who arrived after has nothing to put back");
 });
 
 test("grants dedupe: the same sighting, visit or reaction never pays twice", () => {
@@ -40,18 +162,6 @@ test("grants dedupe: the same sighting, visit or reaction never pays twice", () 
   const s = p.view("c1").stats;
   assert.equal(s.sightings, 1);
   assert.equal(s.visits, 1);
-});
-
-test("characters that existed before the ladder start at Maker", () => {
-  const db = new Database(":memory:");
-  db.exec(`CREATE TABLE character (id TEXT PRIMARY KEY, accountId TEXT NOT NULL, createdAt INTEGER NOT NULL)`);
-  db.prepare(`INSERT INTO character VALUES ('old', 'a', 1)`).run();
-  const p = new Progress(db);
-  assert.equal(p.view("old").chapter, 5);
-  assert.equal(p.view("newcomer").chapter, 1);
-  // A second boot doesn't re-seed (or lift) anyone.
-  db.prepare(`INSERT INTO character VALUES ('later', 'a', 2)`).run();
-  assert.equal(new Progress(db).view("later").chapter, 1);
 });
 
 test("flight is capped at max speed × elapsed; every 1,000 u pays", () => {

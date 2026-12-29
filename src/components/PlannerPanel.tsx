@@ -12,6 +12,7 @@ import { placeOnTerrain } from '../stores/worldVoxels'
 import type { BlueprintAsset } from '@aweborn/shared/blueprint'
 import { matchesBinding } from '../stores/keybindingStore'
 import { useSheet } from '../stores/sheetStore'
+import { LockMark } from './LockMark'
 import { MakeTabs } from './MakeTabs'
 import { ManaSeal, useCanChannel } from './ManaSeal'
 import { useOwnsCurrentWorld } from '../lib/worldActor'
@@ -442,6 +443,7 @@ export function PlannerPanel() {
     return (
       <button id="planner-open" className={`planner-open${canChannel ? '' : ' is-sealed'}`} type="button" onClick={() => setOpen(true)}>
         ✧ Plan <kbd>P</kbd>
+        <LockMark tool="plan" />
         {active.length > 0 && <span className="planner-open-badge">{active.length} manifesting</span>}
       </button>
     )

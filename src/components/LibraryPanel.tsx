@@ -11,6 +11,7 @@ import { usePresence } from '../hooks/usePresence'
 import { libraryThumb } from '../lib/libraryThumbs'
 import { matchesBinding } from '../stores/keybindingStore'
 import { useSheet } from '../stores/sheetStore'
+import { LockMark } from './LockMark'
 import { useHeldItemStore } from '../stores/heldItemStore'
 import { useOwnsCurrentWorld } from '../lib/worldActor'
 import { MakeTabs } from './MakeTabs'
@@ -406,6 +407,7 @@ export function LibraryPanel() {
     return (
       <button id="library-open" className="planner-open library-open" type="button" onClick={() => setOpen(true)}>
         ▦ Library <kbd>B</kbd>
+        <LockMark tool="library" />
       </button>
     )
   }

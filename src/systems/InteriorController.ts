@@ -23,8 +23,11 @@ import {
   type Box, type InteriorInput, type InteriorMods, type InteriorState,
 } from '@aweborn/shared/sim/interior'
 import { inputManager } from './InputManager'
+import { progress } from '../stores/progressStore'
 
 const MAX_SUBSTEPS = 4
+/** Ground to cover, in metres, for one use of walk or sprint (the ladder's first steps). */
+const STEP_DISTANCE = 3
 
 class InteriorController {
   /** State after the latest fixed step. */
@@ -139,12 +142,32 @@ class InteriorController {
     while (this._acc >= INTERIOR_DT && n < MAX_SUBSTEPS) {
       this.prev = this.state
       this.state = stepInterior(this.state, input, physics, boxes, INTERIOR_DT, halfExtent, this.mods ?? undefined)
+      this.noteSteps(input)
       this._acc -= INTERIOR_DT
       n++
     }
     if (n === MAX_SUBSTEPS) this._acc = 0
     return this._acc / INTERIOR_DT
   }
+
+  /**
+   * The ladder's first steps (Phase 11: walk, sprint, jump), seen where they happen. Each
+   * counts ground actually covered with the stick or keys held, so standing against a wall
+   * teaches nothing; a jump counts when the feet leave the ground on the jump input.
+   */
+  private noteSteps(input: InteriorInput): void {
+    const moved = Math.hypot(this.state.x - this.prev.x, this.state.z - this.prev.z)
+    if (moved > 1) return // an arrival or a snap, not a step
+    if (input.move !== 0 || input.strafe !== 0) {
+      this._walked += moved
+      if (input.sprint) this._sprinted += moved
+    }
+    if (this._walked >= STEP_DISTANCE) { this._walked = 0; progress.use('walk') }
+    if (this._sprinted >= STEP_DISTANCE) { this._sprinted = 0; progress.use('sprint') }
+    if (input.jump && this.prev.grounded && !this.state.grounded && this.state.vy > 0) progress.use('jump')
+  }
+  private _walked = 0
+  private _sprinted = 0
 }
 
 export const interiorController = new InteriorController()

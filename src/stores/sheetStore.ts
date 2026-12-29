@@ -11,6 +11,8 @@ import { useCallback } from 'react'
 import { create } from 'zustand'
 import { CLOSED_WORLD_NOTICE, closedToMe } from '../lib/worldActor'
 import { useChatStore } from './chatStore'
+import { showLock, toolLockNow } from './progressStore'
+import { TOOLS, type Tool } from '@aweborn/shared/progress'
 
 export type SheetName = 'library' | 'create' | 'plan' | 'plant' | 'game' | 'more' | 'mana'
 type Next = boolean | ((open: boolean) => boolean)
@@ -33,6 +35,11 @@ export const useSheetStore = create<SheetState>((set, get) => ({
     // opening a sheet whose every result the server would take back (and spending mana on it)
     if (open && MAKE_SHEETS.has(name) && closedToMe()) {
       useChatStore.getState().showNotice(CLOSED_WORLD_NOTICE)
+      return
+    }
+    // Locked until the ladder reaches it (Phase 11): Your journey opens and says what unlocks it
+    if (open && (TOOLS as readonly string[]).includes(name) && toolLockNow(name as Tool)) {
+      showLock(name as Tool)
       return
     }
     if (open) set({ sheet: name })

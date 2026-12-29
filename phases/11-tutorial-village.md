@@ -1,6 +1,6 @@
 # Phase 11: Origin's interior and the tutorial village
 
-**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Engineering: slice 2 is next (one ladder and the locks); its pull request carries `needs-alex`, because it resets players' stored progress.**
+**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is built and waits for Alex in a pull request labelled `needs-alex`, because merging it starts every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). Slice 3 (the required tutorial) is next and is built on top of slice 2.**
 **Depends on:**
 - [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
 - [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
@@ -191,6 +191,83 @@ Built by the engineering agent in one pull request. Nothing is locked and there 
 - `ROADMAP.md` line 590 still says "Origin has no interior: the player arrives at the portal". Engineering does not edit ROADMAP.
 - The space scene's portal keeps the file name `DonationPortal.tsx`; it was not renamed, to keep this change readable.
 
+## Slice 2: one ladder and the locks (built 2026-12-28, waits for Alex)
+
+Built by the engineering agent in one pull request, labelled `needs-alex`: **merging it starts every existing player's ladder at the beginning**, on the server's first start with this code. Nothing else of theirs changes, and a copy is kept (below).
+
+### The ladder now
+
+| Chapter | Steps | What reaching it opens |
+| --- | --- | --- |
+| 1 First steps | walk, sprint, jump | |
+| 2 Builder | place something | The Library |
+| 3 Out the door | leave a world | |
+| 4 First flight | fly | |
+| 5 Maker | make an object, shape terrain, plant a world (the optional tutorials, slice 4) | Create, Plan, Plant a world, Games; making with mana, 600 a day |
+| 6 Explorer | as before | flying beyond the Frontier |
+| 7 Warp | as before | warp |
+
+Chapters 1 to 4 are **the required set** (Q3: move, sprint, jump, place a block, leave, fly). Chapters 5, 6 and 7, the leash, the mana caps and warp keep their numbers and rules (Q7). The old first chapters' other skills (steer, switch flight mode, stop, fly close to a world, enter a world, move something) are still skills: they count for levels and for chapter 6's mastery, they are just no longer steps.
+
+### What a player meets
+
+- **A new player starts with every tool locked.** Library, Create, Plan, Plant a world and Games each show a small lock on their button. A tap on a locked tool opens **Your journey**, which says what unlocks it and what is left, for example "Create unlocks when you finish First flight. Still to do: place something, leave a world, fly."
+- **Walking, sprinting and jumping open the Library**, because the next step is to place something. The making tools open when the required set is done.
+- **"I've played before"** is in Your journey until the required set is done (Q2). One tap: the required set counts as learned and the tools open. If a locked tool brought the player there, that tool opens. **It gives no awe**, and the chapters passed that way pay none either.
+- **Signing in restores the unlocks** (Q2). A device that signs in keeps playing its own character, so the required set belongs to the saved player: once any of their characters has done it, all have.
+- **The steps can be done in any order and anywhere**, until slice 3 builds the village that leads through them. Walk, sprint and jump are seen wherever a player walks; fly is seen in space.
+
+### Existing players (Q5)
+
+- On the server's first start with this code, every character's `chapter` and `floor` go to 1 and every step shows undone. **Awe, level, mastery, skill counts, visits, sightings, distance, worlds, creations, the World Index and the account are not touched** (a test holds each of these).
+- So an existing player meets locked tools and, until they tap "I've played before" or walk the steps: the daily mana cap of a beginner, the leash at the Frontier, and no warp. After the required set they are at chapter 5. To be back at warp, a former chapter-7 player also makes an object, shapes terrain and plants a world once each (chapter 5), then passes chapter 6 at once from the counts they kept. No awe is paid twice, and the levels they earned since warp first opened still count toward their cap.
+- **The copy.** Every row as it was is in the table `progress_before_village` (with the time it was copied). It is deleted with its player, like the rest of their progress.
+- **Putting it back:** `POST /api/player/progress/restore-before-village` with `{ "token": <the admin token> }` gives every character back at least the chapter it had; a chapter earned since is not lowered. It can be run more than once.
+- **"Moved to the village" is slice 3.** There is no village yet, so this slice resets the ladder and locks the tools; slice 3 lands everyone who hasn't done the required set in Firstlight.
+
+### How it is made
+
+| Piece | Where |
+| --- | --- |
+| The chapters, the required set, the locks and what each lock says | `shared/progress.ts` (`CHAPTERS`, `REQUIRED_SKILLS`, `TOOL_CHAPTER`, `toolLock`) |
+| The ladder's own record of steps done (`stats.learned`), apart from the counts behind level and mastery | `shared/progress.ts` → `ProgressStats`; written by `server/sync-service/src/progress.ts` → `useSkill` |
+| The one-time start-again, the copy and putting it back | `progress.ts` → `startEveryoneAtTheBeginning`, `restoreBeforeVillage` |
+| "I've played before", and the required set shared across a saved player's characters | `progress.ts` → `playedBefore`, `inheritRequired`; routes in `index.ts` |
+| Walk, sprint and jump seen | `src/systems/InteriorController.ts` → `noteSteps` |
+| A locked tool opens Your journey instead | `src/stores/sheetStore.ts`, `src/stores/progressStore.ts` (`toolLockNow`, `showLock`, `playedBefore`) |
+| The lock's words and the skip button | `src/components/Journey.tsx`; the small lock on buttons: `src/components/LockMark.tsx` |
+| The copy goes when its player is deleted | `server/sync-service/src/erase-player.ts` |
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **The four required chapters and their names** (First steps, Builder, Out the door, First flight) are engineering's. Q3 gave the steps; Q6 said the village's tutorials are the first levels.
+2. **A lock opens when the ladder reaches the tool's chapter, not after the tool's own tutorial**, in this slice. The Library has to be open for the step that asks the player to place something. Create, Plan, Plant a world and Games all open together when the required set is done; slice 4 can move each behind its own teacher (Q12).
+3. **The locks are in the app only.** They teach; they guard nothing. What costs something is guarded where it always was (a saved player, mana, the caps). With no progress to read (an outage, still loading) nothing is locked, the same rule the leash and warp have.
+4. **"I've played before" pays no awe**, and anyone may tap it, guests too.
+5. **What signing in restores is the required set**, not chapters 5 to 7. Those stay each character's own, as they were before this slice.
+6. **The reset takes warp, the wider leash and the higher mana cap from existing players until they are back at those chapters.** That is what "the ladder (unlocks, chapter, tutorial steps)" resets, read literally. If Alex meant only the tools to lock, the restore route puts chapters back and the locks could be made to follow the steps alone.
+7. **Privacy** gained a few words in "Your progress": walking and jumping among the examples of skills counted, and "which steps of the first chapters you've done". No new kind of data: the same progress row.
+
+### Checked
+
+- Typecheck (site and sync-service), lint (no errors), the production build, every shared test, the sync-service tests.
+- New tests: the ladder in order and out of order; "I've played before" (no awe, nothing counted as used, a second tap changes nothing); the start-again (chapter 1, every step undone; awe, level, mastery and every count the same; the copy's rows; a second boot does nothing; no awe twice; levels since warp kept); putting it back; the required set across one player's characters; the copy erased with its player; the locks' words.
+- `scripts/verify/rig/check-ladder-locks.mjs` (new), against the real server and app: a first-timer at chapter 1 with a lock on the buttons; a tap on the locked Library opens Your journey with the right words and the skip (44 px, on screen); walk, sprint and jump tick and open the Library; Create is still locked and says why; “I’ve played before” opens it, at chapter 5, for no awe; no lock is left; a reload keeps it; another device starts locked and is at chapter 5 after signing in. **Passed at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900.** The first landscape run failed (the skip was below the fold of a 390 px high screen); the lock's words and the skip were moved to the top of the panel and all four sizes were run again.
+
+### Not checked
+
+- **The start-again has only run on test databases**, never on a copy of production's.
+- **No person has seen it, and not on a real phone.**
+- **Walking with the stick.** The script walks with the keyboard at every size. The stick sets the same inputs, but that was not driven here.
+- **The other rig scripts.** They now run as players who have "played before" (`browser.mjs` → `session`); three were run after that change: `check-origin-inside.mjs` (phone) and `check-card-link.mjs` passed; `check-plan-sheet.mjs` opened the Plan sheet as before and failed two overlap checks (the sheet over JUMP and the use button on a phone, over the dock in landscape) that **fail the same way on `main` and on the code from before slice 1** on the operations server. The other thirty-odd were not run.
+- **A level or chapter toast can sit over the top of Your journey for its five seconds** when both appear together, as before this slice.
+- **Your journey takes a few seconds to give the controls back after it closes on the operations server** (the dialog's close event arrives late there). It did so before this slice too; on a real phone it has not been timed.
+
+### For Alex
+
+- Merging this resets every existing player's ladder (see "Existing players"). Reading 6 is the one to look at first.
+- After the merge, `progress_before_village` holds the copy. Nothing removes it; say when it can go.
+
 ## Decisions
 
 | Date | Decision |
@@ -216,6 +293,7 @@ Built by the engineering agent in one pull request. Nothing is locked and there 
 
 | Date | What |
 | --- | --- |
+| 2026-12-28 | **Slice 2 built by the engineering agent** (task AWE-116), in a pull request that waits for Alex (`needs-alex`): the first four chapters are now the required set (walk, sprint, jump; place something; leave; fly); a new player's tools are locked and say what unlocks them; “I’ve played before”; signing in restores the unlocks; existing players start the ladder again, with a copy kept and a way back. Details, seven readings to confirm, what was checked and what was not: [Slice 2](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). |
 | 2026-12-28 | **Slice 1 built by the engineering agent** (task AWE-116): Origin has an inside, with the Mana Well, the Wellkeeper, the card portal and a door; the portal in space is its door; a returning player's Origin card lands at the well; Origin is closed to building except for builders named with the admin token. Privacy gained one sentence (the last card, kept on the device). Details, seven readings to confirm, and what was and was not checked: [Slice 1](#slice-1-origin-has-an-inside-built-2026-12-28). Next: slice 2. |
 | 2026-12-27 | Q13, Q14 and the build order decided; Q5 reversed (existing players restart in the village). **Grill closed; released to engineering.** Alex then confirmed the Q5 reset covers the ladder only. Still unconfirmed: the reading of Q4. |
 | 2026-12-27 | Q8 to Q12 decided. Open: Q13 (measuring), Q14 (names), and Alex has not confirmed the reading of Q4. |
