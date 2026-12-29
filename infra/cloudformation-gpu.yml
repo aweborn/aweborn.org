@@ -39,6 +39,17 @@ Parameters:
       hour. g6e.* = one L40S (48 GB), for video with sound or a text model.
       The account's limit counts vCPUs (8 here).
 
+  AvailabilityZone:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-z]{2}-[a-z]+-[0-9][a-z]$'
+    Description: >
+      The zone the box lives in. Empty = wherever AWS first put it (us-east-1c,
+      2026-12-28). A stopped box can only start in its own zone, and that zone
+      can be out of this machine type (it was, two nights running). CHANGING
+      THIS REPLACES THE MACHINE: a new instance id, a new Tailnet address, an
+      empty disk. Use infra/move-gpu-zone.sh, which does the steps around it.
+
   ImageId:
     Type: AWS::EC2::Image::Id
     Description: >
@@ -113,6 +124,9 @@ Parameters:
       When the backstop stops the box, in UTC. 09:00 UTC is 4 or 5 in the
       morning in Washington. A player in a world at that minute waits once for
       the next wake.
+
+Conditions:
+  HasZone: !Not [!Equals [!Ref AvailabilityZone, '']]
 
 Resources:
   # Aweborn's own copy of every weight file, keyed by its SHA-256
@@ -194,6 +208,7 @@ Resources:
     Properties:
       ImageId: !Ref ImageId
       InstanceType: !Ref InstanceType
+      AvailabilityZone: !If [HasZone, !Ref AvailabilityZone, !Ref 'AWS::NoValue']
       IamInstanceProfile: !Ref BoxProfile
       SecurityGroupIds: [!GetAtt BoxFirewall.GroupId]
       InstanceInitiatedShutdownBehavior: stop
