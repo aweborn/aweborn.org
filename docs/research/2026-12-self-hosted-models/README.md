@@ -173,13 +173,13 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 
 | # | Stage | Needs | Ends with |
 |---|---|---|---|
-| 0 | **Paperwork, in parallel:** the GPU limit request; NCMEC registration and runbook; the hash-matching application; the lawyer questions | Alex's yes on AWS | — |
+| 0 | **Paperwork, in parallel:** the GPU limit request; ~~NCMEC registration and~~ the NCMEC runbook (2026-12-29: no registration, the public form on notice); the hash-matching application; the lawyer questions | Alex's yes on AWS | — |
 |   | *2026-12-23 (night): the counsel agent was asked for the NCMEC registration, the runbook, the hash-matching application and the lawyer questions, each prepared for one approval by Alex. The GPU limit request waits for Alex's choice of host.* | | |
 | 1 | **The private path**, proven with a stand-in file. **Built 2026-12-23 (night)** for pictures and sounds | nothing | 18+ files have a home, a tag and a gate |
 | 2 | **The GPU service:** the stack, the worker, the model list (name, source, hash, licence) with our copy of every file. First model: Z-Image-Turbo beside today's pictures | the GPU limit | pictures for everyone on our own box, if Alex prefers them |
 |   | *2026-12-23 (late): the stack, the worker, the genai service's side and the first recipe (Z-Image-Turbo) are written and tested without a GPU. Not created: the GPU limit is still 0. [server/gpu-worker](../../../server/gpu-worker/README.md).* | | |
 |   | *2026-12-27: AWS granted the GPU limit on 2026-12-24 (8 vCPUs, case 179807678500807, from the mail digest). The box is still not created; that is Alex's choice, with [the steps and the cost](../../../server/gpu-worker/README.md#before-the-box-is-created-alex-or-a-session-at-his-word).* | | |
-| 3 | **18+ pictures:** Chroma1-HD, the on-box checks, quarantine | stages 1 and 2, NCMEC registration, lawyer's answer on a hit | the first 18+ picture; Venice never needed |
+| 3 | **18+ pictures:** Z-Image-Turbo first (Alex, 2026-12-29; Chroma1-HD is on the box too), the on-box checks, quarantine | stages 1 and 2, the reporting runbook, lawyer's answer on a hit | the first 18+ picture; Venice never needed |
 | 4 | **Voice, music, sounds:** Kokoro on the game server; ACE-Step and MOSS-SoundEffect on the box. 18+ characters get a voice | stage 2 (Kokoro: nothing) | `ELEVENLABS_API_KEY` retired |
 | 5 | **3D:** picture → TRELLIS.2 → optimizer. Explicit 3D follows from stage 3. Rig and animation after | stage 2, the two licence reads | `MESHY_API_KEY` retired, last |
 | 6 | **Video**, when a feature asks for it (replays for Social Publication, the creative studio) | a 48 GB card for sound | a new kind |
@@ -198,11 +198,13 @@ A kind has finished moving when its old key leaves [CONFIG.md](../../../CONFIG.m
 
 **Decided 2026-12-29, the machine and the cap.** AWS had no `g6.2xlarge` free in any zone of us-east-1 for over an hour (94 refused starts in us-east-1c, then a refused rebuild in each of 1b, 1d, 1a and 1f; a `g6.xlarge` in place was refused too). Alex chose to move the box, then "Yes, keep $60 a month": the box is now a `g5.2xlarge` (one A10G, 24 GB, about $1.21 an awake hour) in us-east-1d, and the cap is 32 awake hours a month instead of 40, so the ceiling stays about $60.
 
+**Decided 2026-12-29, 18+ pictures.** Alex: Z-Image-Turbo is the first model (*"Z image is a great start"*); the apparent-age check is required; the generation itself steers to clearly adult subjects without the prompter saying so; no NCMEC registration, the public CyberTipline form on notice. The frame and the check are written into the worker and tested without a GPU; the judge model is not yet chosen or measured: [server/gpu-worker/README.md](../../../server/gpu-worker/README.md#18-pictures-the-frame-and-the-check).
+
 **Measured 2026-12-28, the first box.** A warm Z-Image-Turbo picture takes about 10 seconds on the L4, the first one after a start about 30 (the model loads). From a stopped box the first picture took about 2.6 minutes, inside the 2 to 3 minute estimate. AWS also refused to start the box for 38 minutes that night (no machine free in its zone), which the plan had not counted on. Side by side on eight prompts, today's provider made the better picture on most. The numbers: [server/gpu-worker/README.md](../../../server/gpu-worker/README.md).
 
 ## For the counsel agent and Stief
 
-- **Still needed:** NCMEC registration and the runbook; hash matching for uploads; the age check vendor.
+- **Still needed:** the NCMEC reporting runbook (no registration: Alex, 2026-12-29, reports go through the public CyberTipline form on notice); hash matching for uploads; the age check vendor.
 - **No longer needed for this path:** written answers from Venice (pictures) and ElevenLabs (adult speech). Anthropic's is only needed while Haiku rates 18+ content.
 - **New questions for the lawyer** (38 to 43 in [docs/legal/2026-11-game-layer-pages.md](../../legal/2026-11-game-layer-pages.md#addendum-8-our-own-models-2026-12-23-a-plan-no-page-changed)).
 

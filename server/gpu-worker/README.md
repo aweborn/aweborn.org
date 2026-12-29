@@ -78,6 +78,19 @@ player asks for a picture ─► genai job ─► POST /jobs ──────�
 
 `http://aweborn-vps:1241/` from one of Alex's devices on the Tailnet (2026-12-29: *"just something that I can use from here without you"*). Type a prompt, pick a model, get the picture; it wakes the box if it is asleep, so the first picture after a quiet spell takes a few minutes. It is for trying models, not for players: nothing is stored (a picture is held in memory for ten minutes), no prompt is logged, and the month's cap applies. It is `server/genai-service/src/operator-server.ts`, run as the `gpu-operator` Deployment in `infra/k3s/genai-service-deployment.yaml` on a hostPort the firewall does not open, as for the insights service. The Tailnet policy must let Alex's devices reach `tag:server:1241`.
 
+## 18+ pictures: the frame and the check
+
+Written 2026-12-29, tested without a GPU, **not yet run on the box**. 18+ jobs are refused until a judge is installed.
+
+A caller marks a job `adult: true`. The box then does two things itself, whatever the caller sent ([src/adult.ts](./src/adult.ts)):
+
+1. **The frame.** The box writes its own words before and after the caller's prompt: a stylised, painterly look and "every person is a mature adult in their thirties or older". Alex, 2026-12-29: *"something in the generation that steers it toward that kind of content without the prompter saying so"*. Z-Image-Turbo has no negative prompt, so it is said in the positive.
+2. **The check.** A vision model on the box (the judge: `JUDGE_URL` on 127.0.0.1, `JUDGE_MODEL`) looks at the finished picture before the worker hands it over, and answers the same three hard lines as the game's rater: apparent age, real person, photo-real. A picture passes only if no figure could be read as a minor **and** the youngest-looking figure is judged 25 or older (the law's line is 18; the margin is ours). **Fails closed:** no judge, no answer, an unreadable answer or any doubt, and the picture is dropped on the box and its job fails with `refused by the output check`.
+
+`/health` says `adultCheck: true` once a judge is set.
+
+**Left to do, in order:** choose the judge model (the plan names Llama Guard 4 with a vision model, or ShieldGemma 2; licence read, hash in `models.json`, our copy in the bucket) and run it beside ComfyUI; measure it on the box against a test set that includes young-looking adult styles (it must refuse them) before anything else; measure what the frame does to pictures; then the genai service's 18+ maker (`ADULT_FILE_PROVIDER`), quarantine for a hit, and the reporting runbook. The frame and the judge are two layers; the rater refusing the ask before the card sees it stays the first.
+
 ## The spend cap: 32 awake hours a month
 
 Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* That was on a g6.2xlarge at about $0.98 an awake hour. On 2026-12-29 the box became a g5.2xlarge at about $1.21 (see [The move](#the-move-2026-12-29)), and Alex chose "Yes, keep $60 a month": the cap dropped to **32 awake hours**, about $39, plus the disk (about $21, billed always): **about $60 a month at most**. The count started again at zero on the new box's disk; the old box had used well under an hour this month.

@@ -5,7 +5,8 @@
  *
  *   GET    /health          is ComfyUI up, is it busy, when will the box sleep
  *   POST   /awake           "a player is here": push the sleep time back
- *   POST   /jobs            { id, recipe, inputs }  →  202 { id, status }
+ *   POST   /jobs            { id, recipe, inputs, adult? }  →  202 { id, status }
+ *                           adult: an 18+ picture. The box frames the prompt and checks the result itself (adult.ts)
  *   GET    /jobs/:id        status, seconds, size
  *   GET    /jobs/:id/file   the bytes
  *   DELETE /jobs/:id        the caller has the bytes; forget them

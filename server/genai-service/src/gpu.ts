@@ -191,6 +191,8 @@ interface WorkerJob { status?: "queued" | "running" | "done" | "failed"; error?:
  * Runs one recipe on the box and returns the file's bytes and what the card's
  * time cost. Safe to call again with the same id after a restart: the worker
  * answers for a job it already has, and a job it lost (the box slept) is sent again.
+ * `adult`: an 18+ picture. The box frames the prompt and checks the result itself, and
+ * refuses the job while it has no check (server/gpu-worker/src/adult.ts).
  */
 export async function runOnBox(
   id: string,
@@ -198,11 +200,12 @@ export async function runOnBox(
   inputs: Record<string, unknown>,
   onProgress: (percent: number) => void = () => {},
   timeoutMs = 10 * 60_000,
+  opts: { adult?: boolean } = {},
 ): Promise<{ bytes: Buffer; seconds: number; costUsd: number }> {
   await ready();
   onProgress(15);
   const submit = async () => {
-    const res = await call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe, inputs }) }, 15_000);
+    const res = await call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe, inputs, ...(opts.adult ? { adult: true } : {}) }) }, 15_000);
     if (!res || (res.status !== 202 && res.status !== 200)) {
       const why = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : "no answer";
       throw new Error(`the GPU box refused the job: ${res?.status ?? ""} ${why ?? ""}`.trim());

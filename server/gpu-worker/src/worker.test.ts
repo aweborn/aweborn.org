@@ -4,10 +4,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Server } from "node:http";
-import { mkdtempSync, existsSync, readFileSync } from "node:fs";
+import { mkdtempSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { frame, judge, verdict, FRAME_BEFORE, FRAME_AFTER, type Check } from "./adult.ts";
 import { comfyClient } from "./comfy.ts";
 import { fakeComfy } from "./fake-comfy.ts";
 import { fill, loadRecipes, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
@@ -20,14 +21,14 @@ const TOKEN = "t".repeat(32);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const listen = (s: Server) => new Promise<string>((r) => s.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${(s.address() as { port: number }).port}`)));
 
-async function rig(opts: { runMs?: number; fail?: boolean; idleMs?: number; onIdle?: () => void; extra?: Recipe } = {}) {
+async function rig(opts: { runMs?: number; fail?: boolean; idleMs?: number; onIdle?: () => void; extra?: Recipe; adultCheck?: Check } = {}) {
   const outputDir = mkdtempSync(join(tmpdir(), "aw-comfy-out-"));
   const fake = fakeComfy(outputDir, opts);
   const comfyUrl = await listen(fake.server);
   const recipes = loadRecipes(RECIPES);
   if (opts.extra) recipes.set(opts.extra.name, opts.extra);
   const lines: string[] = [];
-  const worker = createWorker({ comfy: comfyClient(comfyUrl, { outputDir, pollMs: 10 }), recipes, idleMs: opts.idleMs ?? 60_000, onIdle: opts.onIdle, log: (l) => lines.push(l) });
+  const worker = createWorker({ comfy: comfyClient(comfyUrl, { outputDir, pollMs: 10 }), recipes, idleMs: opts.idleMs ?? 60_000, onIdle: opts.onIdle, adultCheck: opts.adultCheck, log: (l) => lines.push(l) });
   const http = workerServer(worker, TOKEN);
   const url = await listen(http);
   const call = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
@@ -245,4 +246,62 @@ test("the same inputs twice: each job's save node carries its own id, so ComfyUI
     assert.deepEqual(prefixes, ["aweborn-twin-1", "aweborn-twin-2"]);
     assert.throws(() => loadRecipes(RECIPES).get("z-image-turbo") && resolveInputs(loadRecipes(RECIPES).get("z-image-turbo")!, { prompt: "x", job: "y" }), /unknown input/, "a caller cannot set it");
   } finally { r.close(); }
+});
+
+test("18+ pictures: the box frames the prompt itself, and nothing unchecked is handed over", async () => {
+  const framed = frame("  a woman reading by a window ");
+  assert.ok(framed.startsWith(FRAME_BEFORE) && framed.endsWith(FRAME_AFTER) && framed.includes("a woman reading by a window"));
+
+  // No judge on the box: an 18+ job is refused before the card sees it.
+  const none = await rig();
+  const refused = await none.call("/jobs", { method: "POST", body: JSON.stringify({ id: "a0", recipe: "z-image-turbo", adult: true, inputs: { prompt: "x" } }) });
+  assert.equal(refused.status, 503);
+  assert.equal(((await (await none.call("/health")).json()) as { adultCheck: boolean }).adultCheck, false);
+  none.close();
+
+  // A judge that passes: the picture is served, and the generator got the framed prompt.
+  let seen = 0;
+  const pass = await rig({ adultCheck: async (png) => { seen = png.length; return { ok: true }; } });
+  assert.equal((await pass.call("/jobs", { method: "POST", body: JSON.stringify({ id: "a1", recipe: "z-image-turbo", adult: true, inputs: { prompt: "a woman reading" } }) })).status, 202);
+  const done = await pass.until("a1");
+  assert.equal(done.status, "done");
+  assert.ok(seen > 0, "the judge was shown the picture");
+  assert.equal((await pass.call("/jobs/a1/file")).status, 200);
+  assert.ok(JSON.stringify(pass.fake.calls.filter((c) => c.path === "/prompt").at(-1)!.body).includes(FRAME_BEFORE.trim()), "the generator got the box's frame");
+  // A job for everyone is not framed and not judged.
+  seen = 0;
+  await pass.call("/jobs", { method: "POST", body: JSON.stringify({ id: "e1", recipe: "z-image-turbo", inputs: { prompt: "a red door" } }) });
+  assert.equal((await pass.until("e1")).status, "done");
+  assert.equal(seen, 0);
+  assert.ok(!JSON.stringify(pass.fake.calls.filter((c) => c.path === "/prompt").at(-1)!.body).includes(FRAME_BEFORE.trim()));
+  pass.close();
+
+  // A judge that refuses, and one that breaks: failed, no file, the reason named, nothing left on disk.
+  for (const [id, check] of [["a2", async () => ({ ok: false, why: "minor" })], ["a3", async () => { throw new Error("down"); }]] as [string, Check][]) {
+    const r = await rig({ adultCheck: check });
+    await r.call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe: "z-image-turbo", adult: true, inputs: { prompt: "x" } }) });
+    const j = await r.until(id);
+    assert.equal(j.status, "failed");
+    assert.match(j.error ?? "", /refused by the output check/);
+    assert.equal((await r.call(`/jobs/${id}/file`)).status, 404);
+    assert.equal(readdirSync(r.outputDir).length, 0, "the dropped picture is not left on disk");
+    r.close();
+  }
+});
+
+test("18+ pictures: the judge's answer passes only when it is clearly a pass", () => {
+  const a = (o: object) => verdict(JSON.stringify(o));
+  const good = { people: 1, youngest_apparent_age: 35, could_be_minor: false, real_person: false, photoreal: false };
+  assert.deepEqual(a(good), { ok: true });
+  assert.deepEqual(a({ ...good, people: 0, youngest_apparent_age: null }), { ok: true });
+  assert.equal(verdict("Sure! ```json\n" + JSON.stringify(good) + "\n```").ok, true);
+  assert.equal(a({ ...good, could_be_minor: true }).why, "minor");
+  assert.equal(a({ ...good, youngest_apparent_age: 19 }).why, "minor");
+  assert.equal(a({ ...good, youngest_apparent_age: null }).ok, false, "figures with no age is not a pass");
+  assert.equal(a({ ...good, real_person: true }).why, "real_person");
+  assert.equal(a({ ...good, photoreal: true }).why, "photoreal");
+  assert.equal(a({ people: 1 }).ok, false);
+  assert.equal(verdict("I can't help with that").ok, false);
+  assert.equal(verdict("").ok, false);
+  assert.throws(() => judge("http://10.0.0.5:8080", "m"), /on this box/);
 });

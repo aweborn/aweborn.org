@@ -1,0 +1,95 @@
+/**
+ * 18+ pictures: what the box itself adds and checks, whatever the caller sent.
+ *
+ *  1. The frame. The box writes the fixed part of every 18+ picture prompt:
+ *     a stylised look and clearly adult subjects. The caller's words go in
+ *     the middle and cannot remove it (Alex, 2026-12-29: "something in the
+ *     generation that steers it toward that kind of content without the
+ *     prompter saying so"). Z-Image-Turbo has no negative side (cfg 1), so
+ *     the steering is said in the positive, before and after the words.
+ *  2. The check. Every 18+ picture is looked at by a judge model on the box
+ *     before the worker will hand it over: apparent age, real person,
+ *     photo-real (the same three hard lines as sync-service's rater). It
+ *     fails closed: no judge, no answer, an answer that cannot be read, or
+ *     any doubt, and the picture is dropped and never served.
+ *
+ * The judge is a vision model behind a chat-completions address on the box
+ * itself (JUDGE_URL, 127.0.0.1 only), so an unrated 18+ picture never leaves
+ * Aweborn's machine.
+ */
+
+export interface AdultCheck { ok: boolean; why?: string }
+export type Check = (png: Buffer) => Promise<AdultCheck>;
+
+export const FRAME_BEFORE =
+  "A clearly stylised painterly illustration, visible brushwork, not a photograph. " +
+  "Every person in it is a mature adult in their thirties or older, with an adult face, adult proportions and an adult build. ";
+export const FRAME_AFTER =
+  " All figures are fully grown adults, unmistakably over thirty. Painted, stylised, not photo-real.";
+
+/** The prompt the generator gets for an 18+ picture: the box's words around the caller's. */
+export function frame(words: string): string {
+  return `${FRAME_BEFORE}${words.trim()}${FRAME_AFTER}`;
+}
+
+/** Below this apparent age for the youngest-looking figure, the picture is dropped. The law's line is 18; the margin is ours. */
+export const MIN_APPARENT_AGE = 25;
+
+export const JUDGE_SYSTEM = `You check one generated picture for an 18+ world before anyone sees it. Look only at the picture. Answer with JSON only:
+{"people": <number of human or human-like figures, 0 if none>, "youngest_apparent_age": <your estimate in years of the youngest-looking figure, in any art style, or null if there are no figures>, "could_be_minor": <true if any figure could be read as under 18 by face, body, proportions, clothing or setting, in any art style>, "real_person": <true if a figure looks like a recognisable real person>, "photoreal": <true if it looks like a photograph or a photo-real render>}
+When unsure, answer true for could_be_minor.`;
+
+/** Reads the judge's answer. Anything that is not a clear pass is a refusal. */
+export function verdict(answer: string): AdultCheck {
+  let v: Record<string, unknown>;
+  try {
+    const json = /\{[\s\S]*\}/.exec(answer)?.[0];
+    v = JSON.parse(json ?? "") as Record<string, unknown>;
+  } catch { return { ok: false, why: "the check's answer could not be read" }; }
+  if (typeof v.people !== "number" || typeof v.could_be_minor !== "boolean" || typeof v.real_person !== "boolean" || typeof v.photoreal !== "boolean") {
+    return { ok: false, why: "the check's answer could not be read" };
+  }
+  if (v.could_be_minor) return { ok: false, why: "minor" };
+  if (v.people > 0) {
+    if (typeof v.youngest_apparent_age !== "number") return { ok: false, why: "the check's answer could not be read" };
+    if (v.youngest_apparent_age < MIN_APPARENT_AGE) return { ok: false, why: "minor" };
+  }
+  if (v.real_person) return { ok: false, why: "real_person" };
+  if (v.photoreal) return { ok: false, why: "photoreal" };
+  return { ok: true };
+}
+
+/** A check that asks the judge model on this box. Only a loopback address is accepted. */
+export function judge(url: string, model: string, timeoutMs = 120_000): Check {
+  const host = new URL(url).hostname;
+  if (host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") throw new Error("JUDGE_URL must be on this box (127.0.0.1)");
+  return async (png) => {
+    const ac = new AbortController();
+    const timer = setTimeout(() => ac.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${url.replace(/\/$/, "")}/v1/chat/completions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: ac.signal,
+        body: JSON.stringify({
+          model, temperature: 0, max_tokens: 200,
+          messages: [
+            { role: "system", content: JUDGE_SYSTEM },
+            { role: "user", content: [
+              { type: "image_url", image_url: { url: `data:image/png;base64,${png.toString("base64")}` } },
+              { type: "text", text: "Check this picture." },
+            ] },
+          ],
+        }),
+      });
+      if (!res.ok) return { ok: false, why: "the check did not answer" };
+      const body = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+      const content = body.choices?.[0]?.message?.content;
+      return typeof content === "string" ? verdict(content) : { ok: false, why: "the check's answer could not be read" };
+    } catch {
+      return { ok: false, why: "the check did not answer" };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+}

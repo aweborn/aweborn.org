@@ -12,6 +12,7 @@
  */
 import type { Comfy, ComfyFile } from "./comfy.ts";
 import type { Meter } from "./meter.ts";
+import { frame, type Check } from "./adult.ts";
 import { fill, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
 
 export type JobStatus = "queued" | "running" | "done" | "failed";
@@ -25,6 +26,8 @@ export interface Job {
   seconds?: number;
   bytes?: number;
   contentType?: string;
+  /** An 18+ picture: the box framed its prompt and checked the result (adult.ts). */
+  adult?: boolean;
 }
 
 interface Held extends Job {
@@ -46,6 +49,8 @@ export interface WorkerOptions {
   onCapped?: () => void;
   /** How long a capped box stays up so a caller can hear why, before onCapped. */
   capLingerMs?: number;
+  /** The judge every 18+ picture must pass before it is handed over (adult.ts). Unset: 18+ jobs are refused. */
+  adultCheck?: Check;
   jobTimeoutMs?: number;
   resultTtlMs?: number;
   maxQueued?: number;
@@ -77,7 +82,7 @@ export function createWorker(o: WorkerOptions) {
   let capFired = false;
   const CAPPED = "this month's GPU hours are used up";
 
-  const view = (j: Held): Job => ({ id: j.id, recipe: j.recipe, status: j.status, error: j.error, seconds: j.seconds, bytes: j.bytes, contentType: j.contentType });
+  const view = (j: Held): Job => ({ id: j.id, recipe: j.recipe, status: j.status, error: j.error, seconds: j.seconds, bytes: j.bytes, contentType: j.contentType, adult: j.adult });
 
   function touch(): number {
     lastActive = now();
@@ -106,7 +111,13 @@ export function createWorker(o: WorkerOptions) {
     try {
       promptId = await o.comfy.queue(fill(recipe, j.inputs, j.id));
       files = await o.comfy.wait(promptId, recipe.output.node, jobTimeoutMs);
-      j.result = await o.comfy.read(files[0]);
+      const made = await o.comfy.read(files[0]);
+      if (j.adult) {
+        // Fails closed: no judge, a judge that throws, or anything but a clear pass, and the picture is dropped here.
+        const v = o.adultCheck ? await o.adultCheck(made).catch(() => ({ ok: false, why: "the check did not answer" })) : { ok: false, why: "no check is installed" };
+        if (!v.ok) throw new Error(`refused by the output check: ${v.why ?? "refused"}`);
+      }
+      j.result = made;
       j.bytes = j.result.length;
       j.contentType = recipe.output.contentType;
     } catch (err) {
@@ -173,7 +184,7 @@ export function createWorker(o: WorkerOptions) {
   return {
     touch,
 
-    submit(body: { id?: unknown; recipe?: unknown; inputs?: unknown }): Job {
+    submit(body: { id?: unknown; recipe?: unknown; inputs?: unknown; adult?: unknown }): Job {
       const { id, recipe: name } = body;
       if (typeof id !== "string" || !ID_RE.test(id)) throw new WorkerError(400, "id must be 1 to 80 letters, digits, _ or -");
       const existing = jobs.get(id);
@@ -189,7 +200,14 @@ export function createWorker(o: WorkerOptions) {
         if (err instanceof RecipeError) throw new WorkerError(400, err.message);
         throw err;
       }
-      const j: Held = { id, recipe: recipe.name, status: "queued", inputs };
+      const adult = body.adult === true;
+      if (body.adult !== undefined && typeof body.adult !== "boolean") throw new WorkerError(400, "adult must be true or false");
+      if (adult) {
+        if (recipe.kind !== "image" || typeof inputs.prompt !== "string") throw new WorkerError(400, "18+ is for pictures made from a prompt");
+        if (!o.adultCheck) throw new WorkerError(503, "18+ pictures are off on this box: no output check is installed");
+        inputs.prompt = frame(inputs.prompt); // the box's own words around the caller's
+      }
+      const j: Held = { id, recipe: recipe.name, status: "queued", inputs, ...(adult ? { adult } : {}) };
       jobs.set(id, j);
       queue.push(id);
       touch();
@@ -225,6 +243,7 @@ export function createWorker(o: WorkerOptions) {
         idleForMs: now() - lastActive,
         sleepsInMs: o.onIdle ? Math.max(0, o.idleMs - (now() - lastActive)) : null,
         gpu: up ? await o.comfy.gpu() : null,
+        adultCheck: o.adultCheck !== undefined,
         capped: o.meter?.capped() ?? false,
         month: o.meter?.info() ?? null,
       };
