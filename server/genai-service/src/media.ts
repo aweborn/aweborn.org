@@ -18,7 +18,7 @@
  * Alex adds ELEVENLABS_API_KEY (sound + music). Stubs cost 0.
  */
 import { createHash } from "node:crypto";
-import { gpuCapped, gpuConfigured, ourImageProvider } from "./gpu.js";
+import { gpuConfigured, gpuUnavailable, ourImageProvider } from "./gpu.js";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -351,12 +351,14 @@ export function adultMediaProvider(kind: MediaKind): Provider | null {
 }
 
 /** Pictures on Aweborn's own GPU box (gpu.ts). Off unless IMAGE_PROVIDER=ours and a box is configured,
- *  and while the box is over its month's awake hours (then today's provider makes them). */
-const ourImage = ourImageProvider(async (png, assetDir) => store(await toWebp(png), "webp", assetDir));
+ *  and while the box cannot be used: over its month's awake hours, or AWS has no machine free
+ *  to start it (then today's provider makes them). */
+const todaysImage = (): Provider => (OPENROUTER_KEY ? openrouterImage : stubImage);
+const ourImage = ourImageProvider(async (png, assetDir) => store(await toWebp(png), "webp", assetDir), todaysImage);
 
 export function mediaProvider(kind: MediaKind): Provider {
-  if (kind === "image" && process.env.IMAGE_PROVIDER === "ours" && gpuConfigured() && !gpuCapped()) return ourImage;
-  if (kind === "image") return OPENROUTER_KEY ? openrouterImage : stubImage;
+  if (kind === "image" && process.env.IMAGE_PROVIDER === "ours" && gpuConfigured() && !gpuUnavailable()) return ourImage;
+  if (kind === "image") return todaysImage();
   // Voice goes through OpenRouter (works today); sound + music need the ElevenLabs key
   if (kind === "voice") return OPENROUTER_KEY ? voiceProvider : stubAudio(kind);
   return ELEVEN_KEY ? elevenProvider(kind) : stubAudio(kind);

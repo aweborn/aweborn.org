@@ -104,7 +104,7 @@ export function createWorker(o: WorkerOptions) {
     let files: ComfyFile[] = [];
     let error: string | undefined;
     try {
-      promptId = await o.comfy.queue(fill(recipe, j.inputs));
+      promptId = await o.comfy.queue(fill(recipe, j.inputs, j.id));
       files = await o.comfy.wait(promptId, recipe.output.node, jobTimeoutMs);
       j.result = await o.comfy.read(files[0]);
       j.bytes = j.result.length;

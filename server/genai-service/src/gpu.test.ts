@@ -172,3 +172,22 @@ test("a box over its month's cap is not started; pictures go to today's provider
   } finally { delete process.env.IMAGE_PROVIDER; b.close(); }
   assert.equal(gpuCapped(), false, "a fresh start forgets");
 });
+
+test("AWS has no machine free: the start is refused once, the picture is made by today's provider, and nothing asks again for a while", async () => {
+  const b = await box();
+  let asked = 0;
+  setGpuForTests({ ...b.deps, startBox: async () => { asked++; throw Object.assign(new Error("no capacity"), { name: "InsufficientInstanceCapacity" }); } });
+  process.env.IMAGE_PROVIDER = "ours";
+  const assetDir = mkdtempSync(join(tmpdir(), "aw-gpu-assets-"));
+  try {
+    const provider = mediaProvider("image");
+    assert.equal(provider.name, "ours-z-image-turbo");
+    const archived: Record<string, unknown>[] = [];
+    const out = await provider.generate({ id: "job-nocap", prompt: "a blue square", providerTask: null, assetDir, onTask() {}, onProgress() {}, archive: (e) => archived.push(e) });
+    assert.ok(existsSync(join(assetDir, out.asset)), "a picture was still made");
+    assert.ok(archived.some((a) => a.call === "gpu.unavailable"));
+    assert.equal(await wake(), "unavailable");
+    assert.equal(asked, 1, "AWS was asked once");
+    assert.ok(!mediaProvider("image").name.startsWith("ours-"), "new asks go straight to today's provider");
+  } finally { delete process.env.IMAGE_PROVIDER; b.close(); }
+});

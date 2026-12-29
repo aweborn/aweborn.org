@@ -14,8 +14,7 @@
 # Makes, if missing:
 #   AWEBORN_GPU_WORKER_TOKEN.txt             the secret shared by the box and the genai service
 #
-# NOT YET RUN (2026-12-27). The limit was 0 when this was written (2026-12-23);
-# AWS granted 8 vCPUs on 2026-12-24 (case 179807678500807). Running it is Alex's choice.
+# Run 2026-12-28: the stack exists (it refuses to run twice).
 # Afterwards: server/gpu-worker/README.md -> "After the box exists".
 set -euo pipefail
 cd "$(dirname "$0")/.."
