@@ -13,7 +13,7 @@ too (set `CHROME` if Chrome isn't found).
 | `sqlite-shim.mjs` | A stand-in for better-sqlite3 over Node's own `node:sqlite` (only what the service uses) |
 | `web.mjs` | Serves the frontend without a bundler: transpiles each `src/` and `shared/` file on request with the TypeScript compiler and points bare imports at Vite's pre-bundled dependencies in `node_modules/.vite/deps` (left by any earlier `npm run dev`). No hot reload: reload the page |
 | `up.sh` | Starts both with a fresh database. `RIG_N=<0-9>` runs separate copies side by side (frontend 5173+10N, sync 1234+10N, files in `/tmp/rig<N>`). `up.sh stop` stops that copy |
-| `browser.mjs` | Headless Chrome with software WebGL, plus helpers: a saved player, plant a world, enter it, stand somewhere, read a store |
+| `browser.mjs` | Headless Chrome with software WebGL, plus helpers: a saved player, plant a world, enter it, stand somewhere, read a store. `session()` loads a page again when the app's 5 s sign-in wait ran out and it came up as a guest. `SLOW=<n>` divides every page's CPU by n, to try a walkthrough as a slow machine would run it (`SLOW=40` is about two frames a second) |
 
 Tests without tsx:
 ```
@@ -37,7 +37,7 @@ Walkthroughs (each prints what it checked and writes screenshots to `/tmp/rig<N>
 | `check-templates-live.mjs` | One match each of collect, capture the flag, king of the hill, survive, build together and a two-card rules game with NPCs; every record verifies. Phone size |
 | `check-library-live.mjs` | The Library against the real routes: save, list, bring into a second world, bring again, another creator brings it, credits. Phone size |
 | `check-lobby-floor.mjs` | **A lobby that floats** (2026-12-23), as a visitor against the real server: the saved ring and arrival point come down to the floor, an arrival stays up there, the ring counts, past the edge they fall, and the Play sheet's "Take me to the lobby" brings them back (and is absent while in the lobby). `VP=phone\|small\|landscape\|desktop` |
-| `check-first-minute.mjs` | The 2026-12-21 playtest fixes at two phone sizes: camera start distance, Origin card arrival and how much of the screen the portal takes, THRUST with no brake when the thumb slides, letting go stops the star, stick and drag turn about the same |
+| `check-first-minute.mjs` | The 2026-12-21 playtest fixes at two phone sizes: camera start distance, Origin card arrival and how much of the screen the portal takes, THRUST with no brake when the thumb slides, letting go stops the star, stick and drag turn about the same. Flight is counted in the game's own 60 Hz ticks, not in wall time (since 2026-12-28), so it holds on a machine that draws a frame or two a second |
 | `check-world-pointer.mjs` | The pointer to the locked world (playtest 2026-12-21, item 6; a build on a branch): a first-time visitor's lock skips Origin, the arrow sits on the side to turn toward and clear of the HUD, the larger marker when facing the world, the arrow and marker keep up while stopped and turning, and the distance under the arrow and on the target chip keeps counting while flying at a steady speed with THRUST held. Four screen sizes, or `VP=phone` for one. Start from a fresh database (`up.sh`): on one that an earlier run had planted its worlds in, the two "arrow is on the edge" steps failed at 360 × 740 (2026-12-23) |
 | `check-door.mjs` | The 18+ switch in the player panel against the real server: a guest is refused, the research note at the switch, on / off / on with one tap each, no date of birth or other entry. Four screen sizes. Run it against the real frontend (`npm run dev`) or the rig |
 | `check-adult-worlds.mjs` | 18+ worlds against the real server and app, with two saved players (switch on, switch off) and a guest: who can make one, the veil (no name, colour or music in anyone else's universe), every way in shut (the app, a raw socket, ten routes), tiers flowing down, no cards, the plant sheet at four sizes, and the switch turned off while inside |
@@ -65,7 +65,7 @@ owner hold the queue around its decline step, because software Chrome at desktop
 can't act inside a ready check in time.
 
 Limits: Chrome renders in software here (5 to 10 frames a second), so the scripts wait
-on store state, not on time; fonts, Stripe and Google sign-in can't load (no network).
+on store state, not on time (flight: on the sim's ticks, as `check-first-minute.mjs` does); fonts, Stripe and Google sign-in can't load (no network).
 
 Filming: [scripts/video](../../video/README.md) draws a video of the game frame by frame against the rig
 (2026-12-28), for a machine that is too slow to record it live.

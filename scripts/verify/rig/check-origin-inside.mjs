@@ -63,7 +63,7 @@ async function openAsPlayer(url) {
   for (let i = 0; ; i++) {
     const p = await open(browser, url, size, ctx);
     await ready(p);
-    if (i >= 3 || (await session(p, 15000).catch(() => null))) return p;
+    if (i >= 3 || (await session(p, 15000, 1).catch(() => null))) return p;
     await p.close();
   }
 }
@@ -191,7 +191,7 @@ check("…beside the portal", dOut < 20, `(${dOut.toFixed(1)} u)`);
 for (let i = 0; i < 4; i++) {
   await page.goto(WEB, { waitUntil: "domcontentloaded" });
   await ready(page);
-  if (await session(page, 15000).catch(() => null)) break;
+  if (await session(page, 15000, 1).catch(() => null)) break;
 }
 const pid = await savedPlayer(page);
 await ready(page);

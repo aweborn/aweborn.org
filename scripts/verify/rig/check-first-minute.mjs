@@ -22,6 +22,52 @@ const state = (page) => page.evaluate(async () => {
 });
 const angle = (a, b) => { const d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]); return 2 * Math.acos(Math.min(1, d)); };
 const rect = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2, r: r.width / 2 } : null; }, sel);
+// Flight is measured in the game's own 60 Hz ticks, never in wall time: the game steps at most
+// four ticks per drawn frame (Scene.tsx), so on a machine that draws a frame or two a second
+// "sleep 500 ms" is one frame of flight or none, and four of these checks failed there (2026-12-28)
+// while the game was doing the right thing. `ticks` wraps flightController.step once per page and
+// keeps, for every tick, whether a turn was asked for and the star's heading after it.
+const ticks = (page) => page.evaluate(async () => {
+  const { flightController: f } = await import("/src/systems/FlightController.ts");
+  if (!window.__ticks) {
+    const log = (window.__ticks = []);
+    const step = f.step.bind(f);
+    f.step = (input, world) => { const r = step(input, world); log.push({ turn: input.yaw !== 0 || input.pitch !== 0, q: [f.quaternion.x, f.quaternion.y, f.quaternion.z, f.quaternion.w] }); return r; };
+  }
+  return window.__ticks.length;
+});
+/** Wait until the game has flown `n` more ticks (and `also`, if given, holds). */
+const afterTicks = async (page, n, also = async () => true) => {
+  const from = await ticks(page);
+  return waitFor(async () => (await ticks(page)) >= from + n && (await also()), 90000, 100);
+};
+/** The turn made by the first `n` ticks that asked for one, counted from tick `from`; null if there were fewer. */
+const turnOver = (page, from, n) => page.evaluate((from, n) => {
+  const log = window.__ticks;
+  const first = log.findIndex((t, i) => i >= from && t.turn);
+  if (first < 0) return null;
+  let last = first, seen = 0;
+  for (let i = first; i < log.length && seen < n; i++) if (log[i].turn) { last = i; seen++; }
+  if (seen < n) return null;
+  const a = first > 0 ? log[first - 1].q : null, b = log[last].q;
+  if (!a) return null;
+  const d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+  return 2 * Math.acos(Math.min(1, d));
+}, from, n);
+/** The turn made by every tick from `from` on. */
+const turnSince = (page, from) => page.evaluate((from) => {
+  const log = window.__ticks;
+  if (from < 1 || log.length <= from) return 0;
+  const a = log[from - 1].q, b = log[log.length - 1].q;
+  const d = Math.abs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+  return 2 * Math.acos(Math.min(1, d));
+}, from);
+const pendingDrag = (page) => page.evaluate(async () => {
+  const m = await import("/src/systems/TouchInputAdapter.ts");
+  const t = Object.values(m).find((v) => v && typeof v === "object" && "_spaceYawPending" in v);
+  return t ? Math.abs(t._spaceYawPending) + Math.abs(t._spacePitchPending) : null;
+});
+const HOLD_TICKS = 30; // MATCH_HOLD_S (0.5 s) at 60 Hz
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
 
@@ -50,40 +96,47 @@ for (const size of ["phone", "small"]) {
   const label = await page.evaluate(() => { const b = document.querySelector("#touch-btn-thrust"); return { text: b?.textContent, aria: b?.getAttribute("aria-label") }; });
   check(`${size}: the THRUST button says nothing about braking`, label.text === "THRUST" && !/brake/i.test(label.aria ?? ""), `(${JSON.stringify(label)})`);
   const t = await rect(page, "#touch-btn-thrust");
+  await ticks(page);
   await page.touchscreen.touchStart(t.x, t.y);
-  await sleep(500);
+  await afterTicks(page, 2, async () => (await state(page)).speed > 1);
   s = await state(page);
   check(`${size}: holding THRUST flies`, s.thrust && !s.brake && s.speed > 1, `(speed ${s.speed.toFixed(1)}, ${s.mode})`);
   for (let i = 1; i <= 8; i++) { await page.touchscreen.touchMove(t.x + i * 2, t.y + i * 10); await sleep(20); } // thumb slides 80 px down
-  await sleep(300);
+  await afterTicks(page, 6);
   s = await state(page);
   check(`${size}: sliding the thumb down keeps flying, no brake`, s.thrust && !s.brake && s.speed > 1, `(thrust ${s.thrust}, brake ${s.brake}, speed ${s.speed.toFixed(1)})`);
   await page.touchscreen.touchEnd();
-  await sleep(400);
+  // DRIVE has no coasting: the first tick that sees the button up stops the star. Give it the
+  // rest of the frame that was being drawn (at most 4 ticks) and one whole frame more.
+  await waitFor(async () => !(await state(page)).thrust, 30000, 50);
+  await afterTicks(page, 8);
   s = await state(page);
-  check(`${size}: letting go stops the star (DRIVE, where beginners start)`, !s.thrust && s.mode === "drive" && s.speed < 0.05, `(speed ${s.speed.toFixed(2)}, ${s.mode})`);
+  check(`${size}: letting go stops the star within 8 ticks (DRIVE, where beginners start)`, !s.thrust && s.mode === "drive" && s.speed < 0.05, `(speed ${s.speed.toFixed(2)}, ${s.mode})`);
 
-  // 4. Stick and drag: the same thumb travel turns the star about the same amount
+  // 4. Stick and drag: the same thumb travel turns the star about the same amount.
+  // The stick is a speed, so it is measured over exactly MATCH_HOLD_S of flight (30 ticks that
+  // ask for a turn), however long that takes to draw; the drag is an amount, so the finger
+  // rests until the game has paid the whole turn out.
   const st = await rect(page, ".touch-joystick-base");
   const travel = Math.round(st.r * 0.6);
-  let q0 = (await state(page)).q;
+  let from = await ticks(page);
   await page.touchscreen.touchStart(st.x, st.y);
   await page.touchscreen.touchMove(st.x + travel, st.y);
-  await sleep(500);
+  const stickTurn = await waitFor(() => turnOver(page, from, HOLD_TICKS), 120000, 100);
   await page.touchscreen.touchEnd();
-  await sleep(300);
-  const stickTurn = angle(q0, (await state(page)).q);
-  q0 = (await state(page)).q;
+  await waitFor(async () => { const n = await ticks(page); await sleep(150); return (await ticks(page)) > n && (await page.evaluate(() => !window.__ticks.at(-1).turn)); }, 30000, 50);
+  from = await ticks(page);
   const cx = vp.width / 2, cy = vp.height * 0.4, lead = 14; // the first 12 px only decide tap or drag
   await page.touchscreen.touchStart(cx - lead, cy);
   for (let i = 1; i <= 10; i++) { await page.touchscreen.touchMove(cx - lead + ((lead + travel) * i) / 10, cy); await sleep(30); }
-  await sleep(400);
+  const paid = await waitFor(async () => (await pendingDrag(page)) === 0 && (await afterTicks(page, 4)), 120000, 100);
   await page.touchscreen.touchEnd();
-  await sleep(300);
-  const dragTurn = angle(q0, (await state(page)).q);
+  await afterTicks(page, 4);
+  const dragTurn = await turnSince(page, from);
   const ratio = stickTurn / dragTurn;
-  // The exact rule is shared/touchSteer.test.ts; here the hold time is only as exact as a headless browser's clock
-  check(`${size}: ${travel} px on the stick for half a second ≈ ${travel} px of drag`, ratio > 0.5 && ratio < 2, `(stick ${stickTurn.toFixed(2)} rad, drag ${dragTurn.toFixed(2)} rad, ratio ${ratio.toFixed(2)})`);
+  check(`${size}: the drag's whole turn is paid out while the finger rests`, !!paid);
+  // The exact rule is shared/touchSteer.test.ts (within MATCH_FACTOR = 1.7); here the stick's smoothing and the frame the finger lands in add a little
+  check(`${size}: ${travel} px on the stick for half a second of flight ≈ ${travel} px of drag`, stickTurn !== null && ratio > 0.5 && ratio < 2, `(stick ${stickTurn?.toFixed(2)} rad, drag ${dragTurn.toFixed(2)} rad, ratio ${ratio.toFixed(2)})`);
 
   const errs = page.errors.filter((e) => !/Failed to load resource/.test(e));
   check(`${size}: no page errors`, errs.length === 0, errs.slice(0, 2).join(" | "));

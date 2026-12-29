@@ -11,7 +11,7 @@ const sizes = process.env.VP ? [process.env.VP] : Object.keys(VIEWPORTS);
 // On a slow machine a sign-in can run past the game's own time limit and the page stays a guest: load it again
 const signedIn = async (page) => {
   for (let attempt = 0; attempt < 3; attempt++) {
-    if (await session(page, 45000).catch(() => null)) return;
+    if (await session(page, 45000, 1).catch(() => null)) return;
     await page.reload({ waitUntil: "domcontentloaded" });
   }
   throw new Error("no session after three tries");

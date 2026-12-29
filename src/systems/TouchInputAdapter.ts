@@ -75,6 +75,8 @@ const LOOK_RAD_PER_PX = 0.0055
 // Space: drag-to-steer sensitivity and the stick's response live in shared/touchSteer.ts, tuned together.
 /** Space: the most turn a drag can leave waiting (rad), so a hard flick ends soon after the finger stops. */
 const SPACE_LOOK_MAX_PENDING = 0.5
+/** Space: the most flight time one drawn frame holds (Scene.tsx: MAX_SUBSTEPS = 4 ticks of 1/60 s). */
+const MAX_FLIGHT_S_PER_FRAME = 4 / 60
 /** Space: a touch this short and this still is a tap (lock onto the planet under it). */
 const TAP_MAX_MS = 350
 const TAP_MAX_MOVE_PX = 12
@@ -510,7 +512,11 @@ export class TouchInputAdapter {
     // Space drag-to-steer: spend the turn the finger asked for at the sim's turn rate, on top
     // of the stick. The sim takes rates in −1..1, so a fast flick is paid out over a few frames.
     if (this._spaceLook?.on && !this._inWorld && dt > 0) {
-      const step = FLIGHT_TURN_RATE * dt
+      // Count only the flight time the sim can fly in one drawn frame (Scene.tsx: at most four
+      // 60 Hz ticks). Until 2026-12-28 this used the whole frame time (up to 0.1 s), so under
+      // 15 frames a second a drag was marked as paid faster than the star turned and came out
+      // a third short.
+      const step = FLIGHT_TURN_RATE * Math.min(dt, MAX_FLIGHT_S_PER_FRAME)
       const yaw = Math.max(-1, Math.min(1, this._spaceYawPending / step))
       const pitch = Math.max(-1, Math.min(1, this._spacePitchPending / step))
       this._spaceYawPending -= yaw * step

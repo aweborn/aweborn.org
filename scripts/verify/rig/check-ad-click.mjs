@@ -32,7 +32,7 @@ async function arrive(browser, ctx, search, prepare) {
   for (let attempt = 0; attempt < 3 && !playerId; attempt++) {
     requests.length = 0;
     await p.goto(WEB + search, { waitUntil: "domcontentloaded" });
-    playerId = await session(p, 45000).catch(() => null);
+    playerId = await session(p, 45000, 1).catch(() => null);
   }
   if (!playerId) throw new Error("no session after three tries");
   await sleep(2500);
