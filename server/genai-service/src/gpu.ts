@@ -75,7 +75,7 @@ function fromEnv(): GpuDeps | null {
 }
 
 let deps: GpuDeps | null = fromEnv();
-export function setGpuForTests(d: GpuDeps | null): void { deps = d; waking = null; lastStart = 0; cappedUntil = 0; capChecked = 0; }
+export function setGpuForTests(d: GpuDeps | null): void { deps = d; waking = null; lastStart = 0; cappedUntil = 0; capChecked = 0; noCapacityUntil = 0; }
 export const gpuConfigured = (): boolean => deps !== null;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -98,7 +98,9 @@ async function health(): Promise<{ ok: boolean; capped: boolean }> {
   return { ok: h.ok === true, capped: h.capped === true };
 }
 
-export type WakeResult = "awake" | "starting" | "off" | "capped";
+export type WakeResult = "awake" | "starting" | "off" | "capped" | "unavailable";
+/** The box cannot be used right now (the month's cap, or AWS has no machine free): use today's provider. */
+export class GpuUnavailable extends Error {}
 let waking: Promise<WakeResult> | null = null;
 let lastStart = 0;
 
@@ -117,10 +119,19 @@ function setCapped(yes: boolean): void {
 /** True while the box is over its month's cap: callers use today's provider instead. */
 export const gpuCapped = (): boolean => Date.now() < cappedUntil;
 
+// AWS can refuse to start a stopped box: it is tied to its zone, and the zone can
+// be out of this machine type (InsufficientInstanceCapacity; seen 2026-12-28).
+// Then nothing asks again for ten minutes.
+let noCapacityUntil = 0;
+const NO_CAPACITY_MS = 10 * 60_000;
+/** True while the box cannot be used: callers make pictures with today's provider instead. */
+export const gpuUnavailable = (): boolean => gpuCapped() || Date.now() < noCapacityUntil;
+
 /** Starts the box if it is stopped; tells an awake worker a player is here. Never waits for the box to boot. */
 export function wake(): Promise<WakeResult> {
   if (!deps) return Promise.resolve("off");
   if (gpuCapped() && Date.now() - capChecked < CAP_RECHECK_MS) return Promise.resolve("capped");
+  if (Date.now() < noCapacityUntil) return Promise.resolve("unavailable");
   waking ??= (async () => {
     try {
       const h = await health();
@@ -146,6 +157,11 @@ export function wake(): Promise<WakeResult> {
     } catch (err) {
       // The keeper's key is refused while the box is marked capped.
       if (err instanceof Error && err.name === "UnauthorizedOperation") { setCapped(true); return "capped" as const; }
+      if (err instanceof Error && err.name === "InsufficientInstanceCapacity") {
+        noCapacityUntil = Date.now() + NO_CAPACITY_MS;
+        console.log("[gpu] AWS has no machine free for the box right now: not asking again for ten minutes");
+        return "unavailable" as const;
+      }
       console.error("[gpu] wake failed:", err instanceof Error ? err.message : err);
       return "starting" as const;
     } finally {
@@ -162,7 +178,8 @@ export async function ready(): Promise<void> {
   for (;;) {
     const w = await wake();
     if (w === "awake") return;
-    if (w === "capped") throw new Error("this month's GPU hours are used up");
+    if (w === "capped") throw new GpuUnavailable("this month's GPU hours are used up");
+    if (w === "unavailable") throw new GpuUnavailable("AWS has no machine free for the GPU box right now");
     if (Date.now() > until) throw new Error(`the GPU box did not answer within ${Math.round(deps.readyTimeoutMs / 1000)} seconds`);
     await sleep(deps.pollMs);
   }
@@ -213,8 +230,9 @@ export async function runOnBox(
   }
 }
 
-/** Pictures for everyone on our own box. `finish` turns the box's PNG into the stored file. */
-export function ourImageProvider(finish: (png: Buffer, assetDir: string) => Promise<string>): Provider {
+/** Pictures for everyone on our own box. `finish` turns the box's PNG into the stored file.
+ *  `fallback` (today's provider) makes the picture when the box cannot be used. */
+export function ourImageProvider(finish: (png: Buffer, assetDir: string) => Promise<string>, fallback?: () => Provider): Provider {
   const recipe = process.env.GPU_IMAGE_RECIPE ?? "z-image-turbo";
   return {
     name: `ours-${recipe}`,
@@ -222,7 +240,15 @@ export function ourImageProvider(finish: (png: Buffer, assetDir: string) => Prom
       job.archive({ call: "gpu.image", recipe, request: { prompt: job.prompt } });
       job.onProgress(5);
       job.onTask(job.id);
-      const out = await runOnBox(job.id, recipe, { prompt: job.prompt }, job.onProgress);
+      let out: Awaited<ReturnType<typeof runOnBox>>;
+      try {
+        out = await runOnBox(job.id, recipe, { prompt: job.prompt }, job.onProgress);
+      } catch (err) {
+        if (!(err instanceof GpuUnavailable) || !fallback) throw err;
+        const other = fallback();
+        job.archive({ call: "gpu.unavailable", recipe, madeBy: other.name });
+        return other.generate(job);
+      }
       job.onProgress(85);
       const asset = await finish(out.bytes, job.assetDir);
       job.archive({ call: "gpu.result", recipe, seconds: out.seconds, bytes: out.bytes.length });

@@ -28,6 +28,7 @@ player asks for a picture ─► genai job ─► POST /jobs ──────�
 
 - **The box stops itself.** Nothing outside has to be alive for it to stop, and a schedule in the stack stops it once a day whatever happens.
 - **The genai service starts it**, with a key that can start this one machine and nothing else.
+- **AWS can refuse the start.** A stopped box is tied to its zone, and the zone can be out of this machine type (seen 2026-12-28, us-east-1c, for at least ten minutes). The genai service then makes the picture with today's provider and does not ask again for ten minutes (`gpu.ts`).
 - **One job at a time, one set of large weights on the card.** A job for a different model clears the card first.
 - **Nothing is kept on the box.** A result lives in memory until it is collected; its file and ComfyUI's record of the prompt are deleted as soon as the bytes are read. No log line carries what a player wrote.
 - **The worker never publishes.** It hands bytes to the genai service, which decides where a file lives (the public library, or the private home for 18+ files).
