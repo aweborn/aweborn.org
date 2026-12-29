@@ -1,5 +1,5 @@
 {
-  "note": "Every weight file the box may load: where it goes in ComfyUI's models folder, where it came from, its SHA-256 and its licence. box/fetch-weights.sh refuses a file whose hash differs. Hashes are from Hugging Face's own file listing, read 2026-12-23; the first fetch on the box is the first time the bytes themselves are checked against them.",
+  "note": "Every weight file the box may load: where it goes in ComfyUI's models folder, where it came from, its SHA-256 and its licence. box/fetch-weights.sh refuses a file whose hash differs. Hashes are from Hugging Face's own file listing, read 2026-12-23 (Z-Image) and 2026-12-29 (Chroma); the first fetch on the box is the first time the bytes themselves are checked against them.",
   "files": [
     {
       "file": "z_image_turbo_bf16.safetensors",
@@ -27,6 +27,24 @@
       "source": "https://huggingface.co/Comfy-Org/z_image_turbo/resolve/main/split_files/vae/ae.safetensors",
       "model": "The picture decoder (VAE) Z-Image uses",
       "licence": "Apache-2.0 (the FLUX.1-schnell decoder; read the model card before first use)"
+    },
+    {
+      "file": "Chroma1-HD.safetensors",
+      "dir": "diffusion_models",
+      "bytes": 17800038288,
+      "sha256": "d446d9695d08276f61e53653e025289dd96f7a489c27982a1fa54ecabc06642a",
+      "source": "https://huggingface.co/lodestones/Chroma1-HD/resolve/main/Chroma1-HD.safetensors",
+      "model": "Chroma1-HD (Lodestone Rock), 8.9B, the author's own full-precision file. Held for 18+ pictures; no built-in filter",
+      "licence": "Apache-2.0 (model card read 2026-12-29)"
+    },
+    {
+      "file": "t5xxl_fp8_e4m3fn_scaled.safetensors",
+      "dir": "text_encoders",
+      "bytes": 5157348688,
+      "sha256": "a498f0485dc9536735258018417c3fd7758dc3bccc0a645feaa472b34955557a",
+      "source": "https://huggingface.co/comfyanonymous/flux_text_encoders/resolve/main/t5xxl_fp8_e4m3fn_scaled.safetensors",
+      "model": "T5-XXL (Google), the text encoder Chroma uses, in the 8-bit form ComfyUI's Chroma template names",
+      "licence": "Apache-2.0 (google/t5-v1_1-xxl; the repackaging repository states no licence of its own)"
     }
   ]
 }
