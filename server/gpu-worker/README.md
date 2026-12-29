@@ -37,6 +37,10 @@ player asks for a picture ─► genai job ─► POST /jobs ──────�
 - **Nothing is kept on the box.** A result lives in memory until it is collected; its file and ComfyUI's record of the prompt are deleted as soon as the bytes are read. No log line carries what a player wrote.
 - **The worker never publishes.** It hands bytes to the genai service, which decides where a file lives (the public library, or the private home for 18+ files).
 
+## The operator's page
+
+`http://aweborn-vps:1241/` from one of Alex's devices on the Tailnet (2026-12-29: *"just something that I can use from here without you"*). Type a prompt, pick a model, get the picture; it wakes the box if it is asleep, so the first picture after a quiet spell takes a few minutes. It is for trying models, not for players: nothing is stored (a picture is held in memory for ten minutes), no prompt is logged, and the month's cap applies. It is `server/genai-service/src/operator-server.ts`, run as the `gpu-operator` Deployment in `infra/k3s/genai-service-deployment.yaml` on a hostPort the firewall does not open, as for the insights service. The Tailnet policy must let Alex's devices reach `tag:server:1241`.
+
 ## The spend cap: 40 awake hours a month
 
 Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* At about $0.98 an awake hour that is about $39, plus the disk (about $21, billed always): **about $60 a month at most**. Unmeasured until a box exists.

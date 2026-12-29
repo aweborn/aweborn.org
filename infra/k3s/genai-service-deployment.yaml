@@ -97,12 +97,27 @@ spec:
             # the switch OFF: pictures stay with today's provider until IMAGE_PROVIDER=ours is
             # set here, after Alex compares them side by side. The address, not the name: the
             # cluster's DNS does not ask Tailscale.
+            # Which box, and what an awake hour costs: the gpu-box ConfigMap at the foot of this file.
             - name: GPU_WORKER_URL
-              value: http://100.68.200.107:8190
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_WORKER_URL
             - name: GPU_INSTANCE_ID
-              value: i-0523269a9ba070a2f
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_INSTANCE_ID
             - name: GPU_REGION
-              value: us-east-1
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_REGION
+            - name: GPU_USD_PER_HOUR
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_USD_PER_HOUR
             - name: GPU_WORKER_TOKEN
               valueFrom:
                 secretKeyRef:
@@ -161,3 +176,107 @@ spec:
       targetPort: 3001
       protocol: TCP
   type: ClusterIP
+---
+# The GPU box, in one place (the genai service and the operator's page both read it).
+# 2026-12-29: the box was rebuilt as a g5.2xlarge in us-east-1d (our first size
+# had no machine free in any zone); a move changes the id and the address.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: gpu-box
+  namespace: aweborn
+data:
+  GPU_WORKER_URL: http://100.95.239.94:8190
+  GPU_INSTANCE_ID: i-0db923e57d37e2438
+  GPU_REGION: us-east-1
+  GPU_USD_PER_HOUR: "1.21"
+---
+# The operator's page for the GPU box (server/genai-service/src/operator-server.ts):
+# type a prompt, get a picture, for trying models. Alex, 2026-12-29: "just
+# something that I can use from here without you".
+#
+# PRIVATE. Port 1241 is a hostPort that the Lightsail firewall does not open
+# (infra/cloudformation-vps.yml opens 80 and 443 only), so it is reachable over
+# the Tailnet and from nowhere else, and only by the devices the Tailnet policy
+# lets through to tag:server:1241 (HANDOFF.md -> Tailscale). It has no route in
+# Caddy and must never get one. It keeps nothing: no picture on disk, no prompt
+# in a log.
+#
+# Its pods carry the label app=gpu-operator, so the deploy script's health
+# check of genai-service ignores them: a broken operator pod never rolls the
+# game back.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gpu-operator
+  namespace: aweborn
+  labels:
+    app: gpu-operator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one hostPort, one node
+  selector:
+    matchLabels:
+      app: gpu-operator
+  template:
+    metadata:
+      labels:
+        app: gpu-operator
+    spec:
+      containers:
+        - name: gpu-operator
+          image: ghcr.io/aweborn/genai-service:latest
+          imagePullPolicy: Never
+          command: ["node", "dist/operator-server.js"]
+          ports:
+            - containerPort: 1241
+              hostPort: 1241 # Tailnet only: not in the Lightsail firewall, no Caddy route
+          env:
+            - name: PORT
+              value: "1241"
+            - name: GPU_WORKER_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_WORKER_URL
+            - name: GPU_INSTANCE_ID
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_INSTANCE_ID
+            - name: GPU_REGION
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_REGION
+            - name: GPU_USD_PER_HOUR
+              valueFrom:
+                configMapKeyRef:
+                  name: gpu-box
+                  key: GPU_USD_PER_HOUR
+            - name: GPU_WORKER_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: GPU_WORKER_TOKEN
+                  optional: true
+            - name: GPU_AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: GPU_AWS_ACCESS_KEY_ID
+                  optional: true
+            - name: GPU_AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: GPU_AWS_SECRET_ACCESS_KEY
+                  optional: true
+          resources:
+            requests:
+              memory: "48Mi"
+              cpu: "10m"
+            limits:
+              memory: "256Mi"
+              cpu: "250m"
