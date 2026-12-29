@@ -112,6 +112,14 @@ spec:
                   name: aweborn-secrets
                   key: MANA_INFLOW_TOKEN
                   optional: true
+            # The password Google Ads uses to fetch the conversions file (GET /api/ads/conversions.csv,
+            # ad-clicks.ts). Missing = that route does not exist; nothing is reported to Google.
+            - name: GOOGLE_ADS_CONVERSIONS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: GOOGLE_ADS_CONVERSIONS_TOKEN
+                  optional: true
           volumeMounts:
             - name: sync-data
               mountPath: /data

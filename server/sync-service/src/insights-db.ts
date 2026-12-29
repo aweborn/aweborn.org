@@ -55,7 +55,7 @@ const DICTIONARY: Array<[string, string, string]> = [
   ["sessions", "started_at", "When it began, ms since 1970 UTC."],
   ["sessions", "build", "Short commit the frontend was built from. Compare one build with the next to judge a change."],
   ["sessions", "visit", "Which visit this is on that browser, from 1. 1 = first time."],
-  ["sessions", "entry", "world-link (a card or /w/ link) or direct."],
+  ["sessions", "entry", "ad (one of our ads on Google), world-link (a card or /w/ link) or direct."],
   ["sessions", "standalone", "1 = opened from the home screen as an installed app."],
   ["sessions", "automated", "1 = a scripted browser (our own checks)."],
   ["sessions", "os", "ios, android, mac, windows, chromeos, linux or other."],

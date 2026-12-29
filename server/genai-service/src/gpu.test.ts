@@ -16,7 +16,7 @@ import { fakeComfy } from "../../gpu-worker/src/fake-comfy.ts";
 import { loadRecipes } from "../../gpu-worker/src/recipes.ts";
 import { workerServer } from "../../gpu-worker/src/server.ts";
 import { createWorker, type Worker } from "../../gpu-worker/src/worker.ts";
-import { gpuConfigured, ready, runOnBox, setGpuForTests, wake, type BoxState, type GpuDeps } from "./gpu.ts";
+import { gpuCapped, gpuConfigured, ready, runOnBox, setGpuForTests, wake, type BoxState, type GpuDeps } from "./gpu.ts";
 import { mediaProvider } from "./media.ts";
 
 const TOKEN = "k".repeat(32);
@@ -153,4 +153,22 @@ test("IMAGE_PROVIDER=ours with a box: the picture provider is ours, and a real W
     assert.ok(out.costUsd >= 0);
     assert.deepEqual(archived.map((a) => a.call), ["gpu.image", "gpu.result"]);
   } finally { delete process.env.IMAGE_PROVIDER; b.close(); }
+});
+
+test("a box over its month's cap is not started; pictures go to today's provider until the mark is gone", async () => {
+  const b = await box();
+  let capped = true;
+  setGpuForTests({ ...b.deps, boxCapped: async () => capped });
+  process.env.IMAGE_PROVIDER = "ours";
+  try {
+    assert.equal(mediaProvider("image").name, "ours-z-image-turbo");
+    assert.equal(await wake(), "capped");
+    assert.equal(b.starts(), 0, "a capped box is never started");
+    assert.equal(gpuCapped(), true);
+    await assert.rejects(ready(), /used up/);
+    assert.ok(!mediaProvider("image").name.startsWith("ours-"), "today's provider makes pictures meanwhile");
+    capped = false;
+    assert.equal(await wake(), "capped", "it does not look again straight away");
+  } finally { delete process.env.IMAGE_PROVIDER; b.close(); }
+  assert.equal(gpuCapped(), false, "a fresh start forgets");
 });

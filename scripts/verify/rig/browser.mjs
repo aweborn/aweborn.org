@@ -23,6 +23,8 @@ export async function open(browser, url = WEB, viewport = "phone", context = nul
   page.on("pageerror", (e) => page.errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") page.errors.push(m.text()); });
   await stubCdn(page);
+  // SLOW=<n> divides the page's CPU by n: how a walkthrough is checked against a machine that draws a frame or two a second
+  if (Number(process.env.SLOW) > 1) await (await page.createCDPSession()).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SLOW) });
   await page.goto(url, { waitUntil: "domcontentloaded" });
   return page;
 }
@@ -79,21 +81,38 @@ export async function waitFor(fn, ms = 30000, every = 250) {
 }
 
 /**
- * Wait until the page's app has its session (a guest is made on first load); returns the playerId.
+ * Wait until the page's app has its session (an anonymous player is made on first load);
+ * returns the playerId.
+ *
+ * The app gives its sign-in 5 s and then lets the visitor play as a guest for that load
+ * (src/lib/player.ts: play is never blocked). A machine that draws slowly, or a script that
+ * opens several pages at once, runs past those 5 s; the sign-in itself still completes on the
+ * server, so the next load has its player. So a page that came up as a guest is loaded again
+ * (up to `loads` times) instead of failing the script. Before 2026-12-28 this threw, and
+ * check-delete-player.mjs could not run on the operations server.
  *
  * Since Phase 11 a new player starts with every tool locked. The rig's players have "played
  * before" (the app's own skip, the same call its button makes), so scripts about other things
  * find the tools open. A script about the ladder itself passes `{ firstTimer: true }`.
  */
-export async function session(page, ms = 40000, { firstTimer = false } = {}) {
-  const id = await waitFor(() => page.evaluate(async () => {
-    const m = await import("/src/lib/player.ts");
-    const p = m.getPlayerSnapshot();
-    return p && !p.isGuest ? p.playerId : null;
-  }), ms);
-  if (!id) throw new Error("no session after " + ms + " ms");
-  if (!firstTimer) await playedBefore(page);
-  return id;
+export async function session(page, ms = 40000, loads = 5, { firstTimer = false } = {}) {
+  const snapshot = () => page.evaluate(async () => {
+    const p = (await import("/src/lib/player.ts")).getPlayerSnapshot();
+    return p ? { id: p.playerId, guest: p.isGuest } : null;
+  });
+  for (let load = 1; load <= loads; load++) {
+    const p = await waitFor(snapshot, ms);
+    if (p && !p.guest) {
+      if (!firstTimer) await playedBefore(page);
+      return p.id;
+    }
+    if (!p) break; // the app never started: loading again would hide that
+    if (load < loads) {
+      console.log(`sign-in ran past the app's 5 s on this machine; loading the page again (${load})`);
+      await page.reload({ waitUntil: "domcontentloaded" });
+    }
+  }
+  throw new Error(`no session after ${loads} loads`);
 }
 
 /** The app's "I've played before": the required set counts as learned and the tools open. */

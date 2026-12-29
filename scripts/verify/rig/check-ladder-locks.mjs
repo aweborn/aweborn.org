@@ -47,14 +47,13 @@ const browser = await launch();
 // The rig has no web fonts (stand-ins are used); every other failed request counts as an error
 const errors = [];
 async function openPlayer(ctx, opts) {
-  for (let i = 0; ; i++) {
-    const p = await open(browser, WEB, size, ctx);
-    p.on("pageerror", (e) => errors.push(String(e)));
-    p.on("response", (r) => { if (r.status() >= 400 && !/@fontsource/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
-    await ready(p);
-    if (i >= 3 || (await session(p, 20000, opts).catch(() => null))) return p;
-    await p.close();
-  }
+  const p = await open(browser, WEB, size, ctx);
+  p.on("pageerror", (e) => errors.push(String(e)));
+  p.on("response", (r) => { if (r.status() >= 400 && !/@fontsource/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
+  await ready(p);
+  await session(p, 40000, 5, opts); // loads the page again if the app gave up on its sign-in (a slow machine)
+  await ready(p);
+  return p;
 }
 
 // A world to stand in, planted by someone who has played before
