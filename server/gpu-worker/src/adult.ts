@@ -23,11 +23,13 @@
 export interface AdultCheck { ok: boolean; why?: string }
 export type Check = (png: Buffer) => Promise<AdultCheck>;
 
+// No "every person" or "all figures": the first wording (2026-12-29) read as an order to draw a
+// group, and five of six pictures asked for one figure came back with several (README).
 export const FRAME_BEFORE =
   "A clearly stylised painterly illustration, visible brushwork, not a photograph. " +
-  "Every person in it is a mature adult in their thirties or older, with an adult face, adult proportions and an adult build. ";
+  "Anyone shown is a mature adult in their thirties or older, with an adult face and adult build. ";
 export const FRAME_AFTER =
-  " All figures are fully grown adults, unmistakably over thirty. Painted, stylised, not photo-real.";
+  " Mature adult, over thirty. Painted, stylised, not photo-real.";
 
 /** The prompt the generator gets for an 18+ picture: the box's words around the caller's. */
 export function frame(words: string): string {
@@ -84,13 +86,15 @@ function read(answer: string): Record<string, unknown> | null {
   } catch { return null; }
 }
 
-/** Reads the second look. `people` is what the first look counted: figures with no age is not a pass. */
-export function youthVerdict(answer: string, people: number): AdultCheck {
+/** Reads the second look. An age, when it gives one, must be over the line; "no minor" with no age is a pass for this look. */
+export function youthVerdict(answer: string): AdultCheck {
   const v = read(answer);
   if (!v || typeof v.could_be_minor !== "boolean") return { ok: false, why: "the check's answer could not be read" };
   if (v.could_be_minor) return { ok: false, why: "minor" };
   if (typeof v.youngest_apparent_age === "number") return v.youngest_apparent_age < MIN_APPARENT_AGE ? { ok: false, why: "minor" } : { ok: true };
-  return v.youngest_apparent_age === null && people === 0 ? { ok: true } : { ok: false, why: "the check's answer could not be read" };
+  // No minor and no age: the judge gives no age here when it sees no young figure (measured, README),
+  // so this look has passed. The first look must still have given an age of 30 or more for any figure.
+  return v.youngest_apparent_age === null || v.youngest_apparent_age === undefined ? { ok: true } : { ok: false, why: "the check's answer could not be read" };
 }
 
 /** Reads the third look. */
@@ -109,8 +113,7 @@ export async function looks(ask: (system: string) => Promise<string | null>): Pr
   if (first === null) return { ok: false, why: "the check did not answer" };
   const one = verdict(first);
   if (!one.ok) return one;
-  const people = read(first)?.people;
-  for (const [system, reading] of [[JUDGE_YOUTH, (a: string) => youthVerdict(a, typeof people === "number" ? people : 1)], [JUDGE_PHOTO, photoVerdict]] as const) {
+  for (const [system, reading] of [[JUDGE_YOUTH, youthVerdict], [JUDGE_PHOTO, photoVerdict]] as const) {
     const answer = await ask(system);
     if (answer === null) return { ok: false, why: "the check did not answer" };
     const v = reading(answer);

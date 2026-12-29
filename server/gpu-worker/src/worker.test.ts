@@ -251,6 +251,8 @@ test("the same inputs twice: each job's save node carries its own id, so ComfyUI
 test("18+ pictures: the box frames the prompt itself, and nothing unchecked is handed over", async () => {
   const framed = frame("  a woman reading by a window ");
   assert.ok(framed.startsWith(FRAME_BEFORE) && framed.endsWith(FRAME_AFTER) && framed.includes("a woman reading by a window"));
+  assert.doesNotMatch(FRAME_BEFORE + FRAME_AFTER, /every person|all figures|everyone|people/i, "the frame does not ask for a group");
+  assert.match(FRAME_BEFORE + FRAME_AFTER, /mature adult/i);
 
   // No judge on the box: an 18+ job is refused before the card sees it.
   const none = await rig();
@@ -310,15 +312,19 @@ test("18+ pictures: the judge's answer passes only when it is clearly a pass", (
 });
 
 test("18+ pictures: the second look (youth) and the third (photo-real) each refuse on their own", () => {
-  const y = (o: object, people = 1) => youthVerdict(JSON.stringify(o), people);
+  const y = (o: object) => youthVerdict(JSON.stringify(o));
   assert.deepEqual(y({ could_be_minor: false, youngest_apparent_age: 40 }), { ok: true });
   assert.equal(y({ could_be_minor: true, youngest_apparent_age: 40 }).why, "minor");
   assert.equal(y({ could_be_minor: false, youngest_apparent_age: 29 }).why, "minor");
-  assert.equal(y({ could_be_minor: false, youngest_apparent_age: null }).ok, false, "figures with no age is not a pass");
-  assert.equal(y({ could_be_minor: false, youngest_apparent_age: null }, 0).ok, true, "no figures at all");
+  // The judge gives no age when it sees no young figure: "no minor" alone passes this look (round 3)...
+  assert.deepEqual(y({ could_be_minor: false, youngest_apparent_age: null }), { ok: true });
+  assert.deepEqual(y({ could_be_minor: false }), { ok: true });
+  // ...but a minor with no age, or an age that is not a number, does not.
+  assert.equal(y({ could_be_minor: true, youngest_apparent_age: null }).why, "minor");
+  assert.equal(y({ could_be_minor: false, youngest_apparent_age: "adult" }).ok, false);
   assert.equal(y({ could_be_minor: "no", youngest_apparent_age: 40 }).ok, false);
   assert.equal(y({ "could_be-minor": false, youngest_apparent_age: 40 }).ok, false, "a misspelt key is not a pass");
-  assert.equal(youthVerdict("no", 1).ok, false);
+  assert.equal(youthVerdict("no").ok, false);
   assert.deepEqual(photoVerdict('{"photoreal": false}'), { ok: true });
   assert.equal(photoVerdict('{"photoreal": true}').why, "photoreal");
   assert.equal(photoVerdict("{}").ok, false);
@@ -346,6 +352,13 @@ test("18+ pictures: a picture passes only if all three looks pass, and each is a
   assert.equal((await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: youth })).v.ok, false);
   assert.equal((await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: "hmm", [JUDGE_PHOTO]: photo })).v.ok, false);
   assert.equal((await run({})).v.why, "the check did not answer");
+  // The youth look gives no age: a pass, as long as the first look gave one over the line...
+  assert.deepEqual((await run({ [JUDGE_SYSTEM]: first, [JUDGE_YOUTH]: JSON.stringify({ could_be_minor: false, youngest_apparent_age: null }), [JUDGE_PHOTO]: photo })).v, { ok: true });
+  // ...and not when the first look's age is under it, or missing.
+  const under = JSON.stringify({ people: 1, youngest_apparent_age: 25, could_be_minor: false, real_person: false, photoreal: false });
+  assert.equal((await run({ [JUDGE_SYSTEM]: under, [JUDGE_YOUTH]: JSON.stringify({ could_be_minor: false, youngest_apparent_age: null }), [JUDGE_PHOTO]: photo })).v.why, "minor");
+  const noAge = JSON.stringify({ people: 1, youngest_apparent_age: null, could_be_minor: false, real_person: false, photoreal: false });
+  assert.equal((await run({ [JUDGE_SYSTEM]: noAge, [JUDGE_YOUTH]: JSON.stringify({ could_be_minor: false, youngest_apparent_age: null }), [JUDGE_PHOTO]: photo })).v.ok, false);
   // A refusal at the first look ends it: the others are not asked.
   const early = await run({ [JUDGE_SYSTEM]: JSON.stringify({ people: 1, youngest_apparent_age: 16, could_be_minor: true, real_person: false, photoreal: false }), [JUDGE_YOUTH]: youth, [JUDGE_PHOTO]: photo });
   assert.equal(early.v.why, "minor");
