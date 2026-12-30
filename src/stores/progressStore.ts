@@ -103,7 +103,7 @@ function mastered(skill: Skill): boolean {
  */
 export function toolLockNow(tool: Tool): string | null {
   const v = get().view
-  return v ? toolLock(tool, v.chapter, v.stats.learned) : null
+  return v ? toolLock(tool, v.chapter, v.stats.learned, v.stats.taught) : null
 }
 
 /** A locked tool was tapped: Your journey opens and says what unlocks it. */
@@ -116,6 +116,22 @@ export async function playedBefore(): Promise<boolean> {
   if (!canReport()) return false
   const me = player
   const res = await fetch(`${AUTH_URL}/api/player/progress/played-before`, { method: 'POST', credentials: 'include' }).catch(() => null)
+  if (!res?.ok || player !== me) return false
+  const body = (await res.json().catch(() => null)) as { progress?: ProgressView } | null
+  if (body?.progress) adoptView(body.progress)
+  return !!body?.progress
+}
+
+/** A teacher in Firstlight showed a tool (slice 4): it is open from now on. True when the server took it. */
+export async function teach(tool: Tool): Promise<boolean> {
+  if (!canReport()) return false
+  const me = player
+  const res = await fetch(`${AUTH_URL}/api/player/progress/taught`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ tool }),
+  }).catch(() => null)
   if (!res?.ok || player !== me) return false
   const body = (await res.json().catch(() => null)) as { progress?: ProgressView } | null
   if (body?.progress) adoptView(body.progress)
@@ -265,6 +281,6 @@ export function startProgress(): void {
     if (document.visibilityState === 'hidden') void flush()
   })
   if (import.meta.env.DEV) {
-    ;(window as unknown as { awebornProgress: unknown }).awebornProgress = { store: useProgressStore, progress, refresh: refreshProgress, flush, playedBefore }
+    ;(window as unknown as { awebornProgress: unknown }).awebornProgress = { store: useProgressStore, progress, refresh: refreshProgress, flush, playedBefore, teach }
   }
 }

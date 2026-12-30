@@ -34,7 +34,8 @@ export async function open(browser, url = WEB, viewport = "phone", context = nul
  * Since Phase 11's tutorial a player who has not done the required set lands in Firstlight,
  * whatever link they opened, and that is decided while the app starts. So a rig player has
  * "played before" already when the app loads: from a plain page of the site (no app on it),
- * the browser gets its guest session and makes the app's own "I've played before" call.
+ * the browser gets its guest session and makes the app's own "I've played before" call, which
+ * opens every tool (the four making tools count as shown).
  * A script about the tutorial or the ladder passes `{ firstTimer: true }` and skips this.
  * `{ flyLeft: true }` is the player who used to be "new, in space, with the controls guide up":
  * the tutorial's steps on the ground are behind them (reported the way the app reports a skill),

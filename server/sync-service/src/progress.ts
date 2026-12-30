@@ -26,6 +26,7 @@ import {
   REQUIRED_CHAPTERS,
   REQUIRED_SKILLS,
   SKILLS,
+  TAUGHT_TOOLS,
   WARP_CHAPTER,
   XP,
   chapterFor,
@@ -38,6 +39,7 @@ import {
   type ProgressStats,
   type ProgressView,
   type Skill,
+  type Tool,
 } from "../../../shared/progress.js";
 
 /** Fastest flight is 80 u/s; allow a little slack per report. */
@@ -114,6 +116,24 @@ export class Progress {
       CREATE INDEX IF NOT EXISTS xp_event_char_at ON xp_event(character_id, at);
     `);
     if (!fresh && !copied) this.startEveryoneAtTheBeginning();
+    this.keepOpenWhatWasOpen();
+  }
+
+  /**
+   * The teachers came after the locks (slice 4 after slice 2): a character that was past the
+   * required set before any teacher stood in Firstlight had Create, Plan, Plant a world and Games
+   * open, and a lock that came later must not close a tool on someone who had it. Such a row is
+   * told apart by its stats having no `taught` at all: every row written since has one, and a row
+   * only gets past the required set by being written. So this changes nothing on a later boot.
+   */
+  private keepOpenWhatWasOpen(): void {
+    const all = JSON.stringify(Object.fromEntries(TAUGHT_TOOLS.map((t) => [t, true])));
+    this.db
+      .prepare(
+        `UPDATE progress SET stats = json_set(stats, '$.taught', json(?))
+         WHERE chapter > ? AND json_valid(stats) AND json_type(stats, '$.taught') IS NULL`,
+      )
+      .run(all, REQUIRED_CHAPTERS);
   }
 
   private hasTable(name: string): boolean {
@@ -159,6 +179,7 @@ export class Progress {
 
   view(characterId: string): ProgressView & { levelsSinceWarp: number } {
     this.inheritRequired(characterId);
+    this.inheritTaught(characterId);
     const r = this.load(characterId);
     const stats = parseStats(r.stats);
     const v = progressView(r.xp, stats, r.chapter, this.worldsInFrontier());
@@ -177,7 +198,27 @@ export class Progress {
     const done = this.db
       .prepare(`SELECT 1 FROM progress WHERE chapter > ? AND character_id IN (${others.map(() => "?").join(",")}) LIMIT 1`)
       .get(REQUIRED_CHAPTERS, ...others);
-    if (done) this.playedBefore(characterId);
+    if (done) this.requiredLearned(characterId);
+  }
+
+  /**
+   * What a teacher showed one of a player's characters, every one of them has been shown: a tool
+   * is the player's to know, not the character's. Only once this character's own required set is
+   * done (which `inheritRequired` has just seen to).
+   */
+  private inheritTaught(characterId: string): void {
+    const r = this.load(characterId);
+    if (r.chapter <= REQUIRED_CHAPTERS) return;
+    const mine = parseStats(r.stats).taught;
+    if (TAUGHT_TOOLS.every((t) => mine[t])) return;
+    const others = this.siblings(characterId);
+    if (others.length === 0) return;
+    const rows = this.db
+      .prepare(`SELECT stats FROM progress WHERE character_id IN (${others.map(() => "?").join(",")})`)
+      .all(...others) as Array<{ stats: string }>;
+    const more = TAUGHT_TOOLS.filter((t) => !mine[t] && rows.some((o) => parseStats(o.stats).taught[t]));
+    if (more.length === 0) return;
+    this.mutate(characterId, (_r, stats) => { for (const t of more) stats.taught[t] = true; return 0; }, false);
   }
 
   /** What admission needs (`baseCap`). */
@@ -204,10 +245,29 @@ export class Progress {
   }
 
   /**
-   * "I've played before" (Q2): the required set counts as learned, at once. No awe is given
-   * for it: nothing was done, and the chapters passed this way pay nothing either.
+   * "I've played before" (Q2): the required set counts as learned, at once, and the four making
+   * tools count as shown (Alex, 2026-12-29): someone who has played before has used them, and
+   * should not have to visit four teachers to get them back. No awe is given for it: nothing
+   * was done, and the chapters passed this way pay nothing either.
    */
   playedBefore(characterId: string): ProgressDelta {
+    return this.mutate(
+      characterId,
+      (_r, stats) => {
+        for (const s of REQUIRED_SKILLS) stats.learned[s] = true;
+        for (const t of TAUGHT_TOOLS) stats.taught[t] = true;
+        return 0;
+      },
+      false,
+    );
+  }
+
+  /**
+   * The required set counts as learned and nothing else: what one of a player's characters
+   * walked, the others have walked (`inheritRequired`). What the teachers showed travels by
+   * itself (`inheritTaught`), so a tool nobody was shown stays with its teacher.
+   */
+  private requiredLearned(characterId: string): ProgressDelta {
     return this.mutate(
       characterId,
       (_r, stats) => {
@@ -234,6 +294,17 @@ export class Progress {
       if (xp > 0) stats.visits += 1;
       return xp;
     });
+  }
+
+  /**
+   * A teacher in Firstlight showed a tool (Phase 11, slice 4, Q12): the tool is open from now on.
+   * Only once the required set is done (the teachers say so before that), and for no awe: being
+   * shown is not doing. Null when it changed nothing (not a taught tool, or not yet).
+   */
+  teach(characterId: string, tool: Tool): ProgressDelta | null {
+    if (!TAUGHT_TOOLS.includes(tool)) return null;
+    if (this.load(characterId).chapter <= REQUIRED_CHAPTERS) return null;
+    return this.mutate(characterId, (_r, stats) => { stats.taught[tool] = true; return 0; }, false);
   }
 
   /** Someone else's first visit to a world you made: the main XP source for makers. */
@@ -353,9 +424,12 @@ function parseStats(s: string): ProgressStats {
     }
     const learned: ProgressStats["learned"] = {};
     for (const k of SKILLS) if (v.learned?.[k] === true) learned[k] = true;
+    const taught: ProgressStats["taught"] = {};
+    for (const k of TAUGHT_TOOLS) if (v.taught?.[k] === true) taught[k] = true;
     return {
       skills,
       learned,
+      taught,
       visits: num(v.visits),
       sightings: num(v.sightings),
       distance: num(v.distance),

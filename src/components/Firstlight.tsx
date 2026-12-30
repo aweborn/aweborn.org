@@ -3,7 +3,13 @@ import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import * as THREE from 'three'
 import { FIRSTLIGHT, plotSpots, stepPlace, type Spot } from '@aweborn/shared/firstlight'
+import { TEACHER_IDS, TEACHERS, type Teacher } from '@aweborn/shared/teachers'
 import { useTutorialStore } from '../stores/tutorialStore'
+import { useOriginStore } from '../stores/originStore'
+import { useProgressStore } from '../stores/progressStore'
+import { useChatStore } from '../stores/chatStore'
+import { useKeyLabel } from '../stores/keybindingStore'
+import { interiorController } from '../systems/InteriorController'
 import { useWorldStore } from '../stores/worldStore'
 import { placeOnTerrain } from '../stores/worldVoxels'
 
@@ -11,8 +17,8 @@ import { placeOnTerrain } from '../stores/worldVoxels'
  * Firstlight, drawn (Phase 11, slice 3): the lane a learner starts in alone, its two lights,
  * the gate, the green with its plots, and the practice blocks this player has set down.
  *
- * Plain shapes only: no models, no textures (Q9, to hold first load). The village's houses,
- * trees and teachers are built later inside Origin with the game's own tools; what is here is
+ * Plain shapes only: no models, no textures (Q9, to hold first load). The teachers (slice 4) are
+ * robed figures like the Wellkeeper. The village's houses and trees are built later inside Origin with the game's own tools; what is here is
  * what the required tutorial needs to exist before anyone has built anything. Where things
  * stand is `shared/firstlight.ts`.
  */
@@ -127,6 +133,67 @@ function Plots({ mine, on }: { mine: Spot | null; on: boolean }) {
   )
 }
 
+const ROBES: Record<Teacher['id'], string> = { world: '#3f6f8f', terrain: '#5b7a3c', making: '#8a4f7d', games: '#a8632a' }
+
+/**
+ * A teacher (slice 4): a robed figure like the Wellkeeper, in their own colour, with a small
+ * light that is bright while they still have their tool to show this player. Plain shapes (Q9).
+ */
+function TeacherFigure({ t }: { t: Teacher }) {
+  const near = useOriginStore((s) => s.nearTeacher === t.id)
+  // Something to show: the required set is done and this tool has not been shown yet
+  const waiting = useProgressStore((s) => !!s.view && s.view.requiredDone && !s.view.stats.taught?.[t.tool])
+  const light = useRef<THREE.Mesh>(null!)
+  const key = useKeyLabel('kick')
+  // They face the street they stand beside
+  const facing = Math.atan2((t.x < 0 ? 0 : 12) - t.x, (t.x < 0 ? 15 : 13.75) - t.z)
+  useFrame((state) => {
+    if (light.current) light.current.position.y = 2.25 + Math.sin(state.clock.elapsedTime * 1.3 + t.x) * 0.06
+  })
+  // A tap or click on them works too, from a few steps away (a touch target, not only the button)
+  const talk = () => {
+    const s = interiorController.state
+    if (Math.hypot(s.x - t.x, s.z - t.z) <= t.reach * 2.5) useOriginStore.getState().setTalkingTo(t.id)
+    else useChatStore.getState().showNotice(`Walk up to ${t.name.replace(/^The/, 'the')} to talk.`)
+  }
+  return (
+    <Stand at={t}>
+      <group rotation={[0, facing, 0]} onClick={talk}>
+        <mesh position={[0, 0.75, 0]}>
+          <coneGeometry args={[0.52, 1.5, 14]} />
+          <meshStandardMaterial color={ROBES[t.id]} emissive={ROBES[t.id]} emissiveIntensity={0.25} roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 1.62, 0]}>
+          <sphereGeometry args={[0.27, 16, 16]} />
+          <meshStandardMaterial color="#f0d9b0" emissive="#f0d9b0" emissiveIntensity={0.25} roughness={0.6} />
+        </mesh>
+        <mesh ref={light} position={[0, 2.25, 0]}>
+          <octahedronGeometry args={[0.16]} />
+          <meshStandardMaterial color={GLOW} emissive={GLOW} emissiveIntensity={waiting ? 2.4 : 0.4} toneMapped={false} />
+        </mesh>
+        {/* An unseen, larger shape so a thumb can hit them */}
+        <mesh position={[0, 1, 0]} visible={false}>
+          <cylinderGeometry args={[0.8, 0.8, 2.2, 8]} />
+          <meshBasicMaterial />
+        </mesh>
+      </group>
+      <Html position={[0, 3.0, 0]} center distanceFactor={12} zIndexRange={[10, 0]} style={{ pointerEvents: 'none', userSelect: 'none', whiteSpace: 'nowrap' }}>
+        <div className="child-world-portal-label origin-place-label">
+          <div className="child-world-portal-label__name">{t.name}</div>
+          <div className="child-world-portal-label__hint">
+            {near ? (
+              <>
+                <span className="origin-hint origin-hint--keys">Press {key}</span>
+                <span className="origin-hint origin-hint--touch">Tap TALK</span>
+              </>
+            ) : t.sign}
+          </div>
+        </div>
+      </Html>
+    </Stand>
+  )
+}
+
 export function Firstlight() {
   const step = useTutorialStore((s) => s.step)
   const plot = useTutorialStore((s) => s.plot)
@@ -140,6 +207,7 @@ export function Firstlight() {
       <Light at={FIRSTLIGHT.sprintLight} on={is(FIRSTLIGHT.sprintLight)} />
       <Gate on={step === 'village'} />
       <Plots mine={plot} on={step === 'place'} />
+      {TEACHER_IDS.map((id) => <TeacherFigure key={id} t={TEACHERS[id]} />)}
       {/* The way out, shown from the village while leaving is the step in hand */}
       {step === 'leave' && (
         <mesh position={[FIRSTLIGHT.door.x, 7, FIRSTLIGHT.door.z]}>

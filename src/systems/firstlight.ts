@@ -9,6 +9,7 @@
  */
 import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import { controlsShown, landing, plotFor, stepNumber, tutorialStep, type TutorialStep, type Where } from '@aweborn/shared/firstlight'
+import { standBefore, type Teacher } from '@aweborn/shared/teachers'
 import { useProgressStore } from '../stores/progressStore'
 import type { ProgressView } from '@aweborn/shared/progress'
 import { useTutorialStore } from '../stores/tutorialStore'
@@ -148,4 +149,24 @@ export async function landInFirstlight(): Promise<'village' | 'space' | 'done' |
   }
   onLanded()
   return 'village'
+}
+
+/**
+ * A locked tool pointed here (Q12): put the player in front of the teacher who shows it,
+ * facing them, from wherever they are. The talking is theirs to start.
+ */
+export function goToTeacher(t: Teacher): void {
+  const to = standBefore(t)
+  const universe = useUniverseStore.getState()
+  if (universe.activeWorldId === ORIGIN_WORLD_ID) {
+    interiorController.arriveAt({ x: to.at.x, y: interiorController.state.y, z: to.at.z }, to.face, 0)
+    return
+  }
+  if (universe.activeWorldId) universe.exitWorld(true)
+  const dx = to.face.x - to.at.x
+  const dz = to.face.z - to.at.z
+  const len = Math.hypot(dx, dz) || 1
+  interiorController.restoreOnNextReset({ x: to.at.x, z: to.at.z, fx: dx / len, fz: dz / len })
+  useUniverseStore.getState().enterWorld(ORIGIN_WORLD_ID)
+  onLanded()
 }

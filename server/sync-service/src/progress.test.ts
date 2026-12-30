@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { Progress } from "./progress.js";
-import { SKILLS, XP, masteryUses } from "../../../shared/progress.js";
+import { REQUIRED_SKILLS, SKILLS, TAUGHT_TOOLS, XP, masteryUses, toolLock } from "../../../shared/progress.js";
 
 const fresh = (worlds = 10) => {
   let t = 1_000_000;
@@ -218,4 +218,52 @@ test("matches: awe once per match, capped per rolling day", () => {
   tick(24 * 3600_000 + 1);
   assert.equal(p.match("c1", 30, "m5", 70).xp, 30);
   assert.equal(p.view("c1").xp, 100);
+});
+
+test("a teacher shows a tool: only after the required set, for no awe, and it is the player's across characters", () => {
+  const { p } = fresh();
+  assert.equal(p.teach("c1", "plant"), null, "not before the first flight");
+  assert.deepEqual(p.view("c1").stats.taught, {});
+  for (const s of REQUIRED_SKILLS) p.useSkill("c1", s); // walked, not skipped: the teachers still have their tools to show
+  assert.deepEqual(p.view("c1").stats.taught, {});
+  const xp = p.view("c1").xp;
+  assert.equal(p.teach("c1", "library"), null, "the Library has no teacher");
+  const d = p.teach("c1", "plant");
+  assert.ok(d);
+  assert.equal(d!.xp, 0, "being shown is not doing");
+  assert.deepEqual(p.view("c1").stats.taught, { plant: true });
+  assert.equal(p.view("c1").xp, xp);
+  assert.equal(p.view("c1").chapter, 5, "being shown does not move the ladder: using the tool does");
+  p.teach("c1", "plant");
+  assert.deepEqual(p.view("c1").stats.taught, { plant: true }, "a second showing changes nothing");
+  for (const t of ["plan", "create", "game"] as const) p.teach("c1", t);
+  assert.deepEqual(p.view("c1").stats.taught, { plant: true, plan: true, create: true, game: true });
+});
+
+test("“I’ve played before” opens the four making tools too, for no awe; walking the steps leaves them to the teachers", () => {
+  const { p } = fresh();
+  const d = p.playedBefore("vet");
+  assert.equal(d.xp, 0);
+  assert.deepEqual(p.view("vet").stats.taught, { plant: true, plan: true, create: true, game: true });
+  for (const t of TAUGHT_TOOLS) assert.equal(toolLock(t, p.view("vet").chapter, p.view("vet").stats.learned, p.view("vet").stats.taught), null, t);
+  for (const s of REQUIRED_SKILLS) p.useSkill("new", s);
+  assert.equal(p.view("new").chapter, 5);
+  assert.deepEqual(p.view("new").stats.taught, {});
+  assert.match(toolLock("create", 5, p.view("new").stats.learned, p.view("new").stats.taught) ?? "", /the Making teacher/);
+});
+
+test("a character past the required set before the teachers came keeps its tools; a later boot changes nothing", () => {
+  const db = new Database(":memory:");
+  const first = new Progress(db, () => 10, () => 1_000);
+  first.playedBefore("old");
+  first.view("early"); // still at chapter 1
+  // As slice 2 wrote them: no `taught` in the stats at all
+  db.prepare("UPDATE progress SET stats = json_remove(stats, '$.taught')").run();
+  const second = new Progress(db, () => 10, () => 2_000);
+  assert.deepEqual(second.view("old").stats.taught, { plant: true, plan: true, create: true, game: true });
+  assert.deepEqual(second.view("early").stats.taught, {});
+  // Walked since, with the teachers standing: not opened behind their back on the next boot
+  for (const s of REQUIRED_SKILLS) second.useSkill("early", s);
+  const third = new Progress(db, () => 10, () => 3_000);
+  assert.deepEqual(third.view("early").stats.taught, {});
 });

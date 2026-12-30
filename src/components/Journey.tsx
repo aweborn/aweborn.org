@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CHAPTERS, CHAPTER_UNLOCKS, WARP_CHAPTER, toolLock } from '@aweborn/shared/progress'
 import { playedBefore, useProgressStore } from '../stores/progressStore'
+import { teacherOf } from '@aweborn/shared/teachers'
+import { goToTeacher } from '../systems/firstlight'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { inputManager } from '../systems/InputManager'
 import { useSheet, useSheetStore } from '../stores/sheetStore'
@@ -111,10 +113,13 @@ export function Journey() {
   const view = bar?.view
   // A locked tool's tap brought the player here: say what unlocks it (Phase 11)
   const lockedTool = useProgressStore((s) => s.lockedTool)
-  const lock = view && lockedTool ? toolLock(lockedTool, view.chapter, view.stats.learned) : null
+  const lock = view && lockedTool ? toolLock(lockedTool, view.chapter, view.stats.learned, view.stats.taught) : null
+  // …and, once only a teacher stands between the player and the tool, offer the way there (Q12)
+  const teacher = lock && view?.requiredDone && lockedTool ? teacherOf(lockedTool) : null
   const [skipping, setSkipping] = useState<'no' | 'busy' | 'failed'>('no')
   const skip = useCallback(async () => {
     setSkipping('busy')
+    // The four making tools open with it (the server counts them as shown): someone who has played before has used them
     const ok = await playedBefore()
     setSkipping(ok ? 'no' : 'failed')
     // The tool they came for is open now: close this and open it
@@ -146,6 +151,13 @@ export function Journey() {
           <>
             {/* First, because a locked tool's tap is why the player is here (and a short landscape screen shows little) */}
             {lock && <p id="journey-lock" className="jr-lock" role="status"><span aria-hidden="true">🔒 </span>{lock}</p>}
+            {teacher && (
+              <div className="jr-skip">
+                <button type="button" id="journey-to-teacher" className="jr-skip-btn" onClick={() => { setOpen(false); goToTeacher(teacher) }}>
+                  Take me to {teacher.name.replace(/^The/, 'the')}
+                </button>
+              </div>
+            )}
             {!view.requiredDone && (
               <div className="jr-skip">
                 <p className="jr-skip-text">

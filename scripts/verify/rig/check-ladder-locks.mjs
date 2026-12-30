@@ -125,7 +125,11 @@ v = await view(page);
 check("the required set is done: chapter 5, Maker", v.chapter === 5 && v.requiredDone, JSON.stringify(v));
 check("skipping gives no awe", v.xp === aweBefore, `${aweBefore} → ${v.xp}`);
 await sleep(600);
-check("no lock is left on any button", (await locks(page)).length === 0, (await locks(page)).join(","));
+check("no lock is left on Create or the Library", !(await locks(page)).some((t) => t === "create" || t === "library"), (await locks(page)).join(","));
+// Someone who has played before has used the making tools: all four count as shown, and none waits for its teacher
+// (Alex, 2026-12-29; check-teachers.mjs is the player who walked the steps and meets the teachers)
+const stillLocked = await page.evaluate(async () => { const m = await import("/src/stores/progressStore.ts"); return ["plant", "plan", "create", "game"].filter((t) => m.toolLockNow(t)); });
+check("no making tool waits for its teacher after “I’ve played before”", stillLocked.length === 0, stillLocked.join(","));
 await shot(page, "4-create-open");
 await page.evaluate(async () => (await import("/src/stores/sheetStore.ts")).useSheetStore.getState().close());
 await page.evaluate(async () => (await import("/src/stores/progressStore.ts")).useProgressStore.getState().setOpen(true));

@@ -1,6 +1,6 @@
 # Phase 11: Origin's interior and the tutorial village
 
-**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is merged and live (2026-12-29, Alex: "let's merge"); it started every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). Slice 3 (the required tutorial, Firstlight) is built on top of slice 2 and waits for Alex in its own pull request: [what a player meets, the readings, what was checked](#slice-3-the-required-tutorial-built-2026-12-28-waits-for-alex). Slice 4 (the optional tutorials) is next.**
+**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is merged and live (2026-12-29, Alex: "let's merge"); it started every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). Slice 3 (the required tutorial, Firstlight) is merged and live (2026-12-29, after Alex's review): [what a player meets, the readings, what was checked](#slice-3-the-required-tutorial-built-2026-12-28-waits-for-alex). Slice 4 (the optional tutorials: four teachers in Firstlight) is built on top of slice 3 and waits for Alex in its own pull request: [what a player meets, the readings, what was checked](#slice-4-the-optional-tutorials-built-2026-12-29-waits-for-alex). All four slices are built; three wait for Alex.**
 **Depends on:**
 - [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
 - [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
@@ -345,10 +345,79 @@ All of it is on Origin's own ground, which is 40 m across like every world's. Th
 - Readings 1, 4 and 9 are the ones to look at first.
 - Not a person has walked it. The first real phone should be yours.
 
+## Slice 4: the optional tutorials (built 2026-12-29, waits for Alex)
+
+**Status:** built on top of slice 3, in its own pull request labelled `needs-alex` (it stands on slices 2 and 3, which wait for Alex, and it adds one stored fact about a player, with the Privacy sentence in the same pull request).
+
+### What a player meets
+
+1. **Four teachers stand in Firstlight**, robed figures like the Wellkeeper, each in their own colour, with a name and one line over their head: **the World teacher** ("A world of your own") and **the Terrain teacher** ("Shape the land") either side of Origin's door, so they are the last two things passed on the way out (Q3); **the Making teacher** ("Make things from a thought") and **the Games teacher** ("Turn a world into a game") where the lane meets the village street. A small light over a teacher is bright while they still have their tool to show this player.
+2. **A teacher never speaks first.** Within two steps the use button says TALK (a tap on the teacher works too). Their sheet has two fixed lines, what the tool is and what it needs, and one button, **Show me**. That opens the tool for good, and the sheet then says only where to go to use it ("Go out through the door, fly to a spot you like and open Plant."). A guest is told there that the tool needs a saved player, with the Save button.
+3. **Before the first flight** a teacher says "Finish your first flight, then come back and I will show you …" and offers nothing. The required tutorial is not interrupted: no teacher stands on its way.
+4. **A locked making tool names its teacher**: "Create unlocks when the Making teacher in Firstlight shows it to you." Your journey, which a locked tool's tap opens, has a button, **Take me to the Making teacher**, that puts the player inside Origin in front of that teacher, from anywhere. The talking is theirs to start.
+5. **The ladder is unchanged.** Being shown a tool opens it; using it once is still chapter 5's step, and pays what it paid. Being shown pays no awe.
+
+### Where they stand
+
+In Origin's coordinates (`shared/teachers.ts`): World (−4.6, 18) and Terrain (−4.6, 12), 5.5 m from the door at (0, 15), outside its reach; Making (18, 11.5) and Games (18, 16.5), east of the plots. Reach 2.2 m. Tests hold that each stands on the ground, off the plots, outside the private lane, clear of every fixture's reach and of each other, more than 8 m from the Wellkeeper, and that the required tutorial's way passes within reach of none.
+
+### How it is made
+
+| Part | Where |
+| --- | --- |
+| The teachers: places, names, fixed lines, who is in reach, what a sheet offers | `shared/teachers.ts` (pure; `shared/teachers.test.ts`) |
+| The lock: a making tool is open when its teacher has shown it (`stats.taught`), or it was already used on this ladder, or the player is past Maker | `shared/progress.ts` → `toolLock`, `TAUGHT_TOOLS`, `TOOL_TEACHER`, `TOOL_STEP` |
+| Stored with the ladder: `taught` inside the progress row's stats; shared across one player's characters | `server/sync-service/src/progress.ts` → `teach`, `inheritTaught` |
+| `POST /api/player/progress/taught { tool }`: 400 for a tool no teacher shows, 409 before the required set is done | `server/sync-service/src/index.ts` |
+| The figures and their labels | `src/components/Firstlight.tsx` → `TeacherFigure` |
+| Who is in reach, TALK, the sheet | `Scene.tsx` (interior loop), `originStore.ts`, `src/components/TeacherSheet.tsx` (the Wellkeeper's sheet slot, in the village's colour, not the well's gold). A locked tool is asked for its lock before Origin's "closed to building" notice (`sheetStore.ts`) |
+| "Take me to the teacher" | `Journey.tsx`, `src/systems/firstlight.ts` → `goToTeacher` |
+
+No model, no texture and no new download: plain shapes (Q9). No new table: `taught` rides in the stats the ladder already keeps, and is erased with them.
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **A teacher shows; the doing happens outside.** None of the four tools can be used inside Origin (it is closed to building, and a world is planted out in space), so a teacher's tutorial is two lines and "Show me", then where to go. A guided first use of each tool in a world of the player's own is a larger piece and is not built.
+2. **Each making tool is now behind its own teacher**, which slice 2 left to this slice (its reading 2). After the first flight the four tools stay locked until their teachers are seen; the two beside the door are passed on the way out.
+3. **"I've played before" opens all four making tools** (Alex, 2026-12-29, at the review of this pull request: yes to "make 'I've played before' count all four tools as shown"). Wherever it is tapped, the tutorial's card or Your journey, the required set counts as learned and Create, Plan, Plant a world and Games count as shown: someone who has played before has used them. Only a player who does the required steps meets the teachers. As first built it opened the required set and at most the one tool it was tapped from.
+4. **Nobody who has used a tool on this ladder is locked out of it**: a tool whose chapter 5 step is already ticked, and every tool for a player past Maker, is open whatever the teachers have shown. Players restored to their old chapter (slice 2's way back) are past Maker and meet no lock.
+5. **An existing player, after the start-again (Q5), taps "I've played before" once and has every tool back** (reading 3). And **a character that was already past the required set when this slice arrives keeps its four tools** without doing anything: slice 2 was live for some hours before this slice, and whoever skipped or walked the steps then had the tools open. The server marks them as shown on its first start with this code (`progress.ts` → `keepOpenWhatWasOpen`; it tells such a row by its stats having no `taught` at all, so it does nothing on a later start). This writes to stored progress rows: it adds the four "shown" marks and changes nothing else.
+6. **Games has a teacher but no step on the ladder** (chapter 5 is object, terrain, world, as decided). The Games teacher only opens the tool.
+7. **"Sign-in where the tool needs a saved player"** is read as: the teacher says so and offers the Save button after showing the tool; a guest may still be shown it. The server's rules on who may make are unchanged.
+8. **The teachers' names** are the plain ones Q14 gave ("teachers"): the World teacher, the Terrain teacher, the Making teacher, the Games teacher. Their lines are engineering's draft.
+9. **Teachers' lines are fixed text, not a model**, like the Wellkeeper's, and none mentions giving. A tested rule.
+
+### Checked
+
+- Typecheck (site and sync-service), lint (no errors), the production build, every shared test (398), the sync-service tests (306; 308 after the review's change below).
+- **After Alex's review (2026-12-29), by a Claude session:** `main` (with slice 2 squashed in) merged into both branches; "I've played before" counts the four tools as shown, and characters already past the required set keep theirs (readings 3 and 5). Two new server tests hold both, and that walking the steps leaves the tools to the teachers. Run again in a cloud container's rig at phone size, all passed: `check-ladder-locks.mjs` (26; it now expects no making tool to wait after the skip), `check-teachers.mjs` (its player now does the steps where it used to skip), `check-firstlight.mjs`. The other three sizes were not run again for this change, which moves no layout.
+- New tests. `shared/teachers.test.ts` (6): every taught tool has exactly one teacher, named as the lock names them; the teachers stand on Origin's ground, off the plots, outside the private lane, clear of every fixture and of each other, away from the Wellkeeper, and say nothing of money; World and Terrain are beside the door; the required tutorial's way passes within reach of none; who is in reach, and where "Take me to the teacher" stands a player; what a sheet offers by the ladder, and the lock's words (before the first flight, after it, once shown, a tool already used, past Maker, an older server). `progress.test.ts`: a showing is refused before the required set, pays no awe, moves no chapter, changes nothing the second time.
+- `scripts/verify/rig/check-teachers.mjs` (new), against the real server and app: after "I've played before" each of the four tools is locked and names its teacher, and the Library is open; beside the Terrain teacher the button says TALK and names them for a screen reader; no sheet until asked; the sheet has the two fixed lines and "Shall I show you Plan?", nothing about money, fits the screen without scrolling, covers no control, with 44 px buttons and 14 px words, and no other notice over it; "Show me" opens Plan for no awe and no chapter; the sheet then says where to use it and tells a guest it needs a saved player, with the Save button; walking away closes it; out in space a locked Create opens Your journey with "Take me to the Making teacher" (44 px), which puts the player inside Origin in front of that teacher, facing them, with no sheet until asked; the Games and World teachers open theirs; a reload keeps all four; a first-timer at the leaving step is told to finish the first flight, the tutorial's card steps aside and comes back, and the server answers 409 (and 400 for a tool no teacher shows). **Passed at 390 × 844 (63 checks), 360 × 740 (63), 844 × 390 (63) and 1440 × 900 (59).**
+- What the first runs found, fixed here: on a small phone and on a phone on its side the sheet's lines needed scrolling (its two buttons now share a row, and once a tool is open the sheet no longer repeats the teacher's lines); the "Privacy page changed" notice sat on top of the sheet (it now waits while a teacher's or the Wellkeeper's sheet is open); a locked tool tapped inside Origin said "Origin is closed to building" instead of naming its teacher (the lock is asked first now).
+- Older walkthroughs on this branch, phone size: `check-ladder-locks.mjs` 26 of 26 (it now expects Plan to name its teacher after the skip), `check-firstlight.mjs` 75 of 75, `check-origin-inside.mjs` 49 of 49 on its second run (the first lost six checks after a world's card had not loaded in 40 seconds; nothing was changed between the two runs).
+
+### Not checked
+
+- **No person has seen it, and not on a real phone.** Headless Chrome on the operations server, with no web fonts.
+- **Using the tools after being shown them.** The walkthrough stops at the lock being open; Plant, Plan, Create and Games themselves are unchanged and were not driven here.
+- **A saved player's second character** being shown what the first was (`inheritTaught`): written like the required set's sharing, which is tested; this one has no test of its own.
+- **A tap on the teacher's figure** (the walkthrough uses the button and the key).
+- **Up close a teacher's name is drawn very large** on a phone, as the Wellkeeper's is; it is the same label.
+- **The other rig scripts.** Rig players are now shown all four tools before the app starts, so no tool is locked for them; only the three above were run on this branch. `check-world-pointer.mjs` and `check-privacy-notice.mjs` were not run again (their results on slice 3 stand as written there).
+- **Load.** One small request per "Show me", at most four per player ever; no load test.
+- **In the rig, a first-timer whose first page load was cut short saw the "Privacy page changed" notice on the next load.** That is the notice's own rule (a browser that has storage but no mark is taken as having been here before), not this slice's; whether it matters on a real phone is not known.
+
+### For Alex
+
+- Readings 1 and 2 first: is "show and send" enough for a first version of the optional tutorials? (Reading 3 is decided: "I've played before" opens the four tools.)
+- The teachers' lines and where they stand (`shared/teachers.ts`), on a phone.
+- This pull request stands on slices 2 and 3; it merges after them.
+
 ## Decisions
 
 | Date | Decision |
 | --- | --- |
+| 2026-12-29 | **"I've played before" opens the four making tools as well as the required set.** At the review of slice 4, Claude: the start-again left every existing player at chapter 1, so the rule that keeps a used tool open protected almost nobody, and a veteran would have to visit four teachers; recommended counting all four as shown. Alex: *"Yes, please make those updates."* New players who do the steps still meet the teachers. Characters already past the required set when slice 4 arrives keep their tools ([slice 4, readings 3 and 5](#slice-4-the-optional-tutorials-built-2026-12-29-waits-for-alex)). |
 | 2026-12-27 | **Q1: any first-timer, on any card, lands in the village; the card is remembered for after.** Alex: *"Any first timer on any card, remembered for after, perhaps in a last tapped card portal and it's a portal to that place? Idk"*. So (a). **How** the card pays off is still open: his idea is a "last tapped card" portal inside Origin that leads to that world (see Q1b). This changes the 2026-10-13 rule for first visits only. |
 | 2026-12-27 | **Q1b: a "last tapped card" portal in Origin, sealed for a first-timer until they have flown.** Alex: *"Yeah, as recommended"*. The portal stands in Origin for everyone and shows the last card tapped. For a first-timer it is lit but sealed until they have left and flown; the pointer in space leads to the card's world; from then on the portal is open. |
 | 2026-12-27 | **Q4: private first, then shared, with no hard cut.** Alex: *"Fully shared might be too overwhelming for some players, make the very first moments private and let it naturally and smoothly enter the fully shared world"*. The first steps are alone; the player then walks into the shared village. **Reading to confirm (not Alex's words):** the alone part is the first steps (move, sprint, jump) in a small starting place; a path or gate leads into the village where other players are visible; the practice block is placed on the player's own plot so a crowd can't undo anyone's step. |
@@ -370,6 +439,7 @@ All of it is on Origin's own ground, which is 40 m across like every world's. Th
 
 | Date | What |
 | --- | --- |
+| 2026-12-29 | **Slice 4 built by the engineering agent** (task AWE-116), in a pull request on top of slice 3 that waits for Alex (`needs-alex`): four teachers stand in Firstlight (World and Terrain beside the door, Making and Games by the street); each making tool is locked until its teacher has shown it; a locked tool names its teacher and Your journey can take the player there; being shown pays no awe. Nine readings to confirm. Walked in a scripted browser at four sizes; no person, no real phone. |
 | 2026-12-28 | **Slice 3 built by the engineering agent** (task AWE-116), in a pull request on top of slice 2 that waits for Alex (`needs-alex`): anyone who has not finished the required set starts in Firstlight, inside Origin, whatever card they tapped; one card on screen says the step in hand; walk, sprint and jump alone in a lane with one control at a time on a phone; through a gate into the shared village; a block on the player's own plot that only they see; out by the door and fly, with the pointer on their card's world; then the card portal unseals. The old controls guide is removed; the session record gains the furthest step reached and Privacy says so. The first layout stood outside Origin's 40 m of ground and the first rig run caught it. [Slice 3](#slice-3-the-required-tutorial-built-2026-12-28-waits-for-alex). |
 | 2026-12-28 | **Slice 2 built by the engineering agent** (task AWE-116), in a pull request that waits for Alex (`needs-alex`): the first four chapters are now the required set (walk, sprint, jump; place something; leave; fly); a new player's tools are locked and say what unlocks them; “I’ve played before”; signing in restores the unlocks; existing players start the ladder again, with a copy kept and a way back. Details, seven readings to confirm, what was checked and what was not: [Slice 2](#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex). |
 | 2026-12-28 | **Slice 1 built by the engineering agent** (task AWE-116): Origin has an inside, with the Mana Well, the Wellkeeper, the card portal and a door; the portal in space is its door; a returning player's Origin card lands at the well; Origin is closed to building except for builders named with the admin token. Privacy gained one sentence (the last card, kept on the device). Details, seven readings to confirm, and what was and was not checked: [Slice 1](#slice-1-origin-has-an-inside-built-2026-12-28). Next: slice 2. |

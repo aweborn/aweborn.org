@@ -36,13 +36,14 @@ export const useSheetStore = create<SheetState>((set, get) => ({
     // opening a sheet whose every result the server would take back (and spending mana on it)
     // The one exception is Firstlight's block: a learner at that step picks it from the Library (slice 3)
     const practice = name === 'library' && useTutorialStore.getState().step === 'place'
-    if (open && MAKE_SHEETS.has(name) && closedToMe() && !practice) {
-      useChatStore.getState().showNotice(CLOSED_WORLD_NOTICE)
-      return
-    }
-    // Locked until the ladder reaches it (Phase 11): Your journey opens and says what unlocks it
+    // Locked until the ladder reaches it (Phase 11): Your journey opens and says what unlocks it. Before the
+    // closed-world notice, so a locked tool tapped inside Origin still names its teacher, who stands right there
     if (open && (TOOLS as readonly string[]).includes(name) && toolLockNow(name as Tool)) {
       showLock(name as Tool)
+      return
+    }
+    if (open && MAKE_SHEETS.has(name) && closedToMe() && !practice) {
+      useChatStore.getState().showNotice(CLOSED_WORLD_NOTICE)
       return
     }
     if (open) set({ sheet: name })

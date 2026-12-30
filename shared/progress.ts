@@ -87,16 +87,17 @@ export const REQUIRED_SKILLS: readonly Skill[] = CHAPTERS.slice(0, REQUIRED_CHAP
 /** What reaching a chapter opens up (Journey panel; enforced by the locks below, caps, the leash and the warp gate). */
 export const CHAPTER_UNLOCKS: Partial<Record<number, string>> = {
   2: "The Library: place things",
-  5: "Create, Plan, Plant a world and Games · make with mana: 600 a day",
+  5: "The teachers in Firstlight show you Create, Plan, Plant a world and Games · make with mana: 600 a day",
   6: "Fly beyond the Frontier · 1,000 mana a day",
   7: "Warp anywhere · fly without limits · more mana every level",
 };
 
 /**
- * The locks (Phase 11, slice 2): "players who have never played always start with everything
- * locked until they complete the tutorial associated with the feature" (Alex, 2026-12-27).
- * A tool opens when the player reaches its chapter. The Library opens with chapter 2, because
- * chapter 2's step is placing something; the making tools open when the required set is done.
+ * The locks (Phase 11, slices 2 and 4): "players who have never played always start with
+ * everything locked until they complete the tutorial associated with the feature" (Alex,
+ * 2026-12-27). The Library opens with chapter 2, because chapter 2's step is placing
+ * something. Each making tool opens when the required set is done **and** its teacher in
+ * Firstlight has shown it (Q12: `shared/teachers.ts`; `ProgressStats.taught`).
  * A lock teaches; it guards nothing (mana and saved-player rules are enforced where they
  * always were), so it lives in the app and the server does not repeat it.
  */
@@ -120,10 +121,35 @@ export const TOOL_CHAPTER: Record<Tool, number> = {
   game: REQUIRED_CHAPTERS + 1,
 };
 
-/** Null when the tool is open at this chapter; otherwise what to say: what unlocks it and what is left to do. */
-export function toolLock(tool: Tool, chapter: number, learned: Partial<Record<Skill, true>> = {}): string | null {
+/** The tools a teacher shows (every tool but the Library, which the required tutorial itself opens). */
+export const TAUGHT_TOOLS: readonly Tool[] = TOOLS.filter((t) => TOOL_CHAPTER[t] > REQUIRED_CHAPTERS);
+
+/** Who shows each taught tool, as the lock says it (the teachers themselves are `shared/teachers.ts`). */
+export const TOOL_TEACHER: Partial<Record<Tool, string>> = {
+  plant: "the World teacher",
+  plan: "the Terrain teacher",
+  create: "the Making teacher",
+  game: "the Games teacher",
+};
+
+/** The chapter 5 step each taught tool is used for (Games has none: it is not a step on the ladder). */
+export const TOOL_STEP: Partial<Record<Tool, Skill>> = { plant: "world", plan: "terrain", create: "mesh" };
+
+/**
+ * Null when the tool is open; otherwise what to say: what unlocks it and what is left to do.
+ * `taught` omitted means "not known" (an older server): the chapter alone decides, as in slice 2.
+ */
+export function toolLock(tool: Tool, chapter: number, learned: Partial<Record<Skill, true>> = {}, taught?: Partial<Record<Tool, true>>): string | null {
   const need = TOOL_CHAPTER[tool];
-  if (chapter >= need) return null;
+  if (chapter >= need) {
+    const teacher = TOOL_TEACHER[tool];
+    if (!teacher || !taught || taught[tool]) return null;
+    // Whoever is past Maker, or has already ticked the step this tool is used for, plainly knows it:
+    // a lock that came later must not close a tool on someone who has used it
+    const step = TOOL_STEP[tool];
+    if (chapter > need || (step && learned[step])) return null;
+    return `${TOOL_LABELS[tool]} unlocks when ${teacher} in Firstlight shows it to you.`;
+  }
   const through = CHAPTERS[need - 2];
   const left = CHAPTERS.slice(Math.max(0, chapter - 1), need - 1)
     .flatMap((c) => c.skills)
@@ -193,6 +219,8 @@ export interface ProgressStats {
    * mastery stay.
    */
   learned: Partial<Record<Skill, true>>;
+  /** The tools a teacher in Firstlight has shown this character (Phase 11, slice 4). */
+  taught: Partial<Record<Tool, true>>;
   visits: number;
   sightings: number;
   /** Total distance flown (u), warp leaps excluded. */
@@ -202,7 +230,7 @@ export interface ProgressStats {
 }
 
 export function emptyStats(): ProgressStats {
-  return { skills: {}, learned: {}, visits: 0, sightings: 0, distance: 0, farthest: 0 };
+  return { skills: {}, learned: {}, taught: {}, visits: 0, sightings: 0, distance: 0, farthest: 0 };
 }
 
 /** Mastered skills (all of them count for the level breadth gate; chapter 6 passes EXPLORER_SKILLS). */
