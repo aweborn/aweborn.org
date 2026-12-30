@@ -364,3 +364,24 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 ### More questions for the lawyer
 
 46. Does C2, a statement of purpose inside the Terms, help or hurt the position that card income is related to the exempt purpose (BUSINESS_PLAN.md §9, item 2)? Whether a card stays ordered at a set price or comes with a gift is with the accountant; the sentence is meant to read correctly either way.
+
+## Addendum 11: removal of intimate images, in the Terms (2026-12-28)
+
+**What changed in the product:** nothing. The TAKE IT DOWN Act ([47 U.S.C. § 223a](https://www.law.cornell.edu/uscode/text/47/223a), read 2026-12-24) required platforms for user-made content to have a way to ask for the removal of an intimate picture published without consent, and a clear notice of it, by May 19, 2026. Aweborn had neither. Alex approved the notice and the procedure on 2026-12-28 (*"yes"*, on the counsel agent's approval). The procedure is Part B of the [reporting runbook](./reporting-runbook.md). Written by the counsel agent; not reviewed by a lawyer.
+
+### Every sentence added or changed (`public/terms.html`)
+
+| # | Section | Before → after |
+|---|---------|----------------|
+| T1 | Date | "December 27, 2026" → "December 28, 2026" in the patch; the page read "December 29, 2026" by the time this merged (2026-12-29), and that date stands |
+| T2 | Reporting | New paragraph: "If an intimate picture of you is on Aweborn without your consent, write to privacy@aweborn.org. … We remove it, and identical copies we can find, within 48 hours. You don’t need an account." |
+
+### Where the pages and the product disagree
+
+- **T2 promises 48 hours from when the request arrives.** Nothing in the product measures that. It holds only if a person reads `privacy@aweborn.org` every day, including weekends and holidays. Today that person is Alex.
+- **"Identical copies we can find"** means the same file by its hash in the Library, and cards and thumbnails made from it. A re-drawn or re-encoded copy is not found automatically.
+- The notice is in the Terms' Reporting section, with its own anchor (`/terms.html#intimate-images`). The law asks for "clear and conspicuous"; a link to it from the game's report menu would make that stronger and is not built.
+
+### More questions for the lawyer
+
+47. Is Aweborn a "covered platform" under the TAKE IT DOWN Act, and is T2, placed in the Terms, a "clear and conspicuous notice"?
