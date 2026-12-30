@@ -1,4 +1,4 @@
-import { useRef, useMemo, useEffect, useState } from 'react'
+import { memo, useRef, useMemo, useEffect, useState } from 'react'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Float, Html } from '@react-three/drei'
 import * as THREE from 'three'
@@ -34,6 +34,12 @@ import {
 const CLOSE_DIST = SIGHT_DISTANCE // Full mesh LOD (= where a world counts as sighted)
 /** Far-LOD dot size in CSS pixels (not distance-attenuated, so far worlds stay visible). */
 const FAR_POINT_PX = 2.5
+/**
+ * A close world's name label is drawn only this near. Each label is a DOM node moved every
+ * frame; past about 30 u it is under 3 px tall and unreadable, but a phone looking at the
+ * centre from the edge was still moving one per world within 100 u (play test 2026-12-29).
+ */
+const LABEL_DIST = 30
 
 /** Deterministic hash from string → [0, 1) */
 function hashString(s: string): number {
@@ -46,7 +52,7 @@ function hashString(s: string): number {
 
 // ── Close LOD: Full World Orb ────────────────────────────────────────
 
-function WorldOrbClose({ world }: { world: WorldEntry }) {
+const WorldOrbClose = memo(function WorldOrbClose({ world, label }: { world: WorldEntry; label: boolean }) {
   const groupRef = useRef<THREE.Group>(null!)
   const glowMatRef = useRef<THREE.ShaderMaterial>(null!)
   const haloMatRef = useRef<THREE.ShaderMaterial>(null!)
@@ -151,7 +157,7 @@ function WorldOrbClose({ world }: { world: WorldEntry }) {
         </mesh>
 
         {/* Name label */}
-        <Html
+        {label && <Html
           position={[0, size + 0.35, 0]}
           center
           distanceFactor={8}
@@ -176,13 +182,13 @@ function WorldOrbClose({ world }: { world: WorldEntry }) {
               {world.playerCount > 0 && ` · ${world.playerCount} 👤`}
             </div>
           </div>
-        </Html>
+        </Html>}
 
         {/* No per-planet pointLight (2026-10-20): see PlanetLights. */}
       </group>
     </Float>
   )
-}
+})
 
 // ── Planet lights: a fixed pool for the nearest worlds ───────────────
 
@@ -258,7 +264,7 @@ const billboardCanvas = (() => {
 
 const billboardTexture = new THREE.CanvasTexture(billboardCanvas)
 
-function WorldBillboard({ world }: { world: WorldEntry }) {
+const WorldBillboard = memo(function WorldBillboard({ world }: { world: WorldEntry }) {
   const ref = useRef<THREE.Sprite>(null!)
   const scenePos = useMemo(() => new THREE.Vector3(world.resolvedPosition.x, world.resolvedPosition.y, world.resolvedPosition.z), [world.resolvedPosition])
   const color = useMemo(() => new THREE.Color(world.color), [world.color])
@@ -288,7 +294,7 @@ function WorldBillboard({ world }: { world: WorldEntry }) {
   return (
     <sprite ref={ref} material={mat} position={[scenePos.x, scenePos.y, scenePos.z]} />
   )
-}
+})
 
 // ── Far LOD: Batched Points ──────────────────────────────────────────
 
@@ -447,7 +453,13 @@ export function UniverseWorlds() {
   const [close, setClose] = useState<WorldEntry[]>([])
   const [medium, setMedium] = useState<WorldEntry[]>([])
   const [far, setFar] = useState<WorldEntry[]>([])
+  const [labelled, setLabelled] = useState<ReadonlySet<string>>(() => new Set())
   const frameCount = useRef(0)
+  // What the last pass found, so React is only told when a world changes bucket. Before
+  // 2026-12-29 every pass set three new arrays: six times a second every orb, billboard and
+  // label re-rendered and the far points' buffers were rebuilt and re-uploaded.
+  const lastLabels = useRef('')
+  const ghosts = useRef(new Map<string, { from: WorldEntry; ghost: WorldEntry }>())
 
   useFrame(() => {
     // Throttle LOD recalc to every 10 frames (~6 times/sec at 60fps)
@@ -457,19 +469,29 @@ export function UniverseWorlds() {
     const c: WorldEntry[] = []
     const m: WorldEntry[] = []
     const f: WorldEntry[] = []
+    const l: string[] = []
     const mediumDist = QUALITY_TIERS[activeTierIndex(useQualityStore.getState())].mediumDist
+    const cam = camera.position
 
     for (const entry of worlds.values()) {
       if (entry.parentWorldId) continue // Nested worlds live inside their parent world, not in outer space
-      const sp = new THREE.Vector3(entry.resolvedPosition.x, entry.resolvedPosition.y, entry.resolvedPosition.z)
-      const dist = sp.distanceTo(camera.position)
+      const p = entry.resolvedPosition
+      const dist = Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z)
       // Solidification wave: still a Ghost until the golden front reaches it.
-      const world = entry.solidified && heldAsGhost(entry.id, sp.length())
-        ? { ...entry, solidified: false }
-        : entry
+      let world = entry
+      if (entry.solidified && heldAsGhost(entry.id, Math.hypot(p.x, p.y, p.z))) {
+        // The same stand-in object each pass, so its orb is not re-rendered
+        let held = ghosts.current.get(entry.id)
+        if (!held || held.from !== entry) {
+          held = { from: entry, ghost: { ...entry, solidified: false } }
+          ghosts.current.set(entry.id, held)
+        }
+        world = held.ghost
+      }
 
       if (dist < CLOSE_DIST) {
         c.push(world)
+        if (dist < LABEL_DIST) l.push(entry.id)
       } else if (dist < mediumDist) {
         m.push(world)
       } else {
@@ -477,9 +499,13 @@ export function UniverseWorlds() {
       }
     }
 
-    setClose(c)
-    setMedium(m)
-    setFar(f)
+    // A bucket is told to React only when its worlds (or one of their entries) changed
+    const changed = (list: WorldEntry[], prev: WorldEntry[]) => list.length !== prev.length || list.some((w, i) => w !== prev[i])
+    if (changed(c, close)) setClose(c)
+    if (changed(m, medium)) setMedium(m)
+    if (changed(f, far)) setFar(f)
+    const lk = l.join(',')
+    if (lk !== lastLabels.current) { lastLabels.current = lk; setLabelled(new Set(l)) }
   })
 
   return (
@@ -489,7 +515,7 @@ export function UniverseWorlds() {
 
       {/* Close LOD — full mesh per world */}
       {close.map((w) => (
-        <WorldOrbClose key={w.id} world={w} />
+        <WorldOrbClose key={w.id} world={w} label={labelled.has(w.id)} />
       ))}
       <PlanetLights worlds={close} />
 
