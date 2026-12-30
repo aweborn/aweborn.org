@@ -21,6 +21,8 @@ Aweborn's own models run on one machine with a graphics card: the stack `aweborn
 
 **Side by side with today's provider (2026-12-28, eight prompts):** today's (MAI Image 2.6 Flash through OpenRouter) made the better picture on most: more detail, and it follows words like "towering", "crooked" and "low-poly" more closely. Ours was even or slightly ahead on two. Both took about 10 s warm; ours cost about $0.0027 of card time against $0.0196, before the box's idle time and disk. Ours wrote the world's name on a card painting until it was given today's wrapper text, so the game must send that wrapper to the box too. The pictures are in Alex's Drive (aweborn folder, `gpu-comparison-2026-12-28`), not in this repository. Whether to switch is Alex's call; the switch is off. Still to do: [After the box exists](#after-the-box-exists), from step 2. What is proven is listed under [Checked, and not](#checked-and-not).
 
+**3D models, 2026-12-30: built and installed on this box, off.** A prompt becomes an animated GLB (a picture, then TRELLIS for the mesh, SkinTokens for a skeleton, and an idle clip always). Four samples were made; the game still uses Meshy. Everything about it: [MODEL3D.md](./MODEL3D.md).
+
 ## The move, 2026-12-29
 
 AWS had no `g6.2xlarge` free anywhere in us-east-1 for over an hour: 94 refused starts in us-east-1c (06:05 to 07:05 UTC), then `infra/move-gpu-zone.sh` refused in 1b, 1d, 1a and 1f (each rolled back by itself in about 3 minutes, the old box untouched), then a `g6.xlarge` in place, refused 4 times. Alex chose to move, and to take another machine at the same monthly ceiling. `infra/move-gpu-zone.sh us-east-1d g5.2xlarge --yes` got one on the first try:
@@ -207,6 +209,7 @@ Alex, 2026-12-28: *"That's perfect 40 awake hours a month."* That was on a g6.2x
 | `box/fetch-weights.sh` | Fetches weights (our own copy first) and refuses a wrong hash |
 | `box/smoke.sh` | Two real pictures through the worker, with times: the first measurement of the first wait |
 | `src/fake-comfy.ts` | A pretend ComfyUI for tests |
+| `src/model3d.ts`, `animate.ts`, `motion.ts`, `model3d/`, `box/setup-model3d.sh` | 3D models with an idle animation: [MODEL3D.md](./MODEL3D.md) |
 
 ```
 GET    /health          is ComfyUI up, is it busy, when will the box sleep
@@ -269,4 +272,4 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 - **Checked on the second box (2026-12-29, A10G):** `infra/move-gpu-zone.sh` (a refused zone rolls back and leaves the old box alone; a type and zone with a card free replaces it); first boot fetches every file in `models.json`, from our bucket where we have it; the hashes of `Chroma1-HD.safetensors` and `t5xxl_fp8_e4m3fn_scaled.safetensors` match the real bytes and both are now in our bucket; the `chroma1-hd` recipe makes a picture; the card is cleared between models and both directions work; the same seed twice comes back (but only the save step runs: the smoke test's "warm picture" time, 0.5 s, is ComfyUI's cache, not a measurement).
 - **Not checked for Chroma:** anything about what it draws beyond four pictures; the first picture after a cold start; sizes other than 1024 × 1024; whether the fixed negative prompt changes anything.
 - **Not checked yet:** that IAM refuses the keeper's start while the box is marked capped; that the genai pod can reach the Tailnet.
-- **Not built:** the on-box safety checks, 18+ models, sounds, music, voice and 3D recipes, mana for an awake box's idle time, an alarm when the box has been awake too long.
+- **Not built:** the on-box safety checks, 18+ models, sounds, music and voice recipes (3D is built and off: [MODEL3D.md](./MODEL3D.md)), mana for an awake box's idle time, an alarm when the box has been awake too long.
