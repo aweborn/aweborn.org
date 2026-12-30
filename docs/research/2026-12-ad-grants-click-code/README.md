@@ -55,11 +55,13 @@ Then, to see it work: tap one of the ads on a browser with no saved player, save
 5. **European time zones** drop the code (the Counsel Agent's suggestion; built).
 6. ~~The line for someone arriving from an ad~~ **Decided 2026-12-28: yes, in the Save panel** (below).
 
-## The notice in the game (decided and built, 2026-12-28)
+## The notice in the game (decided and built, 2026-12-28; removed 2026-12-29)
+
+> **Removed 2026-12-29 (Alex, play-testing on his phone):** "I've never seen a website, even when I've clicked Google sponsored ads, I've never seen a fucking pop-up like this. This is so unnecessary. Like rip that out and put it in just the privacy page." The card, its code, styles and rig check are deleted. Its two lines now sit under "Changes" on the Privacy page, and the promises of an in-game notice are gone from Privacy ("Changes", "Before we record more"), the Terms and RESEARCH.md rule 1; they now say significant changes are listed on the Privacy page. During the tutorial village the card hid behind every tutorial card and teacher sheet and came back each time one closed, until OK was pressed. This reverses his 2026-12-28 decision on the Counsel Agent's card (AWE-99); the Counsel Agent has not reviewed the new wording. What follows is the record of what was built.
 
 **Decided (Alex, 2026-12-28, on the Counsel Agent's card, task AWE-99):** players are told about the 2026-12-22 change (findings may be offered for a fee) with "one line in the ad click code notice", not in a notice of its own. So a notice for people who were here before exists, ships with this change and carries both.
 
-**Built:** [`src/lib/privacyNotice.ts`](../../../src/lib/privacyNotice.ts) and [`src/components/PrivacyNotice.tsx`](../../../src/components/PrivacyNotice.tsx).
+**Built (since deleted):** `src/lib/privacyNotice.ts` and `src/components/PrivacyNotice.tsx`.
 
 - **What it says.** "Our Privacy page changed", then two lines: "Aweborn now advertises on Google, never inside Aweborn. When an ad leads someone to save a player, we tell Google it worked." and, in the Counsel Agent's words as Alex accepted them, "We may share what we learn across many players, sometimes for a fee. Your information is never sold." A link to the Privacy page and an OK button.
 - **Who sees it, once.** A browser that has opened Aweborn before. A browser on its very first visit (its storage for this site was empty when the page started) arrived under the page as it now is: it is marked as up to date and never shown the notice. The mark is one entry in the browser's own storage holding the notice's date; nothing is sent when the notice is shown or closed. The Privacy page's "On your device" line names it.
@@ -84,7 +86,7 @@ Not checked: the card in the game's real fonts. The rig has no network, so it dr
 - `server/sync-service/src/ad-clicks.test.ts` (10 tests): what is kept and refused, one code per player, nothing reported before saving, the file's exact text and that it holds no ID, name or email, signing in to an existing player, the 30 and 90 days, deleting a player, a flood, the insights copy.
 - `erase-player.test.ts`: the new table is in the list of every table with a decision, and a deleted player's code goes while another player's stays.
 - `scripts/verify/rig/check-ad-click.mjs` (39 checks, real server, real page, headless Chrome): the whole path with the real e-mail sign-in; no request to Google among about 280; the code in no cookie, storage or other request; the password; Global Privacy Control both ways; a European time zone; a saved player's tap; the session record; the line in the Save panel and the Privacy page's new section, each at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900.
-- `scripts/verify/rig/check-privacy-notice.mjs` (33 checks, real server, real page): a first visit shows no notice and is not shown it later; a returning player is shown it once; the words; at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900 the card is whole, at least 14 px, its button and link at least 44 px, and over none of the HUD or the controls; it waits for the controls guide; OK closes it for good and sends nothing.
+- `scripts/verify/rig/check-privacy-notice.mjs` (deleted with the notice, 2026-12-29; 33 checks, real server, real page): a first visit shows no notice and is not shown it later; a returning player is shown it once; the words; at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900 the card is whole, at least 14 px, its button and link at least 44 px, and over none of the HUD or the controls; it waits for the controls guide; OK closes it for good and sends nothing.
 - Typecheck, lint, build, and every test of the sync service and `shared/`.
 
 ## What it means for the rest of the page
