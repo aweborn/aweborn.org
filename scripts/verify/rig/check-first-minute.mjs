@@ -74,10 +74,13 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} 
 const browser = await launch();
 for (const size of ["phone", "small"]) {
   const ctx = await browser.createBrowserContext();
-  const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx);
+  // The player whose first minute of flying this is: the tutorial's steps on the ground are behind them and
+  // flying is left (browser.mjs → flyLeft). Origin's card puts them out at the portal, as a first visit always was.
+  const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx, { flyLeft: true });
   await waitFor(() => page.$(".touch-overlay"), 60000);
+  // Where a card lands is decided once the ladder has been read (sign-in first): wait for the arrival, not a fixed time
+  await waitFor(async () => (await state(page)).dist < 20, 60000);
   await sleep(2500);
-  await page.evaluate(() => document.querySelector('[aria-label="Dismiss controls guide"]')?.click());
   await sleep(400);
   const vp = page.viewport();
   let s = await state(page);

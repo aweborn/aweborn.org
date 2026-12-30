@@ -79,6 +79,30 @@ test("one row per session: later reports update it, too-fast ones wait, another 
   assert.equal(rows[0].browser, "safari");
 });
 
+test("the tutorial step: kept as the furthest reached, clamped, absent on an old page, and added to a table from before it", () => {
+  const { db, sessions, clock } = store();
+  const r = report({ tutorial: 3 });
+  assert.equal(r.tutorial, 3);
+  assert.equal(report({ tutorial: 99 }).tutorial, 8);
+  assert.equal(report({ tutorial: "x" }).tutorial, 0);
+  assert.equal(report().tutorial, 0); // a page from before the tutorial sends none
+  assert.equal(sessions.report("p1", r, IPHONE), "saved");
+  clock.now += MIN_GAP_MS;
+  assert.equal(sessions.report("p1", { ...r, tutorial: 6 }, IPHONE), "saved");
+  clock.now += MIN_GAP_MS;
+  // A later report that says less (the page was reloaded mid-session) never takes it back
+  assert.equal(sessions.report("p1", { ...r, tutorial: 2 }, IPHONE), "saved");
+  assert.equal((db.prepare("SELECT tut_step FROM play_sessions").get() as { tut_step: number }).tut_step, 6);
+
+  // A database made before the column existed gains it, at 0, and keeps its rows
+  const old = new DatabaseSync(":memory:") as unknown as SqlDb;
+  new PlaySessions(old, () => T0);
+  old.exec("ALTER TABLE play_sessions DROP COLUMN tut_step");
+  const again = new PlaySessions(old, () => T0);
+  assert.equal(again.report(null, report({ tutorial: 4 }), DESK), "saved");
+  assert.equal((old.prepare("SELECT tut_step FROM play_sessions").get() as { tut_step: number }).tut_step, 4);
+});
+
 test("bounded: a flood of new sessions is refused past the cap, old rows are deleted", () => {
   const { sessions, clock } = store();
   for (let i = 0; i < MAX_NEW_PER_MIN; i++) assert.equal(sessions.report(null, report(), DESK), "saved");

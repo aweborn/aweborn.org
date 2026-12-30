@@ -34,6 +34,7 @@ import { recordArrival, useWorldIndexStore } from '../stores/worldIndexStore'
 import { grantLeashTo } from './leash'
 import { forgetCard, rememberCard } from '../lib/lastCard'
 import { hasPlayedBefore } from '../lib/sessionTelemetry'
+import { landInFirstlight, setLandedHook } from './firstlight'
 
 // ── Config ───────────────────────────────────────────────────────────
 
@@ -249,7 +250,10 @@ class TeleportSystem {
       if (waiting) {
         if (navigator.onLine) await this.teleportToId(waiting, true)
         else this.waitForOnline(waiting)
+        return
       }
+      // No card at all: someone who has not finished the required set still starts in Firstlight (Phase 11)
+      await landInFirstlight()
       return
     }
     window.history.replaceState(null, '', '/')
@@ -304,9 +308,28 @@ class TeleportSystem {
       return false
     }
 
-    if (card) rememberCard(result.world)
+    if (card) {
+      rememberCard(result.world)
+      // Any card lands a first-timer in Firstlight (Q1); the card's world is where the pointer leads once they fly (Q1b)
+      const land = await landInFirstlight()
+      // Flying is what is left and the card is Origin's own: out at the portal, facing it, as a first visit always was
+      if (land === 'space' && result.world.isOrigin) { this.teleportTo(result.world, 'outside'); return true }
+      if (land === 'village' || land === 'space') return true
+      this.teleportTo(result.world, land === 'done')
+      return true
+    }
     this.teleportTo(result.world)
     return true
+  }
+
+  /** Landed in Firstlight instead of where a card or a saved place pointed: that settles the arrival. */
+  arrivedInFirstlight(): void {
+    this.arrivals++ // the saved place stands down (locationStore → restore)
+    this._waitingFor = null
+    takeWaitingTap()
+    if (this._enterTimer) { clearTimeout(this._enterTimer); this._enterTimer = null } // a card that was on its way into its world
+    this._snapRequested = true
+    showNotice({ kind: 'arrived', title: 'Firstlight', detail: 'Where everyone starts', color: '#e8b94a' })
   }
 
   private _waitingFor: string | null = null
@@ -333,8 +356,12 @@ class TeleportSystem {
     )
   }
 
-  /** Teleport into an already-resolved world (Origin: inside for a returning player, to the portal on a first visit). */
-  teleportTo(world: WorldLookup): void {
+  /**
+   * Teleport into an already-resolved world (Origin: inside for a returning player, to the portal on a first visit).
+   * `requiredDone`: the ladder says the required set is behind them, so Origin's card lands inside;
+   * `'outside'`: stay out at the portal whatever this browser remembers (the tutorial's flying step).
+   */
+  teleportTo(world: WorldLookup, requiredDone: boolean | 'outside' = false): void {
     this.arrivals++
     // Arriving anywhere settles an older offline tap (replayed or replaced)
     this._waitingFor = null
@@ -354,7 +381,7 @@ class TeleportSystem {
     recordArrival(world) // sighted by link (a card tap is a link)
 
     // Origin: a returning player lands inside, at the well; a first visit stays out at the portal
-    const enter = !world.isOrigin || hasPlayedBefore()
+    const enter = !world.isOrigin || (requiredDone !== 'outside' && (requiredDone || hasPlayedBefore()))
     showNotice({
       kind: 'arrived',
       title: world.name,
@@ -388,3 +415,4 @@ class TeleportSystem {
 
 /** Singleton teleport system. */
 export const teleportSystem = new TeleportSystem()
+setLandedHook(() => teleportSystem.arrivedInFirstlight())

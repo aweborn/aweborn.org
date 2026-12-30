@@ -4308,8 +4308,8 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
 @media (max-height: 480px) {
   .privacy-notice { top: calc(4.75rem + env(safe-area-inset-top, 0px)); width: min(32rem, calc(100vw - 2rem)); max-height: calc(100dvh - 5.5rem); }
 }
-/* The controls guide is still up for this player: wait until it is gone */
-body:has(#onboarding-hint) .privacy-notice { display: none; }
+/* The tutorial's card is still up for this player: wait until it is gone */
+body:has(#tutorial-card) .privacy-notice { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .privacy-notice { animation: none; }
 }
@@ -4331,8 +4331,8 @@ body:has(#onboarding-hint) .privacy-notice { display: none; }
   opacity: 1;
   transform: translate(-50%, 0);
 }
-/* The controls guide sits at the top on first visits: go below it */
-body:has(#onboarding-hint) .wave-banner { top: calc(env(safe-area-inset-top, 0px) + 44vh); }
+/* The tutorial's card sits at the top: go below it */
+body:has(#tutorial-card) .wave-banner { top: calc(env(safe-area-inset-top, 0px) + 44vh); }
 
 .wave-banner__line {
   font-family: var(--font-display);
@@ -6026,145 +6026,111 @@ html.touch-ui .chat-panel.is-open.is-space { bottom: calc(336px + env(safe-area-
   .create-open.is-sealed::after, .planner-open.is-sealed::after, .mana-tracker.is-sealed .mana-pill::after { animation: none; }
 }
 
-/* ── 3-Step Controls Onboarding Hint (Card Event Step 5) ────────────── */
-.onboarding-hint {
+/* ── The required tutorial's card (Phase 11, slice 3) ───────────────── */
+/* Where the old controls guide sat: under the top chips, clear of the sticks and the dock */
+.tutorial-card {
   position: fixed;
   left: 50%;
   top: 68px;
   transform: translateX(-50%);
   width: min(344px, calc(100vw - 24px));
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-radius: 16px;
   background: rgba(11, 13, 26, 0.88);
-  border: 1px solid rgba(135, 195, 255, 0.28);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 24px rgba(90, 170, 255, 0.14);
+  border: 1px solid rgba(232, 185, 74, 0.34);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 24px rgba(232, 185, 74, 0.12);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   color: var(--color-text-primary);
   z-index: 26;
   pointer-events: auto;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  column-gap: 10px;
+  align-items: center;
 }
-
-html.touch-ui .onboarding-hint {
-  top: calc(114px + env(safe-area-inset-top, 0px));
-}
-
+html.touch-ui .tutorial-card { top: calc(114px + env(safe-area-inset-top, 0px)); }
 @media (orientation: landscape) and (max-height: 540px) {
-  html.touch-ui .onboarding-hint {
+  html.touch-ui .tutorial-card {
     top: calc(14px + env(safe-area-inset-top, 0px));
-    width: min(300px, calc(100vw - 380px));
-    padding: 10px 12px;
+    width: min(320px, calc(100vw - 380px));
+    padding: 8px 12px;
   }
 }
-
-.onboarding-hint__top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+/* In space the target chip (and on an upright phone the radar) are up there: the card goes under them,
+   and ends above where the pointer's arrow can be (shared/targetPointer.ts → pointerBox) */
+.tutorial-card--space { top: 150px; }
+/* At a desk there is room beside the chip: the card stands to its right, at the old height */
+@media (min-width: 1100px) {
+  html:not(.touch-ui) .tutorial-card--space { top: 68px; left: calc(50% + 120px); transform: none; }
 }
-
-.onboarding-hint__step {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  color: #8fd2ff;
-  background: rgba(90, 175, 255, 0.16);
-  border: 1px solid rgba(120, 195, 255, 0.28);
+html.touch-ui .tutorial-card--space { top: calc(164px + env(safe-area-inset-top, 0px)); }
+/* A phone on its side has room for the whole chip or the card, not both: the chip keeps its name and distance */
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui .tutorial-card--space { top: calc(82px + env(safe-area-inset-top, 0px)); padding: 6px 12px; }
+  /* …and the card is kept short: its line and its second button share a row */
+  html.touch-ui .tutorial-card--space .tutorial-card__line { grid-column: 1; }
+  html.touch-ui .tutorial-card--space .tutorial-card__skip { grid-column: 2; margin: 2px -6px -4px 0; }
+  html.touch-ui body:has(#tutorial-card) .hud-target-switch { display: none; }
 }
-
-.onboarding-hint__title {
-  flex: 1;
-  font-family: var(--font-display);
+/* A block in hand: its chip sits where the card does on a phone, so the card goes below it */
+html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(140px + env(safe-area-inset-top, 0px)); }
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(78px + env(safe-area-inset-top, 0px)); }
+}
+.tutorial-card__top { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 8px; }
+.tutorial-card__count {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: #e8b94a;
+  white-space: nowrap;
+}
+.tutorial-card__title { font-family: var(--font-display); font-size: 16px; font-weight: 600; line-height: 1.25; }
+.tutorial-card__line { grid-column: 1 / -1; margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--color-text-secondary); }
+.tutorial-card__back {
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 185, 74, 0.6);
+  background: rgba(232, 185, 74, 0.16);
+  color: var(--color-text-primary);
+  font: inherit;
   font-size: 15px;
   font-weight: 600;
-  color: #f4f7ff;
-}
-
-.onboarding-hint__dismiss {
-  width: 36px;
-  height: 36px;
-  min-width: 36px;
-  min-height: 36px;
-  margin: -4px -4px -4px 0;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--color-text-secondary);
-  font-size: 18px;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
   cursor: pointer;
 }
-
-html.touch-ui .onboarding-hint__dismiss {
-  width: 44px;
-  height: 44px;
-  min-width: 44px;
+.tutorial-card__skip {
+  grid-column: 1 / -1;
+  justify-self: end;
   min-height: 44px;
-}
-
-.onboarding-hint__body {
-  margin: 8px 0 10px;
-  font-size: 13px;
-  line-height: 1.45;
+  margin: 2px -6px -6px 0;
+  padding: 0 10px;
+  border: 0;
+  background: none;
   color: var(--color-text-secondary);
-}
-
-.onboarding-hint__actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.onboarding-hint__dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.onboarding-hint__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
-  transition: transform 0.2s ease, background 0.2s ease;
-}
-
-.onboarding-hint__dot.is-done {
-  background: rgba(130, 210, 255, 0.55);
-}
-
-.onboarding-hint__dot.is-active {
-  background: #8fd2ff;
-  transform: scale(1.25);
-}
-
-.onboarding-hint__next {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  border: 1px solid rgba(130, 205, 255, 0.45);
-  background: rgba(75, 165, 245, 0.22);
-  color: #e9f6ff;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
+  font: inherit;
+  font-size: 14px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
   cursor: pointer;
 }
+/* Away from Firstlight: the way back and the skip share a row, so the card stays short */
+.tutorial-card--away .tutorial-card__back { grid-column: 1; padding: 0 14px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tutorial-card--away .tutorial-card__skip { grid-column: 2; margin: 8px -6px -6px 0; }
+.tutorial-card--away .tutorial-card__line { grid-column: 1; }
+.tutorial-card__skip:hover { color: var(--color-text-primary); }
+.tutorial-card__skip:disabled { opacity: 0.6; cursor: default; }
 
-html.touch-ui .onboarding-hint__next {
-  height: 44px;
-  min-height: 44px;
-  padding: 0 16px;
+/* One control on screen at a time (Q11): inside Firstlight the touch layer shows only what the
+   steps so far have taught. `systems/firstlight.ts` writes the list; empty means no tutorial. */
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="jump"]) #touch-btn-brake,
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="look"]) #touch-stick-right,
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="make"]) .touch-dock,
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="make"]) #touch-btn-place,
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]) #touch-btn-grab,
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]) #touch-btn-enter {
+  display: none !important;
 }
 
 /* ── World-Loading Determinate HUD Progress Bar ───────────────────────── */

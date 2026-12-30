@@ -47,7 +47,7 @@ const browser = await launch();
 // The rig has no web fonts (stand-ins are used); every other failed request counts as an error
 const errors = [];
 async function openPlayer(ctx, opts) {
-  const p = await open(browser, WEB, size, ctx);
+  const p = await open(browser, WEB, size, ctx, opts);
   p.on("pageerror", (e) => errors.push(String(e)));
   p.on("response", (r) => { if (r.status() >= 400 && !/@fontsource/.test(r.url())) errors.push(`${r.status()} ${r.url()}`); });
   await ready(p);
@@ -67,7 +67,8 @@ const ctx = await browser.createBrowserContext();
 const page = await openPlayer(ctx, { firstTimer: true });
 await waitFor(() => view(page), 30000);
 let v = await view(page);
-check("a new player starts at chapter 1, First steps, with nothing learned", v?.chapter === 1 && v.name === "First steps" && v.learned.length === 0 && !v.requiredDone, JSON.stringify(v));
+// (Landing in Firstlight is an entering, which the server sees: "enter" may be learned already. It is not one of the required steps.)
+check("a new player starts at chapter 1, First steps, with none of the required steps learned", v?.chapter === 1 && v.name === "First steps" && !v.learned.some((k) => ["walk", "sprint", "jump", "place", "leave", "move"].includes(k)) && !v.requiredDone, JSON.stringify(v));
 await enterWorld(page, W);
 await sleep(1500);
 const marks = await locks(page);

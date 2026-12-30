@@ -54,11 +54,15 @@ export class PlaySessions {
         q_setting TEXT NOT NULL, q_tier INTEGER NOT NULL, q_declines INTEGER NOT NULL,
         rtt INTEGER,
         ob_step INTEGER NOT NULL, ob_state TEXT NOT NULL,
-        worlds INTEGER NOT NULL, gl TEXT NOT NULL
+        worlds INTEGER NOT NULL, gl TEXT NOT NULL,
+        tut_step INTEGER NOT NULL DEFAULT 0  -- the furthest step of the required tutorial reached (Phase 11): 0 none, 1-7, 8 done
       );
       CREATE INDEX IF NOT EXISTS idx_play_sessions_first ON play_sessions(first_at);
       CREATE INDEX IF NOT EXISTS idx_play_sessions_player ON play_sessions(player_id, first_at);
     `);
+    // A table made before Phase 11 gains the tutorial's column
+    const cols = db.prepare("PRAGMA table_info(play_sessions)").all() as { name: string }[];
+    if (!cols.some((c) => c.name === "tut_step")) db.exec("ALTER TABLE play_sessions ADD COLUMN tut_step INTEGER NOT NULL DEFAULT 0");
   }
 
   /** Keep a report. `playerId` is the session's character, or null for a guest. */
@@ -86,6 +90,7 @@ export class PlaySessions {
       ms.ttfb, ms.app, ms.scene, ms.input, ms.move, ms.world,
       f.n, f.p50, f.p95, f.slow, f.stalls, f.first.n, f.first.p50, f.first.slow,
       String(q.setting), q.tier, q.declines, r.rtt, r.onboarding.step, r.onboarding.state, r.worlds, r.gl,
+      r.tutorial,
     ];
     if (prev) {
       this.db.prepare(`UPDATE play_sessions SET player_id = COALESCE(player_id, ?), last_at = ?, reports = reports + 1,
@@ -93,14 +98,15 @@ export class PlaySessions {
         touch = ?, vw = ?, vh = ?, dpr = ?, cores = ?, memory = ?, visible_ms = ?,
         t_ttfb = ?, t_app = ?, t_scene = ?, t_input = ?, t_move = ?, t_world = ?,
         frames = ?, frame_p50 = ?, frame_p95 = ?, slow_share = ?, stalls = ?, first_frames = ?, first_p50 = ?, first_slow_share = ?,
-        q_setting = ?, q_tier = ?, q_declines = ?, rtt = ?, ob_step = ?, ob_state = ?, worlds = ?, gl = ?
+        q_setting = ?, q_tier = ?, q_declines = ?, rtt = ?, ob_step = ?, ob_state = ?, worlds = ?, gl = ?,
+        tut_step = MAX(tut_step, ?)
         WHERE sid = ?`).run(playerId, now, ...values, r.sid);
     } else {
       this.db.prepare(`INSERT INTO play_sessions (sid, player_id, first_at, last_at, reports,
         build, visit, entry, standalone, automated, os, browser, touch, vw, vh, dpr, cores, memory, visible_ms,
         t_ttfb, t_app, t_scene, t_input, t_move, t_world,
         frames, frame_p50, frame_p95, slow_share, stalls, first_frames, first_p50, first_slow_share,
-        q_setting, q_tier, q_declines, rtt, ob_step, ob_state, worlds, gl)
+        q_setting, q_tier, q_declines, rtt, ob_step, ob_state, worlds, gl, tut_step)
         VALUES (?, ?, ?, ?, 1, ${values.map(() => "?").join(", ")})`).run(r.sid, playerId, now - ms.visible, now, ...values);
     }
     if (now - this.lastPrune >= PRUNE_EVERY_MS) this.prune();

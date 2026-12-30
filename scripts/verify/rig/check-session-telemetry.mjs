@@ -53,7 +53,7 @@ check("time visible is a few seconds", a.visible_ms > 4000 && a.visible_ms < 120
 check("the load milestones are in order: app, then scene", a.t_app > 0 && a.t_scene >= a.t_app, `(app ${a.t_app} ms, scene ${a.t_scene} ms)`);
 check("the first touch and the first real movement were seen", a.t_input > 0 && a.t_move >= a.t_input, `(input ${a.t_input} ms, move ${a.t_move} ms)`);
 check("frames were counted, with a median and a 95th percentile", a.frames > 20 && a.frame_p50 > 0 && a.frame_p95 >= a.frame_p50, `(${a.frames} frames, ${a.frame_p50} / ${a.frame_p95} ms)`);
-check("the controls guide got at least as far as steering", a.ob_step >= 1 && a.ob_state === "showing", `(step ${a.ob_step}, ${a.ob_state})`);
+check("the tutorial step is kept: 8, the required set is behind a rig player (browser.mjs)", a.tut_step === 8, `(step ${a.tut_step})`);
 check("the round trip to the server was measured", a.rtt === null || (a.rtt >= 0 && a.rtt < 2000), `(${a.rtt} ms)`);
 check("the build, entry and scene state are filled in", a.build.length > 0 && a.entry === "direct" && a.gl === "ok", `(${a.build}, ${a.entry}, ${a.gl})`);
 const body = JSON.parse(sent.at(-1));

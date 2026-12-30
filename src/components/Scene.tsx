@@ -18,6 +18,7 @@ import { useUniverseStore } from '../stores/universeStore'
 import { RETURN_PORTAL_XZ, ORIGIN_POSITION, ORIGIN_WORLD_ID, isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { ORIGIN_FIXTURES, WELL_RADIUS, WELL_RIM_HEIGHT, originFixtureAt } from '@aweborn/shared/origin-interior'
 import { useLastCard } from '../lib/lastCard'
+import { companyShown } from '@aweborn/shared/firstlight'
 import { useOriginStore } from '../stores/originStore'
 import { doorOpen } from '../lib/door'
 import { canEditHere, canMoveHere, closedToMe } from '../lib/worldActor'
@@ -893,7 +894,10 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
     // card portal (no card tapped yet) has nothing to enter, so the button stays KICK there.
     const fixture = activeWorldId === ORIGIN_WORLD_ID ? originFixtureAt(x, z) : null
     const lastCard = fixture?.id === 'cardPortal' ? useLastCard.getState().card : null
-    const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || lastCard !== null)
+    // …and so has one that is sealed: a first-timer reaches their card's world by leaving and flying (Q1b)
+    const view = useProgressStore.getState().view
+    const portalSealed = !!view && !view.requiredDone
+    const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || (lastCard !== null && !portalSealed))
     sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal || useFixture
     sceneHints.enterLabel = !useFixture ? 'ENTER' : fixture?.id === 'wellkeeper' ? 'TALK' : fixture?.id === 'door' ? 'LEAVE' : 'ENTER'
     useOriginStore.getState().setNear(fixture && useFixture ? fixture.id : null)
@@ -975,10 +979,13 @@ function InteriorPlayers({ worldId }: { worldId: string }) {
     for (const [id, g] of refs.current) {
       const p = live.get(id)
       const here = !!p && p.inWorld === worldId
-      if (!here) {
+      // Firstlight (Phase 11, Q4): a learner in the lane is alone; the village fades in on the way to the gate
+      const shown = here && worldId === ORIGIN_WORLD_ID ? companyShown(interiorController.state, p.position) : 1
+      if (!here || shown < 0.15) {
         g.visible = false
         continue
       }
+      g.scale.setScalar(shown)
       if (!g.visible) g.position.set(p.position.x, p.position.y, p.position.z) // just arrived: snap
       g.visible = true
       g.position.x += (p.position.x - g.position.x) * k

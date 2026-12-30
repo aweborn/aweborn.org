@@ -278,6 +278,7 @@ What the code says is from a read of the files on 2026-12-21, not from a phone.
    it now and judge it by the numbers after.
    *(2026-12-27: Alex opened a larger idea that would replace this: a tutorial village inside
    Origin, [Phase 11](./11-tutorial-village.md). Its grill closed the same day and Alex approved the build, so this item is replaced by Phase 11, slice 3.)*
+   *(2026-12-28: slice 3 is built and waits for Alex in a pull request: [Phase 11 → Slice 3](./11-tutorial-village.md#slice-3-the-required-tutorial-built-2026-12-28-waits-for-alex). The old guide, `OnboardingHint.tsx`, is removed in it. This item closes when that pull request merges.)*
 
 **Measured from 2026-12-23:** the first minute no longer depends on Alex being in the room.
 Each first visit records how long until the first touch, the first real movement and the
