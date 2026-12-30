@@ -61,6 +61,20 @@ A `speech` kind on the worker (its own small runner beside ComfyUI, as 3D has), 
 3. **So the reason to host speech ourselves would be independence and designed voices, not cost or speed.** That is Alex's call after listening. If quality holds up, the cheap next steps are: measure streaming time to first sound, and try Kokoro on the game server as the always-there fallback.
 4. **The `speech` kind on the worker is not built**, on purpose: it waits for that call.
 
+## ElevenLabs for 18+ voices: what its policy allows (read 2026-12-30)
+
+Alex, 2026-12-30: *"It sounds like elevenlabs is gonna be the right choice though if it supports everything we want for 18+"*.
+
+ElevenLabs' Prohibited Use Policy, version of 09 October 2026 (the live page, [elevenlabs.io/use-policy](https://elevenlabs.io/use-policy), showed only headings to my reader; the wording below is from [an archive of that version](https://ai.info/policies/elevenlabs/prohibited-use-policy), paraphrased by the reader, so **[Unverified]** word for word):
+
+- **Not banned:** spoken sexual content between adults. The sexual-content rule names *visual* depictions of explicit sexual acts, which speech is not.
+- **Banned, and broader than Aweborn's hard lines:** erotic material involving incest, bestiality or necrophilia; non-consensual intimate content; gratuitous gore "that revels in" serious injury, death or abuse; anything sexualising under-18s; a real person's voice without consent. Aweborn's rater does **not** refuse the first group in text today (question 36 for the lawyer), so a line can be allowed by us and forbidden by them.
+- **No carve-out or approval route for adult platforms** is written down, and enforcement is "in context", up to termination.
+
+**So "supports everything" is: yes for adult sexual speech as written, no for those categories.** If ElevenLabs voices 18+ minds, a line the rater marks as one of those categories has to stay unspoken (text only), or the account is at risk. OpenRouter sits in between; its own terms were not read for this.
+
+**Still untested in practice:** explicit lines. The plan: lines written by the game's own 18+ text model in rising explicitness, sent as the game sends them, recording any refusal. Waiting for the Mac (it holds the key); nothing explicit goes in this repository.
+
 ## Measured
 
 Run on 2026-12-30, 01:26 to 01:56 UTC, on the box (g5.2xlarge, one A10G, 23 GB usable) with the judge up throughout. All twelve lines (1,137 characters), five palette voices. **Nobody has listened yet:** the numbers say what ran and how fast, not how it sounds. The audio is in Alex's Drive (`aweborn/18plus-voice-test-2026-12-29/`, folders `today`, `qwen`, `orpheus`, `kokoro`), not here.
