@@ -1,0 +1,10 @@
+{
+  "note": "The 18+ palette. Every designed voice is written by us and says the speaker's age; a caller never supplies a voice description or a reference clip. `eleven` is the nearest premade voice today (shared/life.ts VOICES), `orpheus` and `kokoro` the nearest fixed voice there.",
+  "voices": {
+    "siren":     { "design": "A woman in her late thirties. Low, smoky alto, unhurried, with audible breath and a smile in the voice. Close to the microphone.", "eleven": "lily", "orpheus": "tara", "kokoro": "af_heart", "qwenPreset": null },
+    "rogue":     { "design": "A man in his forties. Warm, rough baritone with a little gravel, dry humour, speaks quietly and close.", "eleven": "george", "orpheus": "leo", "kokoro": "am_michael", "qwenPreset": "Ryan" },
+    "sergeant":  { "design": "A man in his fifties. Hard, barking bass-baritone of a career soldier, clipped consonants, a worn throat.", "eleven": "callum", "orpheus": "dan", "kokoro": "am_fenrir", "qwenPreset": "Aiden" },
+    "crone":     { "design": "A woman in her seventies. Thin, dry, creaking voice, slow and deliberate, amused by dark things.", "eleven": "alice", "orpheus": "mia", "kokoro": "bf_emma", "qwenPreset": null },
+    "innkeeper": { "design": "A woman in her fifties. Full, warm mezzo with a country lilt, motherly and a little tired.", "eleven": "matilda", "orpheus": "leah", "kokoro": "af_bella", "qwenPreset": null }
+  }
+}

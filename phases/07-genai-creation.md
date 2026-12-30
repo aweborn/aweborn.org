@@ -570,7 +570,7 @@ Steps 1, 2 and 4 below, for **text**, and the entry half of step 5. Session reco
 - **Who is allowed today:** only accounts an operator marked as age-checked. Everyone else's place is unknown, which fails closed.
 - **The rater's "adult"** covers sexual content, nudity, graphic gore, strong profanity and detailed drug use. The all-ages word list doesn't apply in an 18+ world; the rater decides.
 - **Hard lines** are decision 7 as written. Extreme categories it doesn't name (sexual violence, incest, bestiality in text) are **not** refused; that is question 36 for the lawyer and for Alex.
-- **Adult minds are silent** (no voice) until ElevenLabs confirms adult speech in writing.
+- **Adult minds are silent** (no voice) until ElevenLabs confirms adult speech in writing. *(2026-12-29: a test of 18+ speech on our own box is planned, not run: [docs/research/2026-12-adult-voice](../docs/research/2026-12-adult-voice/README.md).)*
 - **Chat is still masked** in 18+ worlds, including what an adult mind says (the profanity mask is an open question from Nov 7).
 - **Mana:** adult text draws like any other text; no separate daily cap.
 - **A text or mind rated adult stays adult** even if later words are tame.
