@@ -208,7 +208,7 @@ Frontier
 - `[x]` XP curve: concave per creation and per day for channeled mana; **usage is enough** (Alex, 2026-10-14: no "still standing after N hours" rule). 2026-10-27 (M3): `creationXp(mana)` + a daily cap, `xpForLevel(n)` in [`shared/progress.ts`](../shared/progress.ts); numbers are agent defaults, approved for the rough draft
 - `[~]` Skill list and the breadth gate: 12 skills today (move, steer, drive, brake, approach, enter, leave, place, arrange, mesh, terrain, world); texture/sound/music/voice arrive with Rough Draft M5. Breadth gate: level *n* needs ⌊(n−1)/3⌋ mastered skills (`masteredForLevel`)
 - `[x]` Unlock ladder order → **warp last** (Alex, 2026-10-14). Draft chapters:
-  > **Chapters 1 to 4 changed with Phase 11 (2026-12-28):** they are now the village's required set (First steps, Builder, Out the door, First flight). Chapters 5 to 7, the leash and warp are as below. The ladder as it is now: [Phase 11 → Slice 2](./11-tutorial-village.md#slice-2-one-ladder-and-the-locks-built-2026-12-28-waits-for-alex).
+  > **Chapters 1 to 4 changed with Phase 11 (2026-12-28):** they are now the village's required set (First steps, Builder, Out the door, First flight). Chapters 5 to 7, the leash and warp are as below. The ladder as it is now: [Phase 11 → Slice 2](./11-tutorial-village.md#slice-2-one-ladder-and-the-locks-built-2026-12-28-live).
   1. **First light:** move, steer
   2. **Pilot:** drive / neutral mode, brake, approach and orbit a world
   3. **Visitor:** enter and leave a world
