@@ -53,6 +53,8 @@ Send it from your own mailbox with the `aweborn-mail` skill, to Alex only, at hi
 
 Then, in the same check-in:
 
+0. For kind B, prepare the report sheet with the `aweborn-report-prep` skill.
+
 1. Create a task assigned to Alex's queue with the same facts and priority high, so it stands open until he closes it.
 2. Add the line to `privacy-log.md`: arrival time, id, kind, deadline, the alert's `copy:` key, the task's number.
 3. Put it at the top of the next digest.
