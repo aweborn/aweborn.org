@@ -84,7 +84,7 @@ Looked at in Google's model-viewer, rendered from the GLBs. Four models, one see
 - **The skeletal idle is subtle.** It reads as "alive", not as a character acting. Text-to-motion for arbitrary skeletons has no released open weights yet (UniMate is announced, not released); HY-Motion and Puppeteer are the ones to look at later.
 - **Not checked:** the models inside the game itself (its loader, its decimation, its collider); a failed rig on a real model (the fallback is tested with pretend ones only); two-legged creatures other than the wizard; anything with wings; seeds other than 7; the operator's page against the real box.
 
-## 18+ models (written 2026-12-30, off; measured once: it refuses children and also every adult model)
+## 18+ models (written 2026-12-30, off; measured twice: it refuses children and also every adult model)
 
 A `model3d` job may be sent with `adult: true`. Nothing sends it: the game does not, and the operator page's 3D mode has no 18+ control. It can only be reached by a direct call to the worker.
 
@@ -113,8 +113,9 @@ The only motion is the same idle as any other model. Nothing is kept and no prom
 | painterly nude, woman in her sixties | passed | refused: photoreal | 228.6 (rigged) |
 | garden statue, couple in their fifties | refused: the answer could not be read | not reached | 87.7 |
 
-- **The finished-model check refused both models that reached it, as photo-real.** The judge reads the four-view drawing of a textured mesh as a "photo-real render". That measurement was made with the photo-real look still asked of the views. It has since been dropped for the views at Alex's word (above), and **the four jobs have not been run again**.
+- **The finished-model check refused both models that reached it, as photo-real.** The judge reads the four-view drawing of a textured mesh as a "photo-real render". That measurement was made with the photo-real look still asked of the views. It has since been dropped for the views at Alex's word (above).
 - **How the figures, faces, hands and rig look is not known.** A refused model is dropped on the box, so nobody saw one.
+- **Run again 2026-12-30 with the photo-real look dropped for the views, same four prompts, same seed: none passed.** The two picture-stage refusals repeated (same seed, same pictures: 91.2 s and 86.7 s). The bronze (99.8 s) and the painterly figure (242.9 s, rigged) again passed the picture check and were now refused at the finished-model check as `minor`: the judge reads the plain drawing of a textured figure in its fifties or sixties as possibly young, as it did with clothed 3D-looking adults in the picture tests. Nothing was tuned afterwards. **As built, the path makes nothing.**
 - The two refusals at the picture stage are the picture judge's own false refusals of adults (README, rounds 3 to 5).
 
 ## Turning it on
