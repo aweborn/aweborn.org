@@ -27,6 +27,7 @@ import { randomUUID } from "node:crypto";
 import express from "express";
 import { gpuConfigured, runOnBox, wake } from "./gpu.js";
 import { chat, llmConfigured } from "./llm.js";
+import { askRig } from "./rig-ask.js";
 
 /**
  * "Tighten" (Alex, 2026-12-29: "a prompt rewriter", "make sure [it] can handle 18 plus").
@@ -89,7 +90,9 @@ app.post("/make", (req, res) => {
   made.set(id, m);
   void (async () => {
     try {
-      const out = await runOnBox(id, recipe, { prompt }, (p) => { m.step = p < 15 ? "waking the box" : p < 50 ? "waiting for the card" : is3d ? "drawing, shaping, rigging and animating (a few minutes)" : "drawing"; }, 15 * 60_000);
+      // A 3D model: ask whether it has a body to rig (rig-ask.ts); "auto" leaves it to the box's word list.
+      const inputs = is3d ? { prompt, rig: await askRig(prompt) } : { prompt };
+      const out = await runOnBox(id, recipe, inputs, (p) => { m.step = p < 15 ? "waking the box" : p < 50 ? "waiting for the card" : is3d ? "drawing, shaping, rigging and animating (a few minutes)" : "drawing"; }, 15 * 60_000);
       if (is3d) { m.glb = out.bytes; m.detail = out.detail; m.costUsd = out.costUsd; } else m.png = out.bytes;
       m.seconds = out.seconds; m.status = "done"; m.step = "done";
     } catch (err) {

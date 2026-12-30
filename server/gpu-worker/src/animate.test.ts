@@ -156,6 +156,9 @@ test("the rules pick a fitting motion from the prompt's words", () => {
   assert.equal(pick("a red fox"), "rig|breathe@base");
   assert.equal(pick("a robed wizard with a staff"), "rig|breathe@base");
   assert.equal(pick("a stone statue of a fox"), "breathe@base"); // a statue is not a creature
+  // Ordinary people: the first run on the box left a fisherman, a blacksmith and a boy without a skeleton.
+  for (const who of ["an elderly fisherman in a yellow raincoat", "a middle-aged blacksmith in a leather apron", "a cheerful eight-year-old boy adventurer", "a villager", "two knights", "an old woman with a basket", "a mermaid"]) assert.equal(pick(who), "rig|breathe@base", who);
+  assert.equal(pick("a page from an old book"), "breathe@base");
   assert.equal(pick("the wizard's lantern"), "sway@top"); // the thing, not its owner
   assert.equal(pick("a brick wall"), "breathe@base"); // nothing matched: it still moves
   assert.equal(planMotion("a red fox", "auto", "off").rig, false);

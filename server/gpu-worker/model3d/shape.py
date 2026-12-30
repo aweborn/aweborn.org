@@ -35,6 +35,7 @@ os.environ.setdefault("U2NET_HOME", f"{MODELS}/u2net")
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")  # everything is on the disk, by hash; nothing is fetched at run time
 sys.path.insert(0, TRELLIS_DIR)
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # facing.py, beside this file
 # TRELLIS's package imports three things this script never needs: open3d (its text-to-3D pipeline;
 # large), plyfile (saving points to a .ply; GPL-3.0) and kaolin (FlexiCubes takes one helper from it
 # that only checks a tensor's shape). Stand-ins let the import pass without them.
@@ -139,6 +140,14 @@ def main():
 
     image = Image.open(args.image)
     out = pipe.run(image, seed=args.seed, formats=["mesh", "gaussian"])
+    # The picture with its background cut away, for finding which way the model faces (facing.py).
+    # The pipeline has just done the same cut for itself; a failure here only means the model is not turned.
+    try:
+        import rembg
+        cut = np.asarray(rembg.remove(image.convert("RGB"), session=pipe.rembg_session).convert("RGBA"), np.float32) / 255
+    except Exception as err:  # noqa: BLE001
+        print(f"no cut-out of the picture: {err}", file=sys.stderr)
+        cut = None
     mesh, cloud = out["mesh"][0], out["gaussian"][0]
     if not mesh.success:
         raise SystemExit("TRELLIS made no mesh from this picture")
@@ -174,7 +183,17 @@ def main():
     seconds["texture"] = round(time.time() - t, 1); t = time.time()
 
     # TRELLIS is z-up; glTF is y-up. Then stand the model on the ground.
-    vertices = vertices @ np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], np.float32)
+    upright = np.array([[1, 0, 0], [0, 0, -1], [0, 1, 0]], np.float32)
+    vertices = vertices @ upright
+    # TRELLIS puts the front anywhere. Turn the model so its front faces +Z, where glTF and viewers expect it.
+    try:
+        import facing
+        front = facing.find_front(points[solid] @ upright, colours[solid], cut)
+        vertices = facing.turn(vertices, front["yawDeg"]).astype(np.float32)
+    except Exception as err:  # noqa: BLE001
+        print(f"left facing as made: {err}", file=sys.stderr)
+        front = {"yawDeg": 0.0, "method": "left as made", "match": 0.0, "mirror": 0.0}
+    seconds["facing"] = round(time.time() - t, 1); t = time.time()
     vertices[:, 1] -= vertices[:, 1].min()
     material = trimesh.visual.material.PBRMaterial(roughnessFactor=1.0, metallicFactor=0.0, baseColorTexture=Image.fromarray(texture))
     result = trimesh.Trimesh(vertices, faces, visual=trimesh.visual.TextureVisuals(uv=uvs, material=material), process=False)
@@ -182,7 +201,7 @@ def main():
     result.export(args.out)
     seconds["export"] = round(time.time() - t, 1)
 
-    stats = {"seconds": seconds, "peakVramMb": int(peak), "rawFaces": int(raw_faces), "faces": int(len(faces)), "vertices": int(len(vertices)), "texture": args.texture}
+    stats = {"seconds": seconds, "peakVramMb": int(peak), "rawFaces": int(raw_faces), "faces": int(len(faces)), "vertices": int(len(vertices)), "texture": args.texture, "facing": front}
     if args.stats:
         with open(args.stats, "w") as f:
             json.dump(stats, f)

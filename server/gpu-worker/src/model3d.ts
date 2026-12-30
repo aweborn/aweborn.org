@@ -2,7 +2,8 @@
  * The `model3d` kind of recipe: a prompt in, an animated GLB out.
  *
  *   1. the prompt becomes a reference picture (the picture recipe, through ComfyUI)
- *   2. the picture becomes a textured mesh (TRELLIS, as its own process: model3d/shape.py)
+ *   2. the picture becomes a textured mesh (TRELLIS, as its own process: model3d/shape.py),
+ *      turned so that its front faces +Z (model3d/facing.py)
  *   3. creatures and characters get a skeleton (SkinTokens, as its own process)
  *   4. every model gets a clip called "idle" (animate.ts): skeletal if the rig
  *      passed its check, ambient if there is no rig or it was refused
@@ -22,7 +23,9 @@ import { join } from "node:path";
 import { addAmbientIdle, addSkeletalIdle, parseGlb, rigLooksSane, writeGlb, type IdleInfo } from "./animate.ts";
 import type { MotionPlan } from "./motion.ts";
 
-export interface ShapeResult { glb: Buffer; peakVramMb: number; faces?: number; vertices?: number; seconds?: Record<string, number> }
+/** How the model's front was found and how far it was turned to face +Z (model3d/facing.py). */
+export interface Facing { yawDeg: number; method: string; match?: number; mirror?: number }
+export interface ShapeResult { glb: Buffer; peakVramMb: number; faces?: number; vertices?: number; seconds?: Record<string, number>; facing?: Facing }
 export interface RigResult { glb: Buffer; peakVramMb: number }
 
 /** What the box can do for a 3D job. Tests hand in pretend ones. */
@@ -46,6 +49,8 @@ export interface Model3dDetail {
   /** "ok", "not tried", or why the rig was not used. */
   rig: string;
   faces?: number;
+  /** How the front was found: "mirror" (its left-right plane), "picture" (as its picture faced) or "left as made". */
+  facing?: Facing;
 }
 
 /** Steps 2 to 4. The caller has the picture and has already cleared ComfyUI's weights. */
@@ -88,7 +93,7 @@ export async function buildModel(tools: Model3dTools, png: Buffer, seed: number,
     out = writeGlb(g);
   }
   stages.animate = Math.round((now() - t) / 100) / 10;
-  return { glb: out, detail: { stages, peakVramMb, idle, rule: plan.why, rig, faces: shaped.faces } };
+  return { glb: out, detail: { stages, peakVramMb, idle, rule: plan.why, rig, faces: shaped.faces, ...(shaped.facing ? { facing: shaped.facing } : {}) } };
 }
 
 // ---------- the real box ----------
@@ -152,9 +157,9 @@ export function boxTools(o: BoxToolsOptions): Model3dTools {
       const { peakVramMb } = await run(join(o.dir, "trellis-venv/bin/python"), [join(o.scripts, "shape.py"), "--image", join(dir, "in.png"), "--out", join(dir, "out.glb"), "--seed", String(seed % 2 ** 31), "--stats", join(dir, "stats.json")], {
         env: { ...process.env, MODEL3D_DIR: o.dir }, timeoutMs,
       });
-      const stats = JSON.parse(await readFile(join(dir, "stats.json"), "utf8")) as { faces?: number; vertices?: number; seconds?: Record<string, number>; peakVramMb?: number };
+      const stats = JSON.parse(await readFile(join(dir, "stats.json"), "utf8")) as { faces?: number; vertices?: number; seconds?: Record<string, number>; peakVramMb?: number; facing?: Facing };
       // The once-a-second sample misses short peaks; the script's own count (what PyTorch held at most) does not.
-      return { glb: await readFile(join(dir, "out.glb")), peakVramMb: Math.max(peakVramMb, stats.peakVramMb ?? 0), faces: stats.faces, vertices: stats.vertices, seconds: stats.seconds };
+      return { glb: await readFile(join(dir, "out.glb")), peakVramMb: Math.max(peakVramMb, stats.peakVramMb ?? 0), faces: stats.faces, vertices: stats.vertices, seconds: stats.seconds, facing: stats.facing };
     }),
 
     rig: (glb) => inTemp(async (dir) => {
