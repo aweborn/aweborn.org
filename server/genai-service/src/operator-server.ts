@@ -151,8 +151,9 @@ const PAGE = `<!doctype html>
   :root { color-scheme: dark; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.45 system-ui, sans-serif; background: #0d0f14; color: #e8eaf0;
-    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom)); }
-  main { width: min(640px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; min-height: 100svh; }
+    padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+    min-height: 100svh; display: flex; flex-direction: column; } /* the padding is inside the screen's height, so the last button is not cut off */
+  main { width: min(640px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; flex: 1; }
   h1 { font-size: 18px; margin: 0; } p { margin: 0; color: #9aa3b5; font-size: 14px; }
   #out { flex: 1; display: flex; flex-direction: column; gap: 8px; }
   #out img { width: 100%; height: auto; border-radius: 12px; background: #161a22; }
@@ -165,7 +166,8 @@ const PAGE = `<!doctype html>
   textarea { min-height: 96px; resize: vertical; }
   .row { display: flex; gap: 8px; } .row select { flex: 1; }
   button.quiet { background: #161a22; border-color: #2a3040; color: #c9d1e0; font-weight: 500; }
-  button { min-height: 48px; background: #6d5df6; border-color: #6d5df6; color: #fff; font-weight: 600; flex: 1; }
+  button { min-height: 48px; background: #6d5df6; border-color: #6d5df6; color: #fff; font-weight: 600; }
+  .row button { flex: 1; } /* only beside the model list: as a child of the page's column, flex made Tighten grow to fill the screen */
   button:disabled { opacity: .5; }
   a { color: #a99bff; }
 </style></head><body><main>
