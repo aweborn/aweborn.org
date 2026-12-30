@@ -139,10 +139,10 @@ export function createWorker(o: WorkerOptions) {
       const { glb, detail } = await buildModel(o.model3d!, png, Number(j.inputs.seed), plan, now);
       detail.stages = { picture: pictureSeconds, ...detail.stages };
       if (j.adult) {
-        // 18+, second check: the finished model itself, seen from four sides. Any view refused: the model is dropped here.
+        // 18+, second check: the finished model itself, seen from four sides and once close on the head and shoulders. Any view refused: the model is dropped here.
         const t = now();
         const views = await o.model3d!.views!(glb);
-        if (views.length < 4) throw new Error("refused by the render check: the views could not be drawn");
+        if (views.length < 5) throw new Error("refused by the render check: the views could not be drawn");
         for (const view of views) await mustPass(view, "the render check", { photoreal: false }); // age and real-person only: the picture passed the photo-real line
         detail.stages.check = Math.round((now() - t) / 100) / 10;
       }

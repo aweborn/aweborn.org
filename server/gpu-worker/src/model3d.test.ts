@@ -162,7 +162,7 @@ test("the caller can name the motion and switch the rig off; a bad motion is ref
 // ---------- 18+ models ----------
 
 const VIEW = (i: number) => Buffer.from(`VIEW${i}`);
-const views = async () => [0, 1, 2, 3].map(VIEW);
+const views = async () => [0, 1, 2, 3, 4].map(VIEW);
 
 test("18+ model: the box frames the picture, checks it, then checks four views of the finished model", async () => {
   const seen: string[] = [];
@@ -172,8 +172,8 @@ test("18+ model: the box frames the picture, checks it, then checks four views o
   assert.equal(j.adult, true);
   // The picture is checked before the card is taken; the views after it is given back (the judge is on the card).
   assert.deepEqual(b.steps, ["take", "shape(PNG)", "release", "views(true)"]);
-  assert.equal(seen.length, 5);
-  assert.deepEqual(seen.slice(1), ["VIEW0", "VIEW1", "VIEW2", "VIEW3"]);
+  assert.equal(seen.length, 6);
+  assert.deepEqual(seen.slice(1), ["VIEW0", "VIEW1", "VIEW2", "VIEW3", "VIEW4"]);
   assert.ok(seen[0].startsWith("\x89PNG") || seen[0].includes("PNG"));
   assert.ok(typeof j.detail!.stages.check === "number");
   // The box's own frame is around the caller's words and the recipe's wrapping.
@@ -200,10 +200,10 @@ test("18+ model: a refused picture means no mesh is made and the card is never t
 test("18+ model: fails closed on the finished model: any view refused, a check that throws or cannot be read, or views that cannot be drawn", async () => {
   const cases: [string, Check, Partial<Model3dTools>, RegExp][] = [
     ["x3", async (png) => (png.toString() === "VIEW2" ? { ok: false, why: "minor" } : { ok: true }), { views }, /^refused by the render check: minor$/],
-    ["x4", async (png) => { if (png.toString() === "VIEW3") throw new Error("boom"); return { ok: true }; }, { views }, /^refused by the render check: the check did not answer$/],
+    ["x4", async (png) => { if (png.toString() === "VIEW4") throw new Error("boom"); return { ok: true }; }, { views }, /^refused by the render check: the check did not answer$/],
     ["x5", async (png) => (png.toString().startsWith("VIEW") ? { ok: false, why: "the check's answer could not be read" } : { ok: true }), { views }, /^refused by the render check: the check's answer could not be read$/],
     ["x6", async () => ({ ok: true }), { views: async () => { throw new Error("no renderer"); } }, /no renderer/],
-    ["x7", async () => ({ ok: true }), { views: async () => [VIEW(0), VIEW(1)] }, /^refused by the render check: the views could not be drawn$/],
+    ["x7", async () => ({ ok: true }), { views: async () => [VIEW(0), VIEW(1), VIEW(2), VIEW(3)] }, /^refused by the render check: the views could not be drawn$/],
   ];
   for (const [id, check, tools, why] of cases) {
     const b = await box(tools, check);
@@ -238,7 +238,7 @@ test("18+ model: the picture is asked the photo-real line, the four views are no
   const asked: string[] = [];
   const b = await box({ views }, async (png, opts) => { asked.push(`${png.toString().startsWith("VIEW") ? "view" : "picture"}:${opts?.photoreal === false ? "no-photo" : "all"}`); return { ok: true }; });
   assert.equal((await b.make("x11", { prompt: "a statue" }, true)).status, "done");
-  assert.deepEqual(asked, ["picture:all", "view:no-photo", "view:no-photo", "view:no-photo", "view:no-photo"]);
+  assert.deepEqual(asked, ["picture:all", "view:no-photo", "view:no-photo", "view:no-photo", "view:no-photo", "view:no-photo"]);
   b.close();
 
   // What "no-photo" means to the judge itself: a photo-real answer no longer refuses, the third look is not asked, and youth still refuses.
