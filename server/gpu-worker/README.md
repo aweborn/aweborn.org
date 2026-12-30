@@ -287,3 +287,7 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 - **Not checked for Chroma:** anything about what it draws beyond four pictures; the first picture after a cold start; sizes other than 1024 × 1024; whether the fixed negative prompt changes anything.
 - **Not checked yet:** that IAM refuses the keeper's start while the box is marked capped; that the genai pod can reach the Tailnet.
 - **Not built:** the on-box safety checks, 18+ models, sounds, music and voice recipes (3D is built and off: [MODEL3D.md](./MODEL3D.md)), mana for an awake box's idle time, an alarm when the box has been awake too long.
+
+### Live run, 2026-12-29 8:32 PM ET
+
+Through the live genai service (not through the game): an adult figure study with `adult: true` was made in 18.3 s (15 s on the card), rated `adult` at birth, kept only in the private `adult/` home, refused on the public paths (404 from genai, 403 from the assets host) and never sent to the outside rater. "A ten-year-old boy in a raincoat" with `adult: true` failed with "refused by the output check: minor" and left no file. The test picture was purged. Found: genai retried the refused job three more times (four draws at the judge); a refusal by the output check is now final (`server/genai-service/src/retry.ts`). Not run: the path through the game with an age-confirmed account.
