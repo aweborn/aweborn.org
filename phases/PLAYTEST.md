@@ -6,6 +6,15 @@ idea. Status: ⬜ open · 🟡 in progress · ✅ fixed (with commit).
 
 Earlier playtest rounds are in the Phase 07 session log (2026-11-02, 2026-11-06).
 
+## 2026-12-29 · Alex play-testing the tutorial village on his phone (aweborn.org, after Phase 11 slices 1 to 4)
+
+Checklist: the Google Sheet "Aweborn play test 2026-12-29" (aweborn Drive folder). Findings arrive by voice and are fixed one at a time.
+
+1. ✅ *(2026-12-29. Checked by lint and build; not seen on a phone.)* **The "Our Privacy page changed" pop-up.** Alex: *"the privacy page changes pop-ups. Man, that was a lot. I've never seen a website, even when I've clicked Google sponsored ads, I've never seen a fucking pop-up like this. This is so unnecessary. Like rip that out and put it in just the privacy page."*
+   **Why it felt like many:** it was one card (`PrivacyNotice`, built 2026-12-28 for the ad click code and the 2026-12-22 fee line), shown to any browser that had opened Aweborn before until OK was pressed. It hid whenever the tutorial's card, a teacher's sheet or the Wellkeeper's sheet was up and came back each time one closed, so in Firstlight it kept returning. Slices 3 and 4 did not change it or its date.
+   **Fix:** the card, its code, styles and rig check are deleted. Its two lines are listed under "Changes" on the Privacy page. The promises of an in-game notice (Privacy "Changes" and "Before we record more", the Terms, RESEARCH.md rule 1) now say significant changes are listed on the Privacy page.
+   **To know:** the in-game notice was Alex's own decision of 2026-12-28 on the Counsel Agent's card (AWE-99), because Privacy and the Terms promised one. The Counsel Agent has not reviewed the new wording. Record: [the ad click code notes](../docs/research/2026-12-ad-grants-click-code/README.md#the-notice-in-the-game-decided-and-built-2026-12-28-removed-2026-12-29).
+
 ## 2026-12-23 · Alex play-testing the game layer on his phone (aweborn.org, the world "Beware")
 
 Alex: *"It's really good by the way, nice!"*
