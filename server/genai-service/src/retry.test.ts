@@ -55,3 +55,8 @@ test("a picture our box's output check refused is never tried again", () => {
   assert.equal(isRetryable("the GPU box could not make it: refused by the output check: minor"), false);
   assert.equal(retryDelay("the GPU box could not make it: refused by the output check: minor", 1), null);
 });
+
+test("a judge that did not answer is tried again: nothing was judged", () => {
+  assert.equal(isRetryable("the GPU box could not make it: refused by the output check: the check did not answer"), true);
+  assert.equal(isRetryable("the GPU box could not make it: refused by the output check: the check's answer could not be read"), false);
+});
