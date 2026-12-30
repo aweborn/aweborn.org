@@ -185,7 +185,7 @@ export async function ready(): Promise<void> {
   }
 }
 
-interface WorkerJob { status?: "queued" | "running" | "done" | "failed"; error?: string; seconds?: number }
+interface WorkerJob { status?: "queued" | "running" | "done" | "failed"; error?: string; seconds?: number; detail?: Record<string, unknown> }
 
 /**
  * Runs one recipe on the box and returns the file's bytes and what the card's
@@ -201,7 +201,7 @@ export async function runOnBox(
   onProgress: (percent: number) => void = () => {},
   timeoutMs = 10 * 60_000,
   opts: { adult?: boolean } = {},
-): Promise<{ bytes: Buffer; seconds: number; costUsd: number }> {
+): Promise<{ bytes: Buffer; seconds: number; costUsd: number; detail?: Record<string, unknown> }> {
   await ready();
   onProgress(15);
   const submit = async () => {
@@ -225,7 +225,7 @@ export async function runOnBox(
       const bytes = Buffer.from(await file.arrayBuffer());
       void call(`/jobs/${id}`, { method: "DELETE" });
       const seconds = j.seconds ?? 0;
-      return { bytes, seconds, costUsd: (seconds / 3600) * deps!.usdPerHour };
+      return { bytes, seconds, costUsd: (seconds / 3600) * deps!.usdPerHour, detail: j.detail }; // detail: what a 3D job says about its stages (gpu-worker model3d.ts)
     }
     if (j.status === "running") onProgress(50);
     if (Date.now() > until) throw new Error("the GPU box took too long");
