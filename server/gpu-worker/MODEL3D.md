@@ -84,6 +84,26 @@ Looked at in Google's model-viewer, rendered from the GLBs. Four models, one see
 - **The skeletal idle is subtle.** It reads as "alive", not as a character acting. Text-to-motion for arbitrary skeletons has no released open weights yet (UniMate is announced, not released); HY-Motion and Puppeteer are the ones to look at later.
 - **Not checked:** the models inside the game itself (its loader, its decimation, its collider); a failed rig on a real model (the fallback is tested with pretend ones only); two-legged creatures other than the wizard; anything with wings; seeds other than 7; the operator's page against the real box.
 
+## Facing forward, and who gets a skeleton (2026-12-30, branch `claude/3d-fixes`)
+
+**Facing.** TRELLIS puts a model's front anywhere: of the first seven models two stood sideways and one (a dragon, on the operator page) had its back to the viewer. The mesh step now turns the model so its front faces +Z, where glTF and the page's viewer expect it ([model3d/facing.py](./model3d/facing.py), numpy and PIL only, under a second):
+
+1. The model's coloured points are drawn small from 24 sides, and the side most like the reference picture is where the picture's camera stood.
+2. If the model has a clear upright mirror plane (shape and colour both count, so a face is not taken for the back of a head), the front lies in it, at the end nearer that camera.
+3. Otherwise the model is turned to face the way its picture did. With no usable picture it is left as made.
+
+The job's detail says which (`facing.method`: `mirror`, `picture` or `left as made`) and by how much it was turned.
+
+**Rigging.** A fisherman, a blacksmith and a boy came back without a skeleton: the word list in `src/motion.ts` did not know them. Two changes. The operator page now asks the text model "does this have a body that should be rigged" and tells the box `rig: on` or `off` (`genai-service/src/rig-ask.ts`; same verified hosts and zero retention as the page's rewriter, nothing logged); with no key, no answer or an unclear one it sends `auto`. And the word list, which decides on `auto`, now knows ordinary people and trades. A rig that looks broken still falls back to the ambient idle.
+
+**Tests without a GPU:** `python3 model3d/test_facing.py` (5 tests on made-up figures: turned to five directions and brought back within 12 degrees; a figure holding a rod; a lopsided thing; no picture), `src/animate.test.ts` for the words, `genai-service/src/rig-ask.test.ts` for the question.
+
+**On the box, 2026-12-30, five ordinary jobs with the branch's code** (a test worker beside the live one): fisherman and dragon twice each with different seeds, blacksmith once. All five were rigged (the word list; the text model's question runs in the genai service and was not exercised on the box), all five face the viewer in `<model-viewer>` with its default camera, and all validate with no errors. 214 to 225 s each.
+
+**Not shown:** none of the five needed more than a 15 degree turn (0, 0, 5, 10 and -15), so a real model that starts sideways or backwards being turned round has only been shown on made-up figures. The models that stood wrong earlier were made through the unrigged wording of the picture prompt, or with other seeds.
+
+**Seen in passing:** the box's own daily update (`apt-daily-upgrade`) restarted ComfyUI at 23:02 UTC in the middle of a job, which failed with `fetch failed`. Nothing in this repository does that; it can hit a player's picture the same way.
+
 ## Turning it on
 
 For the operator's page only; the game's switch is a separate, unbuilt step.
