@@ -814,6 +814,8 @@ Alex, while the game layer was being built:
 
 Fine editing of music, sounds, voices, models, skyboxes and images; files and recordings (singing, humming) as prompt items; direct import of models; tiers by skill; exporting and posting to social platforms. Alex's words, how it fits the M5 Studio and Social Publication, the research to do and the grill questions: [docs/research/2026-11-creative-studio](../docs/research/2026-11-creative-studio/README.md).
 
+**Direction (Alex, 2026-12-30): the private generation page is ported into the game as the studio's one-panel NPC builder.** *"our private page with the image and eventually 3d model and voice/animation revisions and refining will become part of the creative studio and it will allow people to create NPCs in a single panel"*; *"porting the feature over to the real game and it should match the existing style prefs"*. A port, not a link to the operator's page: built from the game's own panels, in the game's look and the world's art direction, behind the game's mana, tier checks and storage. Not grilled, not scheduled, nothing built. What it means, what it builds on, a build order and the questions: [the NPC builder](../docs/research/2026-11-creative-studio/README.md#the-npc-builder-the-private-page-ported-into-the-game-alex-2026-12-30).
+
 ## Rules, goals & constraints (design, 2026-11-01)
 
 > Alex: *"Eventually we'll implement ways for players to create rules and goals and constraints."* **Not built.** **Continued in [Phase 10: the game layer](./10-game-layer.md) (2026-11-23):** boundaries, teams, a physical lobby, NPC players, research records. Design from the [harness & rules research](../docs/research/2026-11-life-and-minds/harness-and-rules.md), so the pieces built now fit.
