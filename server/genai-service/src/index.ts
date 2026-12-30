@@ -145,6 +145,11 @@ async function run(id: string): Promise<void> {
     const libKind = row.kind === "animate" ? "model" : row.kind;
     const entry = { file: out.asset, kind: libKind, prompt: row.prompt, provider: provider.name, jobId: id, ref: row.ref, creator: row.creator };
     await (isMediaKind(row.kind) ? addMedia(db, ASSET_DIR, entry, { adult: !!row.adult }) : addToLibrary(db, ASSET_DIR, entry));
+    // An 18+ picture from our own box was checked there before it was handed over (apparent age,
+    // real person, photo-real: server/gpu-worker/src/adult.ts), or there would be no file. That
+    // check is its rating: it is rated 18+ here, so sync-service's output check never sends the
+    // picture to an outside model (2026-12-29).
+    if (row.adult && provider.name.startsWith("ours-18-")) rateAsset(db, out.asset.replace(/\.\w+$/, ""), "adult");
     update(id, { status: "complete", progress: 100, asset: out.asset, cost_usd: out.costUsd });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);

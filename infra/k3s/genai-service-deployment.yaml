@@ -113,6 +113,11 @@ spec:
                 configMapKeyRef:
                   name: gpu-box
                   key: GPU_REGION
+            # 18+ pictures are made on our own GPU box, which frames the prompt and checks the picture
+            # itself; no fallback to an outside provider (Alex, 2026-12-29: "you could switch it on
+            # anyway"). Only accounts the adult gate allows can ask. Remove this to switch them off.
+            - name: ADULT_FILE_PROVIDER
+              value: "ours"
             - name: GPU_USD_PER_HOUR
               valueFrom:
                 configMapKeyRef:
