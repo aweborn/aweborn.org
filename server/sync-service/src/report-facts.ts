@@ -11,10 +11,10 @@
  * What a record holds, as far as this service has it: the account (id, e-mail, how it signs in,
  * its characters), the addresses its sessions were opened from with the times, when and how the
  * file was made and stopped, the file's hash and where it is preserved (by reference), that it
- * was made by AI, and the world.
+ * was made by AI, and the world's id.
  *
  * What a record never holds, and nothing here ever reads: the picture, any chat line, the words
- * a file was made from, the check's reason in words, or any description of content. The mail and
+ * a file was made from, a world's name, the check's reason in words, or any description of content. The mail and
  * the logs carry the record's name and nothing else. Keep it that way: every field is listed in
  * `FactsRecord` below and in the doc, and a new one is Alex's decision.
  *
@@ -40,6 +40,11 @@ const REF = /^F-\d{8}-[a-f0-9]{8}$/;
 const SOURCE = /^[A-Za-z0-9@._:#-]{1,80}$/;
 
 export type Outcome = "not_reportable" | "filed" | "destroyed";
+/** Whose account a record by reference is: a report about a child can name the child's own account. */
+export type AccountRole = "reported" | "affected";
+const ROLES: readonly AccountRole[] = ["reported", "affected"];
+/** A filed record is kept for a year from the report (runbook, steps 6 and 9). */
+export const KEEP_FILED_MS = 365 * 24 * 3600_000;
 const OUTCOMES: readonly Outcome[] = ["not_reportable", "filed", "destroyed"];
 
 export interface AccountFacts {
@@ -64,8 +69,13 @@ export interface FactsRecord {
   version: 1;
   writtenAt: string;
   about: "file" | "account";
-  /** How Aweborn came to know, and when. */
-  known: { how: "automatic check" | "report"; at: string; source: string };
+  /**
+   * What led to the record, and when the record was made. Not "when Aweborn knew": under the
+   * runbook that is the moment the person who files decides (step 4), and the 24 hours run from there.
+   */
+  flagged: { how: "automatic check" | "report"; at: string; source: string };
+  /** A record by account only: is this the account the report is about, or the account of the person it happened to. */
+  role: AccountRole | null;
   account: AccountFacts | null;
   /** Each address the account's open sessions were started from, with the first and last time it was seen. */
   ipAddresses: { ip: string; firstSeen: string | null; lastSeen: string | null }[];
@@ -83,7 +93,8 @@ export interface FactsRecord {
     /** Has it left every public path. Asked again at each read until it has. */
     movedOffPublic: boolean;
   } | null;
-  world: { id: string; name: string | null } | null;
+  /** The id only. Its name is words a player wrote, and may not be this account's: the admin page has it. */
+  world: { id: string } | null;
   /** What this service does not hold, so the sheet says so instead of leaving a blank. */
   notHeld: string[];
 }
@@ -92,12 +103,10 @@ export interface FactsRecord {
 type Send = (mail: Email) => Promise<void>;
 let send: Send | null = null;
 let alertTo = "";
-let worldName: (worldId: string) => string | null = () => null;
-/** index.ts: where the alert goes and how a world's name is found. Without it nothing is mailed. */
-export function setupReportFacts(opts: { send: Send; to: string; worldName?: (worldId: string) => string | null }): void {
+/** index.ts: where the alert goes. Without it nothing is mailed. */
+export function setupReportFacts(opts: { send: Send; to: string }): void {
   send = opts.send;
   alertTo = opts.to;
-  if (opts.worldName) worldName = opts.worldName;
 }
 
 interface GenaiFacts {
@@ -127,6 +136,7 @@ function db() {
         sha TEXT UNIQUE,                       -- a file has one record, however often the check meets it
         status TEXT NOT NULL DEFAULT 'open',   -- open | not_reportable | filed | destroyed
         closed_at INTEGER, alerted_at INTEGER,
+        filed_at INTEGER, reminded_at INTEGER, -- when it was marked filed; when its year-end reminder went out
         facts TEXT NOT NULL);                  -- the FactsRecord; '{}' once emptied
       CREATE TABLE IF NOT EXISTS report_facts_read (
         id INTEGER PRIMARY KEY AUTOINCREMENT, ref TEXT NOT NULL, at INTEGER NOT NULL, reader TEXT NOT NULL);`);
@@ -248,8 +258,8 @@ export async function recordFileFlag(flag: FileFlag, now = Date.now()): Promise<
     else notHeld.push("The place inside the world is not kept.");
     const rec: FactsRecord = {
       ref: newRef(now), version: 1, writtenAt: new Date(now).toISOString(), about: "file",
-      known: { how: "automatic check", at: new Date(now).toISOString(), source: flag.check.slice(0, 40) },
-      account, ipAddresses,
+      flagged: { how: "automatic check", at: new Date(now).toISOString(), source: flag.check.slice(0, 40) },
+      role: null, account, ipAddresses,
       event: {
         how: "made by Aweborn's AI maker at the player's request",
         askedAt: iso(job?.created_at), madeAt: iso(g?.madeAt), stoppedAt: iso(g?.blockedAt) ?? new Date(now).toISOString(),
@@ -259,7 +269,7 @@ export async function recordFileFlag(flag: FileFlag, now = Date.now()): Promise<
         sha256: flag.sha, name: flag.file, kind: flag.kind, bytes: g?.bytes ?? null, madeByAi: true, maker: g?.provider ?? null,
         preserved: g?.preserved ?? [], movedOffPublic: g?.movedOffPublic ?? false,
       },
-      world: job?.world_id ? { id: job.world_id, name: worldName(job.world_id) } : null,
+      world: job?.world_id ? { id: job.world_id } : null,
       notHeld,
     };
     save(rec, now, flag.sha);
@@ -277,9 +287,12 @@ export type AccountResult = { ok: true; ref: string } | { ok: false; status: num
 /**
  * A record for an account named in a report (privacy@), by reference: a player id, an account
  * id or the account's e-mail. `source` is where the report is (a message id), never what it says.
+ * `role` says whose account it is, so the sheet never presents the account of the person it
+ * happened to as the person reported.
  */
-export async function recordAccount(reference: unknown, source: unknown, now = Date.now()): Promise<AccountResult> {
+export async function recordAccount(reference: unknown, source: unknown, role: unknown, now = Date.now()): Promise<AccountResult> {
   if (typeof reference !== "string" || !reference.trim()) return { ok: false, status: 400, error: "reference_needed" };
+  if (!ROLES.includes(role as AccountRole)) return { ok: false, status: 400, error: "role_is_reported_or_affected" };
   if (typeof source !== "string" || !SOURCE.test(source)) return { ok: false, status: 400, error: "source_is_a_message_id" };
   const d = db();
   const today = (d.prepare("SELECT COUNT(*) AS n FROM report_facts WHERE about = 'account' AND at > ?").get(now - 24 * 3600_000) as { n: number }).n;
@@ -290,8 +303,8 @@ export async function recordAccount(reference: unknown, source: unknown, now = D
   if (!account) return { ok: false, status: 404, error: "no_such_account" };
   const rec: FactsRecord = {
     ref: newRef(now), version: 1, writtenAt: new Date(now).toISOString(), about: "account",
-    known: { how: "report", at: new Date(now).toISOString(), source },
-    account, ipAddresses, event: null, file: null, world: null,
+    flagged: { how: "report", at: new Date(now).toISOString(), source },
+    role: role as AccountRole, account, ipAddresses, event: null, file: null, world: null,
     notHeld: [IP_NOTE, "No file or chat is tied to this record: it was asked for by account, from a report. When the report itself arrived is in the mailbox, not here."],
   };
   save(rec, now, null);
@@ -337,12 +350,15 @@ export function listFacts(limit = 100): FactsLine[] {
 }
 
 /** One record. The read is written down first, with who asked. Null: no such record. */
-export async function readFacts(ref: string, reader: string, now = Date.now()): Promise<{ status: string; record: FactsRecord | null } | null> {
+export async function readFacts(ref: string, reader: "admin" | "staff", now = Date.now()): Promise<{ status: string; record: FactsRecord | null } | null> {
   if (!REF.test(ref)) return null;
   const d = db();
   const row = d.prepare("SELECT status, facts FROM report_facts WHERE ref = ?").get(ref) as { status: string; facts: string } | undefined;
   if (!row) return null;
-  d.prepare("INSERT INTO report_facts_read (ref, at, reader) VALUES (?, ?, ?)").run(ref, now, reader.slice(0, 40));
+  // Once a report is filed, preparing it is over: access is limited to what the law's year of keeping
+  // needs (18 U.S.C. § 2258A(h)(3)), which is the person who files. The staff reader gets the state only.
+  if (reader === "staff" && row.status !== "open") return { status: row.status, record: null };
+  d.prepare("INSERT INTO report_facts_read (ref, at, reader) VALUES (?, ?, ?)").run(ref, now, reader);
   const rec = JSON.parse(row.facts) as Partial<FactsRecord>;
   if (!rec.ref) return { status: row.status, record: null }; // emptied when it was closed
   const full = rec as FactsRecord;
@@ -362,15 +378,40 @@ export async function readFacts(ref: string, reader: string, now = Date.now()): 
 /**
  * The person who files closes a record. `not_reportable` and `destroyed` empty it (the account,
  * the addresses and the hash go; its name, dates and outcome stay). `filed` keeps it: the law's
- * year of preservation starts (runbook, step 6), and `destroyed` ends it.
+ * year of preservation starts (runbook, step 6), and only `destroyed` ends it. The year is counted
+ * from the moment it is marked filed here, so mark it on the day of the report.
  */
 export function closeFacts(ref: string, outcome: Outcome, now = Date.now()): boolean {
   if (!REF.test(ref) || !OUTCOMES.includes(outcome)) return false;
+  // open → not_reportable | filed | destroyed; filed → destroyed only. A filed record is what the law says
+  // to keep for a year: a wrong "not reportable" on it must not empty it.
+  const from = outcome === "destroyed" ? "('open', 'filed')" : "('open')";
   const r = outcome === "filed"
-    ? db().prepare("UPDATE report_facts SET status = 'filed', closed_at = ? WHERE ref = ? AND status = 'open'").run(now, ref)
-    : db().prepare("UPDATE report_facts SET status = ?, closed_at = ?, facts = '{}', sha = NULL WHERE ref = ? AND status IN ('open', 'filed')").run(outcome, now, ref);
+    ? db().prepare("UPDATE report_facts SET status = 'filed', closed_at = ?, filed_at = ? WHERE ref = ? AND status = 'open'").run(now, now, ref)
+    : db().prepare(`UPDATE report_facts SET status = ?, closed_at = ?, facts = '{}', sha = NULL WHERE ref = ? AND status IN ${from}`).run(outcome, now, ref);
   if (r.changes > 0) console.log(`[report-facts] ${ref} closed: ${outcome}`);
   return r.changes > 0;
+}
+
+/**
+ * A filed record has turned a year old: tell the person who files, once, that it and the file are
+ * due to be destroyed (runbook, step 9). Nothing is destroyed here: law enforcement may have asked
+ * for it to be kept longer, and only that person knows. Returns the names mailed.
+ */
+export async function remindDue(now = Date.now()): Promise<string[]> {
+  if (!send || !alertTo) return [];
+  const due = db().prepare("SELECT ref FROM report_facts WHERE status = 'filed' AND filed_at IS NOT NULL AND filed_at <= ? AND reminded_at IS NULL").all(now - KEEP_FILED_MS) as { ref: string }[];
+  for (const { ref } of due) {
+    const text = [
+      `Facts record ${ref} was marked filed a year ago.`,
+      ``,
+      `The year the law says to keep it has ended. Unless law enforcement asked for it to be kept longer: destroy the preserved file, close the record as destroyed (POST /api/admin/report-facts/${ref}/close with {"outcome":"destroyed"}) and close its line in the report register.`,
+      `Nothing was destroyed by this mail. ${RUNBOOK} (Part A, step 9).`,
+    ].join("\n");
+    await send({ to: alertTo, subject: `Due to be destroyed: facts record ${ref}`, text, html: `<pre style="font: 14px/1.5 ui-monospace, monospace; white-space: pre-wrap">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>` });
+    db().prepare("UPDATE report_facts SET reminded_at = ? WHERE ref = ?").run(now, ref);
+  }
+  return due.map((d) => d.ref);
 }
 
 export function listReads(ref: string): { at: string; reader: string }[] {
@@ -389,7 +430,7 @@ function tokenMatches(req: IncomingMessage, token: string): boolean {
  * `/api/admin/report-facts*` (Bearer MANA_ADMIN_TOKEN): the person who files.
  *   GET  /api/admin/report-facts                 → { records } (names and states only)
  *   GET  /api/admin/report-facts/:ref            → { status, record, reads }
- *   POST /api/admin/report-facts/account { reference, source } → { ref }
+ *   POST /api/admin/report-facts/account { reference, source, role } → { ref }
  *   POST /api/admin/report-facts/:ref/close { outcome: not_reportable | filed | destroyed } → { ok }
  */
 export function handleReportFactsAdmin(
@@ -412,8 +453,8 @@ export function handleReportFactsAdmin(
     const rest = path.slice("/api/admin/report-facts".length);
     if (rest === "" && req.method === "GET") return json(200, { records: listFacts() });
     if (rest === "/account" && req.method === "POST") {
-      const body = (await readJson(req).catch(() => null)) as { reference?: unknown; source?: unknown } | null;
-      const r = await recordAccount(body?.reference, body?.source);
+      const body = (await readJson(req).catch(() => null)) as { reference?: unknown; source?: unknown; role?: unknown } | null;
+      const r = await recordAccount(body?.reference, body?.source, body?.role);
       return r.ok ? json(200, { ref: r.ref }) : json(r.status, { error: r.error });
     }
     const close = /^\/(F-\d{8}-[a-f0-9]{8})\/close$/.exec(rest);
@@ -441,8 +482,9 @@ export interface Reply { status: number; body: unknown }
  * The staff reader: what the chief of staff's tool may ask (ops/tools/staff-report-facts).
  *   GET  /health            → { ok }                      (no token: is it switched on)
  *   GET  /facts             → { records }                 names and states only
- *   GET  /facts/:ref        → { status, record }          an open or filed record; the read is logged
- *   POST /facts/account { reference, source } → { ref }   a record for an account named in a report
+ *   GET  /facts/:ref        → { status, record }          an open record; the read is logged. Once it is
+ *                                                         closed, filed included, the state and no record
+ *   POST /facts/account { reference, source, role } → { ref }   a record for an account named in a report
  * It cannot close or empty a record, and it has no route to any file. Pure, so it is tested without a socket.
  */
 export async function answerStaff(method: string, path: string, authorized: boolean, body: unknown): Promise<Reply> {
@@ -450,8 +492,8 @@ export async function answerStaff(method: string, path: string, authorized: bool
   if (!authorized) return { status: 401, body: { error: "unauthorized" } };
   if (method === "GET" && path === "/facts") return { status: 200, body: { records: listFacts() } };
   if (method === "POST" && path === "/facts/account") {
-    const b = body as { reference?: unknown; source?: unknown } | null;
-    const r = await recordAccount(b?.reference, b?.source);
+    const b = body as { reference?: unknown; source?: unknown; role?: unknown } | null;
+    const r = await recordAccount(b?.reference, b?.source, b?.role);
     return r.ok ? { status: 200, body: { ref: r.ref } } : { status: r.status, body: { error: r.error } };
   }
   const one = /^\/facts\/(F-\d{8}-[a-f0-9]{8})$/.exec(path);

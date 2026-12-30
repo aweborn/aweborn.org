@@ -4,14 +4,17 @@
   staff-report-facts list                               every record by name: when, about what, open or closed
   staff-report-facts read F-20261229-1a2b3c4d           one record, in the order of the runbook's step 5
   staff-report-facts read F-20261229-1a2b3c4d --json    the same, as the service gives it
-  staff-report-facts account <reference> --source gmail:<message id>
+  staff-report-facts account <reference> --source gmail:<message id> --role reported|affected
                                                         write a record for an account named in a report;
-                                                        the reference is a player id, an account id or its e-mail
+                                                        the reference is a player id, an account id or its e-mail;
+                                                        the role says whose account it is: the one the report
+                                                        is about (reported), or the person it happened to (affected)
   staff-report-facts health                             is the reader switched on
 
 A record holds the account, its IP addresses with times, when and how a file was made and stopped,
 the file's hash and where it is preserved. It holds no picture, no chat and no description of
-content, and this tool has no way to any file. See docs/operations/report-facts.md and the
+content, and this tool has no way to any file. Only an open record can be read here: once Alex
+closes one, filed included, your part is over and the tool gives its state and nothing else. See docs/operations/report-facts.md and the
 reporting runbook (docs/legal/reporting-runbook.md, Part A).
 
 Private: what this prints goes in the report sheet in the private folder and nowhere else. Not a
@@ -52,7 +55,7 @@ WHY = {
     401: "the token was refused",
     404: "there is no such record or account",
     429: "too many records were made by account today; the cap is there on purpose. Tell Alex",
-    400: "the request was not understood: the source must be a message id such as gmail:18c2f0aa91, never words from the report",
+    400: "the request was not understood: the source must be a message id such as gmail:18c2f0aa91, never words from the report, and the role must be reported or affected",
 }
 
 
@@ -80,7 +83,7 @@ def cmd_list(a):
 
 
 def cmd_account(a):
-    out = need(*call("/facts/account", {"reference": a.reference, "source": a.source}))
+    out = need(*call("/facts/account", {"reference": a.reference, "source": a.source, "role": a.role}))
     print(f"Written: {out['ref']}. Alex has been mailed its name. Read it with: staff-report-facts read {out['ref']}")
 
 
@@ -91,15 +94,20 @@ def cmd_read(a):
         print(json.dumps(out, indent=2))
         return
     if not r:
-        print(f"{a.ref} is closed ({out['status']}) and was emptied. There is nothing to copy.")
+        print(f"{a.ref} is closed ({out['status']}). A closed record is not given to this tool: there is nothing to copy. "
+              "If its sheet is still in the private folder, tell Alex so it can be removed.")
         return
     print(f"## Facts record {r['ref']} ({out['status']})\n")
     print(f"Written by the service at {r['writtenAt']} (UTC). Copy it as it is; do not add to it.\n")
-    k = r["known"]
-    print("### How Aweborn came to know, and when")
+    k = r["flagged"]
+    print("### What led to this record")
     line("How", "the automatic check stopped a file" if k["how"] == "automatic check" else "a report named this account")
-    line("When (UTC)", k["at"])
+    line("Flagged at (UTC)" if k["how"] == "automatic check" else "Record made at (UTC)", k["at"])
     line("Reference", k["source"])
+    print("- This is not the time Aweborn knew. That is the moment Alex decides (runbook, step 4); leave it for him.")
+    if r.get("role"):
+        print("- **Whose account this is:** " + ("the account the report is about" if r["role"] == "reported"
+              else "the account of the person it happened to. NOT the person reported: do not put it in the sheet as the reported account"))
     print("\n### The account")
     acc = r.get("account")
     if not acc:
@@ -136,7 +144,7 @@ def cmd_read(a):
         line("Off every public path", "yes" if f["movedOffPublic"] else "NOT YET CONFIRMED: tell Alex")
     print("\n### The world and place")
     w = r.get("world")
-    line("World", w and f"{w['name'] or 'no name'} (ID {w['id']})")
+    line("World", w and f"ID {w['id']} (the name is not in the record: Alex has it on the admin page)")
     print("\n### What the service does not hold")
     for n in r["notHeld"]:
         print(f"- {n}")
@@ -148,7 +156,7 @@ def main():
     sub.add_parser("health").set_defaults(fn=cmd_health)
     sub.add_parser("list").set_defaults(fn=cmd_list)
     r = sub.add_parser("read"); r.add_argument("ref"); r.add_argument("--json", action="store_true"); r.set_defaults(fn=cmd_read)
-    c = sub.add_parser("account"); c.add_argument("reference"); c.add_argument("--source", required=True); c.set_defaults(fn=cmd_account)
+    c = sub.add_parser("account"); c.add_argument("reference"); c.add_argument("--source", required=True); c.add_argument("--role", required=True, choices=["reported", "affected"]); c.set_defaults(fn=cmd_account)
     a = p.parse_args()
     a.fn(a)
 

@@ -15,7 +15,7 @@ const { rateOutput, setGateFetchForTests, setGatePostForTests } = await import("
 const { eraseRows } = await import("./erase-player.js");
 const {
   recordFileFlag, recordAccount, readFacts, listFacts, listReads, closeFacts, answerStaff, resolveAccount,
-  setupReportFacts, setFileLookupForTests, ACCOUNT_RECORDS_PER_DAY,
+  setupReportFacts, setFileLookupForTests, remindDue, ACCOUNT_RECORDS_PER_DAY, KEEP_FILED_MS,
 } = await import("./report-facts.js");
 
 const SHA = "c".repeat(64);
@@ -51,7 +51,7 @@ before(() => {
   d.prepare("INSERT INTO character VALUES (?, ?, ?, 'Meridian', NULL)").run(PLAYER, ACCT, T0 - 86_400_000);
   d.prepare("INSERT INTO creations VALUES ('job-1', 'ref-1', ?, 1, ?, 'image', 1, ?)").run(PLAYER, T0 - 120_000, WORLD);
   d.prepare("INSERT INTO chat_messages (world_id, player_id, text, at) VALUES (?, ?, 'a line of chat nobody copies', ?)").run(WORLD, PLAYER, T0 - 5000);
-  setupReportFacts({ send: async (m) => void mails.push(m), to: "files@example.org", worldName: (id) => (id === WORLD ? "Saltmarsh" : null) });
+  setupReportFacts({ send: async (m) => void mails.push(m), to: "files@example.org" });
 });
 beforeEach(() => {
   mails.length = 0;
@@ -67,7 +67,8 @@ test("a stopped file: the record holds the account, the addresses with their tim
   assert.equal(status, "open");
   const r = record!;
   assert.equal(r.about, "file");
-  assert.deepEqual(r.known, { how: "automatic check", at: "2026-12-29T15:00:00.000Z", source: "out:image:18" });
+  assert.deepEqual(r.flagged, { how: "automatic check", at: "2026-12-29T15:00:00.000Z", source: "out:image:18" });
+  assert.equal(r.role, null);
   assert.equal(r.account!.accountId, ACCT);
   assert.equal(r.account!.email, "meridian@example.org");
   assert.equal(r.account!.saved, true);
@@ -87,7 +88,7 @@ test("a stopped file: the record holds the account, the addresses with their tim
   assert.equal(r.file!.madeByAi, true);
   assert.equal(r.file!.maker, "ours-18-chroma");
   assert.deepEqual(r.file!.preserved, [`s3://aweborn-assets/archive/blocked/adult/${FILE}`]);
-  assert.deepEqual(r.world, { id: WORLD, name: "Saltmarsh" });
+  assert.deepEqual(r.world, { id: WORLD }); // the id only: a world's name is words a player wrote
 });
 
 test("nothing anyone wrote or holds as a secret is in the record, the mail or the list", async () => {
@@ -106,7 +107,7 @@ test("the person who files is told once, with the record's name and nothing abou
   assert.equal(mail.to, "files@example.org");
   assert.ok(mail.subject.includes(ref) && mail.text.includes(ref));
   assert.ok(mail.text.includes("911"));
-  for (const never of [ACCT, PLAYER, "meridian", "203.0.113.9", SHA, WORLD, "Saltmarsh", "s3://"]) {
+  for (const never of [ACCT, PLAYER, "meridian", "203.0.113.9", SHA, WORLD, "s3://"]) {
     assert.ok(!(mail.subject + mail.text + mail.html).includes(never), `the mail holds ${never}`);
   }
   assert.equal(listFacts()[0].alerted, true);
@@ -145,13 +146,20 @@ test("by account reference: a player id, an account id or the e-mail finds the a
   assert.equal(resolveAccount(ACCT), ACCT);
   assert.equal(resolveAccount("Meridian@Example.org"), ACCT);
   assert.equal(resolveAccount("Meridian"), null); // a name is not a reference: two players can share one
-  assert.deepEqual(await recordAccount(PLAYER, "what the reporter said, in words", T0), { ok: false, status: 400, error: "source_is_a_message_id" });
-  assert.deepEqual(await recordAccount("nobody", "gmail:18c2f0aa91", T0), { ok: false, status: 404, error: "no_such_account" });
-  const made = await recordAccount(PLAYER, "gmail:18c2f0aa91", T0);
+  assert.deepEqual(await recordAccount(PLAYER, "what the reporter said, in words", "reported", T0), { ok: false, status: 400, error: "source_is_a_message_id" });
+  assert.deepEqual(await recordAccount("nobody", "gmail:18c2f0aa91", "reported", T0), { ok: false, status: 404, error: "no_such_account" });
+  // Whose account it is must be said: a report about a child can name the child's own account
+  assert.deepEqual(await recordAccount(PLAYER, "gmail:18c2f0aa91", undefined, T0), { ok: false, status: 400, error: "role_is_reported_or_affected" });
+  const theirs = await recordAccount(PLAYER, "flag:412", "affected", T0); // a refused request's id is a source too
+  assert.ok(theirs.ok);
+  assert.equal((await readFacts(theirs.ref, "staff"))!.record!.role, "affected");
+  mails.length = 0;
+  const made = await recordAccount(PLAYER, "gmail:18c2f0aa91", "reported", T0);
   assert.ok(made.ok);
   const r = (await readFacts(made.ref, "staff"))!.record!;
   assert.equal(r.about, "account");
-  assert.deepEqual(r.known, { how: "report", at: "2026-12-29T15:00:00.000Z", source: "gmail:18c2f0aa91" });
+  assert.deepEqual(r.flagged, { how: "report", at: "2026-12-29T15:00:00.000Z", source: "gmail:18c2f0aa91" });
+  assert.equal(r.role, "reported");
   assert.equal(r.account!.email, "meridian@example.org");
   assert.equal(r.ipAddresses.length, 2);
   assert.equal(r.file, null);
@@ -160,19 +168,25 @@ test("by account reference: a player id, an account id or the e-mail finds the a
 });
 
 test("by account reference: capped a day", async () => {
-  for (let i = 0; i < ACCOUNT_RECORDS_PER_DAY; i++) assert.ok((await recordAccount(PLAYER, "gmail:1", T0 + i)).ok);
-  assert.deepEqual(await recordAccount(PLAYER, "gmail:1", T0 + 50), { ok: false, status: 429, error: "too_many_today" });
-  assert.ok((await recordAccount(PLAYER, "gmail:1", T0 + 25 * 3600_000)).ok);
+  for (let i = 0; i < ACCOUNT_RECORDS_PER_DAY; i++) assert.ok((await recordAccount(PLAYER, "gmail:1", "reported", T0 + i)).ok);
+  assert.deepEqual(await recordAccount(PLAYER, "gmail:1", "reported", T0 + 50), { ok: false, status: 429, error: "too_many_today" });
+  assert.ok((await recordAccount(PLAYER, "gmail:1", "reported", T0 + 25 * 3600_000)).ok);
 });
 
-test("every read is written down; closing as not reportable empties the record and keeps its name", async () => {
+test("every read is written down; a filed record is kept, closed to the staff reader, and only destroying it empties it", async () => {
   const ref = (await recordFileFlag({ sha: SHA, file: FILE, kind: "image", check: "out:image:18" }, T0))!;
   await readFacts(ref, "staff", T0 + 1);
   await readFacts(ref, "admin", T0 + 2);
   assert.deepEqual(listReads(ref).map((r) => r.reader), ["staff", "admin"]);
   assert.equal(closeFacts(ref, "filed", T0 + 3), true);
   assert.equal((await readFacts(ref, "admin"))!.record!.account!.accountId, ACCT); // filed: kept for the law's year
+  // Filed: the chief of staff's part is over. Her reader gets the state and no record, and no read is logged for it
+  assert.deepEqual(await readFacts(ref, "staff", T0 + 3), { status: "filed", record: null });
+  assert.deepEqual(listReads(ref).map((r) => r.reader), ["staff", "admin", "admin"]);
   assert.equal(closeFacts(ref, "filed"), false);
+  // A filed record is what the law says to keep: a wrong outcome must not empty it
+  assert.equal(closeFacts(ref, "not_reportable", T0 + 4), false);
+  assert.equal((await readFacts(ref, "admin"))!.record!.file!.sha256, SHA);
   assert.equal(closeFacts(ref, "destroyed", T0 + 4), true);
   assert.deepEqual(await readFacts(ref, "admin"), { status: "destroyed", record: null });
   const left = JSON.stringify(getDb().prepare("SELECT * FROM report_facts").all());
@@ -192,9 +206,31 @@ test("the staff reader: nothing without the token; it lists, reads and makes a r
   assert.equal(one.status, 200);
   assert.equal((one.body as { record: { file: { sha256: string } } }).record.file.sha256, SHA);
   assert.deepEqual(listReads(ref).map((r) => r.reader), ["staff"]);
-  assert.equal((await answerStaff("POST", "/facts/account", true, { reference: PLAYER, source: "gmail:18c2f0aa91" })).status, 200);
+  assert.equal((await answerStaff("POST", "/facts/account", true, { reference: PLAYER, source: "gmail:18c2f0aa91" })).status, 400);
+  assert.equal((await answerStaff("POST", "/facts/account", true, { reference: PLAYER, source: "gmail:18c2f0aa91", role: "reported" })).status, 200);
   assert.equal((await answerStaff("POST", `/facts/${ref}/close`, true, { outcome: "destroyed" })).status, 404);
   assert.equal((await answerStaff("GET", "/facts/../../etc", true, null)).status, 404);
+});
+
+test("an open record that is closed as not reportable is emptied", async () => {
+  const ref = (await recordFileFlag({ sha: SHA, file: FILE, kind: "image", check: "out:image:18" }, T0))!;
+  assert.equal(closeFacts(ref, "not_reportable", T0 + 1), true);
+  assert.deepEqual(await readFacts(ref, "admin"), { status: "not_reportable", record: null });
+  assert.ok(!JSON.stringify(getDb().prepare("SELECT * FROM report_facts").all()).includes(ACCT));
+});
+
+test("a filed record that turns a year old: one mail that it is due, and nothing is destroyed", async () => {
+  const ref = (await recordFileFlag({ sha: SHA, file: FILE, kind: "image", check: "out:image:18" }, T0))!;
+  const open = (await recordFileFlag({ sha: "f".repeat(64), file: "f.webp", kind: "image", check: "out:image:18" }, T0))!;
+  closeFacts(ref, "filed", T0 + 1000);
+  mails.length = 0;
+  assert.deepEqual(await remindDue(T0 + KEEP_FILED_MS), []); // a second short of the year
+  assert.deepEqual(await remindDue(T0 + KEEP_FILED_MS + 1000), [ref]); // the open one is never due
+  assert.equal(mails.length, 1);
+  assert.ok(mails[0].subject.includes(ref) && !mails[0].subject.includes(open));
+  for (const never of [ACCT, "meridian", "203.0.113.9", SHA]) assert.ok(!mails[0].text.includes(never));
+  assert.deepEqual(await remindDue(T0 + KEEP_FILED_MS + 5000), []); // once
+  assert.equal((await readFacts(ref, "admin"))!.record!.account!.accountId, ACCT);
 });
 
 test("deleting the player leaves the record as it was written", async () => {
