@@ -2,7 +2,7 @@
 
 Alex, 2026-12-29: *"So then we need to test 18+ voice and text to speech which can be done in a new thread after we get the 18+ image pipeline complete."* He has also said the game will lean on voices, sounds and minds more than on pictures.
 
-**State: a plan and a test harness. Nothing has run on the box yet; no number below the "Measured" heading exists.** Nothing here is switched on for players. Adult minds stay silent ([phase 07](../../../phases/07-genai-creation.md), "Adult minds are silent") until Alex says otherwise.
+**State: the test ran on 2026-12-30 (see [Measured](#measured)); nobody has listened to the audio yet.** Nothing here is switched on for players. Adult minds stay silent ([phase 07](../../../phases/07-genai-creation.md), "Adult minds are silent") until Alex says otherwise.
 
 **Markers:** **[Unverified]** = a secondary source or my own recollection. **[Measure]** = try it on the box. **[Lawyer]** = Counsel must answer. Read on 2026-12-29.
 
@@ -56,4 +56,44 @@ A `speech` kind on the worker (its own small runner beside ComfyUI, as 3D has), 
 
 ## Measured
 
-Nothing yet.
+Run on 2026-12-30, 01:26 to 01:56 UTC, on the box (g5.2xlarge, one A10G, 23 GB usable) with the judge up throughout. All twelve lines (1,137 characters), five palette voices. **Nobody has listened yet:** the numbers say what ran and how fast, not how it sounds. The audio is in Alex's Drive (`aweborn/18plus-voice-test-2026-12-29/`, folders `today`, `qwen`, `orpheus`, `kokoro`), not here.
+
+| | Today's (ElevenLabs v4 Turbo, OpenRouter) | Qwen3-TTS 1.7B | Orpheus 3B | Kokoro-82M |
+|---|---|---|---|---|
+| Ran on | the provider | the card, bfloat16, no flash-attn | the card: llama.cpp `b13808`, Q8_0, `-ngl 99 -c 4096`; SNAC decoder on the CPU | 6 of the 8 CPU cores |
+| Lines made | 24 of 24 (each plain and tagged) | 24 of 24 (12 direct, 12 in the kept voice) + 5 designed voices | 12 of 12 | 12 of 12 |
+| Refused | **nothing**: every call HTTP 200 | nothing | nothing | nothing |
+| Load | none | VoiceDesign 2.3 s, Base 17.7 s (weights already on disk) | 4.0 s | a few seconds |
+| Seconds per line (mean; range) | 0.3 s to the first byte (the script stops its clock there) | direct 12.2 (9.1 to 15.2); kept voice 11.7 (9.8 to 14.0) | 11.1 (7.6 to 15.4) | 2.4 (1.8 to 2.8) |
+| Seconds of sound per line | 4 to 13 | 6.5 direct, 6.3 kept | 7.3 | 6.1 |
+| Work seconds per second of sound | not measured | **1.87 and 1.86: slower than real time** | **1.52: slower than real time** (the model wrote 103 tokens a second, real time needs about 84; the rest is the decoder on the CPU) | 0.40 |
+| Card memory, its own process | none | 4.4 GB loaded, **5.4 GB peak** | **4.1 GB** | none |
+| Cost per 1,000 characters | $0.04 (24 calls, 2,658 characters, $0.106) | $0.042 to $0.043 | $0.039 | $0.009 |
+
+Cost for ours is the card's working seconds at $1.21 an awake hour and nothing else: no boot, no idle minutes, no disk. So at this speed **our card is no cheaper than today's provider per character**, before idle time; Kokoro is about a fifth.
+
+Designing a voice took 12 to 20 s for a 7 to 10 s clip (five voices, 79 s in all); it is done once per palette voice, not per line.
+
+**Does it fit on the card?**
+
+- As the box stood: ComfyUI held 12.1 GB (Z-Image-Turbo resident) and the judge 7.2 GB: **19.4 of 23.0 GB used, 3.2 GB free. No speech model fits beside live pictures.**
+- Measured sum, judge + resident picture model + speech: 7.2 + 12.1 + 5.4 (Qwen) = **24.7 GB, over by 1.7**; 7.2 + 12.1 + 4.1 (Orpheus Q8_0) = **23.4 GB, over by 0.4**. Not tried: Orpheus Q4_K_M (a 2.1 GB file against 3.5 GB), or ComfyUI made to keep less of the picture model on the card.
+- With ComfyUI's weights let go (its own `/free` call; card use fell from 19.4 to 7.6 GB), the judge + Qwen was 12.5 to 13.0 GB and the judge + Orpheus 11.7 GB. So speech and the judge fit together easily; speech and a loaded picture model do not.
+- **The price of making room:** the first ordinary picture after the test took **87.1 s** (reload), against about 10 to 13 s warm. It was made and collected normally; the card went back to 19.3 GB.
+
+**What had to be fixed in the harness** (`box.py`, committed with this):
+
+- Orpheus: the model opens with control tokens (4, 5, 1) before the sound tokens; they are now dropped. With that the prompt format and the SNAC layout as first written produce 5 to 10 s clips for every line.
+- Qwen: the API matched as written. Added `VOICE_DEVICE=cpu`, `VOICE_DTYPE`, `VOICE_SKIP_DIRECT`, `VOICE_MAX_LINE_SECONDS`, `VOICE_THREADS`, and results saved after every row.
+- Two Python environments are needed: `qwen-tts` pulls torch 2.16, with which `snac` and `kokoro` no longer import (`torch.jit.script` is gone). Kokoro and the Orpheus decoder ran on torch 2.6.0 (CPU build).
+
+**Checked without listening:** all 77 clips are non-silent; 76 are 2 to 12 s long, and today's tagged line 08 is 13.0 s.
+
+**Caveats on the numbers**
+
+- Another thread ran a live 18+ picture test from about 01:31 to 01:37 UTC. Kokoro's first run overlapped it; it was run again afterwards and gave the same times (those are the ones above). Qwen (01:39 to 01:46) and Orpheus (01:47 to 01:49) ran after it, as did the `/free` call (01:37:27, worker not busy). The worker logged two jobs in that window, both before the `/free` call: one made, one refused by the judge as "minor". Neither failed for memory, and the kernel logged no out-of-memory kill.
+- Qwen on the CPU was not run: the card became available first.
+- The box was already awake when this began; this test kept it awake about 30 minutes.
+- **Not measured:** time to first sound when streaming (the authors' 97 ms and 200 ms claims), Qwen with flash-attn, Orpheus with the decoder on the card, several lines at once.
+
+**Left on the box** (`/opt/voice-test`, 20 GB; disk 153 of 193 GB used): Qwen VoiceDesign and Base 4.3 GB each, SNAC 76 MB, `unsloth/orpheus-3b-0.1-ft-GGUF` `orpheus-3b-0.1-ft-Q8_0.gguf` 3.3 GB (sha256 `9a01ea76b66dd66d08a0952ed72932f0ecce59db3d5c9b1a33621ff7200ba531`), two venvs (6.8 GB and 1.4 GB), `espeak-ng` from apt. No audio, no logs, no running process.
