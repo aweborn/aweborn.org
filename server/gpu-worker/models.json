@@ -1,5 +1,5 @@
 {
-  "note": "Every weight file the box may load: where it goes in ComfyUI's models folder, where it came from, its SHA-256 and its licence. box/fetch-weights.sh refuses a file whose hash differs. Hashes are from Hugging Face's own file listing, read 2026-12-23 (Z-Image) and 2026-12-29 (Chroma); every file here has since been fetched on a box and matched (Z-Image 2026-12-28, Chroma and T5-XXL 2026-12-29), and is in our bucket. The judge's two files (Qwen3-VL) were read from Hugging Face's listing and fetched and matched on the box 2026-12-29; they are not ComfyUI's, but live under its models folder (judge/) so one script fetches everything.",
+  "note": "Every weight file the box may load: where it goes in ComfyUI's models folder, where it came from, its SHA-256 and its licence. box/fetch-weights.sh refuses a file whose hash differs. Hashes are from Hugging Face's own file listing, read 2026-12-23 (Z-Image) and 2026-12-29 (Chroma); every file here has since been fetched on a box and matched (Z-Image 2026-12-28, Chroma and T5-XXL 2026-12-29), and is in our bucket. The judge's two files (Qwen3-VL) were read from Hugging Face's listing and fetched and matched on the box 2026-12-29; they are not ComfyUI's, but live under its models folder (judge/) so one script fetches everything. The model3d files (TRELLIS-image-large, DINOv2, U-2-Net, SkinTokens) were read from each project's own listing 2026-12-29 and live under models/model3d/; a dir may be a path.",
   "files": [
     {
       "file": "z_image_turbo_bf16.safetensors",
@@ -63,6 +63,132 @@
       "source": "https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-8B-Instruct-F16.gguf",
       "model": "The judge's eye: Qwen3-VL-8B's vision projector, from the same repository",
       "licence": "Apache-2.0 (model card read 2026-12-29)"
+    },
+    {
+      "file": "ss_flow_img_dit_L_16l8_fp16.safetensors",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 1130770840,
+      "sha256": "96dc6bfd4136fd950af564dd16b4ae533c9ba6af8f26c670646b2a9f2789b1db",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_flow_img_dit_L_16l8_fp16.safetensors",
+      "model": "TRELLIS-image-large (Microsoft), stage 1: the coarse shape. For the model3d recipe",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "ss_flow_img_dit_L_16l8_fp16.json",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 385,
+      "sha256": "bf69161da7ece9a87394dd4441f0cfa6d4261696a214a8f68388c81fa9a6b5b7",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_flow_img_dit_L_16l8_fp16.json",
+      "model": "its settings",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "ss_dec_conv3d_16l8_fp16.safetensors",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 147591972,
+      "sha256": "1c76d4a40519aa2d711cc263a8404105231ac26db31d946bed48b84fee79009a",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_dec_conv3d_16l8_fp16.safetensors",
+      "model": "TRELLIS-image-large: the coarse shape's decoder",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "ss_dec_conv3d_16l8_fp16.json",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 245,
+      "sha256": "646781293f1cda74720de85d1cef50a957fb4aebd9a4bd014e454e32f2330ac5",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/ss_dec_conv3d_16l8_fp16.json",
+      "model": "its settings",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "slat_flow_img_dit_L_64l8p2_fp16.safetensors",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 1203755136,
+      "sha256": "693fb2a58ad497bd222007301eeec49d14d60f8c12d2f2f00c221fa747b4c66c",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_flow_img_dit_L_64l8p2_fp16.safetensors",
+      "model": "TRELLIS-image-large, stage 2: detail and colour",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "slat_flow_img_dit_L_64l8p2_fp16.json",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 442,
+      "sha256": "c0a9bd57227f55cf75ff02562c27bb05c50174f06955f56a79dea2982fd7a8f9",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_flow_img_dit_L_64l8p2_fp16.json",
+      "model": "its settings",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "slat_dec_mesh_swin8_B_64l8m256c_fp16.safetensors",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 181903412,
+      "sha256": "3e87aba94b5786407eb06d0502c1ed0885a0027a3f2b8537bfe15b0a92c01859",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.safetensors",
+      "model": "TRELLIS-image-large: the mesh decoder",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "slat_dec_mesh_swin8_B_64l8m256c_fp16.json",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 372,
+      "sha256": "293900795cb69cc972d1a20a4940ee12f7e007952c2ae92d128dda91b96ac317",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_dec_mesh_swin8_B_64l8m256c_fp16.json",
+      "model": "its settings",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "slat_dec_gs_swin8_B_64l8gs32_fp16.safetensors",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 171450952,
+      "sha256": "38c84bcef5ce0af1f48b1b5558dabc7575a13346043c41a7e0610f1fa619a161",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.safetensors",
+      "model": "TRELLIS-image-large: the colour decoder (coloured points; model3d/shape.py paints the mesh from them)",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "slat_dec_gs_swin8_B_64l8gs32_fp16.json",
+      "dir": "model3d/trellis/ckpts",
+      "bytes": 843,
+      "sha256": "ebe9d3eade6d9cb7662efae109197e97d7ab58aebd5e8ede0c8991dfce88a06a",
+      "source": "https://huggingface.co/microsoft/TRELLIS-image-large/resolve/25e0d31ffbebe4b5a97464dd851910efc3002d96/ckpts/slat_dec_gs_swin8_B_64l8gs32_fp16.json",
+      "model": "its settings",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "dinov2_vitl14_reg4_pretrain.pth",
+      "dir": "model3d/dinov2",
+      "bytes": 1217607321,
+      "sha256": "36e4deffbaef061a2576705b0c36f93621e2ae20bf6274694821b0b492551b51",
+      "source": "https://dl.fbaipublicfiles.com/dinov2/dinov2_vitl14/dinov2_vitl14_reg4_pretrain.pth",
+      "model": "DINOv2 ViT-L/14 with registers (Meta): how TRELLIS reads the reference picture",
+      "licence": "Apache-2.0 (facebookresearch/dinov2 LICENSE, read 2026-12-29)"
+    },
+    {
+      "file": "u2net.onnx",
+      "dir": "model3d/u2net",
+      "bytes": 175997641,
+      "sha256": "8d10d2f3bb75ae3b6d527c77944fc5e7dcd94b29809d47a739a7a728a912b491",
+      "source": "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net.onnx",
+      "model": "U-2-Net, as packaged by rembg: cuts the object out of the reference picture's background",
+      "licence": "Apache-2.0 (xuebinqin/U-2-Net); rembg itself is MIT"
+    },
+    {
+      "file": "grpo_1400.ckpt",
+      "dir": "model3d/skintokens",
+      "bytes": 1131603979,
+      "sha256": "f4e4706a11cfb520cdde65156a0358545e4fbf8f36237aca01ea5e79d5cb5692",
+      "source": "https://huggingface.co/VAST-AI/SkinTokens/resolve/79736cad0fd84de384d5eede659b4ebd24effe33/experiments/articulation_xl_quantization_256_token_4/grpo_1400.ckpt",
+      "model": "TokenRig (VAST, SkinTokens): skeleton and skin weights for a mesh. Trained on ArticulationXL 2.0, VRoid Hub and ModelsResource (the model card's words)",
+      "licence": "MIT (the repository's LICENSE and the model card, read 2026-12-29)"
+    },
+    {
+      "file": "last.ckpt",
+      "dir": "model3d/skintokens",
+      "bytes": 487311745,
+      "sha256": "4843f49e58afff88345806b94ca82e6cc9d8def6e7432e2853c677b154de0ed4",
+      "source": "https://huggingface.co/VAST-AI/SkinTokens/resolve/79736cad0fd84de384d5eede659b4ebd24effe33/experiments/skin_vae_2_10_32768/last.ckpt",
+      "model": "SkinTokens' skin-weight tokenizer (FSQ-CVAE), used by TokenRig",
+      "licence": "MIT (the same repository)"
     }
   ]
 }

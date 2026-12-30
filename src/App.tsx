@@ -66,7 +66,6 @@ const CardReveal = late('CardReveal')
 const PhotoMode = late('PhotoMode')
 const WaveBanner = late('WaveBanner')
 const SteerBanner = late('SteerBanner')
-const PrivacyNotice = late('PrivacyNotice')
 const StarCaption = late('StarCaption')
 const Journey = late('Journey')
 const ProgressToast = late('ProgressToast')
@@ -233,9 +232,6 @@ export default function App() {
 
       {/* One screen steers (M9): another screen of this player took over */}
       {isLoaded && webglSupported && <SteerBanner />}
-
-      {/* The Privacy page changed: told once to a player who was here before (lib/privacyNotice.ts) */}
-      {isLoaded && <PrivacyNotice />}
 
       {/* Tap a shooting star: what that mana paid for */}
       {isLoaded && webglSupported && <StarCaption />}

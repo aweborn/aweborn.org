@@ -13,6 +13,8 @@
 import type { Comfy, ComfyFile } from "./comfy.ts";
 import type { Meter } from "./meter.ts";
 import { frame, type Check } from "./adult.ts";
+import { buildModel, type Model3dDetail, type Model3dTools } from "./model3d.ts";
+import { planMotion } from "./motion.ts";
 import { fill, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
 
 export type JobStatus = "queued" | "running" | "done" | "failed";
@@ -28,6 +30,8 @@ export interface Job {
   contentType?: string;
   /** An 18+ picture: the box framed its prompt and checked the result (adult.ts). */
   adult?: boolean;
+  /** A 3D model: seconds and card memory per stage, which idle it got and why (model3d.ts). Never the prompt. */
+  detail?: Model3dDetail;
 }
 
 interface Held extends Job {
@@ -51,6 +55,8 @@ export interface WorkerOptions {
   capLingerMs?: number;
   /** The judge every 18+ picture must pass before it is handed over (adult.ts). Unset: 18+ jobs are refused. */
   adultCheck?: Check;
+  /** What makes a 3D model on this box (model3d.ts). Unset: recipes of kind "model3d" are refused. */
+  model3d?: Model3dTools;
   jobTimeoutMs?: number;
   resultTtlMs?: number;
   maxQueued?: number;
@@ -82,7 +88,7 @@ export function createWorker(o: WorkerOptions) {
   let capFired = false;
   const CAPPED = "this month's GPU hours are used up";
 
-  const view = (j: Held): Job => ({ id: j.id, recipe: j.recipe, status: j.status, error: j.error, seconds: j.seconds, bytes: j.bytes, contentType: j.contentType, adult: j.adult });
+  const view = (j: Held): Job => ({ id: j.id, recipe: j.recipe, status: j.status, error: j.error, seconds: j.seconds, bytes: j.bytes, contentType: j.contentType, adult: j.adult, detail: j.detail });
 
   function touch(): number {
     lastActive = now();
@@ -96,8 +102,55 @@ export function createWorker(o: WorkerOptions) {
     }
   }
 
+  /** One picture through ComfyUI: the bytes, with nothing left behind. */
+  async function picture(recipe: Recipe, inputs: Record<string, string | number>, id: string): Promise<Buffer> {
+    let promptId: string | null = null;
+    let files: ComfyFile[] = [];
+    try {
+      promptId = await o.comfy.queue(fill(recipe, inputs, id));
+      files = await o.comfy.wait(promptId, recipe.output.node, jobTimeoutMs);
+      return await o.comfy.read(files[0]);
+    } finally {
+      if (promptId) await o.comfy.forget(promptId, files);
+    }
+  }
+
+  /** A 3D model: a reference picture, then the mesh, the rig and the idle clip (model3d.ts). */
+  async function runModel3d(j: Held, recipe: Recipe): Promise<void> {
+    const started = now();
+    let error: string | undefined;
+    try {
+      const plan = planMotion(String(j.inputs.prompt), String(j.inputs.motion), String(j.inputs.rig));
+      const pic = o.recipes.get(recipe.picture!.recipe)!;
+      const weights = pic.models.join("|");
+      if (loaded !== null && loaded !== weights) await o.comfy.free();
+      loaded = weights;
+      const wrap = (plan.rig && recipe.picture!.wrapRig) || recipe.picture!.wrap;
+      const png = await picture(pic, resolveInputs(pic, { prompt: wrap.replace("{{prompt}}", String(j.inputs.prompt)).slice(0, (pic.inputs.prompt as { max: number }).max), seed: j.inputs.seed }), j.id);
+      const pictureSeconds = Math.round((now() - started) / 100) / 10;
+      await o.comfy.free(); // the mesh models need the card to themselves
+      loaded = null;
+      const { glb, detail } = await buildModel(o.model3d!, png, Number(j.inputs.seed), plan, now);
+      detail.stages = { picture: pictureSeconds, ...detail.stages };
+      j.result = glb;
+      j.bytes = glb.length;
+      j.contentType = recipe.output.contentType;
+      j.detail = detail;
+    } catch (err) {
+      error = err instanceof Error ? err.message : "failed";
+    }
+    j.seconds = Math.round((now() - started) / 100) / 10;
+    j.doneAt = now();
+    j.inputs = {};
+    j.error = error;
+    j.status = error ? "failed" : "done";
+    const d = j.detail;
+    log(`[worker] ${j.id}: ${j.status} recipe=${j.recipe} seconds=${j.seconds}${j.bytes ? ` bytes=${j.bytes}` : ""}${d ? ` idle=${d.idle.tier}:${d.idle.clips.join("+")} rig=${d.rig.split(":")[0]} stages=${JSON.stringify(d.stages)} vramMb=${JSON.stringify(d.peakVramMb)}` : ""}${j.error ? ` error=${j.error}` : ""}`);
+  }
+
   async function run(j: Held): Promise<void> {
     const recipe = o.recipes.get(j.recipe)!;
+    if (recipe.kind === "model3d") return runModel3d(j, recipe);
     const weights = recipe.models.join("|");
     if (loaded !== null && loaded !== weights) {
       log(`[worker] ${j.id}: clearing the card for ${recipe.name}`);
@@ -193,12 +246,16 @@ export function createWorker(o: WorkerOptions) {
       if (!recipe) throw new WorkerError(404, "unknown recipe");
       if (o.meter?.capped()) throw new WorkerError(503, CAPPED);
       if (queue.length >= maxQueued) throw new WorkerError(503, "the queue is full");
+      if (recipe.kind === "model3d" && !o.model3d) throw new WorkerError(503, "3D models are off on this box");
       let inputs: Record<string, string | number>;
       try {
         inputs = resolveInputs(recipe, (body.inputs ?? {}) as Record<string, unknown>);
       } catch (err) {
         if (err instanceof RecipeError) throw new WorkerError(400, err.message);
         throw err;
+      }
+      if (recipe.kind === "model3d") {
+        try { planMotion(String(inputs.prompt), String(inputs.motion), String(inputs.rig)); } catch (err) { throw new WorkerError(400, err instanceof Error ? err.message : "bad motion"); }
       }
       const adult = body.adult === true;
       if (body.adult !== undefined && typeof body.adult !== "boolean") throw new WorkerError(400, "adult must be true or false");
@@ -244,6 +301,7 @@ export function createWorker(o: WorkerOptions) {
         sleepsInMs: o.onIdle ? Math.max(0, o.idleMs - (now() - lastActive)) : null,
         gpu: up ? await o.comfy.gpu() : null,
         adultCheck: o.adultCheck !== undefined,
+        model3d: o.model3d !== undefined,
         capped: o.meter?.capped() ?? false,
         month: o.meter?.info() ?? null,
       };

@@ -8,6 +8,7 @@
 # depend on anyone else's server.
 #
 #   VERIFY=all   hash every file, not only the ones fetched now (about a minute per 10 GB)
+#   ONLY_DIR=x   only the files whose dir is x or under it (box/setup-model3d.sh)
 #
 # Not yet run on a real box (2026-12-23).
 set -euo pipefail
@@ -19,7 +20,10 @@ VERIFY="${VERIFY:-fetched}"
 jq -c '.files[]' "$HERE/../models.json" | while read -r f; do
   file=$(jq -r .file <<<"$f"); dir=$(jq -r .dir <<<"$f"); sha=$(jq -r .sha256 <<<"$f")
   bytes=$(jq -r .bytes <<<"$f"); src=$(jq -r .source <<<"$f")
-  case "$file$dir" in */*|*..*) echo "!!! bad name in models.json: $dir/$file" >&2; exit 1 ;; esac
+  [[ -z "${ONLY_DIR:-}" || "$dir" == "$ONLY_DIR" || "$dir" == "$ONLY_DIR"/* ]] || continue
+  # A dir may be a path under the models folder (model3d/trellis/ckpts); a file name may not.
+  case "$file" in */*|*..*) echo "!!! bad name in models.json: $dir/$file" >&2; exit 1 ;; esac
+  case "$dir" in /*|*..*) echo "!!! bad name in models.json: $dir/$file" >&2; exit 1 ;; esac
   dest="$MODELS_DIR/$dir/$file"
   mkdir -p "$(dirname "$dest")"
 

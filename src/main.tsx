@@ -1,5 +1,3 @@
-// First: whether this browser has been here before, read before anything writes to its storage
-import './lib/firstVisit'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'

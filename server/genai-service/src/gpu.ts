@@ -185,7 +185,7 @@ export async function ready(): Promise<void> {
   }
 }
 
-interface WorkerJob { status?: "queued" | "running" | "done" | "failed"; error?: string; seconds?: number }
+interface WorkerJob { status?: "queued" | "running" | "done" | "failed"; error?: string; seconds?: number; detail?: Record<string, unknown> }
 
 /**
  * Runs one recipe on the box and returns the file's bytes and what the card's
@@ -201,7 +201,7 @@ export async function runOnBox(
   onProgress: (percent: number) => void = () => {},
   timeoutMs = 10 * 60_000,
   opts: { adult?: boolean } = {},
-): Promise<{ bytes: Buffer; seconds: number; costUsd: number }> {
+): Promise<{ bytes: Buffer; seconds: number; costUsd: number; detail?: Record<string, unknown> }> {
   await ready();
   onProgress(15);
   const submit = async () => {
@@ -225,12 +225,36 @@ export async function runOnBox(
       const bytes = Buffer.from(await file.arrayBuffer());
       void call(`/jobs/${id}`, { method: "DELETE" });
       const seconds = j.seconds ?? 0;
-      return { bytes, seconds, costUsd: (seconds / 3600) * deps!.usdPerHour };
+      return { bytes, seconds, costUsd: (seconds / 3600) * deps!.usdPerHour, detail: j.detail }; // detail: what a 3D job says about its stages (gpu-worker model3d.ts)
     }
     if (j.status === "running") onProgress(50);
     if (Date.now() > until) throw new Error("the GPU box took too long");
     await sleep(Math.min(1000, deps!.pollMs));
   }
+}
+
+/**
+ * 18+ pictures on our own box (ADULT_FILE_PROVIDER=ours). The job is sent marked `adult`, so the
+ * box frames the prompt and checks the finished picture itself before handing it over
+ * (server/gpu-worker/src/adult.ts); a picture its check refuses never leaves the box and the job
+ * fails. There is no fallback: an 18+ picture is never sent to an outside provider. When the box
+ * cannot be used the job fails and the player is told it is not available right now.
+ */
+export function ourAdultImageProvider(finish: (png: Buffer, assetDir: string) => Promise<string>): Provider {
+  const recipe = process.env.GPU_ADULT_IMAGE_RECIPE ?? "z-image-turbo";
+  return {
+    name: `ours-18-${recipe}`,
+    async generate(job) {
+      job.archive({ call: "gpu.image.adult", recipe, request: { prompt: job.prompt } });
+      job.onProgress(5);
+      job.onTask(job.id);
+      const out = await runOnBox(job.id, recipe, { prompt: job.prompt }, job.onProgress, 10 * 60_000, { adult: true });
+      job.onProgress(85);
+      const asset = await finish(out.bytes, job.assetDir);
+      job.archive({ call: "gpu.result", recipe, seconds: out.seconds, bytes: out.bytes.length });
+      return { asset, costUsd: out.costUsd };
+    },
+  };
 }
 
 /** Pictures for everyone on our own box. `finish` turns the box's PNG into the stored file.

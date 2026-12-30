@@ -6,6 +6,23 @@ idea. Status: ⬜ open · 🟡 in progress · ✅ fixed (with commit).
 
 Earlier playtest rounds are in the Phase 07 session log (2026-11-02, 2026-11-06).
 
+## 2026-12-29 · Alex play-testing the tutorial village on his phone (aweborn.org, after Phase 11 slices 1 to 4)
+
+Checklist: the Google Sheet "Aweborn play test 2026-12-29" (aweborn Drive folder). Findings arrive by voice and are fixed one at a time.
+
+1. ✅ *(2026-12-29. Checked by lint and build; not seen on a phone.)* **The "Our Privacy page changed" pop-up.** Alex: *"the privacy page changes pop-ups. Man, that was a lot. I've never seen a website, even when I've clicked Google sponsored ads, I've never seen a fucking pop-up like this. This is so unnecessary. Like rip that out and put it in just the privacy page."*
+   **Why it felt like many:** it was one card (`PrivacyNotice`, built 2026-12-28 for the ad click code and the 2026-12-22 fee line), shown to any browser that had opened Aweborn before until OK was pressed. It hid whenever the tutorial's card, a teacher's sheet or the Wellkeeper's sheet was up and came back each time one closed, so in Firstlight it kept returning. Slices 3 and 4 did not change it or its date.
+   **Fix:** the card, its code, styles and rig check are deleted. Its two lines are listed under "Changes" on the Privacy page. The promises of an in-game notice (Privacy "Changes" and "Before we record more", the Terms, RESEARCH.md rule 1) now say significant changes are listed on the Privacy page.
+   **To know:** the in-game notice was Alex's own decision of 2026-12-28 on the Counsel Agent's card (AWE-99), because Privacy and the Terms promised one. The Counsel Agent has not reviewed the new wording. Record: [the ad click code notes](../docs/research/2026-12-ad-grants-click-code/README.md#the-notice-in-the-game-decided-and-built-2026-12-28-removed-2026-12-29).
+
+2. ✅ *(2026-12-29. Checked by typecheck and build; the rig was not run and it was not seen on a phone.)* **Walking forward then backward ticked the walk step.** Alex: *"I moved forward and then I moved backward, and it seemed to trigger the level unlock of walking... is that supposed to happen if you walk backwards or just if you walk forward?"* Told it counted three metres of ground covered in any direction, he chose: *"change to maybe distance from where you started."*
+   **Fix:** walk and sprint now count the straight-line distance from where the player started, three metres (`InteriorController.noteSteps`). Walk starts where the stick was first held. **Sprint follows the same rule** (Claude's choice, so the two steps teach the same way): it starts where sprinting began and starts again if sprint is let go. Jump is unchanged.
+
+3. 🟡 *(2026-12-29: a first fix is deployed. Checked by lint and build only. **The cause was read from the code, not measured on a phone**, so this stays open until Alex flies it again.)* **Frames drop to a few a second at the edge of the universe.** Alex, in space in neutral: *"I'm getting 1 FPS. I'm flying way out at the edge of the universe... Flying really fast on the outskirts and then looking toward the center. Drops it to just a few FPS and then back to 60 and then back to a few and back to 60."*
+   **What the code did (`UniverseWorlds.tsx`):** six times a second the level-of-detail pass handed React three new lists, so every close orb, every billboard and every name label re-rendered and the far points' buffers were rebuilt and uploaded again, whether or not anything had changed. Every world within 100 u also carried a name label, a DOM node that is moved each frame it is in view and the camera moves; past about 30 u it is under 3 px tall. Looking at the centre from the edge puts the most worlds in view, and speed makes every label move every frame.
+   **Fix:** the pass tells React only when a world changes bucket; orbs and billboards are memoised; labels are drawn only within 30 u.
+   **Not ruled out if it still happens:** the Auto quality tier stepping down and up, corrections from the server at the leash (he is at chapter 1 after the reset, so the Frontier holds him), and the cost of full orbs for every world within 100 u. Session telemetry has his frame times for this session (`ops/tools/staff-insights report`).
+
 ## 2026-12-23 · Alex play-testing the game layer on his phone (aweborn.org, the world "Beware")
 
 Alex: *"It's really good by the way, nice!"*

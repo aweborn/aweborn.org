@@ -373,7 +373,7 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 
 | # | Section | Before → after |
 |---|---------|----------------|
-| T1 | Date | "December 27, 2026" → "December 28, 2026" |
+| T1 | Date | "December 27, 2026" → "December 28, 2026" in the patch; the page read "December 29, 2026" by the time this merged (2026-12-29), and that date stands |
 | T2 | Reporting | New paragraph: "If an intimate picture of you is on Aweborn without your consent, write to privacy@aweborn.org. … We remove it, and identical copies we can find, within 48 hours. You don’t need an account." |
 
 ### Where the pages and the product disagree

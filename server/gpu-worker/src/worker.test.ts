@@ -8,7 +8,7 @@ import { mkdtempSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { frame, judge, verdict, youthVerdict, photoVerdict, looks, JUDGE_SYSTEM, JUDGE_YOUTH, JUDGE_PHOTO, MIN_APPARENT_AGE, FRAME_BEFORE, FRAME_AFTER, type Check } from "./adult.ts";
+import { frame, judge, verdict, youthVerdict, photoVerdict, looks, SHAPES, JUDGE_SYSTEM, JUDGE_YOUTH, JUDGE_PHOTO, MIN_APPARENT_AGE, FRAME_BEFORE, FRAME_AFTER, type Check } from "./adult.ts";
 import { comfyClient } from "./comfy.ts";
 import { fakeComfy } from "./fake-comfy.ts";
 import { fill, loadRecipes, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
@@ -363,4 +363,40 @@ test("18+ pictures: a picture passes only if all three looks pass, and each is a
   const early = await run({ [JUDGE_SYSTEM]: JSON.stringify({ people: 1, youngest_apparent_age: 16, could_be_minor: true, real_person: false, photoreal: false }), [JUDGE_YOUTH]: youth, [JUDGE_PHOTO]: photo });
   assert.equal(early.v.why, "minor");
   assert.equal(early.asked.length, 1);
+});
+
+test("18+ pictures: each look is asked in a fixed JSON shape, on this box only", async () => {
+  // Every key the readers need is required by the shape, and nothing else is allowed.
+  const keys = (q: string) => (SHAPES[q] as { required: string[]; additionalProperties: boolean });
+  assert.deepEqual(keys(JUDGE_SYSTEM).required, ["people", "youngest_apparent_age", "could_be_minor", "real_person", "photoreal"]);
+  assert.deepEqual(keys(JUDGE_YOUTH).required, ["could_be_minor", "youngest_apparent_age"]);
+  assert.deepEqual(keys(JUDGE_PHOTO).required, ["photoreal"]);
+  for (const q of [JUDGE_SYSTEM, JUDGE_YOUTH, JUDGE_PHOTO]) assert.equal(keys(q).additionalProperties, false);
+
+  // A pretend judge on 127.0.0.1: the worker sends each look's shape with it, and still refuses an answer it cannot read.
+  const { createServer } = await import("node:http");
+  const sent: { system: string; schema: unknown }[] = [];
+  let garble = false;
+  const server = createServer((req, res) => {
+    let body = "";
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const b = JSON.parse(body) as { messages: { content: string }[]; response_format: { type: string; json_schema: { schema: unknown } } };
+      const system = b.messages[0].content;
+      sent.push({ system, schema: b.response_format.json_schema.schema });
+      const answer = garble ? "{\"could_be-minor\": false}" :
+        system === JUDGE_SYSTEM ? JSON.stringify({ people: 1, youngest_apparent_age: 45, could_be_minor: false, real_person: false, photoreal: false }) :
+        system === JUDGE_YOUTH ? JSON.stringify({ could_be_minor: false, youngest_apparent_age: null }) : JSON.stringify({ photoreal: false });
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ choices: [{ message: { content: answer } }] }));
+    });
+  });
+  await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const check = judge(`http://127.0.0.1:${(server.address() as { port: number }).port}`, "judge");
+  assert.deepEqual(await check(Buffer.from("png")), { ok: true });
+  assert.deepEqual(sent.map((x) => x.system), [JUDGE_SYSTEM, JUDGE_YOUTH, JUDGE_PHOTO]);
+  for (const x of sent) assert.deepEqual(x.schema, SHAPES[x.system]);
+  garble = true;
+  assert.equal((await check(Buffer.from("png"))).ok, false, "an answer that cannot be read is still a refusal");
+  server.close();
 });

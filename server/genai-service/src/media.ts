@@ -18,7 +18,7 @@
  * Alex adds ELEVENLABS_API_KEY (sound + music). Stubs cost 0.
  */
 import { createHash } from "node:crypto";
-import { gpuConfigured, gpuUnavailable, ourImageProvider } from "./gpu.js";
+import { gpuConfigured, gpuUnavailable, ourAdultImageProvider, ourImageProvider } from "./gpu.js";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
@@ -343,9 +343,16 @@ function stubAudio(kind: Exclude<MediaKind, "image">, name = `stub-${kind}`, sal
  * the tag, the refusal in worlds for everyone, gated delivery) can be built and proven with a
  * file that holds nothing. Unset (the default, and production): null, and an 18+ ask for a file
  * is answered "not open yet" as before.
+ *
+ * ADULT_FILE_PROVIDER=ours (2026-12-29): 18+ **pictures** are made on Aweborn's own GPU box, which
+ * frames the prompt and checks the picture itself (gpu.ts → ourAdultImageProvider). Pictures only;
+ * sounds have no 18+ maker yet. Not set in production: it waits for Alex's word, the reporting
+ * runbook and the lawyer's answer it names.
  */
+const ourAdultImage = ourAdultImageProvider(async (png, assetDir) => store(await toWebp(png), "webp", assetDir));
 export const ADULT_FILE_PROVIDER = (process.env.ADULT_FILE_PROVIDER ?? "").trim().toLowerCase();
 export function adultMediaProvider(kind: MediaKind): Provider | null {
+  if (ADULT_FILE_PROVIDER === "ours") return kind === "image" && gpuConfigured() ? ourAdultImage : null;
   if (ADULT_FILE_PROVIDER !== "stub") return null;
   return kind === "image" ? stubImageWith("adult-stand-in-image", "18+ stand-in (no 18+ model yet)") : stubAudio(kind, `adult-stand-in-${kind}`, "18+ stand-in\n");
 }

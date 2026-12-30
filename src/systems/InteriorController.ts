@@ -26,7 +26,7 @@ import { inputManager } from './InputManager'
 import { progress } from '../stores/progressStore'
 
 const MAX_SUBSTEPS = 4
-/** Ground to cover, in metres, for one use of walk or sprint (the ladder's first steps). */
+/** How far to get from where you started, in metres, for one use of walk or sprint (the ladder's first steps). */
 const STEP_DISTANCE = 3
 
 class InteriorController {
@@ -151,23 +151,34 @@ class InteriorController {
   }
 
   /**
-   * The ladder's first steps (Phase 11: walk, sprint, jump), seen where they happen. Each
-   * counts ground actually covered with the stick or keys held, so standing against a wall
-   * teaches nothing; a jump counts when the feet leave the ground on the jump input.
+   * The ladder's first steps (Phase 11: walk, sprint, jump), seen where they happen. Walk and
+   * sprint count how far the player has got from where they started (Alex, play test
+   * 2026-12-29): a straight-line distance, so stepping forward and back, or pushing against a
+   * wall, teaches nothing. Walk starts where the stick or keys were first held; sprint starts
+   * where sprinting began and starts again when it is let go. A jump counts when the feet
+   * leave the ground on the jump input.
    */
   private noteSteps(input: InteriorInput): void {
-    const moved = Math.hypot(this.state.x - this.prev.x, this.state.z - this.prev.z)
-    if (moved > 1) return // an arrival or a snap, not a step
-    if (input.move !== 0 || input.strafe !== 0) {
-      this._walked += moved
-      if (input.sprint) this._sprinted += moved
+    const { x, z } = this.state
+    if (Math.hypot(x - this.prev.x, z - this.prev.z) > 1) { // an arrival or a snap, not a step
+      this._walkFrom = this._sprintFrom = null
+      return
     }
-    if (this._walked >= STEP_DISTANCE) { this._walked = 0; progress.use('walk') }
-    if (this._sprinted >= STEP_DISTANCE) { this._sprinted = 0; progress.use('sprint') }
+    const moving = input.move !== 0 || input.strafe !== 0
+    if (moving) {
+      this._walkFrom ??= { x: this.prev.x, z: this.prev.z }
+      if (Math.hypot(x - this._walkFrom.x, z - this._walkFrom.z) >= STEP_DISTANCE) { this._walkFrom = { x, z }; progress.use('walk') }
+    }
+    if (moving && input.sprint) {
+      this._sprintFrom ??= { x: this.prev.x, z: this.prev.z }
+      if (Math.hypot(x - this._sprintFrom.x, z - this._sprintFrom.z) >= STEP_DISTANCE) { this._sprintFrom = { x, z }; progress.use('sprint') }
+    } else {
+      this._sprintFrom = null
+    }
     if (input.jump && this.prev.grounded && !this.state.grounded && this.state.vy > 0) progress.use('jump')
   }
-  private _walked = 0
-  private _sprinted = 0
+  private _walkFrom: { x: number; z: number } | null = null
+  private _sprintFrom: { x: number; z: number } | null = null
 }
 
 export const interiorController = new InteriorController()
