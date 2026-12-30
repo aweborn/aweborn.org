@@ -172,6 +172,15 @@ RestartSec=3
 WantedBy=multi-user.target
 UNIT
 
+# Ubuntu's automatic updates (apt-daily-upgrade) end with `needrestart`, which restarts services whose
+# libraries changed. That restarted ComfyUI in the middle of a job (2026-12-30 6:02 PM ET, seen by the 3D
+# work; the cause is read from the timing, not yet from the box's logs). Our three services are left alone:
+# the box stops when idle, so they start fresh on the new libraries at the next wake anyway.
+mkdir -p /etc/needrestart/conf.d
+cat > /etc/needrestart/conf.d/aweborn.conf <<'NR'
+$nrconf{override_rc}{qr(^aweborn-)} = 0;
+NR
+
 systemctl daemon-reload
 systemctl enable --now aweborn-judge.service aweborn-comfy.service aweborn-gpu-worker.service
 
