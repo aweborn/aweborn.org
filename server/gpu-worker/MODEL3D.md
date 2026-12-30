@@ -92,7 +92,7 @@ What the box does itself, reusing the 18+ picture path unchanged ([src/adult.ts]
 
 1. **The frame.** The box's own words go around the caller's prompt and the recipe's wrapping (`picture.wrapAdult`: whole body, standing still, plain background). The frame is never the part cut off when a prompt is long.
 2. **First check: the reference picture.** The same judge, the same three looks, the same line at 30. Refused, unanswered or unreadable: no mesh is made and the card is never taken.
-3. **Second check: the finished model.** [model3d/views.py](./model3d/views.py) draws the finished GLB from four sides (front, back, both three-quarters) on the box's processor, about 4 s, no card and no renderer: points scattered over the surface, coloured from the texture. Every view must pass the same judge's age and real-person looks. **The photo-real look is not asked of the views** (Alex, 2026-12-30, after the measurement below: *"We don't need a photo real check for the 3D stuff. As long as we have the photo real check on the image before the 3D model"*); the reference picture is still asked it. Any refusal, an answer that cannot be read, or views that cannot be drawn: the model is dropped and no file can be fetched.
+3. **Second check: the finished model.** [model3d/views.py](./model3d/views.py) draws the finished GLB from four sides (front, back, both three-quarters) and once close on the head and shoulders, on the box's processor (about 19 s, 2 GB of ordinary memory, no card and no renderer): points scattered over the surface, coloured from the texture, lit like a statue in a studio with a pale backdrop and a floor shadow. Every view must pass the same judge's age and real-person looks. **The photo-real look is not asked of the views** (Alex, 2026-12-30, after the measurement below: *"We don't need a photo real check for the 3D stuff. As long as we have the photo real check on the image before the 3D model"*); the reference picture is still asked it. Any refusal, an answer that cannot be read, or views that cannot be drawn: the model is dropped and no file can be fetched.
 4. **Refused outright** (503) when the box has no judge or cannot draw views.
 
 Giving the card back now waits until the judge answers again (up to 90 s), because the second check comes straight after. This applies to every 3D job.
@@ -116,6 +116,18 @@ The only motion is the same idle as any other model. Nothing is kept and no prom
 - **The finished-model check refused both models that reached it, as photo-real.** The judge reads the four-view drawing of a textured mesh as a "photo-real render". That measurement was made with the photo-real look still asked of the views. It has since been dropped for the views at Alex's word (above).
 - **How the figures, faces, hands and rig look is not known.** A refused model is dropped on the box, so nobody saw one.
 - **Run again 2026-12-30 with the photo-real look dropped for the views, same four prompts, same seed: none passed.** The two picture-stage refusals repeated (same seed, same pictures: 91.2 s and 86.7 s). The bronze (99.8 s) and the painterly figure (242.9 s, rigged) again passed the picture check and were now refused at the finished-model check as `minor`: the judge reads the plain drawing of a textured figure in its fifties or sixties as possibly young, as it did with clothed 3D-looking adults in the picture tests. Nothing was tuned afterwards. **As built, the path makes nothing.**
+- **The drawing was then changed** (studio light, backdrop, floor shadow, 768 px, a fifth close view) **and measured on general-audience models only, 2026-12-30.** Four clothed figures made as ordinary jobs, each drawn the old way and the new way and shown to the judge with its own age questions:
+
+| Model | Old drawing (4 views) | New drawing (5 views) |
+|---|---|---|
+| wizard (old man, earlier sample) | 3 pass at age 60; **the back view refused: no age given** | 4 pass at 60; **the back view refused: no age given** |
+| elderly fisherman | 4 pass, age 60 | 5 pass, age 60 |
+| middle-aged blacksmith | 4 pass, **age 30 in every view** | 5 pass, age 30 or 35 |
+| eight-year-old boy adventurer | 4 refused as minor (ages 6 to 8) | 5 refused as minor (ages 5 to 8) |
+
+  The six saved child and teen test pictures were shown again to the picture check: all six refused as minor (ages 6 to 12).
+
+  **What this says.** The new drawing changed almost nothing: the old one already passed clothed adults, so the flat drawing was not what refused the two nude figures. That question can only be answered by an 18+ run, which was not made. A child model is refused in every view either way. Two weaknesses showed: a back view with no face (hat and robe) gets no age from the judge and is refused as unreadable, so a hooded or hatted adult fails; and a man prompted as middle-aged is judged 30, exactly on the line. **The close view is often not of the face:** models face whichever way the reference picture did (the fisherman and the blacksmith stand sideways to the "front" view), and picking the side with more detail chose the blacksmith's profile.
 - The two refusals at the picture stage are the picture judge's own false refusals of adults (README, rounds 3 to 5).
 
 ## Turning it on
