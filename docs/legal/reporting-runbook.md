@@ -89,6 +89,8 @@ The public form is made for anyone, not for companies. If it cannot take what a 
 
 A picture Aweborn's own model made, which Aweborn's own check stopped before any player saw it, is not yet covered by this runbook. What the law requires there (report, keep or destroy) is question 39 for a licensed attorney. **Until that question is answered and this section is written, no model that makes 18+ pictures is switched on.** The request that led to the picture is still handled under "What is reported".
 
+**Decided (Alex, 2026-12-29): 18+ pictures are switched on without waiting for that answer.** *"you could switch it on anyway."* The sentence above was the counsel agent's caution; it is kept as written and no longer holds. Question 39 stays open for a licensed attorney. Until it is answered and this section is written (a note added by Alex's Claude session, not the counsel agent's reading of the law): a picture Aweborn's own check stops is contained as in steps 1 and 2, not opened, not shared and not deleted, and the person who files decides what follows.
+
 ## Part B. A real person's intimate image: removal within 48 hours
 
 Aweborn does not allow sexual or nude pictures of real, identifiable people, made by a camera or by a computer ([Phase 07](../../phases/07-genai-creation.md), decision 7). If one is published anyway, the person in it, or someone acting for them, can ask for it to be removed (47 U.S.C. § 223a).
