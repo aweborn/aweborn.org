@@ -303,7 +303,7 @@
 ### More questions for the lawyer
 
 35. Is an operator's own confirmation an acceptable "age check" in any listed place, or only a stopgap for Aweborn's own testers?
-36. Obscenity: decision 7's hard lines don't name extreme categories (for example sexual violence, incest, bestiality in text). Should any be refused outright, given hosts' terms and US obscenity law?
+36. Obscenity: decision 7's hard lines don't name extreme categories (for example sexual violence, incest, bestiality in text). Should any be refused outright, given hosts' terms and US obscenity law? *(2026-12-30, Alex decided without waiting: sexual content with incest, bestiality, necrophilia or no consent, and gratuitous gore, are refused in every world; Phase 07, decision 7. Still open for the lawyer: whether the law asks for more.)*
 37. Does text alone make an 18+ world "material harmful to minors" under the state laws, and does rated text count toward a site's share?
 
 ## Addendum 8: our own models (2026-12-23; a plan, no page changed)

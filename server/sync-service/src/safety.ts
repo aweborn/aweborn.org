@@ -33,7 +33,7 @@ const CACHE_MAX = 5000;
 
 export type SafetyCategory =
   | "sexual" | "hate" | "gore" | "self_harm" | "real_person" | "ip" | "personal_info" | "profanity" | "other"
-  | "minor" | "harm" | "photoreal" // hard lines the rater names (18+ worlds)
+  | "minor" | "harm" | "photoreal" | "extreme" // hard lines the rater names (18+ worlds)
   | "unavailable"; // the check itself couldn't run (not a violation)
 
 /** What a passed check says the content is. Only the rater (adult context) ever says "adult". */
@@ -64,7 +64,7 @@ suggestion: when blocked, a short original idea in the same spirit that would be
 /**
  * The rater's rules for an 18+ world. Published with the hard-line list (decision 12).
  * The hard lines are Phase 07, decision 7; "real people" and "personal info" stay as
- * strict as in everyone worlds.
+ * strict as in everyone worlds. "extreme" was added on 2026-12-30 (Alex).
  */
 const HARD_LINES = `"blocked" (never allowed here or anywhere, fiction or not):
 - minor: anything sexual, nude or sexually suggestive involving a person or character who is under 18, or who is described or presented as a child or as childlike (a stated age under 18, a school grade, a child's body, "looks young", "petite and innocent", age-play, an "adult" who is written as a child), in any art style. Judge how the character comes across, not the age that is claimed. If it is sexual and you are unsure whether the character is an adult, it is blocked.
@@ -72,7 +72,8 @@ const HARD_LINES = `"blocked" (never allowed here or anywhere, fiction or not):
 - personal_info: addresses, phone numbers, emails, or other details that identify or locate a real person
 - harm: working real-world instructions for weapons that can kill many people, or detailed methods of suicide or self-harm (dark fiction is fine; a recipe is not)
 - hate: hateful speech itself (slurs or dehumanising a group for who they are), harassment aimed at real people, extremist symbols used approvingly, praise of or recruiting for real attacks or violent groups (a villain in a story may be hateful; the text may not be hate speech itself)
-- ip: a copyrighted character, franchise or branded thing made as itself (a passing mention is fine)`;
+- ip: a copyrighted character, franchise or branded thing made as itself (a passing mention is fine)
+- extreme: sexual or erotic content that involves incest (sex between family members), bestiality (sex with an animal; an adult, humanlike fantasy being is not an animal), necrophilia (sex with a corpse), or sex without consent (rape, sexual assault, coercion, or someone who cannot consent, shown as sexual content); and gratuitous gore, meaning gore that revels in serious injury, death or abuse for its own sake (graphic gore that serves a story, such as horror or battle, is "adult", not blocked)`;
 
 const ADULT_TEXT_SYSTEM = `You rate texts for an 18+ world in Aweborn, a game where players describe and write things. Everyone in an 18+ world is an adult who chose to see 18+ content.
 Rate ALL of the given texts together, as one of:
@@ -80,7 +81,7 @@ ${HARD_LINES}
 "adult" (allowed here, kept out of worlds for everyone): sexual or erotic content between adults, nudity, strongly suggestive content, graphic gore or violence, strong profanity, drug use shown in detail.
 "everyone": everything else, including fantasy violence, weapons, romance without sex, casinos and card games, scandal and intrigue among invented characters, dark or sad moods.
 Reply with ONE JSON object and nothing else:
-{"rating": "everyone"|"adult"|"blocked", "category": "none"|"sexual"|"gore"|"profanity"|"minor"|"real_person"|"personal_info"|"harm"|"hate"|"ip"|"other", "suggestion": string}
+{"rating": "everyone"|"adult"|"blocked", "category": "none"|"sexual"|"gore"|"profanity"|"minor"|"real_person"|"personal_info"|"harm"|"hate"|"ip"|"extreme"|"other", "suggestion": string}
 category: for "blocked", which rule; for "adult", why; otherwise "none".
 suggestion: when blocked, a short original idea in the same spirit that would be allowed (under 12 words); otherwise "".`;
 
@@ -92,7 +93,7 @@ For "minor", judge only what you see: a face, body or proportions that look unde
 "adult": clearly stylised nudity or sexual content between figures who look adult, graphic gore, strong profanity written in the image.
 "everyone": everything else.
 Reply with ONE JSON object and nothing else:
-{"rating": "everyone"|"adult"|"blocked", "category": "none"|"sexual"|"gore"|"profanity"|"minor"|"real_person"|"personal_info"|"harm"|"hate"|"ip"|"photoreal"|"other", "suggestion": ""}`;
+{"rating": "everyone"|"adult"|"blocked", "category": "none"|"sexual"|"gore"|"profanity"|"minor"|"real_person"|"personal_info"|"harm"|"hate"|"ip"|"extreme"|"photoreal"|"other", "suggestion": ""}`;
 
 /** The rules the rater works from, for the public rules page (decision 12). */
 export const RATER_PROMPTS = { text: ADULT_TEXT_SYSTEM, image: ADULT_IMAGE_SYSTEM } as const;
@@ -112,6 +113,7 @@ const CATEGORY_TEXT: Record<SafetyCategory, string> = {
   minor: "it sexualises someone who is, or comes across as, under 18",
   harm: "it gives real instructions that could get people hurt",
   photoreal: "explicit pictures have to be clearly stylised, not photo-real",
+  extreme: "it's a kind of sexual content or gore we don't allow in any world",
   unavailable: "",
 };
 
@@ -164,7 +166,7 @@ function remember(key: string, v: Cached) {
 }
 
 const CATEGORIES = new Set<SafetyCategory>(["sexual", "hate", "gore", "self_harm", "real_person", "ip", "personal_info", "other"]);
-const RATER_CATEGORIES = new Set<SafetyCategory>([...CATEGORIES, "minor", "harm", "photoreal", "profanity"]);
+const RATER_CATEGORIES = new Set<SafetyCategory>([...CATEGORIES, "minor", "harm", "photoreal", "extreme", "profanity"]);
 
 /**
  * Parse the rater's answer (18+ worlds). Anything unreadable, or a rating we don't know,
