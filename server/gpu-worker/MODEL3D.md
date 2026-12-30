@@ -84,6 +84,25 @@ Looked at in Google's model-viewer, rendered from the GLBs. Four models, one see
 - **The skeletal idle is subtle.** It reads as "alive", not as a character acting. Text-to-motion for arbitrary skeletons has no released open weights yet (UniMate is announced, not released); HY-Motion and Puppeteer are the ones to look at later.
 - **Not checked:** the models inside the game itself (its loader, its decimation, its collider); a failed rig on a real model (the fallback is tested with pretend ones only); two-legged creatures other than the wizard; anything with wings; seeds other than 7; the operator's page against the real box.
 
+## 18+ models (written 2026-12-30, off, not yet measured on the box)
+
+A `model3d` job may be sent with `adult: true`. Nothing sends it: the game does not, and the operator page's 3D mode has no 18+ control. It can only be reached by a direct call to the worker.
+
+What the box does itself, reusing the 18+ picture path unchanged ([src/adult.ts](./src/adult.ts), README "18+ pictures: the frame and the check"):
+
+1. **The frame.** The box's own words go around the caller's prompt and the recipe's wrapping (`picture.wrapAdult`: whole body, standing still, plain background). The frame is never the part cut off when a prompt is long.
+2. **First check: the reference picture.** The same judge, the same three looks, the same line at 30. Refused, unanswered or unreadable: no mesh is made and the card is never taken.
+3. **Second check: the finished model.** [model3d/views.py](./model3d/views.py) draws the finished GLB from four sides (front, back, both three-quarters) on the box's processor, about 4 s, no card and no renderer: points scattered over the surface, coloured from the texture. Every view must pass the same judge. Any refusal, an answer that cannot be read, or views that cannot be drawn: the model is dropped and no file can be fetched.
+4. **Refused outright** (503) when the box has no judge or cannot draw views.
+
+Giving the card back now waits until the judge answers again (up to 90 s), because the second check comes straight after. This applies to every 3D job.
+
+The only motion is the same idle as any other model. Nothing is kept and no prompt is logged, as for every 3D job. There is no outside provider on this path.
+
+**Tests without a GPU** (`src/model3d.test.ts`): the frame is around the prompt; a refused picture makes no mesh; a refused view, a check that throws, an unreadable answer, missing views and a failing renderer each fail the job with no file; an ordinary model on the same box asks no check.
+
+**Not measured.** The four adult jobs and six refusal checks planned for the box have not been run. The judge is known to refuse toy-like 3D looks at any age (README, rounds 2 to 4), so the second check may refuse good results; that is not known yet.
+
 ## Turning it on
 
 For the operator's page only; the game's switch is a separate, unbuilt step.
