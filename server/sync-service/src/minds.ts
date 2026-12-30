@@ -33,7 +33,7 @@ import { characterNames, listCharacters } from "./identity.js";
 import { startJob, onCreationDone, ADULT_TEXT_MODEL } from "./creations.js";
 import { prepareChat } from "../../../shared/chat.js";
 import {
-  GAITS, isGait, cleanLife, cleanPersona, cleanReply, publicMind, npcSender, quotePlayer, roamPose, walkSpeed,
+  GAITS, isGait, cleanLife, cleanPersona, cleanReply, REPLY_MAX, publicMind, npcSender, quotePlayer, roamPose, walkSpeed,
   isVoiceId, VOICES, VOICE_SIZES, ANIMATE_ESTIMATE, type Gait, type Persona, type VoiceSize,
 } from "../../../shared/life.js";
 import type { PlayerProgress } from "../../../shared/crdt-schema.js";
@@ -936,7 +936,7 @@ export class MindHost {
       costUsd += out.costUsd;
       const r = cleanReply(parseJson(out.content));
       if (!r) throw new Error("reply didn't parse");
-      const say = prepareChat(r.say);
+      const say = prepareChat(r.say, REPLY_MAX); // not chat's 200: that cut a reply mid-sentence
       if (!say) throw new Error("reply empty after cleaning");
       const safe = await checkCreation(speaker, "mind:reply", [say], `${ref}:out`, { adult });
       costUsd += safe.costUsd;

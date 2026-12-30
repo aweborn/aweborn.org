@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cleanLife, cleanPersona, cleanReply, quotePlayer, roamPose, walkSpeed, GAITS, ANIM_ROLES, VOICE_IDS, isVoiceId,
+  cleanLife, cleanPersona, cleanReply, fitLine, quotePlayer, roamPose, walkSpeed, GAITS, ANIM_ROLES, VOICE_IDS, isVoiceId,
   publicMind, npcSender, isNpcSender, hash32, creationTitle,
 } from "./life.ts";
 
@@ -79,6 +79,17 @@ test("replies are cosmetic and bounded", () => {
   assert.equal(r.face, false);
   assert.equal(r.remember, "likes fire");
   assert.ok(!("give" in r));
+});
+
+test("a long reply ends on a sentence or a word, never mid-word", () => {
+  const short = "Welcome, traveller. The well is deep.";
+  assert.equal(fitLine(short, 280), short);
+  const long = "The forge has burned since before the mountain had a name. ".repeat(8).trim();
+  const cut = cleanReply({ say: long })!.say;
+  assert.ok(cut.length <= 280 && cut.length > 200, "keeps more than chat's 200");
+  assert.ok(cut.endsWith("name."), cut);
+  const run = fitLine("word ".repeat(100).trim(), 50);
+  assert.ok(Array.from(run).length <= 50 && run.endsWith("word…"), run);
 });
 
 test("player words are quoted as data", () => {
