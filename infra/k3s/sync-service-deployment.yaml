@@ -54,6 +54,9 @@ spec:
             # universe.db, so the existing backups cover them.
             - name: NODE_ENV
               value: production
+            # 18+ minds are spoken aloud (Alex, 2026-12-30; docs/research/2026-12-adult-voice). Remove to silence them.
+            - name: ADULT_VOICE
+              value: "1"
             - name: BETTER_AUTH_URL
               value: https://sync.aweborn.org
             - name: BETTER_AUTH_SECRET

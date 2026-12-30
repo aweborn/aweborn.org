@@ -291,7 +291,7 @@
 | P7 | Privacy | AI providers | New: rating in 18+ worlds by the same safety model; 18+ lore by DeepSeek on DeepInfra or Parasail with no retention; OpenRouter screens everything for CSAM and may keep what it flags |
 | P8 | Privacy | How long we keep it; what is deleted | adds "any age check you passed" to both |
 | T6 | Terms | Minds | "nothing sexual or hateful" → nothing hateful, nothing sexual in a world for everyone; an 18+ character may be romantic or sexual, is 18+ for good, says it is an AI, steps out of character for real distress |
-| P9 | Privacy | AI providers | 18+ characters (description and replies) by DeepSeek on DeepInfra or Parasail; what is said near them is sent there; not voiced; memories kept as long as the character exists |
+| P9 | Privacy | AI providers | 18+ characters (description and replies) by DeepSeek on DeepInfra or Parasail; what is said near them is sent there; voiced through OpenRouter by ElevenLabs since 2026-12-30; memories kept as long as the character exists |
 
 ### Where the pages and the product disagree
 
