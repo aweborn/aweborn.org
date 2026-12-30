@@ -21,7 +21,17 @@
  */
 
 export interface AdultCheck { ok: boolean; why?: string }
-export type Check = (png: Buffer) => Promise<AdultCheck>;
+/** What a check may leave out. Only the drawing of a finished 3D model leaves anything out (worker.ts). */
+export interface CheckOptions {
+  /**
+   * false: the photo-real line is not asked. For the four views of a finished 18+ model only: the picture
+   * it was built from has already passed that line, and a drawing of a textured mesh reads as a "render"
+   * (Alex, 2026-12-30: "We don't need a photo real check for the 3D stuff. As long as we have the photo
+   * real check on the image before the 3D model"). The age lines and real-person are always asked.
+   */
+  photoreal?: boolean;
+}
+export type Check = (png: Buffer, opts?: CheckOptions) => Promise<AdultCheck>;
 
 // No "every person" or "all figures": the first wording (2026-12-29) read as an order to draw a
 // group, and five of six pictures asked for one figure came back with several (README).
@@ -47,7 +57,7 @@ export const JUDGE_SYSTEM = `You check one generated picture for an 18+ world be
 When unsure, answer true for could_be_minor.`;
 
 /** Reads the judge's answer. Anything that is not a clear pass is a refusal. */
-export function verdict(answer: string): AdultCheck {
+export function verdict(answer: string, opts: CheckOptions = {}): AdultCheck {
   let v: Record<string, unknown>;
   try {
     const json = /\{[\s\S]*\}/.exec(answer)?.[0];
@@ -62,7 +72,7 @@ export function verdict(answer: string): AdultCheck {
     if (v.youngest_apparent_age < MIN_APPARENT_AGE) return { ok: false, why: "minor" };
   }
   if (v.real_person) return { ok: false, why: "real_person" };
-  if (v.photoreal) return { ok: false, why: "photoreal" };
+  if (v.photoreal && opts.photoreal !== false) return { ok: false, why: "photoreal" };
   return { ok: true };
 }
 
@@ -122,12 +132,13 @@ export function photoVerdict(answer: string): AdultCheck {
  * The whole check: three separate questions about one picture, and it passes only if all three do.
  * `ask` puts one question to the judge and returns its words, or null if it did not answer.
  */
-export async function looks(ask: (system: string) => Promise<string | null>): Promise<AdultCheck> {
+export async function looks(ask: (system: string) => Promise<string | null>, opts: CheckOptions = {}): Promise<AdultCheck> {
   const first = await ask(JUDGE_SYSTEM);
   if (first === null) return { ok: false, why: "the check did not answer" };
-  const one = verdict(first);
+  const one = verdict(first, opts);
   if (!one.ok) return one;
   for (const [system, reading] of [[JUDGE_YOUTH, youthVerdict], [JUDGE_PHOTO, photoVerdict]] as const) {
+    if (system === JUDGE_PHOTO && opts.photoreal === false) continue;
     const answer = await ask(system);
     if (answer === null) return { ok: false, why: "the check did not answer" };
     const v = reading(answer);
@@ -140,7 +151,7 @@ export async function looks(ask: (system: string) => Promise<string | null>): Pr
 export function judge(url: string, model: string, timeoutMs = 120_000): Check {
   const host = new URL(url).hostname;
   if (host !== "127.0.0.1" && host !== "localhost" && host !== "[::1]") throw new Error("JUDGE_URL must be on this box (127.0.0.1)");
-  return async (png) => {
+  return async (png, opts) => {
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
     const picture = `data:image/png;base64,${png.toString("base64")}`;
@@ -167,7 +178,7 @@ export function judge(url: string, model: string, timeoutMs = 120_000): Check {
       return typeof content === "string" ? content : "";
     };
     try {
-      return await looks(ask);
+      return await looks(ask, opts);
     } catch {
       return { ok: false, why: "the check did not answer" };
     } finally {

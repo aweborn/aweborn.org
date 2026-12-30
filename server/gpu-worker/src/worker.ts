@@ -12,7 +12,7 @@
  */
 import type { Comfy, ComfyFile } from "./comfy.ts";
 import type { Meter } from "./meter.ts";
-import { frame, type Check } from "./adult.ts";
+import { frame, type Check, type CheckOptions } from "./adult.ts";
 import { buildModel, type Model3dDetail, type Model3dTools } from "./model3d.ts";
 import { planMotion } from "./motion.ts";
 import { fill, resolveInputs, RecipeError, type Recipe } from "./recipes.ts";
@@ -143,7 +143,7 @@ export function createWorker(o: WorkerOptions) {
         const t = now();
         const views = await o.model3d!.views!(glb);
         if (views.length < 4) throw new Error("refused by the render check: the views could not be drawn");
-        for (const view of views) await mustPass(view, "the render check");
+        for (const view of views) await mustPass(view, "the render check", { photoreal: false }); // age and real-person only: the picture passed the photo-real line
         detail.stages.check = Math.round((now() - t) / 100) / 10;
       }
       j.result = glb;
@@ -163,8 +163,8 @@ export function createWorker(o: WorkerOptions) {
   }
 
   /** Fails closed: no judge, a judge that throws, or anything but a clear pass. */
-  async function mustPass(png: Buffer, which: string): Promise<void> {
-    const v = o.adultCheck ? await o.adultCheck(png).catch(() => ({ ok: false, why: "the check did not answer" })) : { ok: false, why: "no check is installed" };
+  async function mustPass(png: Buffer, which: string, opts?: CheckOptions): Promise<void> {
+    const v = o.adultCheck ? await o.adultCheck(png, opts).catch(() => ({ ok: false, why: "the check did not answer" })) : { ok: false, why: "no check is installed" };
     if (!v.ok) throw new Error(`refused by ${which}: ${v.why ?? "refused"}`);
   }
 

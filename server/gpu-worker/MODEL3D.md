@@ -92,7 +92,7 @@ What the box does itself, reusing the 18+ picture path unchanged ([src/adult.ts]
 
 1. **The frame.** The box's own words go around the caller's prompt and the recipe's wrapping (`picture.wrapAdult`: whole body, standing still, plain background). The frame is never the part cut off when a prompt is long.
 2. **First check: the reference picture.** The same judge, the same three looks, the same line at 30. Refused, unanswered or unreadable: no mesh is made and the card is never taken.
-3. **Second check: the finished model.** [model3d/views.py](./model3d/views.py) draws the finished GLB from four sides (front, back, both three-quarters) on the box's processor, about 4 s, no card and no renderer: points scattered over the surface, coloured from the texture. Every view must pass the same judge. Any refusal, an answer that cannot be read, or views that cannot be drawn: the model is dropped and no file can be fetched.
+3. **Second check: the finished model.** [model3d/views.py](./model3d/views.py) draws the finished GLB from four sides (front, back, both three-quarters) on the box's processor, about 4 s, no card and no renderer: points scattered over the surface, coloured from the texture. Every view must pass the same judge's age and real-person looks. **The photo-real look is not asked of the views** (Alex, 2026-12-30, after the measurement below: *"We don't need a photo real check for the 3D stuff. As long as we have the photo real check on the image before the 3D model"*); the reference picture is still asked it. Any refusal, an answer that cannot be read, or views that cannot be drawn: the model is dropped and no file can be fetched.
 4. **Refused outright** (503) when the box has no judge or cannot draw views.
 
 Giving the card back now waits until the judge answers again (up to 90 s), because the second check comes straight after. This applies to every 3D job.
@@ -113,7 +113,7 @@ The only motion is the same idle as any other model. Nothing is kept and no prom
 | painterly nude, woman in her sixties | passed | refused: photoreal | 228.6 (rigged) |
 | garden statue, couple in their fifties | refused: the answer could not be read | not reached | 87.7 |
 
-- **The finished-model check refused both models that reached it, as photo-real.** The judge reads the four-view drawing of a textured mesh as a "photo-real render". Unless that look is dropped for the views (the picture the mesh was built from has already passed it) the path will refuse most models. Not changed: it would loosen a check, which is Alex's decision.
+- **The finished-model check refused both models that reached it, as photo-real.** The judge reads the four-view drawing of a textured mesh as a "photo-real render". That measurement was made with the photo-real look still asked of the views. It has since been dropped for the views at Alex's word (above), and **the four jobs have not been run again**.
 - **How the figures, faces, hands and rig look is not known.** A refused model is dropped on the box, so nobody saw one.
 - The two refusals at the picture stage are the picture judge's own false refusals of adults (README, rounds 3 to 5).
 

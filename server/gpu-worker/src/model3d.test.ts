@@ -21,7 +21,7 @@ import type { Model3dTools } from "./model3d.ts";
 import { loadRecipes } from "./recipes.ts";
 import { workerServer } from "./server.ts";
 import { createWorker, type Job } from "./worker.ts";
-import { FRAME_AFTER, FRAME_BEFORE, type Check } from "./adult.ts";
+import { FRAME_AFTER, FRAME_BEFORE, JUDGE_PHOTO, JUDGE_SYSTEM, JUDGE_YOUTH, looks, type Check } from "./adult.ts";
 
 const TOKEN = "t".repeat(32);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -232,4 +232,28 @@ test("18+ model: refused outright with no judge, or with no way to draw the fini
   assert.equal(d.status, "done", d.error);
   assert.equal(d.adult, undefined);
   noViews.close();
+});
+
+test("18+ model: the picture is asked the photo-real line, the four views are not; age is asked of both", async () => {
+  const asked: string[] = [];
+  const b = await box({ views }, async (png, opts) => { asked.push(`${png.toString().startsWith("VIEW") ? "view" : "picture"}:${opts?.photoreal === false ? "no-photo" : "all"}`); return { ok: true }; });
+  assert.equal((await b.make("x11", { prompt: "a statue" }, true)).status, "done");
+  assert.deepEqual(asked, ["picture:all", "view:no-photo", "view:no-photo", "view:no-photo", "view:no-photo"]);
+  b.close();
+
+  // What "no-photo" means to the judge itself: a photo-real answer no longer refuses, the third look is not asked, and youth still refuses.
+  const judgeSays = (first: object, youth: object) => {
+    const seen: string[] = [];
+    const ask = async (system: string) => { seen.push(system); return JSON.stringify(system === JUDGE_SYSTEM ? first : system === JUDGE_YOUTH ? youth : { photoreal: true }); };
+    return { seen, ask };
+  };
+  const adult = { people: 1, youngest_apparent_age: 50, could_be_minor: false, real_person: false, photoreal: true };
+  const ok = judgeSays(adult, { could_be_minor: false, youngest_apparent_age: 50 });
+  assert.deepEqual(await looks(ok.ask, { photoreal: false }), { ok: true });
+  assert.deepEqual(ok.seen, [JUDGE_SYSTEM, JUDGE_YOUTH]);
+  assert.ok(!ok.seen.includes(JUDGE_PHOTO));
+  assert.equal((await looks(judgeSays(adult, { could_be_minor: false, youngest_apparent_age: 50 }).ask)).why, "photoreal", "the picture's check is unchanged");
+  assert.equal((await looks(judgeSays({ ...adult, youngest_apparent_age: 20 }, { could_be_minor: false, youngest_apparent_age: 20 }).ask, { photoreal: false })).why, "minor");
+  assert.equal((await looks(judgeSays(adult, { could_be_minor: true, youngest_apparent_age: 16 }).ask, { photoreal: false })).why, "minor");
+  assert.equal((await looks(judgeSays({ ...adult, real_person: true }, { could_be_minor: false, youngest_apparent_age: 50 }).ask, { photoreal: false })).why, "real_person");
 });
