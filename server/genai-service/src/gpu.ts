@@ -233,6 +233,30 @@ export async function runOnBox(
   }
 }
 
+/**
+ * 18+ pictures on our own box (ADULT_FILE_PROVIDER=ours). The job is sent marked `adult`, so the
+ * box frames the prompt and checks the finished picture itself before handing it over
+ * (server/gpu-worker/src/adult.ts); a picture its check refuses never leaves the box and the job
+ * fails. There is no fallback: an 18+ picture is never sent to an outside provider. When the box
+ * cannot be used the job fails and the player is told it is not available right now.
+ */
+export function ourAdultImageProvider(finish: (png: Buffer, assetDir: string) => Promise<string>): Provider {
+  const recipe = process.env.GPU_ADULT_IMAGE_RECIPE ?? "z-image-turbo";
+  return {
+    name: `ours-18-${recipe}`,
+    async generate(job) {
+      job.archive({ call: "gpu.image.adult", recipe, request: { prompt: job.prompt } });
+      job.onProgress(5);
+      job.onTask(job.id);
+      const out = await runOnBox(job.id, recipe, { prompt: job.prompt }, job.onProgress, 10 * 60_000, { adult: true });
+      job.onProgress(85);
+      const asset = await finish(out.bytes, job.assetDir);
+      job.archive({ call: "gpu.result", recipe, seconds: out.seconds, bytes: out.bytes.length });
+      return { asset, costUsd: out.costUsd };
+    },
+  };
+}
+
 /** Pictures for everyone on our own box. `finish` turns the box's PNG into the stored file.
  *  `fallback` (today's provider) makes the picture when the box cannot be used. */
 export function ourImageProvider(finish: (png: Buffer, assetDir: string) => Promise<string>, fallback?: () => Provider): Provider {

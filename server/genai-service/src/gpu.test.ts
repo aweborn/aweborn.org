@@ -16,7 +16,8 @@ import { fakeComfy } from "../../gpu-worker/src/fake-comfy.ts";
 import { loadRecipes } from "../../gpu-worker/src/recipes.ts";
 import { workerServer } from "../../gpu-worker/src/server.ts";
 import { createWorker, type Worker } from "../../gpu-worker/src/worker.ts";
-import { gpuCapped, gpuConfigured, ready, runOnBox, setGpuForTests, wake, type BoxState, type GpuDeps } from "./gpu.ts";
+import { gpuCapped, gpuConfigured, ourAdultImageProvider, ready, runOnBox, setGpuForTests, wake, type BoxState, type GpuDeps } from "./gpu.ts";
+import type { Check } from "../../gpu-worker/src/adult.ts";
 import { mediaProvider } from "./media.ts";
 
 const TOKEN = "k".repeat(32);
@@ -25,7 +26,7 @@ const listen = (s: Server, port = 0) => new Promise<number>((r) => s.listen(port
 const freePort = async () => { const { createServer } = await import("node:net"); const s = createServer(); const p = await new Promise<number>((r) => s.listen(0, "127.0.0.1", () => r((s.address() as { port: number }).port))); await new Promise((r) => s.close(r)); return p; };
 
 /** A box that is stopped until started; its worker answers `bootMs` after the start. */
-async function box(opts: { bootMs?: number; fail?: boolean; png?: Buffer } = {}) {
+async function box(opts: { bootMs?: number; fail?: boolean; png?: Buffer; adultCheck?: Check } = {}) {
   const out = mkdtempSync(join(tmpdir(), "aw-gpu-out-"));
   const fake = fakeComfy(out, { runMs: 20, fail: opts.fail, png: opts.png });
   const comfyPort = await listen(fake.server);
@@ -38,7 +39,7 @@ async function box(opts: { bootMs?: number; fail?: boolean; png?: Buffer } = {})
   let bootTimer: NodeJS.Timeout | null = null;
   const boot = async () => {
     if (closed) return;
-    worker = createWorker({ comfy: comfyClient(`http://127.0.0.1:${comfyPort}`, { outputDir: out, pollMs: 10 }), recipes: loadRecipes(fileURLToPath(new URL("../../gpu-worker/recipes", import.meta.url))), idleMs: 60_000, log: () => {} });
+    worker = createWorker({ comfy: comfyClient(`http://127.0.0.1:${comfyPort}`, { outputDir: out, pollMs: 10 }), recipes: loadRecipes(fileURLToPath(new URL("../../gpu-worker/recipes", import.meta.url))), idleMs: 60_000, adultCheck: opts.adultCheck, log: () => {} });
     http = workerServer(worker, TOKEN);
     await listen(http, port);
     state = "running";
@@ -190,4 +191,37 @@ test("AWS has no machine free: the start is refused once, the picture is made by
     assert.equal(asked, 1, "AWS was asked once");
     assert.ok(!mediaProvider("image").name.startsWith("ours-"), "new asks go straight to today's provider");
   } finally { delete process.env.IMAGE_PROVIDER; b.close(); }
+});
+
+test("18+ pictures on our box: sent marked adult, stored only if the box's check passes, never made anywhere else", async () => {
+  const png = await sharp({ create: { width: 64, height: 64, channels: 3, background: { r: 120, g: 20, b: 60 } } }).png().toBuffer();
+  const finish = async (bytes: Buffer, dir: string) => { const { writeFileSync } = await import("node:fs"); writeFileSync(join(dir, "made.png"), bytes); return "made.png"; };
+  const job = (id: string, assetDir: string, archived: Record<string, unknown>[] = []) => ({ id, prompt: "a figure study", providerTask: null, assetDir, onTask() {}, onProgress() {}, archive: (e: Record<string, unknown>) => void archived.push(e) });
+
+  // The box's check passes: the file is stored, and the generator got the box's own frame.
+  let judged = 0;
+  const ok = await box({ png, adultCheck: async () => { judged++; return { ok: true }; } });
+  setGpuForTests(ok.deps);
+  const dir = mkdtempSync(join(tmpdir(), "aw-gpu-adult-"));
+  try {
+    const provider = ourAdultImageProvider(finish);
+    assert.equal(provider.name, "ours-18-z-image-turbo");
+    const out = await provider.generate(job("adult-1", dir));
+    assert.equal(out.asset, "made.png");
+    assert.equal(judged, 1, "the box judged the picture");
+    const sent = JSON.stringify(ok.fake.calls.filter((c) => c.path === "/prompt").at(-1)!.body);
+    assert.ok(sent.includes("a figure study") && sent.includes("not a photograph"), "the box framed the prompt");
+  } finally { ok.close(); }
+
+  // The check refuses, and a box with no check at all: the job fails and nothing is stored.
+  for (const adultCheck of [async () => ({ ok: false, why: "minor" }), undefined] as (Check | undefined)[]) {
+    const b = await box({ png, adultCheck });
+    setGpuForTests(b.deps);
+    const d = mkdtempSync(join(tmpdir(), "aw-gpu-adult-"));
+    try {
+      await assert.rejects(ourAdultImageProvider(finish).generate(job(adultCheck ? "adult-2" : "adult-3", d)), adultCheck ? /refused by the output check/ : /refused the job/);
+      assert.equal(existsSync(join(d, "made.png")), false);
+    } finally { b.close(); }
+  }
+  setGpuForTests(null);
 });
