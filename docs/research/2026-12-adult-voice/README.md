@@ -54,6 +54,13 @@ Then: listen (Alex's ears decide quality; mine cannot), a table of speed, cost p
 
 A `speech` kind on the worker (its own small runner beside ComfyUI, as 3D has), `adult: true` honoured only with a palette voice, a `VOICE_PROVIDER=ours` setting on the genai service left off, and a Speech mode on the operator's page.
 
+## What the numbers say (2026-12-30, before anyone has listened)
+
+1. **Nobody refused.** Today's provider spoke every line, including the sensual, profane and gory ones. So the reason adult minds are silent is the rule in `minds.ts` (waiting for a written yes from ElevenLabs), not a refusal. The lines were not explicit; where ElevenLabs draws its line on explicit speech is still untested.
+2. **Our own speech on this card is slower than real time and no cheaper** as run, and it does not fit beside a loaded picture model. Faster setups exist and were not measured (flash-attn, streaming, a smaller Orpheus file).
+3. **So the reason to host speech ourselves would be independence and designed voices, not cost or speed.** That is Alex's call after listening. If quality holds up, the cheap next steps are: measure streaming time to first sound, and try Kokoro on the game server as the always-there fallback.
+4. **The `speech` kind on the worker is not built**, on purpose: it waits for that call.
+
 ## Measured
 
 Run on 2026-12-30, 01:26 to 01:56 UTC, on the box (g5.2xlarge, one A10G, 23 GB usable) with the judge up throughout. All twelve lines (1,137 characters), five palette voices. **Nobody has listened yet:** the numbers say what ran and how fast, not how it sounds. The audio is in Alex's Drive (`aweborn/18plus-voice-test-2026-12-29/`, folders `today`, `qwen`, `orpheus`, `kokoro`), not here.
