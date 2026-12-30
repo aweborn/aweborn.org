@@ -218,7 +218,7 @@ Chapters 1 to 4 are **the required set** (Q3: move, sprint, jump, place a block,
 - **Walking, sprinting and jumping open the Library**, because the next step is to place something. The making tools open when the required set is done.
 - **"I've played before"** is in Your journey until the required set is done (Q2). One tap: the required set counts as learned and the tools open. If a locked tool brought the player there, that tool opens. **It gives no awe**, and the chapters passed that way pay none either.
 - **Signing in restores the unlocks** (Q2). A device that signs in keeps playing its own character, so the required set belongs to the saved player: once any of their characters has done it, all have.
-- **The steps can be done in any order and anywhere**, until slice 3 builds the village that leads through them. Walk, sprint and jump are seen wherever a player walks; fly is seen in space.
+- **The steps can be done in any order and anywhere**, until slice 3 builds the village that leads through them. Walk, sprint and jump are seen wherever a player walks; fly is seen in space. **Changed 2026-12-29 (Alex, play test): walk and sprint count three metres in a straight line from where the player started, not ground covered, so stepping forward and back no longer ticks them ([PLAYTEST](./PLAYTEST.md)).**
 
 ### Existing players (Q5)
 

@@ -15,6 +15,9 @@ Checklist: the Google Sheet "Aweborn play test 2026-12-29" (aweborn Drive folder
    **Fix:** the card, its code, styles and rig check are deleted. Its two lines are listed under "Changes" on the Privacy page. The promises of an in-game notice (Privacy "Changes" and "Before we record more", the Terms, RESEARCH.md rule 1) now say significant changes are listed on the Privacy page.
    **To know:** the in-game notice was Alex's own decision of 2026-12-28 on the Counsel Agent's card (AWE-99), because Privacy and the Terms promised one. The Counsel Agent has not reviewed the new wording. Record: [the ad click code notes](../docs/research/2026-12-ad-grants-click-code/README.md#the-notice-in-the-game-decided-and-built-2026-12-28-removed-2026-12-29).
 
+2. ✅ *(2026-12-29. Checked by typecheck and build; the rig was not run and it was not seen on a phone.)* **Walking forward then backward ticked the walk step.** Alex: *"I moved forward and then I moved backward, and it seemed to trigger the level unlock of walking... is that supposed to happen if you walk backwards or just if you walk forward?"* Told it counted three metres of ground covered in any direction, he chose: *"change to maybe distance from where you started."*
+   **Fix:** walk and sprint now count the straight-line distance from where the player started, three metres (`InteriorController.noteSteps`). Walk starts where the stick was first held. **Sprint follows the same rule** (Claude's choice, so the two steps teach the same way): it starts where sprinting began and starts again if sprint is let go. Jump is unchanged.
+
 ## 2026-12-23 · Alex play-testing the game layer on his phone (aweborn.org, the world "Beware")
 
 Alex: *"It's really good by the way, nice!"*
