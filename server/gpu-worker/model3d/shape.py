@@ -35,6 +35,12 @@ os.environ.setdefault("U2NET_HOME", f"{MODELS}/u2net")
 os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 os.environ.setdefault("HF_HUB_OFFLINE", "1")  # everything is on the disk, by hash; nothing is fetched at run time
 sys.path.insert(0, TRELLIS_DIR)
+# TRELLIS's package imports three things this script never needs: open3d (its text-to-3D pipeline;
+# large), plyfile (saving points to a .ply; GPL-3.0) and kaolin (FlexiCubes takes one helper from it
+# that only checks a tensor's shape). Stand-ins let the import pass without them.
+from unittest.mock import MagicMock  # noqa: E402
+for _unused in ("open3d", "plyfile", "kaolin", "kaolin.utils", "kaolin.utils.testing"):
+    sys.modules.setdefault(_unused, MagicMock())
 
 import numpy as np  # noqa: E402
 import torch  # noqa: E402

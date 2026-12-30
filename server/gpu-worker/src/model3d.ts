@@ -152,8 +152,9 @@ export function boxTools(o: BoxToolsOptions): Model3dTools {
       const { peakVramMb } = await run(join(o.dir, "trellis-venv/bin/python"), [join(o.scripts, "shape.py"), "--image", join(dir, "in.png"), "--out", join(dir, "out.glb"), "--seed", String(seed % 2 ** 31), "--stats", join(dir, "stats.json")], {
         env: { ...process.env, MODEL3D_DIR: o.dir }, timeoutMs,
       });
-      const stats = JSON.parse(await readFile(join(dir, "stats.json"), "utf8")) as { faces?: number; vertices?: number; seconds?: Record<string, number> };
-      return { glb: await readFile(join(dir, "out.glb")), peakVramMb, faces: stats.faces, vertices: stats.vertices, seconds: stats.seconds };
+      const stats = JSON.parse(await readFile(join(dir, "stats.json"), "utf8")) as { faces?: number; vertices?: number; seconds?: Record<string, number>; peakVramMb?: number };
+      // The once-a-second sample misses short peaks; the script's own count (what PyTorch held at most) does not.
+      return { glb: await readFile(join(dir, "out.glb")), peakVramMb: Math.max(peakVramMb, stats.peakVramMb ?? 0), faces: stats.faces, vertices: stats.vertices, seconds: stats.seconds };
     }),
 
     rig: (glb) => inTemp(async (dir) => {

@@ -23,6 +23,9 @@ QWEN_CONFIG_REF=main                                      # Qwen/Qwen3-0.6B: con
 
 install -d -o aweborn -g aweborn "$ROOT" "$MODELS"
 
+# Blender's Python module (SkinTokens reads and writes meshes with it) wants these, even with no screen.
+DEBIAN_FRONTEND=noninteractive apt-get install -y libxfixes3 libxi6 libxxf86vm1 libxkbcommon0 libsm6 libice6 libgl1 libxrender1 libegl1 libxext6
+
 sudo -u aweborn -H env ROOT="$ROOT" TRELLIS_REF="$TRELLIS_REF" SKINTOKENS_REF="$SKINTOKENS_REF" DINOV2_REF="$DINOV2_REF" QWEN_CONFIG_REF="$QWEN_CONFIG_REF" bash -euo pipefail <<'AS_AWEBORN'
 cd "$ROOT"
 [[ -x tools/bin/uv ]] || { python3 -m venv tools; tools/bin/pip install -q --upgrade pip uv; }
@@ -43,8 +46,10 @@ checkout https://github.com/facebookresearch/dinov2 dinov2 "$DINOV2_REF"
 if [[ ! -f trellis-venv/.done ]]; then
   "$UV" venv -q --python 3.11 trellis-venv
   "$UV" pip install -q --python trellis-venv/bin/python torch==2.4.0 torchvision==0.19.0 xformers==0.0.27.post2 --index-url https://download.pytorch.org/whl/cu121
-  "$UV" pip install -q --python trellis-venv/bin/python 'numpy<2' pillow imageio tqdm easydict opencv-python-headless scipy \
-    rembg onnxruntime trimesh xatlas fast-simplification transformers safetensors huggingface_hub spconv-cu120
+  "$UV" pip install -q --python trellis-venv/bin/python 'numpy<2' setuptools pillow imageio tqdm easydict opencv-python-headless scipy \
+    rembg onnxruntime trimesh xatlas fast-simplification 'transformers==4.46.3' safetensors huggingface_hub spconv-cu120
+  # utils3d (MIT) at the commit TRELLIS's own setup.sh names.
+  "$UV" pip install -q --python trellis-venv/bin/python git+https://github.com/EasternJournalist/utils3d.git@9a4eb15e4021b67b12c460c7057d642626897ec8
   touch trellis-venv/.done
 fi
 
@@ -53,6 +58,9 @@ if [[ ! -f skintokens-venv/.done ]]; then
   "$UV" venv -q --python 3.11 skintokens-venv
   "$UV" pip install -q --python skintokens-venv/bin/python torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cu128
   "$UV" pip install -q --python skintokens-venv/bin/python -r SkinTokens/requirements.txt
+  # Two things its requirements.txt leaves out or leaves open (found on the first run, 2026-12-30):
+  # it imports scipy, and it imports a name that diffusers removed after 0.35.
+  "$UV" pip install -q --python skintokens-venv/bin/python scipy 'diffusers==0.35.2'
   # flash-attn: the project's own prebuilt wheel for this torch and Python, so nothing is compiled here.
   "$UV" pip install -q --python skintokens-venv/bin/python \
     https://github.com/Dao-AILab/flash-attention/releases/download/v2.8.3/flash_attn-2.8.3+cu12torch2.7cxx11abiTRUE-cp311-cp311-linux_x86_64.whl

@@ -78,6 +78,16 @@ cmake --build build --target llama-server -j "\$(nproc)"
 LLAMA
 fi
 
+# 4c. 3D models: TRELLIS and SkinTokens, each in its own Python (MODEL3D.md). A failure here does not
+#     stop the box from making pictures. Installed, the recipe is still off: the worker refuses it
+#     until MODEL3D_DIR is in its settings, which happens here only when the stack says MODEL3D_ON=1.
+MODEL3D_DIR_LINE=""
+if WEIGHTS_BUCKET="${WEIGHTS_BUCKET:-}" bash "$WORKER/box/setup-model3d.sh"; then
+  [[ "${MODEL3D_ON:-0}" == 1 ]] && MODEL3D_DIR_LINE="MODEL3D_DIR=/opt/model3d"
+else
+  echo "!!! the 3D install failed; pictures are not affected"
+fi
+
 # 5. The worker.
 sudo -u aweborn -H bash -c "cd '$WORKER' && npm ci --omit=dev"
 {
@@ -90,6 +100,7 @@ sudo -u aweborn -H bash -c "cd '$WORKER' && npm ci --omit=dev"
   echo "AWAKE_STATE_FILE=/var/lib/aweborn-gpu/awake.json"
   echo "JUDGE_URL=http://127.0.0.1:8189"
   echo "JUDGE_MODEL=judge"
+  [[ -z "$MODEL3D_DIR_LINE" ]] || echo "$MODEL3D_DIR_LINE"
 } > "$ENV_FILE.new"
 install -m 600 -o root -g root "$ENV_FILE.new" "$ENV_FILE"; rm -f "$ENV_FILE.new"
 
