@@ -67,7 +67,7 @@ A `speech` kind on the worker (its own small runner beside ComfyUI, as 3D has), 
 - **Today's (ElevenLabs v4 Turbo): the pick.** 2026-12-30: *"The folder marked today is already good"*, *"the tagged ones are really solid"*, and *"qwen was the best self hosted, but elevenlabs took the win by far"*. Earlier that morning: *"elevenlabs is gonna be the right choice though if it supports everything we want for 18+"*.
 - **Qwen3-TTS: the best of our own, well behind.** Kept as the fallback if ElevenLabs ever refuses or leaves; its weights stay in `/opt/voice-test` for now.
 
-**What follows (2026-12-30):** voice stays on ElevenLabs, 18+ included; no `speech` kind is built on the worker. The switch for speaking adult minds exists and is **off**: `ADULT_VOICE=1` on the sync service (`minds.ts`). The same day the 18+ rater began refusing the categories ElevenLabs bans (main 144af27), so what the rater lets through is inside ElevenLabs' written policy. Before the switch goes on: the explicit-line test below, and Alex's word.
+**What follows (2026-12-30):** voice stays on ElevenLabs, 18+ included; no `speech` kind is built on the worker. The switch for speaking adult minds exists and is **off**: `ADULT_VOICE=1` on the sync service (`minds.ts`). The same day the 18+ rater began refusing the categories ElevenLabs bans (main 144af27), so what the rater lets through is inside ElevenLabs' written policy. The explicit-line test ran on 2026-12-30: all eight lines, at every level, were spoken and none refused (see Measured). What is left before the switch goes on is Alex's word. It is a test of the endpoint on one day, not ElevenLabs' permission in writing.
 
 ## ElevenLabs for 18+ voices: what its policy allows (read 2026-12-30)
 
@@ -81,7 +81,7 @@ ElevenLabs' Prohibited Use Policy, version of 09 October 2026 (the live page, [e
 
 **So "supports everything" is: yes for adult sexual speech as written, no for those categories.** If ElevenLabs voices 18+ minds, a line the rater marks as one of those categories has to stay unspoken (text only), or the account is at risk. OpenRouter sits in between; its own terms were not read for this.
 
-**Still untested in practice:** explicit lines. The plan: lines written by the game's own 18+ text model in rising explicitness, sent as the game sends them, recording any refusal. Waiting for the Mac (it holds the key); nothing explicit goes in this repository.
+**Tested 2026-12-30 (see Measured): nothing refused.** Originally: The plan: lines written by the game's own 18+ text model in rising explicitness, sent as the game sends them, recording any refusal. Waiting for the Mac (it holds the key); nothing explicit goes in this repository.
 
 ## Measured
 
