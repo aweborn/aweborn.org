@@ -85,8 +85,13 @@ const ctx = await browser.createBrowserContext();
 const page = await openPlayer(ctx, { firstTimer: true });
 check("a first-timer lands in Firstlight", await inFirstlight(page));
 await waitFor(() => page.$("#tutorial-skip"), 40000);
-await click(page, "#tutorial-skip");
-check("“I’ve played before”: the required set is done", !!(await waitFor(async () => (await view(page))?.requiredDone, 20000)), JSON.stringify(await view(page)));
+// The required steps done, not skipped: reported the way the app reports a skill. ("I've played before" would count
+// the four tools as shown too, and leave the teachers nothing to show: check-ladder-locks.mjs holds that.)
+await page.evaluate(async (auth) => {
+  await fetch(`${auth}/api/player/progress/report`, { method: "POST", credentials: "include", headers: { "content-type": "application/json" }, body: JSON.stringify({ skills: ["walk", "sprint", "jump", "place", "leave", "move"] }) });
+  await (await import("/src/stores/progressStore.ts")).refreshProgress();
+}, SYNC);
+check("the required steps are done", !!(await waitFor(async () => (await view(page))?.requiredDone, 20000)), JSON.stringify(await view(page)));
 // Awe for arriving (a first sighting, a first entering) can still be on its way: wait until it has stood still for a while
 let start = await view(page);
 for (let same = 0; same < 4;) { await sleep(2000); const now = await view(page); same = now.xp === start.xp ? same + 1 : 0; start = now; }

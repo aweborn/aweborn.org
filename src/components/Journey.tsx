@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { CHAPTERS, CHAPTER_UNLOCKS, WARP_CHAPTER, toolLock } from '@aweborn/shared/progress'
-import { playedBefore, teach, useProgressStore } from '../stores/progressStore'
+import { playedBefore, useProgressStore } from '../stores/progressStore'
 import { teacherOf } from '@aweborn/shared/teachers'
 import { goToTeacher } from '../systems/firstlight'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
@@ -119,9 +119,8 @@ export function Journey() {
   const [skipping, setSkipping] = useState<'no' | 'busy' | 'failed'>('no')
   const skip = useCallback(async () => {
     setSkipping('busy')
-    let ok = await playedBefore()
-    // The tool they came for opens with it (slice 2's promise): someone who has played before has used it
-    if (ok && lockedTool && teacherOf(lockedTool)) ok = await teach(lockedTool)
+    // The four making tools open with it (the server counts them as shown): someone who has played before has used them
+    const ok = await playedBefore()
     setSkipping(ok ? 'no' : 'failed')
     // The tool they came for is open now: close this and open it
     if (ok && lockedTool) {

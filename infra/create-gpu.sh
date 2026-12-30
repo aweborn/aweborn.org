@@ -22,7 +22,7 @@ cd "$(dirname "$0")/.."
 
 STACK=aweborn-gpu
 TPL=infra/cloudformation-gpu.yml
-TYPE="${INSTANCE_TYPE:-g6.2xlarge}"
+TYPE="${INSTANCE_TYPE:-g5.2xlarge}"
 KEYS="${AWEBORN_KEYS_DIR:-$HOME/keys}"
 TS_FILE="$KEYS/AWEBORN_TAILSCALE_GPU_OAUTH_SECRET.txt"
 TOKEN_FILE="$KEYS/AWEBORN_GPU_WORKER_TOKEN.txt"
@@ -69,7 +69,7 @@ echo "Stack:    $STACK from $TPL"
 echo "Machine:  one $TYPE ($VCPUS vCPUs of the $LIMIT allowed), image $AMI, 200 GB disk"
 echo "Also:     a private bucket for the weights, the box's role, a user that may start the box, a daily stop"
 echo "Cost:     the disk is billed always (about \$21 a month). The machine is billed by the second"
-echo "          while it is awake (g6.2xlarge: about \$0.98 an hour) and puts itself to sleep after 15 quiet minutes."
+echo "          while it is awake (g5.2xlarge: about \$1.21 an hour; g6.2xlarge: about \$0.98) and puts itself to sleep after 15 quiet minutes."
 echo "First boot: it stays awake while it installs itself and fetches about 20 GB of weights (allow 30 minutes),"
 echo "          makes two test pictures, then sleeps."
 if [[ "${1:-}" != --yes ]]; then

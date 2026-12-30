@@ -4,7 +4,8 @@
 # model loads during it) and how long a second, warm one took.
 # Run on the box as root. First run 2026-12-28. Both pictures use the SAME
 # prompt and seed on purpose: a repeat must still come back (see {{job}} in
-# src/recipes.ts).
+# src/recipes.ts). So the "warm" time printed is ComfyUI answering the sampler
+# from its cache (0.5 s on 2026-12-29), not a measurement of a warm picture.
 set -euo pipefail
 set -a; . /etc/aweborn-gpu-worker.env; set +a
 URL="http://127.0.0.1:${PORT:-8190}"

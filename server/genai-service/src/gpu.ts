@@ -17,7 +17,7 @@
  *   GPU_INSTANCE_ID               the EC2 instance to start
  *   GPU_AWS_ACCESS_KEY_ID / GPU_AWS_SECRET_ACCESS_KEY   the keeper user (may start that one instance)
  *   GPU_REGION                    default us-east-1
- *   GPU_USD_PER_HOUR              what an awake hour costs, for mana (default 0.98, g6.2xlarge)
+ *   GPU_USD_PER_HOUR              what an awake hour costs, for mana (default 0.98, a g6.2xlarge; the deployment sets 1.21 for the g5.2xlarge)
  *   IMAGE_PROVIDER=ours           pictures for everyone are made on the box (default: today's provider)
  *   GPU_IMAGE_RECIPE              default z-image-turbo
  */
@@ -104,7 +104,7 @@ export class GpuUnavailable extends Error {}
 let waking: Promise<WakeResult> | null = null;
 let lastStart = 0;
 
-// The month's cap (server/gpu-worker/src/meter.ts, Alex 2026-12-28: 40 awake hours).
+// The month's cap (server/gpu-worker/src/meter.ts, Alex 2026-12-28: 40 awake hours; 32 since 2026-12-29, on a dearer machine).
 // Once the box says it is used up, nothing here starts it until next month.
 // Every few minutes a wake() looks again, in case the cap was raised.
 let cappedUntil = 0;
@@ -191,6 +191,8 @@ interface WorkerJob { status?: "queued" | "running" | "done" | "failed"; error?:
  * Runs one recipe on the box and returns the file's bytes and what the card's
  * time cost. Safe to call again with the same id after a restart: the worker
  * answers for a job it already has, and a job it lost (the box slept) is sent again.
+ * `adult`: an 18+ picture. The box frames the prompt and checks the result itself, and
+ * refuses the job while it has no check (server/gpu-worker/src/adult.ts).
  */
 export async function runOnBox(
   id: string,
@@ -198,11 +200,12 @@ export async function runOnBox(
   inputs: Record<string, unknown>,
   onProgress: (percent: number) => void = () => {},
   timeoutMs = 10 * 60_000,
+  opts: { adult?: boolean } = {},
 ): Promise<{ bytes: Buffer; seconds: number; costUsd: number }> {
   await ready();
   onProgress(15);
   const submit = async () => {
-    const res = await call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe, inputs }) }, 15_000);
+    const res = await call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe, inputs, ...(opts.adult ? { adult: true } : {}) }) }, 15_000);
     if (!res || (res.status !== 202 && res.status !== 200)) {
       const why = res ? ((await res.json().catch(() => ({}))) as { error?: string }).error : "no answer";
       throw new Error(`the GPU box refused the job: ${res?.status ?? ""} ${why ?? ""}`.trim());

@@ -126,9 +126,10 @@ check("the required set is done: chapter 5, Maker", v.chapter === 5 && v.require
 check("skipping gives no awe", v.xp === aweBefore, `${aweBefore} → ${v.xp}`);
 await sleep(600);
 check("no lock is left on Create or the Library", !(await locks(page)).some((t) => t === "create" || t === "library"), (await locks(page)).join(","));
-// The other making tools now wait for their teachers in Firstlight (slice 4; check-teachers.mjs walks to them)
-const planLock = await page.evaluate(async () => (await import("/src/stores/progressStore.ts")).toolLockNow("plan"));
-check("Plan says which teacher opens it", /Plan unlocks when the Terrain teacher in Firstlight shows it to you\./.test(planLock ?? ""), planLock);
+// Someone who has played before has used the making tools: all four count as shown, and none waits for its teacher
+// (Alex, 2026-12-29; check-teachers.mjs is the player who walked the steps and meets the teachers)
+const stillLocked = await page.evaluate(async () => { const m = await import("/src/stores/progressStore.ts"); return ["plant", "plan", "create", "game"].filter((t) => m.toolLockNow(t)); });
+check("no making tool waits for its teacher after “I’ve played before”", stillLocked.length === 0, stillLocked.join(","));
 await shot(page, "4-create-open");
 await page.evaluate(async () => (await import("/src/stores/sheetStore.ts")).useSheetStore.getState().close());
 await page.evaluate(async () => (await import("/src/stores/progressStore.ts")).useProgressStore.getState().setOpen(true));

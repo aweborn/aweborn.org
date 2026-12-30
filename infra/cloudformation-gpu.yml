@@ -32,11 +32,13 @@ Description: >
 Parameters:
   InstanceType:
     Type: String
-    Default: g6.2xlarge
+    Default: g5.2xlarge
     AllowedValues: [g6.xlarge, g6.2xlarge, g5.2xlarge, g6e.xlarge, g6e.2xlarge]
     Description: >
-      g6.2xlarge = one NVIDIA L4 (24 GB), 8 vCPU, 32 GB, about $0.98 an awake
-      hour. g6e.* = one L40S (48 GB), for video with sound or a text model.
+      g5.2xlarge = one NVIDIA A10G (24 GB), 8 vCPU, 32 GB, about $1.21 an awake
+      hour: the box since 2026-12-29, when no zone of us-east-1 had a g6.2xlarge
+      free. g6.2xlarge = one NVIDIA L4 (24 GB), 8 vCPU, 32 GB, about $0.98.
+      g6e.* = one L40S (48 GB), for video with sound or a text model.
       The account's limit counts vCPUs (8 here).
 
   AvailabilityZone:
@@ -45,7 +47,7 @@ Parameters:
     AllowedPattern: '^$|^[a-z]{2}-[a-z]+-[0-9][a-z]$'
     Description: >
       The zone the box lives in. Empty = wherever AWS first put it (us-east-1c,
-      2026-12-28). A stopped box can only start in its own zone, and that zone
+      2026-12-28; us-east-1d since 2026-12-29). A stopped box can only start in its own zone, and that zone
       can be out of this machine type (it was, two nights running). CHANGING
       THIS REPLACES THE MACHINE: a new instance id, a new Tailnet address, an
       empty disk. Use infra/move-gpu-zone.sh, which does the steps around it.

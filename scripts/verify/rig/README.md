@@ -77,7 +77,7 @@ Filming: [scripts/video](../../video/README.md) draws a video of the game frame 
 
 Since Phase 11 a new player starts with every tool locked, and (slice 3) lands in Firstlight, the tutorial, whatever link they opened. Where a player lands is decided while the app starts, so `open()` in `browser.mjs` gives each rig browser its guest session and makes the app's own "I've played before" call **before** the app loads (from the site's Privacy page, which has no app on it). Scripts about other things then find the tools open and start where they always did. `session()` and `savedPlayer()` make the same call again; it changes nothing the second time.
 
-Since slice 4 the same step also makes the calls the four teachers' "Show me" buttons make, so a rig player has no tool locked.
+Since slice 4 that call also counts the four making tools as shown ("I've played before" opens them; Alex, 2026-12-29), so a rig player has no tool locked. `check-teachers.mjs` is the player who did the required steps instead and meets the teachers.
 
 Two other players can be asked for, in `open()`'s and `session()`'s last argument:
 

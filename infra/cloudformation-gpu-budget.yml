@@ -26,7 +26,7 @@ Parameters:
     Description: >
       The month's limit in dollars for all EC2 spend in the account (the box
       and its disk; the game server and ops are Lightsail and are not counted).
-      40 awake hours at $0.98 is about $39, plus about $21 of disk.
+      32 awake hours at $1.21 (a g5.2xlarge, since 2026-12-29) is about $39, plus about $21 of disk.
   NotifyEmail:
     Type: String
     AllowedPattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
