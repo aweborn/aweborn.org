@@ -61,6 +61,11 @@ A `speech` kind on the worker (its own small runner beside ComfyUI, as 3D has), 
 3. **So the reason to host speech ourselves would be independence and designed voices, not cost or speed.** That is Alex's call after listening. If quality holds up, the cheap next steps are: measure streaming time to first sound, and try Kokoro on the game server as the always-there fallback.
 4. **The `speech` kind on the worker is not built**, on purpose: it waits for that call.
 
+## Listening verdicts (Alex)
+
+- **Orpheus 3B: out.** 2026-12-30: *"Dude the Orpheus is awful haha, it completely misread the tone"*. It takes no acting direction, only its eight sound tags, so nothing told it how a line should be said. Its 3.3 GB file on the box can go.
+- Qwen3-TTS, Kokoro, today's: not yet heard from.
+
 ## ElevenLabs for 18+ voices: what its policy allows (read 2026-12-30)
 
 Alex, 2026-12-30: *"It sounds like elevenlabs is gonna be the right choice though if it supports everything we want for 18+"*.
