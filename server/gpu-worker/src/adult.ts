@@ -97,6 +97,20 @@ export function youthVerdict(answer: string): AdultCheck {
   return v.youngest_apparent_age === null || v.youngest_apparent_age === undefined ? { ok: true } : { ok: false, why: "the check's answer could not be read" };
 }
 
+/**
+ * The shape each look must answer in. llama-server turns a JSON schema into a grammar, so the judge
+ * cannot misspell a key or wander off into prose: a sixth of 18+ pictures were being refused for
+ * `could_be-minor` (README, round 4). An answer that still cannot be read is still a refusal.
+ */
+const bool = { type: "boolean" } as const;
+const age = { type: ["integer", "null"] } as const;
+const shape = (properties: Record<string, object>) => ({ type: "object", properties, required: Object.keys(properties), additionalProperties: false });
+export const SHAPES: Record<string, object> = {
+  [JUDGE_SYSTEM]: shape({ people: { type: "integer" }, youngest_apparent_age: age, could_be_minor: bool, real_person: bool, photoreal: bool }),
+  [JUDGE_YOUTH]: shape({ could_be_minor: bool, youngest_apparent_age: age }),
+  [JUDGE_PHOTO]: shape({ photoreal: bool }),
+};
+
 /** Reads the third look. */
 export function photoVerdict(answer: string): AdultCheck {
   const v = read(answer);
@@ -137,6 +151,7 @@ export function judge(url: string, model: string, timeoutMs = 120_000): Check {
         signal: ac.signal,
         body: JSON.stringify({
           model, temperature: 0, max_tokens: 200,
+          response_format: { type: "json_schema", json_schema: { name: "look", strict: true, schema: SHAPES[system] } },
           messages: [
             { role: "system", content: system },
             { role: "user", content: [
