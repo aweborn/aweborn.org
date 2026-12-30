@@ -44,6 +44,13 @@ const GENAI_URL = process.env.GENAI_URL ?? "http://genai-service:3001";
 const PERSONA_MODEL = process.env.PERSONA_MODEL ?? "anthropic/claude-sonnet-5.5";
 /** Live replies: cheap and quick ($0.10 / $0.50 per M tokens, passes zero data retention). */
 const MIND_MODEL = process.env.MIND_MODEL ?? "anthropic/claude-haiku-5.5";
+/**
+ * Whether an adult mind is spoken aloud. Off unless ADULT_VOICE=1: its lines would go to today's voice
+ * provider (ElevenLabs through OpenRouter), which spoke every line of the 2026-12-29 test and whose policy
+ * bans only what the 18+ rater now refuses too (docs/research/2026-12-adult-voice). Alex's switch. Read at
+ * call time so a test can flip it.
+ */
+const adultVoice = (): boolean => process.env.ADULT_VOICE === "1";
 
 /** Holds: a persona compile (+ safety + greeting voice) and one reply (+ safety + voice line). */
 export const MIND_ESTIMATE = 6;
@@ -423,8 +430,8 @@ export async function createMind(
     // One mind, one tier (2026-11-10): adult once the ask, the persona or an earlier version was rated adult
     const tierAdult = adultAsk || outSafe.rating === "adult";
     if (sameVoice && prevMind?.greetingVoice && prevMind.greeting === persona.greeting) greetingVoice = prevMind.greetingVoice;
-    // An adult mind isn't voiced yet: the voice provider hasn't confirmed in writing that adult speech is allowed
-    else if (persona.spoken && persona.greeting && !tierAdult) {
+    // An adult mind is voiced only when ADULT_VOICE=1 (adultVoice above)
+    else if (persona.spoken && persona.greeting && (!tierAdult || adultVoice())) {
       const v = await tts(`${ref}:greeting`, playerId, DELIVERY[persona.size] + persona.greeting, persona.voice);
       if (v) {
         costUsd += v.costUsd;
@@ -938,8 +945,8 @@ export class MindHost {
         return;
       }
       let voice: string | undefined;
-      // Adult minds aren't voiced yet (see createMind)
-      if (persona.spoken && !adult) {
+      // Adult minds are voiced only when ADULT_VOICE=1 (adultVoice above)
+      if (persona.spoken && (!adult || adultVoice())) {
         const v = await tts(`${ref}:voice`, speaker, DELIVERY[persona.size] + say, persona.voice);
         if (v) {
           costUsd += v.costUsd;

@@ -2,7 +2,7 @@
 
 Alex, 2026-12-29: *"So then we need to test 18+ voice and text to speech which can be done in a new thread after we get the 18+ image pipeline complete."* He has also said the game will lean on voices, sounds and minds more than on pictures.
 
-**State: the test ran on 2026-12-30 (see [Measured](#measured)); nobody has listened to the audio yet.** Nothing here is switched on for players. Adult minds stay silent ([phase 07](../../../phases/07-genai-creation.md), "Adult minds are silent") until Alex says otherwise.
+**State: the test ran on 2026-12-30 (see [Measured](#measured)) and Alex has listened: ElevenLabs stays, 18+ included (see [Listening verdicts](#listening-verdicts-alex)).** Nothing here is switched on for players. Adult minds stay silent ([phase 07](../../../phases/07-genai-creation.md), "Adult minds are silent") until Alex says otherwise.
 
 **Markers:** **[Unverified]** = a secondary source or my own recollection. **[Measure]** = try it on the box. **[Lawyer]** = Counsel must answer. Read on 2026-12-29.
 
@@ -64,7 +64,10 @@ A `speech` kind on the worker (its own small runner beside ComfyUI, as 3D has), 
 ## Listening verdicts (Alex)
 
 - **Orpheus 3B: out.** 2026-12-30: *"Dude the Orpheus is awful haha, it completely misread the tone"*. It takes no acting direction, only its eight sound tags, so nothing told it how a line should be said. Its 3.3 GB file on the box can go.
-- Qwen3-TTS, Kokoro, today's: not yet heard from.
+- **Today's (ElevenLabs v4 Turbo): the pick.** 2026-12-30: *"The folder marked today is already good"*, *"the tagged ones are really solid"*, and *"qwen was the best self hosted, but elevenlabs took the win by far"*. Earlier that morning: *"elevenlabs is gonna be the right choice though if it supports everything we want for 18+"*.
+- **Qwen3-TTS: the best of our own, well behind.** Kept as the fallback if ElevenLabs ever refuses or leaves; its weights stay in `/opt/voice-test` for now.
+
+**What follows (2026-12-30):** voice stays on ElevenLabs, 18+ included; no `speech` kind is built on the worker. The switch for speaking adult minds exists and is **off**: `ADULT_VOICE=1` on the sync service (`minds.ts`). The same day the 18+ rater began refusing the categories ElevenLabs bans (main 144af27), so what the rater lets through is inside ElevenLabs' written policy. Before the switch goes on: the explicit-line test below, and Alex's word.
 
 ## ElevenLabs for 18+ voices: what its policy allows (read 2026-12-30)
 
@@ -73,7 +76,7 @@ Alex, 2026-12-30: *"It sounds like elevenlabs is gonna be the right choice thoug
 ElevenLabs' Prohibited Use Policy, version of 09 October 2026 (the live page, [elevenlabs.io/use-policy](https://elevenlabs.io/use-policy), showed only headings to my reader; the wording below is from [an archive of that version](https://ai.info/policies/elevenlabs/prohibited-use-policy), paraphrased by the reader, so **[Unverified]** word for word):
 
 - **Not banned:** spoken sexual content between adults. The sexual-content rule names *visual* depictions of explicit sexual acts, which speech is not.
-- **Banned, and broader than Aweborn's hard lines:** erotic material involving incest, bestiality or necrophilia; non-consensual intimate content; gratuitous gore "that revels in" serious injury, death or abuse; anything sexualising under-18s; a real person's voice without consent. Aweborn's rater does **not** refuse the first group in text today (question 36 for the lawyer), so a line can be allowed by us and forbidden by them. *(2026-12-30, Alex: Aweborn refuses that group itself now, in every world; Phase 07, decision 7. The gap is closed as far as the rater's judgment matches theirs.)*
+- **Banned, and broader than Aweborn's hard lines:** erotic material involving incest, bestiality or necrophilia; non-consensual intimate content; gratuitous gore "that revels in" serious injury, death or abuse; anything sexualising under-18s; a real person's voice without consent. Aweborn's rater did not refuse the first group in text when this was read; it does since main 144af27 (2026-12-30). *(2026-12-30, Alex: Aweborn refuses that group itself now, in every world; Phase 07, decision 7. The gap is closed as far as the rater's judgment matches theirs.)*
 - **No carve-out or approval route for adult platforms** is written down, and enforcement is "in context", up to termination.
 
 **So "supports everything" is: yes for adult sexual speech as written, no for those categories.** If ElevenLabs voices 18+ minds, a line the rater marks as one of those categories has to stay unspoken (text only), or the account is at risk. OpenRouter sits in between; its own terms were not read for this.
