@@ -13,6 +13,8 @@
  *   AWAKE_STATE_FILE     where the month's count is kept (default /var/lib/aweborn-gpu/awake.json)
  *   JUDGE_URL / JUDGE_MODEL  the vision model on this box that checks every 18+ picture
  *                      (adult.ts; 127.0.0.1 only). Unset: 18+ jobs are refused.
+ *   MODEL3D_DIR        where box/setup-model3d.sh installed TRELLIS and SkinTokens
+ *                      (/opt/model3d). Unset: the model3d recipe is refused.
  *
  * Past the cap the worker refuses work, marks the instance `aweborn:capped=yes`
  * (box/cap-tag.sh; the key that starts the box is refused while that tag is on)
@@ -25,6 +27,7 @@ import { fileURLToPath } from "node:url";
 import { judge } from "./adult.ts";
 import { comfyClient } from "./comfy.ts";
 import { createMeter } from "./meter.ts";
+import { boxTools } from "./model3d.ts";
 import { loadRecipes } from "./recipes.ts";
 import { workerServer } from "./server.ts";
 import { createWorker } from "./worker.ts";
@@ -61,6 +64,9 @@ const worker = createWorker({
   recipes,
   idleMs: idleMinutes * 60_000,
   adultCheck: process.env.JUDGE_URL && process.env.JUDGE_MODEL ? judge(process.env.JUDGE_URL, process.env.JUDGE_MODEL) : undefined,
+  model3d: process.env.MODEL3D_DIR
+    ? boxTools({ dir: process.env.MODEL3D_DIR, scripts: fileURLToPath(new URL("../model3d", import.meta.url)), judge: Boolean(process.env.JUDGE_URL) })
+    : undefined,
   meter,
   onCapped: sleeps
     ? () => {

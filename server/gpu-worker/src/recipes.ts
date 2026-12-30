@@ -19,6 +19,12 @@ export interface Recipe {
   inputs: Record<string, InputSpec>;
   output: { node: string; contentType: string };
   workflow: Record<string, { class_type: string; inputs: Record<string, unknown> }>;
+  /**
+   * Only for kind "model3d" (model3d.ts), which has no graph of its own: the
+   * picture recipe that draws its reference picture, and the words put around
+   * the caller's prompt for it ({{prompt}}; `wrapRig` when the model is to be rigged).
+   */
+  picture?: { recipe: string; wrap: string; wrapRig?: string };
 }
 
 export class RecipeError extends Error {}
@@ -31,12 +37,23 @@ export function loadRecipes(dir: string): Map<string, Recipe> {
     const r = JSON.parse(readFileSync(join(dir, f), "utf8")) as Recipe;
     if (r.inputs?.job) throw new RecipeError(`recipe ${f}: "job" is the worker's own placeholder, not an input`);
     if (!NAME_RE.test(r.name) || `${r.name}.json` !== f) throw new RecipeError(`recipe ${f}: its name must match its file name`);
+    if (r.kind === "model3d") {
+      for (const k of ["prompt", "seed", "motion", "rig"]) if (!r.inputs?.[k]) throw new RecipeError(`recipe ${f}: a model3d recipe takes prompt, seed, motion and rig`);
+      for (const w of [r.picture?.wrap, r.picture?.wrapRig ?? "{{prompt}}"]) if (!w?.includes("{{prompt}}")) throw new RecipeError(`recipe ${f}: picture.wrap must hold {{prompt}}`);
+      out.set(r.name, r);
+      continue;
+    }
     if (!r.workflow?.[r.output?.node]) throw new RecipeError(`recipe ${f}: output node ${r.output?.node} is not in the graph`);
     for (const used of placeholders(r.workflow)) {
       if (used === "job") continue; // the worker's own: the job's id (see fill)
       if (!r.inputs[used]) throw new RecipeError(`recipe ${f}: {{${used}}} is used but not listed under inputs`);
     }
     out.set(r.name, r);
+  }
+  for (const r of out.values()) {
+    if (r.kind !== "model3d") continue;
+    const p = out.get(r.picture!.recipe);
+    if (p?.kind !== "image" || !p.inputs.prompt || !p.inputs.seed) throw new RecipeError(`recipe ${r.name}.json: its picture recipe "${r.picture!.recipe}" is not a picture recipe here`);
   }
   return out;
 }
