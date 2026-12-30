@@ -32,7 +32,7 @@ import { gpuConfigured, wake as wakeGpu } from "./gpu.js";
 import { cleanAnimateParams } from "./rig.js";
 import { chat, llmConfigured, type ChatMessage } from "./llm.js";
 import { MAX_ATTEMPTS, retryDelay, resumeTaskAfter } from "./retry.js";
-import { rateAsset, ratingOf, listUnrated, RATINGS, type Rating, backupJobsDb, quarantineBlocked, quarantinePending, isPrivate, makePrivate, makePrivatePending, openPrivate, privateDir } from "./library.js";
+import { rateAsset, ratingOf, listUnrated, RATINGS, type Rating, backupJobsDb, quarantineBlocked, quarantinePending, blockedFileFacts, isPrivate, makePrivate, makePrivatePending, openPrivate, privateDir } from "./library.js";
 import { WebDigests } from "./web-digest.js";
 import { initLibrary, addToLibrary, addMedia, uploadThumb, archiveToS3, backfill, listLibrary, removeAsset, restoreAsset, listTrash, purgeAsset, CDN_URL, s3Enabled } from "./library.js";
 import { forgetMakers } from "./forget.js";
@@ -351,6 +351,13 @@ app.post("/library/:sha/rating", (req, res) => {
   // Rated adult, by the output check of an 18+ job or by a person later: it has no public address from here on
   if (now === "adult") void makePrivate(db, ASSET_DIR, req.params.sha).catch((err) => console.error(`[library] private move ${req.params.sha.slice(0, 8)} failed:`, (err as Error).message));
   res.json({ rating: now });
+});
+// The facts of a blocked file for the report sheet (sync-service's report-facts.ts): the row, never the file or its words
+app.get("/library/:sha/facts", (req, res) => {
+  if (!SHA.test(req.params.sha)) return res.status(400).json({ error: "bad_request" });
+  const facts = blockedFileFacts(db, req.params.sha);
+  if (!facts) return res.status(404).json({ error: "not_found" });
+  res.set("Cache-Control", "no-store").json({ facts });
 });
 app.post("/library/:sha/thumb", async (req, res) => {
   const sha = req.params.sha;

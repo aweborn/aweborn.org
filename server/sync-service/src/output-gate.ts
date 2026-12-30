@@ -19,9 +19,14 @@
  * Two callers: the maker's own status poll (creations.ts), so a blocked file never
  * reaches their world, and a background sweep that rates everything else, including
  * the Library from before this existed.
+ *
+ * A file stopped on the under-18 hard line also gets a facts record and an alert to the person
+ * who files (2026-12-29, report-facts.ts; the reporting runbook, Part A, steps 3 and 5). The
+ * record holds the account, the times and the file's hash: never the file or its words.
  */
-import { checkCreation, checkImage, type SafetyVerdict } from "./safety.js";
+import { checkCreation as checkCreationRaw, checkImage as checkImageRaw, type SafetyVerdict } from "./safety.js";
 import { markAdultFile } from "./adult-files.js";
+import { recordFileFlag, RECORDED_CATEGORIES } from "./report-facts.js";
 
 const GENAI_URL = process.env.GENAI_URL ?? "http://genai-service:3001";
 /** genai /llm takes images up to 600k characters as a data URL. */
@@ -60,6 +65,20 @@ function verdictToResult(v: SafetyVerdict, adult = false): GateResult {
 export async function rateOutput(asset: GateAsset, playerId: string | null, opts: { adult?: boolean } = {}): Promise<GateResult> {
   const ref = `out:${asset.sha.slice(0, 12)}`;
   let result: GateResult;
+  // Which check stopped it and on which rule, kept only to decide whether a facts record is written
+  let stopped: { check: string; category: string } | null = null;
+  const checkImage = async (...a: Parameters<typeof checkImageRaw>) => noteStop(a[1], await checkImageRaw(...a));
+  const checkCreation = async (...a: Parameters<typeof checkCreationRaw>) => noteStop(a[1], await checkCreationRaw(...a));
+  const noteStop = (check: string, v: SafetyVerdict): SafetyVerdict => {
+    if (!v.ok && v.category !== "unavailable") stopped = { check, category: v.category };
+    return v;
+  };
+  // Once genai has the file as blocked: the facts record, if the rule is one that is reported
+  const blocked = async (): Promise<"blocked"> => {
+    const s = stopped as { check: string; category: string } | null;
+    if (s && RECORDED_CATEGORIES.has(s.category)) await recordFileFlag({ sha: asset.sha, file: asset.file, kind: asset.kind, check: s.check, playerId });
+    return "blocked";
+  };
   if (opts.adult) {
     const ctx = { adult: true };
     if (asset.kind === "image") {
@@ -78,7 +97,7 @@ export async function rateOutput(asset: GateAsset, playerId: string | null, opts
       markAdultFile(asset.file);
       return "adult";
     }
-    return body.rating ? "blocked" : "unavailable";
+    return body.rating ? blocked() : "unavailable";
   }
   if (asset.kind === "image") {
     const url = await dataUrlOf(asset.file);
@@ -96,7 +115,7 @@ export async function rateOutput(asset: GateAsset, playerId: string | null, opts
   if (!res?.ok) return "unavailable";
   const body = (await res.json().catch(() => ({}))) as { rating?: string };
   // Only ever raised: a file already blocked (or adult, later) stays that way
-  return body.rating === "everyone" ? "everyone" : body.rating ? "blocked" : "unavailable";
+  return body.rating === "everyone" ? "everyone" : body.rating ? blocked() : "unavailable";
 }
 
 type Poster = (url: string, body: unknown) => Promise<Response | null>;
