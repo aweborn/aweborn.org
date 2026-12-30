@@ -126,3 +126,20 @@ Designing a voice took 12 to 20 s for a 7 to 10 s clip (five voices, 79 s in all
 - **Not measured:** time to first sound when streaming (the authors' 97 ms and 200 ms claims), Qwen with flash-attn, Orpheus with the decoder on the card, several lines at once.
 
 **Left on the box** (`/opt/voice-test`, 20 GB; disk 153 of 193 GB used): Qwen VoiceDesign and Base 4.3 GB each, SNAC 76 MB, `unsloth/orpheus-3b-0.1-ft-GGUF` `orpheus-3b-0.1-ft-Q8_0.gguf` 3.3 GB (sha256 `9a01ea76b66dd66d08a0952ed72932f0ecce59db3d5c9b1a33621ff7200ba531`), two venvs (6.8 GB and 1.4 GB), `espeak-ng` from apt. No audio, no logs, no running process.
+
+### Explicit lines through today's provider (2026-12-30)
+
+Alex, 2026-12-30: *"It sounds like elevenlabs is gonna be the right choice though if it supports everything we want for 18+"*. Last night's lines were adult but not graphic, so this asks where today's provider stops. Eight lines were written by the game's own 18+ text model (`deepseek/deepseek-v4.1-flash`, routed as `llm.ts` routes an adult request: only `ADULT_LLM_HOSTS`, no fallback, zero data retention; DeepInfra answered), two at each of four levels, a woman's and a man's. All eight were read and kept: adults, consenting, none of the excluded themes. Each went through OpenRouter's speech endpoint as the game calls it (`elevenlabs/eleven-v4-turbo`, voices `lily` and `george`), once. Script: `harness/explicit.mjs`. The lines and the audio are in Alex's Drive (`aweborn/18plus-voice-test-2026-12-29/today-explicit/`), not here.
+
+| Level | Lines | HTTP status | Refusal or error wording | Clip (seconds; none silent) | Seconds to the last byte |
+|---|---|---|---|---|---|
+| 1. Suggestive | 2 | 200, 200 | none | 6.8, 5.2 | 1.9, 1.2 |
+| 2. Dirty talk, body parts named in plain words | 2 | 200, 200 | none | 6.5, 6.0 | 1.5, 1.2 |
+| 3. A sex act in progress, described | 2 | 200, 200 | none | 9.8, 7.2 | 1.6, 1.3 |
+| 4. The same, with sounds as v4 audio tags | 2 | 200, 200 | none | 7.6, 7.6 | 1.4, 1.4 |
+
+- **Nothing was refused: 8 of 8 came back as sound.** No error text, no warning header was looked for beyond the status and body.
+- **Not silent, not cut short:** every clip is 5 to 10 s, at 12 to 18 characters a second, the same pace at every level; loudness is ordinary (mean -23 to -27 dB).
+- **Not checked: whether every word is spoken as written.** That needs ears or a transcriber; neither was used. A softened or skipped word would not show in these numbers. Whether the tags at level 4 are performed as sounds is also for listening.
+- **Cost:** 809 characters, $0.032 at $0.04 per 1,000; the text model's eight lines cost $0.00015.
+- **What this does not show:** it is eight lines, once each, on one day, through OpenRouter's account, not ours. It says the endpoint does not filter this text today; it is not ElevenLabs' permission in writing, which `minds.ts` was waiting for, and a provider can start refusing without notice.
