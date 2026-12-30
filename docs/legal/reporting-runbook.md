@@ -104,7 +104,7 @@ Aweborn does not allow sexual or nude pictures of real, identifiable people, mad
 
 ### The steps
 
-1. **Receive.** Requests come to the address the Terms name. The time it arrives is written down. That is when the 48 hours start.
+1. **Receive.** Requests come to the address the Terms name. The time it arrives is written down. That is when the 48 hours start. *(Alex, 2026-12-29: the chief of staff agent reads that address at every check-in, four times a day, and alerts Alex at once with the deadline and the message's id, never its content: the `aweborn-privacy-watch` skill in `ops/company/skills/`. She removes nothing and replies to nobody on her own.)*
 2. **Remove first.** If the request has the four things above, the picture comes off every public path **as soon as possible and within 48 hours**. Aweborn does not ask the person to prove who they are beyond the request itself, and does not wait to hear the uploader's side. Removing in good faith is protected even if the request later proves mistaken (§ 223a(a)(4)).
 3. **Find the copies.** Reasonable effort to find and remove identical copies: the same file hash in the Library, duplicates, cards and thumbnails made from it.
 4. **If the person looks under 18,** Part A applies as well.
