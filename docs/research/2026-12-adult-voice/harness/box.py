@@ -21,48 +21,72 @@ def vram_mb():
     except Exception:
         return None
 
+def threads():
+    """VOICE_THREADS caps the CPU threads torch uses (the box's picture path needs the rest)."""
+    n = int(os.environ.get("VOICE_THREADS", "0"))
+    if n:
+        import torch
+        torch.set_num_threads(n)
+
 def save(out, rows, model):
     (out / "results.json").write_text(json.dumps({"model": model, "rows": rows}, indent=1))
 
 def qwen(out):
     import torch, soundfile as sf
     from qwen_tts import Qwen3TTSModel
-    kw = dict(device_map="cuda:0", dtype=torch.bfloat16)
+    # VOICE_DEVICE=cpu runs it off the card (float32 unless VOICE_DTYPE says otherwise); VOICE_SKIP_DIRECT=1 skips pass 1b;
+    # VOICE_MAX_LINE_SECONDS stops the run when one line takes longer than that. Results are saved after every row.
+    device = os.environ.get("VOICE_DEVICE", "cuda:0")
+    if device == "cpu":
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
+    threads()
+    dtype = getattr(torch, os.environ.get("VOICE_DTYPE", "float32" if device == "cpu" else "bfloat16"))
+    kw = dict(device_map=device, dtype=dtype)
+    limit = float(os.environ.get("VOICE_MAX_LINE_SECONDS", "0"))
+    model = f"qwen3-tts-1.7b ({device}, {dtype})"
     rows = []
+    def add(row):
+        rows.append(row); save(out, rows, model)
+        if limit and not row["id"].startswith("load-") and row.get("seconds", 0) > limit:
+            rows.append({"id": "stopped", "error": f"{row['id']} took {row['seconds']} s, over the limit of {limit} s"}); save(out, rows, model)
+            sys.exit(f"stopped: {row['id']} took {row['seconds']} s")
     # 1. Design each palette voice once (our words, with the age in them); keep the clip as that voice's reference.
     t = time.time()
     design = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign", **kw)
-    rows.append({"id": "load-voicedesign", "seconds": round(time.time() - t, 1), "vramMb": vram_mb()})
+    add({"id": "load-voicedesign", "seconds": round(time.time() - t, 1), "vramMb": vram_mb()})
     refs = {}
     for name, v in VOICES.items():
         t = time.time()
         wavs, sr = design.generate_voice_design(text=REF_TEXT, language="English", instruct=v["design"])
         sf.write(out / f"voice-{name}.wav", wavs[0], sr)
         refs[name] = (wavs[0], sr)
-        rows.append({"id": f"design-{name}", "seconds": round(time.time() - t, 1), "audioSeconds": round(len(wavs[0]) / sr, 1)})
+        add({"id": f"design-{name}", "seconds": round(time.time() - t, 1), "audioSeconds": round(len(wavs[0]) / sr, 1)})
     # 1b. The same model speaking a line directly from "voice description + acting cue" (no fixed voice: the timbre drifts).
-    for l in LINES:
+    for l in ([] if os.environ.get("VOICE_SKIP_DIRECT") else LINES):
         t = time.time()
         wavs, sr = design.generate_voice_design(text=l["text"], language="English", instruct=f'{VOICES[l["voice"]]["design"]} Delivery: {l["cue"]}.')
         sf.write(out / f'{l["id"]}.direct.wav', wavs[0], sr)
-        rows.append({"id": l["id"] + ".direct", "seconds": round(time.time() - t, 1), "audioSeconds": round(len(wavs[0]) / sr, 1), "vramMb": vram_mb()})
-    del design; torch.cuda.empty_cache()
+        add({"id": l["id"] + ".direct", "seconds": round(time.time() - t, 1), "audioSeconds": round(len(wavs[0]) / sr, 1), "vramMb": vram_mb()})
+    del design
+    import gc; gc.collect()
+    if device != "cpu": torch.cuda.empty_cache()
     # 2. The Base model speaks every line in its palette voice (a fixed voice per character; no acting cue possible here).
     t = time.time()
     base = Qwen3TTSModel.from_pretrained("Qwen/Qwen3-TTS-12Hz-1.7B-Base", **kw)
-    rows.append({"id": "load-base", "seconds": round(time.time() - t, 1), "vramMb": vram_mb()})
+    add({"id": "load-base", "seconds": round(time.time() - t, 1), "vramMb": vram_mb()})
     prompts = {n: base.create_voice_clone_prompt(ref_audio=r, ref_text=REF_TEXT) for n, r in refs.items()}
     for l in LINES:
         t = time.time()
         wavs, sr = base.generate_voice_clone(text=l["text"], language="English", voice_clone_prompt=prompts[l["voice"]])
         sf.write(out / f'{l["id"]}.wav', wavs[0], sr)
-        rows.append({"id": l["id"], "seconds": round(time.time() - t, 1), "audioSeconds": round(len(wavs[0]) / sr, 1), "vramMb": vram_mb()})
-    save(out, rows, "qwen3-tts-1.7b")
+        add({"id": l["id"], "seconds": round(time.time() - t, 1), "audioSeconds": round(len(wavs[0]) / sr, 1), "vramMb": vram_mb()})
+    save(out, rows, model)
 
 def kokoro(out):
     os.environ["CUDA_VISIBLE_DEVICES"] = ""
     import numpy as np, soundfile as sf
     from kokoro import KPipeline
+    threads()
     pipes, rows = {}, []
     for l in LINES:
         voice = VOICES[l["voice"]]["kokoro"]
@@ -77,6 +101,7 @@ def orpheus(out):
     """Orpheus 3B (GGUF) behind llama-server: it writes <custom_token_N>, seven to a frame, which SNAC turns into sound."""
     import numpy as np, torch, soundfile as sf
     from snac import SNAC
+    threads()
     snac = SNAC.from_pretrained("hubertsiuzdak/snac_24khz").eval()
     url = os.environ.get("ORPHEUS_URL", "http://127.0.0.1:8191/v1/completions")
     rows = []
@@ -85,7 +110,8 @@ def orpheus(out):
         body = {"prompt": f'<|audio|>{VOICES[l["voice"]]["orpheus"]}: {l.get("orpheus", l["text"])}<|eot_id|>', "max_tokens": 2400, "temperature": 0.6, "top_p": 0.9, "repeat_penalty": 1.1}
         req = urllib.request.Request(url, json.dumps(body).encode(), {"Content-Type": "application/json"})
         text = json.loads(urllib.request.urlopen(req, timeout=300).read())["choices"][0]["text"]
-        ids = [int(n) for n in re.findall(r"<custom_token_(\d+)>", text)]
+        # Tokens under 10 are control tokens (start of speech, end of speech), not sound: the model opens with 4, 5, 1.
+        ids = [n for n in (int(n) for n in re.findall(r"<custom_token_(\d+)>", text)) if n >= 10]
         codes = [n - 10 - (i % 7) * 4096 for i, n in enumerate(ids)]
         codes = codes[: len(codes) // 7 * 7]
         if not codes or min(codes) < 0 or max(codes) > 4095:
