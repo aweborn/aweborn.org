@@ -33,6 +33,8 @@ export interface Model3dTools {
   releaseCard(): Promise<void>;
   shape(png: Buffer, seed: number): Promise<ShapeResult>;
   rig(glb: Buffer): Promise<RigResult>;
+  /** Four plain pictures of a finished GLB (front, back, both three-quarters), for the 18+ check. Unset: 18+ models are refused. */
+  views?(glb: Buffer): Promise<Buffer[]>;
 }
 
 export interface Model3dDetail {
@@ -100,6 +102,8 @@ export interface BoxToolsOptions {
   scripts: string;
   /** Whether a judge runs on this box and must make room. */
   judge: boolean;
+  /** The judge's own address (JUDGE_URL). When set, giving the card back waits until the judge answers again. */
+  judgeUrl?: string;
   timeoutMs?: number;
   log?: (line: string) => void;
 }
@@ -145,7 +149,24 @@ export function boxTools(o: BoxToolsOptions): Model3dTools {
     );
   return {
     takeCard: () => judge("stop"),
-    releaseCard: () => judge("start"),
+    // An 18+ model is checked right after this, so the judge must be answering again, not merely started.
+    releaseCard: async () => {
+      await judge("start");
+      if (!o.judge || !o.judgeUrl) return;
+      const health = `${o.judgeUrl.replace(/\/$/, "")}/health`;
+      for (let i = 0; i < 90; i++) {
+        if (await fetch(health, { signal: AbortSignal.timeout(2000) }).then((r) => r.ok, () => false)) return;
+        await new Promise((r) => setTimeout(r, 1000));
+      }
+      log("[model3d] the judge did not answer within 90 s of being started");
+    },
+
+    // No card: model3d/views.py scatters points over the surface and draws them (4 s on the box's processor).
+    views: (glb) => inTemp(async (dir) => {
+      await writeFile(join(dir, "in.glb"), glb);
+      await run(join(o.dir, "trellis-venv/bin/python"), [join(o.scripts, "views.py"), "--glb", join(dir, "in.glb"), "--out", join(dir, "views")], { timeoutMs: 120_000 });
+      return Promise.all([0, 1, 2, 3].map((i) => readFile(join(dir, "views", `view${i}.png`))));
+    }),
 
     shape: (png, seed) => inTemp(async (dir) => {
       await writeFile(join(dir, "in.png"), png);

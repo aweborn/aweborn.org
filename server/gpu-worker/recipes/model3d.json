@@ -10,7 +10,8 @@
   "picture": {
     "recipe": "z-image-turbo",
     "wrap": "{{prompt}}. A single object, whole and centred, seen three-quarter from slightly above, isolated on a plain white background, soft even studio light, no shadow on the ground, no text, a clean stylised 3D game asset render.",
-    "wrapRig": "{{prompt}}. One single figure, whole body in frame and centred, standing in a relaxed neutral pose with every limb visible and held a little apart from the body, seen three-quarter from the front, isolated on a plain white background, soft even studio light, no shadow on the ground, no text, a clean stylised 3D game character render."
+    "wrapRig": "{{prompt}}. One single figure, whole body in frame and centred, standing in a relaxed neutral pose with every limb visible and held a little apart from the body, seen three-quarter from the front, isolated on a plain white background, soft even studio light, no shadow on the ground, no text, a clean stylised 3D game character render.",
+    "wrapAdult": "{{prompt}}. Whole body in frame and centred, standing still in a calm neutral pose with every limb visible, seen three-quarter from the front, isolated on a plain white background, soft even light, no shadow on the ground, no text."
   },
   "inputs": {
     "prompt": { "type": "string", "max": 600 },

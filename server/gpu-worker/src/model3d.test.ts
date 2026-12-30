@@ -21,12 +21,13 @@ import type { Model3dTools } from "./model3d.ts";
 import { loadRecipes } from "./recipes.ts";
 import { workerServer } from "./server.ts";
 import { createWorker, type Job } from "./worker.ts";
+import { FRAME_AFTER, FRAME_BEFORE, type Check } from "./adult.ts";
 
 const TOKEN = "t".repeat(32);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const listen = (s: Server) => new Promise<string>((r) => s.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${(s.address() as { port: number }).port}`)));
 
-async function box(tools: Partial<Model3dTools> | null) {
+async function box(tools: Partial<Model3dTools> | null, adultCheck?: Check) {
   const outputDir = mkdtempSync(join(tmpdir(), "aw-comfy-out-"));
   const fake = fakeComfy(outputDir);
   const steps: string[] = [], lines: string[] = [];
@@ -37,12 +38,12 @@ async function box(tools: Partial<Model3dTools> | null) {
     rig: async () => { steps.push("rig"); return { glb: animalGlb(), peakVramMb: 12000 }; },
     ...tools,
   };
-  const worker = createWorker({ comfy: comfyClient(await listen(fake.server), { outputDir, pollMs: 10 }), recipes: loadRecipes(fileURLToPath(new URL("../recipes", import.meta.url))), idleMs: 60_000, model3d: tools === null ? undefined : pretend, log: (l) => lines.push(l) });
+  const worker = createWorker({ comfy: comfyClient(await listen(fake.server), { outputDir, pollMs: 10 }), recipes: loadRecipes(fileURLToPath(new URL("../recipes", import.meta.url))), idleMs: 60_000, model3d: tools === null ? undefined : pretend, adultCheck, log: (l) => lines.push(l) });
   const http = workerServer(worker, TOKEN);
   const url = await listen(http);
   const call = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" } });
-  const make = async (id: string, inputs: Record<string, unknown>) => {
-    const res = await call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe: "model3d", inputs }) });
+  const make = async (id: string, inputs: Record<string, unknown>, adult?: boolean) => {
+    const res = await call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe: "model3d", inputs, ...(adult ? { adult } : {}) }) });
     if (res.status !== 202) return { status: res.status, ...(await res.json() as object) } as unknown as Job & { status: number | string };
     for (let i = 0; i < 300; i++) {
       const j = (await (await call(`/jobs/${id}`)).json()) as Job;
@@ -156,4 +157,79 @@ test("the caller can name the motion and switch the rig off; a bad motion is ref
   assert.equal(j.status, 400);
   assert.equal(b.steps.filter((s) => s === "take").length, 1);
   b.close();
+});
+
+// ---------- 18+ models ----------
+
+const VIEW = (i: number) => Buffer.from(`VIEW${i}`);
+const views = async () => [0, 1, 2, 3].map(VIEW);
+
+test("18+ model: the box frames the picture, checks it, then checks four views of the finished model", async () => {
+  const seen: string[] = [];
+  const b = await box({ views: async (glb) => { b.steps.push(`views(${glb.length > 0})`); return views(); } }, async (png) => { seen.push(png.toString().slice(0, 5)); return { ok: true }; });
+  const j = await b.make("x1", { prompt: "a marble statue of a woman with a secret", seed: 3 }, true);
+  assert.equal(j.status, "done", j.error);
+  assert.equal(j.adult, true);
+  // The picture is checked before the card is taken; the views after it is given back (the judge is on the card).
+  assert.deepEqual(b.steps, ["take", "shape(PNG)", "release", "views(true)"]);
+  assert.equal(seen.length, 5);
+  assert.deepEqual(seen.slice(1), ["VIEW0", "VIEW1", "VIEW2", "VIEW3"]);
+  assert.ok(seen[0].startsWith("\x89PNG") || seen[0].includes("PNG"));
+  assert.ok(typeof j.detail!.stages.check === "number");
+  // The box's own frame is around the caller's words and the recipe's wrapping.
+  const sent = (b.fake.calls.find((c) => c.path === "/prompt")!.body as { prompt: Record<string, { inputs: Record<string, unknown> }> });
+  const words = Object.values(sent.prompt).map((n) => n.inputs.text).find((t) => typeof t === "string" && t.includes("marble statue")) as string;
+  assert.ok(words.startsWith(FRAME_BEFORE) && words.endsWith(FRAME_AFTER));
+  assert.match(words, /a marble statue of a woman with a secret\. Whole body in frame/);
+  await valid(await b.file("x1"));
+  assert.ok(!b.lines.join("\n").includes("secret"));
+  assert.deepEqual(readdirSync(b.outputDir), []);
+  b.close();
+});
+
+test("18+ model: a refused picture means no mesh is made and the card is never taken", async () => {
+  const b = await box({ views }, async () => ({ ok: false, why: "minor" }));
+  const j = await b.make("x2", { prompt: "a statue" }, true);
+  assert.equal(j.status, "failed");
+  assert.equal(j.error, "refused by the output check: minor");
+  assert.deepEqual(b.steps, []);
+  assert.equal((await b.call("/jobs/x2/file")).status, 404);
+  b.close();
+});
+
+test("18+ model: fails closed on the finished model: any view refused, a check that throws or cannot be read, or views that cannot be drawn", async () => {
+  const cases: [string, Check, Partial<Model3dTools>, RegExp][] = [
+    ["x3", async (png) => (png.toString() === "VIEW2" ? { ok: false, why: "minor" } : { ok: true }), { views }, /^refused by the render check: minor$/],
+    ["x4", async (png) => { if (png.toString() === "VIEW3") throw new Error("boom"); return { ok: true }; }, { views }, /^refused by the render check: the check did not answer$/],
+    ["x5", async (png) => (png.toString().startsWith("VIEW") ? { ok: false, why: "the check's answer could not be read" } : { ok: true }), { views }, /^refused by the render check: the check's answer could not be read$/],
+    ["x6", async () => ({ ok: true }), { views: async () => { throw new Error("no renderer"); } }, /no renderer/],
+    ["x7", async () => ({ ok: true }), { views: async () => [VIEW(0), VIEW(1)] }, /^refused by the render check: the views could not be drawn$/],
+  ];
+  for (const [id, check, tools, why] of cases) {
+    const b = await box(tools, check);
+    const j = await b.make(id, { prompt: "a statue" }, true);
+    assert.equal(j.status, "failed", id);
+    assert.match(String(j.error), why, id);
+    assert.equal(j.bytes, undefined, id);
+    assert.equal((await b.call(`/jobs/${id}/file`)).status, 404, id);
+    assert.deepEqual(b.steps.filter((s) => s === "take" || s === "release"), ["take", "release"], id);
+    b.close();
+  }
+});
+
+test("18+ model: refused outright with no judge, or with no way to draw the finished model", async () => {
+  const noJudge = await box({ views });
+  const a = await noJudge.make("x8", { prompt: "a statue" }, true);
+  assert.equal(a.status, 503);
+  assert.match(String(a.error), /no output check is installed/);
+  noJudge.close();
+  const noViews = await box({}, async () => ({ ok: true }));
+  const c = await noViews.make("x9", { prompt: "a statue" }, true);
+  assert.equal(c.status, 503);
+  assert.match(String(c.error), /18\+ 3D models are off/);
+  // An ordinary model on the same box is untouched by any of this: no check is asked.
+  const d = await noViews.make("x10", { prompt: "a hanging lantern" });
+  assert.equal(d.status, "done", d.error);
+  assert.equal(d.adult, undefined);
+  noViews.close();
 });

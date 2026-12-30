@@ -125,13 +125,27 @@ export function createWorker(o: WorkerOptions) {
       const weights = pic.models.join("|");
       if (loaded !== null && loaded !== weights) await o.comfy.free();
       loaded = weights;
-      const wrap = (plan.rig && recipe.picture!.wrapRig) || recipe.picture!.wrap;
-      const png = await picture(pic, resolveInputs(pic, { prompt: wrap.replace("{{prompt}}", String(j.inputs.prompt)).slice(0, (pic.inputs.prompt as { max: number }).max), seed: j.inputs.seed }), j.id);
+      const wrap = (j.adult && recipe.picture!.wrapAdult) || (plan.rig && recipe.picture!.wrapRig) || recipe.picture!.wrap;
+      const max = (pic.inputs.prompt as { max: number }).max;
+      const wrapped = wrap.replace("{{prompt}}", String(j.inputs.prompt));
+      // 18+: the box's own frame goes around everything, and is never the part that is cut off.
+      const words = j.adult ? frame(wrapped.slice(0, max - frame("").length)) : wrapped.slice(0, max);
+      const png = await picture(pic, resolveInputs(pic, { prompt: words, seed: j.inputs.seed }), j.id);
       const pictureSeconds = Math.round((now() - started) / 100) / 10;
+      // 18+, first check: the reference picture, exactly as an 18+ picture is checked. Refused: no mesh is made.
+      if (j.adult) await mustPass(png, "the output check");
       await o.comfy.free(); // the mesh models need the card to themselves
       loaded = null;
       const { glb, detail } = await buildModel(o.model3d!, png, Number(j.inputs.seed), plan, now);
       detail.stages = { picture: pictureSeconds, ...detail.stages };
+      if (j.adult) {
+        // 18+, second check: the finished model itself, seen from four sides. Any view refused: the model is dropped here.
+        const t = now();
+        const views = await o.model3d!.views!(glb);
+        if (views.length < 4) throw new Error("refused by the render check: the views could not be drawn");
+        for (const view of views) await mustPass(view, "the render check");
+        detail.stages.check = Math.round((now() - t) / 100) / 10;
+      }
       j.result = glb;
       j.bytes = glb.length;
       j.contentType = recipe.output.contentType;
@@ -146,6 +160,12 @@ export function createWorker(o: WorkerOptions) {
     j.status = error ? "failed" : "done";
     const d = j.detail;
     log(`[worker] ${j.id}: ${j.status} recipe=${j.recipe} seconds=${j.seconds}${j.bytes ? ` bytes=${j.bytes}` : ""}${d ? ` idle=${d.idle.tier}:${d.idle.clips.join("+")} rig=${d.rig.split(":")[0]} stages=${JSON.stringify(d.stages)} vramMb=${JSON.stringify(d.peakVramMb)}` : ""}${j.error ? ` error=${j.error}` : ""}`);
+  }
+
+  /** Fails closed: no judge, a judge that throws, or anything but a clear pass. */
+  async function mustPass(png: Buffer, which: string): Promise<void> {
+    const v = o.adultCheck ? await o.adultCheck(png).catch(() => ({ ok: false, why: "the check did not answer" })) : { ok: false, why: "no check is installed" };
+    if (!v.ok) throw new Error(`refused by ${which}: ${v.why ?? "refused"}`);
   }
 
   async function run(j: Held): Promise<void> {
@@ -166,9 +186,7 @@ export function createWorker(o: WorkerOptions) {
       files = await o.comfy.wait(promptId, recipe.output.node, jobTimeoutMs);
       const made = await o.comfy.read(files[0]);
       if (j.adult) {
-        // Fails closed: no judge, a judge that throws, or anything but a clear pass, and the picture is dropped here.
-        const v = o.adultCheck ? await o.adultCheck(made).catch(() => ({ ok: false, why: "the check did not answer" })) : { ok: false, why: "no check is installed" };
-        if (!v.ok) throw new Error(`refused by the output check: ${v.why ?? "refused"}`);
+        await mustPass(made, "the output check"); // the picture is dropped here unless the judge clearly passes it
       }
       j.result = made;
       j.bytes = j.result.length;
@@ -260,9 +278,12 @@ export function createWorker(o: WorkerOptions) {
       const adult = body.adult === true;
       if (body.adult !== undefined && typeof body.adult !== "boolean") throw new WorkerError(400, "adult must be true or false");
       if (adult) {
-        if (recipe.kind !== "image" || typeof inputs.prompt !== "string") throw new WorkerError(400, "18+ is for pictures made from a prompt");
+        if ((recipe.kind !== "image" && recipe.kind !== "model3d") || typeof inputs.prompt !== "string") throw new WorkerError(400, "18+ is for pictures and 3D models made from a prompt");
         if (!o.adultCheck) throw new WorkerError(503, "18+ pictures are off on this box: no output check is installed");
-        inputs.prompt = frame(inputs.prompt); // the box's own words around the caller's
+        if (recipe.kind === "model3d") {
+          // The frame is added when the reference picture is drawn (runModel3d), around the recipe's own wrapping.
+          if (!o.model3d?.views) throw new WorkerError(503, "18+ 3D models are off on this box: the finished model cannot be checked");
+        } else inputs.prompt = frame(inputs.prompt); // the box's own words around the caller's
       }
       const j: Held = { id, recipe: recipe.name, status: "queued", inputs, ...(adult ? { adult } : {}) };
       jobs.set(id, j);

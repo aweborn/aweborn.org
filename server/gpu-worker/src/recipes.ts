@@ -22,9 +22,9 @@ export interface Recipe {
   /**
    * Only for kind "model3d" (model3d.ts), which has no graph of its own: the
    * picture recipe that draws its reference picture, and the words put around
-   * the caller's prompt for it ({{prompt}}; `wrapRig` when the model is to be rigged).
+   * the caller's prompt for it ({{prompt}}; `wrapRig` when the model is to be rigged, `wrapAdult` for an 18+ model).
    */
-  picture?: { recipe: string; wrap: string; wrapRig?: string };
+  picture?: { recipe: string; wrap: string; wrapRig?: string; wrapAdult?: string };
 }
 
 export class RecipeError extends Error {}
@@ -39,7 +39,7 @@ export function loadRecipes(dir: string): Map<string, Recipe> {
     if (!NAME_RE.test(r.name) || `${r.name}.json` !== f) throw new RecipeError(`recipe ${f}: its name must match its file name`);
     if (r.kind === "model3d") {
       for (const k of ["prompt", "seed", "motion", "rig"]) if (!r.inputs?.[k]) throw new RecipeError(`recipe ${f}: a model3d recipe takes prompt, seed, motion and rig`);
-      for (const w of [r.picture?.wrap, r.picture?.wrapRig ?? "{{prompt}}"]) if (!w?.includes("{{prompt}}")) throw new RecipeError(`recipe ${f}: picture.wrap must hold {{prompt}}`);
+      for (const w of [r.picture?.wrap, r.picture?.wrapRig ?? "{{prompt}}", r.picture?.wrapAdult ?? "{{prompt}}"]) if (!w?.includes("{{prompt}}")) throw new RecipeError(`recipe ${f}: picture.wrap must hold {{prompt}}`);
       out.set(r.name, r);
       continue;
     }

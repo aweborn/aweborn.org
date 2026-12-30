@@ -65,7 +65,7 @@ const worker = createWorker({
   idleMs: idleMinutes * 60_000,
   adultCheck: process.env.JUDGE_URL && process.env.JUDGE_MODEL ? judge(process.env.JUDGE_URL, process.env.JUDGE_MODEL) : undefined,
   model3d: process.env.MODEL3D_DIR
-    ? boxTools({ dir: process.env.MODEL3D_DIR, scripts: fileURLToPath(new URL("../model3d", import.meta.url)), judge: Boolean(process.env.JUDGE_URL) })
+    ? boxTools({ dir: process.env.MODEL3D_DIR, scripts: fileURLToPath(new URL("../model3d", import.meta.url)), judge: Boolean(process.env.JUDGE_URL), judgeUrl: process.env.JUDGE_URL })
     : undefined,
   meter,
   onCapped: sleeps
