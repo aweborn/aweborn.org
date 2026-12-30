@@ -310,6 +310,7 @@ What the game's telemetry says about the game, for the company's agents: do peop
 |-------|------|-------|
 | CronJob `insights-build`, hourly at :17 UTC | `server/sync-service/src/insights-db.ts` in the sync-service image: reads the :07 snapshot (`latest.db.gz`), rebuilds the insights database with the player and session ids left behind, keeps each day's report and headline numbers | `/var/lib/aweborn/insights/insights.db` on the VPS |
 | Deployment `insights-service` | `insights-server.ts`, same image: read-only answers from that file | Port 1240 on the VPS, a hostPort. Tailnet only |
+| Deployment `gpu-operator` (2026-12-29) | `server/genai-service/src/operator-server.ts`, the genai image: Alex's page for trying models on the GPU box ([server/gpu-worker/README.md](./server/gpu-worker/README.md#the-operators-page)) | Port 1241 on the VPS, a hostPort. Tailnet only; keeps nothing |
 
 Both are in `infra/k3s/sync-service-deployment.yaml`, so a sync-service deploy rolls them. Their pods are labelled `app=insights-service`; the deploy script's health check does not look at them, so they can never roll the game back.
 

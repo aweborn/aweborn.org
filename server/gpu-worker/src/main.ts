@@ -11,6 +11,8 @@
  *                      box costs only its disk. Anything else: never sleeps.
  *   MONTHLY_AWAKE_HOURS  the month's cap on awake time. Default: ../limits.json (40).
  *   AWAKE_STATE_FILE     where the month's count is kept (default /var/lib/aweborn-gpu/awake.json)
+ *   JUDGE_URL / JUDGE_MODEL  the vision model on this box that checks every 18+ picture
+ *                      (adult.ts; 127.0.0.1 only). Unset: 18+ jobs are refused.
  *
  * Past the cap the worker refuses work, marks the instance `aweborn:capped=yes`
  * (box/cap-tag.sh; the key that starts the box is refused while that tag is on)
@@ -20,6 +22,7 @@ import { spawn, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { uptime } from "node:os";
 import { fileURLToPath } from "node:url";
+import { judge } from "./adult.ts";
 import { comfyClient } from "./comfy.ts";
 import { createMeter } from "./meter.ts";
 import { loadRecipes } from "./recipes.ts";
@@ -57,6 +60,7 @@ const worker = createWorker({
   comfy,
   recipes,
   idleMs: idleMinutes * 60_000,
+  adultCheck: process.env.JUDGE_URL && process.env.JUDGE_MODEL ? judge(process.env.JUDGE_URL, process.env.JUDGE_MODEL) : undefined,
   meter,
   onCapped: sleeps
     ? () => {

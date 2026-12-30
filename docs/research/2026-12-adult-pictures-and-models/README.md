@@ -55,11 +55,11 @@ Text was simple because words live inside the world's own document, which the do
 4. **Gated delivery.** *(Built for pictures and sounds, with a 5-minute pass in place of a signed link per file: [Phase 07](../../../phases/07-genai-creation.md#built-2026-12-23-night-the-private-path-for-18-files).)* The app asks the sync service for an adult file; the service checks the door and the adult gate and answers with a link signed for a few minutes; the genai service serves it from `adult/` with "don't store" headers. The app's loaders for pictures (and later models and sounds) learn to ask this way.
 5. **The output check in rating mode** for the finished picture (built: `checkImage(..., { adult: true })`, with the apparent-age, real-person and photo-real rules).
 6. **The provider.** ~~A Venice provider~~ Our own model on the GPU box (2026-12-23), reached through the genai service, used only for requests the rater called adult.
-7. **Before real use:** CSAM hash matching on anything uploaded, NCMEC registration and the reporting runbook, and the quarantine path for a hard-line hit (Phase 07 → "Not built", step 1). Generated pictures of apparent minors are refused by the rater; a hit must be preserved and reported, not just dropped.
+7. **Before real use:** CSAM hash matching on anything uploaded, the NCMEC reporting runbook (no registration: Alex, 2026-12-29, [Phase 07 decisions](../../../phases/07-genai-creation.md)), and the quarantine path for a hard-line hit (Phase 07 → "Not built", step 1). Generated pictures of apparent minors are refused by the rater; a hit must be preserved and reported, not just dropped.
 
 ## For the counsel agent and Stief (none of this blocks text)
 
-- **NCMEC:** register Aweborn as an electronic service provider (CyberTipline), and write the reporting runbook.
+- **NCMEC:** ~~register Aweborn as an electronic service provider (CyberTipline)~~ Not registering (Alex, 2026-12-29): a report goes through the public CyberTipline form once Aweborn has notice. Still write the reporting runbook.
 - **Hash matching:** apply for PhotoDNA Cloud; the alternative is NCMEC's hash lists through ROOST's HMA.
 - **Age check vendor:** ask k-ID and Yoti for nonprofit quotes (facial estimation, on-device or deleted at once; listed places only).
 - **In writing:** ~~Venice (adult pictures passed on to our players; retention), ElevenLabs (adult speech),~~ (not needed once our own models make pictures and voice) Anthropic (classifying adult text with Haiku), DeepInfra and Parasail (adult fiction; the Nov follow-up read their terms as allowing it).
