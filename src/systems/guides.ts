@@ -6,7 +6,7 @@
  * read (no session, an outage) or before the first flight there is no guide.
  */
 import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
-import { guideInHand, guidesFinished, type GuideState, type GuideTool } from '@aweborn/shared/guides'
+import { guideInHand, guideNumber, guidesFinished, type GuideState, type GuideTool } from '@aweborn/shared/guides'
 import { toolLockNow, useProgressStore } from '../stores/progressStore'
 import { useGuideStore } from '../stores/guideStore'
 import { useUniverseStore } from '../stores/universeStore'
@@ -16,6 +16,7 @@ import { usePlannerStore } from '../stores/plannerStore'
 import { useTutorialStore } from '../stores/tutorialStore'
 import { getPlayerSnapshot } from '../lib/player'
 import { ownsCurrentWorld } from '../lib/worldActor'
+import { noteGuide } from '../lib/sessionTelemetry'
 
 const TICK_MS = 300
 
@@ -69,6 +70,7 @@ function tick(): void {
   for (const tool of guidesFinished(live(), state)) {
     store.end(tool)
     if (store.tool === tool) store.setFinished(tool)
+    noteGuide(tool, guideNumber(tool, null))
   }
   let hand = guideInHand(live(), state)
   // The other three happen in a world of the player's own: with none yet, the World teacher's
@@ -77,6 +79,8 @@ function tick(): void {
     store.begin('plant')
     hand = guideInHand(live(), state)
   }
+  // The session's record keeps how far each guide got (the step in hand; "I know this" leaves it where it was)
+  if (hand) noteGuide(hand.tool, guideNumber(hand.tool, hand.step))
   const now = useGuideStore.getState()
   if (now.tool !== (hand?.tool ?? null) || now.step !== (hand?.step ?? null) || now.where !== state.where || now.hasWorld !== state.hasWorld || now.home?.id !== home?.id || now.home?.name !== home?.name) {
     useGuideStore.setState({ tool: hand?.tool ?? null, step: hand?.step ?? null, where: state.where, hasWorld: state.hasWorld, home })

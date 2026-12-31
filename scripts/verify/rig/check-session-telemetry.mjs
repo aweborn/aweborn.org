@@ -54,6 +54,7 @@ check("the load milestones are in order: app, then scene", a.t_app > 0 && a.t_sc
 check("the first touch and the first real movement were seen", a.t_input > 0 && a.t_move >= a.t_input, `(input ${a.t_input} ms, move ${a.t_move} ms)`);
 check("frames were counted, with a median and a 95th percentile", a.frames > 20 && a.frame_p50 > 0 && a.frame_p95 >= a.frame_p50, `(${a.frames} frames, ${a.frame_p50} / ${a.frame_p95} ms)`);
 check("the tutorial step is kept: 8, the required set is behind a rig player (browser.mjs)", a.tut_step === 8, `(step ${a.tut_step})`);
+check("no making tool's guide was in hand: each reads 0 (a rig player has played before, so no teacher began one)", a.g_plant === 0 && a.g_plan === 0 && a.g_create === 0 && a.g_game === 0, JSON.stringify({ plant: a.g_plant, plan: a.g_plan, create: a.g_create, game: a.g_game }));
 check("the round trip to the server was measured", a.rtt === null || (a.rtt >= 0 && a.rtt < 2000), `(${a.rtt} ms)`);
 check("the build, entry and scene state are filled in", a.build.length > 0 && a.entry === "direct" && a.gl === "ok", `(${a.build}, ${a.entry}, ${a.gl})`);
 const body = JSON.parse(sent.at(-1));

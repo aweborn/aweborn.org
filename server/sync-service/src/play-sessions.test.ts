@@ -103,6 +103,30 @@ test("the tutorial step: kept as the furthest reached, clamped, absent on an old
   assert.equal((old.prepare("SELECT tut_step FROM play_sessions").get() as { tut_step: number }).tut_step, 4);
 });
 
+test("the making tools' guides: each kept as the furthest step in hand, clamped to its own guide, absent on an old page, added to an older table", () => {
+  const { db, sessions, clock } = store();
+  const r = report({ guides: { plant: 3, plan: 99, create: "x", game: 5, library: 4 } });
+  // Plan has five steps (6 = finished); Games has four (5 = finished); a tool with no guide is dropped
+  assert.deepEqual(r.guides, { plant: 3, plan: 6, create: 0, game: 5 });
+  assert.deepEqual(report().guides, { plant: 0, plan: 0, create: 0, game: 0 }); // a page from before the guides sends none
+  assert.deepEqual(report({ guides: "x" }).guides, { plant: 0, plan: 0, create: 0, game: 0 });
+  assert.equal(report({ guides: { game: 6 } }).guides.game, 5);
+  assert.equal(sessions.report("p1", r, IPHONE), "saved");
+  clock.now += MIN_GAP_MS;
+  // A later report that says less for one guide and more for another: each keeps its furthest
+  assert.equal(sessions.report("p1", { ...r, guides: { plant: 6, plan: 2, create: 4, game: 0 } }, IPHONE), "saved");
+  const row = db.prepare("SELECT g_plant, g_plan, g_create, g_game FROM play_sessions").get() as Record<string, number>;
+  assert.deepEqual({ ...row }, { g_plant: 6, g_plan: 6, g_create: 4, g_game: 5 });
+
+  // A database made before the columns existed gains them, at 0
+  const old = new DatabaseSync(":memory:") as unknown as SqlDb;
+  new PlaySessions(old, () => T0);
+  for (const c of ["g_plant", "g_plan", "g_create", "g_game"]) old.exec(`ALTER TABLE play_sessions DROP COLUMN ${c}`);
+  const again = new PlaySessions(old, () => T0);
+  assert.equal(again.report(null, report({ guides: { create: 5 } }), DESK), "saved");
+  assert.deepEqual({ ...(old.prepare("SELECT g_plant, g_create FROM play_sessions").get() as Record<string, number>) }, { g_plant: 0, g_create: 5 });
+});
+
 test("bounded: a flood of new sessions is refused past the cap, old rows are deleted", () => {
   const { sessions, clock } = store();
   for (let i = 0; i < MAX_NEW_PER_MIN; i++) assert.equal(sessions.report(null, report(), DESK), "saved");

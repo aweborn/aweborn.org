@@ -527,7 +527,17 @@ A guide is finished by **the ladder's own step** (`shared/progress.ts` → `TOOL
 ### Planned, not built
 
 - **A guided first use of making a model from scratch, including the awe-gathering wait, and of making an NPC** (Alex, 2026-12-31: *"Eventually the 'collect the awe' minigame might be represented as that is a difficult piece to understand the first time someone creates something. There needs to be a guided first use on creating models from scratch or NPCs for that matter."*). They wait for those features to be in the game: [the creative studio's note](../docs/research/2026-11-creative-studio/README.md#a-guided-first-use-for-making-a-model-and-making-an-npc-alex-2026-12-31). They are two more entries in `shared/guides.ts`; Create's "it is being made" step is the one the mini game replaces.
-- **The session record's count of each guide** (how far a session got through each, one small number per guide, as `tut_step` is for the required tutorial): the second pull request.
+
+### The session record counts each guide (a second pull request; it waits for Alex)
+
+It changes what a session record holds, so it carries the label `needs-alex` and Privacy moves with it.
+
+- **What is kept:** four small numbers on the session's one record, `g_plant`, `g_plan`, `g_create`, `g_game`: the furthest step of each guide that this session had in hand. 0 is "not in hand this session"; then the step's place in its guide from 1; one more than the last step once the tool has been used. It is the same kind of number as `tut_step` for the required tutorial, and it holds no words, no world and no name. "I know this" leaves a guide's number where it was.
+- **Where:** `shared/session-report.ts` (the report and its cleaning: anything out of range is cut to the guide's length), `src/lib/sessionTelemetry.ts` and `src/systems/guides.ts` (the page notes the step), `server/sync-service/src/play-sessions.ts` (four columns that default to 0, added to an older table in place; a later report of the same session keeps the larger number), `server/sync-service/src/insights-db.ts` (copied to the insights database with the rest of the session), `docs/telemetry/README.md` (the dictionary row).
+- **Privacy:** "How a session went" names it: "how far through the guide to each making tool".
+- **The number it is meant to move:** the share of sessions that begin a guide and reach its end, per tool.
+- **Checked:** typecheck (site and sync-service), lint, the shared tests, the sync-service's tests (316 pass; new ones: the four numbers are stored, a later report keeps the larger, an out-of-range number is cut, an older table gains the columns, the insights copy carries them). `check-session-telemetry.mjs`: 20 of 20, each guide reads 0 for a player no teacher has shown anything. `check-guides.mjs` at 390 × 844 with one check added: after the four guides the database holds plant 6, plan 6, create 6, game 5 (finished is one past the last step); 185 of 185.
+- **Not checked:** production's table gaining the four columns (the same `ALTER TABLE … ADD COLUMN` path as the columns before them, tested on a table made the old way; it cannot be undone by a deploy, but an unused column with a default harms nothing); the insights service reading them on its real schedule; a session from a page loaded before the deploy (it sends no guides: tested to read as 0).
 
 ### Checked
 
@@ -544,7 +554,7 @@ A guide is finished by **the ladder's own step** (`shared/progress.ts` → `TOOL
 - **One thing seen and not explained.** In two of three landscape runs before the last, the page did not show the game it had just saved within about 40 seconds, though the server had saved it, so the Games guide did not end in that run. The next landscape run passed on the same code, and so did a script doing only that step. Read as the rig's slow sync under load, not shown to be. If a player saves a game and the card still says "set up a game", this is where to look (`src/systems/guides.ts` reads the world's game from the app's copy of the world).
 - **The Plant sheet in landscape scrolls**, as it did before; the strip adds about 50 px to it. The checks scroll to what they measure there.
 - **Another device.** Which guides are begun is in the browser (reading 5); nothing was run with two browsers.
-- **Insights.** Nothing counts a guide yet (the second pull request), so whether guides are finished cannot be read from the numbers until it is in.
+- **Insights.** Whether guides are finished can be read from the numbers only once the count below is in.
 
 ## Decisions
 

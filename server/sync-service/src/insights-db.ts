@@ -44,6 +44,7 @@ const COPIED = [
   "visible_ms", "t_ttfb", "t_app", "t_scene", "t_input", "t_move", "t_world",
   "frames", "frame_p50", "frame_p95", "slow_share", "stalls", "first_frames", "first_p50", "first_slow_share",
   "q_setting", "q_tier", "q_declines", "rtt", "ob_step", "ob_state", "worlds", "gl", "tut_step",
+  "g_plant", "g_plan", "g_create", "g_game",
 ] as const;
 
 const DICTIONARY: Array<[string, string, string]> = [
@@ -87,6 +88,10 @@ const DICTIONARY: Array<[string, string, string]> = [
   ["sessions", "rtt", "Median round trip to the game server, ms."],
   ["sessions", "ob_step", "Steps of the controls guide got through, 0 to 3."],
   ["sessions", "tut_step", "The furthest step of the required tutorial reached: 0 none seen, 1 walk, 2 sprint, 3 jump, 4 the gate, 5 a block, 6 the door, 7 flying, 8 finished."],
+  ["sessions", "g_plant", "The guide to Plant a world, the furthest step in hand: 0 none this session, 1 save first, 2 out to space, 3 a spot and open Plant, 4 name it, 5 step inside, 6 finished (standing in the world they planted)."],
+  ["sessions", "g_plan", "The guide to Plan: 0 none, 1 save first, 2 into a world of their own, 3 open Plan, 4 describe the land, 5 shape it, 6 finished (terrain shaped)."],
+  ["sessions", "g_create", "The guide to Create: 0 none, 1 save first, 2 into a world of their own, 3 open Create, 4 describe one thing, 5 it is being made, 6 finished (an object made)."],
+  ["sessions", "g_game", "The guide to Games: 0 none, 1 save first, 2 into a world of their own, 3 open Game, 4 set up and save, 5 finished (the world has a saved game)."],
   ["sessions", "ob_state", "showing, completed (entered a world), dismissed, or before (done on an earlier visit)."],
   ["sessions", "worlds", "Worlds entered this session."],
   ["sessions", "gl", "ok, none (no WebGL on the device) or crashed (the 3D scene fell back)."],
@@ -185,7 +190,8 @@ export function buildInsightsDb(source: SqlDb, target: SqlDb, opts: { now?: numb
       t_ttfb INTEGER, t_app INTEGER, t_scene INTEGER, t_input INTEGER, t_move INTEGER, t_world INTEGER,
       frames INTEGER, frame_p50 REAL, frame_p95 REAL, slow_share REAL, stalls INTEGER,
       first_frames INTEGER, first_p50 REAL, first_slow_share REAL,
-      q_setting TEXT, q_tier INTEGER, q_declines INTEGER, rtt INTEGER, ob_step INTEGER, ob_state TEXT, worlds INTEGER, gl TEXT, tut_step INTEGER
+      q_setting TEXT, q_tier INTEGER, q_declines INTEGER, rtt INTEGER, ob_step INTEGER, ob_state TEXT, worlds INTEGER, gl TEXT, tut_step INTEGER,
+      g_plant INTEGER, g_plan INTEGER, g_create INTEGER, g_game INTEGER
     );
     CREATE INDEX idx_sessions_day ON sessions(day);
     CREATE INDEX idx_sessions_player ON sessions(player);
@@ -197,7 +203,9 @@ export function buildInsightsDb(source: SqlDb, target: SqlDb, opts: { now?: numb
   // Sessions, with the ids left behind: a player becomes a number in order of first visit
   let sessions = 0;
   if (has(source, "play_sessions")) {
-    const rows = source.prepare(`SELECT player_id, first_at, ${COPIED.join(", ")} FROM play_sessions ORDER BY first_at, sid`).all() as Array<Record<string, unknown>>;
+    // A snapshot taken before a column existed (the hour a build that adds one is deployed) reads as "not known" there
+    const there = new Set((source.prepare("PRAGMA table_info(play_sessions)").all() as { name: string }[]).map((c) => c.name));
+    const rows = source.prepare(`SELECT player_id, first_at, ${COPIED.map((c) => (there.has(c) ? c : `NULL AS ${c}`)).join(", ")} FROM play_sessions ORDER BY first_at, sid`).all() as Array<Record<string, unknown>>;
     const numbers = new Map<string, number>();
     const add = target.prepare(`INSERT INTO sessions (player, day, started_at, ${COPIED.join(", ")}) VALUES (?, ?, ?, ${COPIED.map(() => "?").join(", ")})`);
     target.exec("BEGIN");
