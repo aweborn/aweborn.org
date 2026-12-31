@@ -59,6 +59,7 @@ const DonationModal = late('DonationModal')
 const MoreSheet = late('MoreSheet')
 const WellkeeperSheet = late('WellkeeperSheet')
 const TeacherSheet = late('TeacherSheet')
+const GuideCard = late('GuideCard')
 const LifePanel = late('LifePanel')
 const MadeFromPanel = late('MadeFromPanel')
 const WorldIndex = late('WorldIndex')
@@ -196,6 +197,8 @@ export default function App() {
 
       {/* The required tutorial's step (Phase 11) */}
       {isLoaded && webglSupported && <TutorialCard />}
+      {/* A guided first use of a making tool, following on from its teacher (Phase 11) */}
+      {isLoaded && webglSupported && <GuideCard />}
 
       {/* World Index (M) + first-visit card reveal */}
       {isLoaded && webglSupported && <WorldIndex />}

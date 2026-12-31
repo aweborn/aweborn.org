@@ -9,6 +9,7 @@ import { useOwnsCurrentWorld } from '../lib/worldActor'
 import { saveGame, useGameDraftStore } from '../lib/game'
 import { useScrollHint } from '../hooks/useScrollHint'
 import { MakeTabs } from './MakeTabs'
+import { GuideLine } from './GuideLine'
 import { GameBasics } from './game/GameBasics'
 import { GamePlaces } from './game/GamePlaces'
 import { GameRules } from './game/GameRules'
@@ -154,6 +155,8 @@ export function GamePanel() {
           </nav>
 
           <div ref={body} id="game-body" className="game-body" role="tabpanel" aria-labelledby={`game-sub-${tab}`}>
+            {/* Inside the body, so it scrolls with it: on a phone this panel is a tight grid with no row to spare */}
+            <GuideLine tool="game" />
             {tab === 'game' && <GameBasics g={g} missing={missing} canRemove={Boolean(saved)} busy={busy} onRemove={() => void remove()} />}
             {tab === 'places' && <GamePlaces g={g} />}
             {tab === 'rules' && <GameRules g={g} />}

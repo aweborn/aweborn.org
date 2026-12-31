@@ -1,6 +1,6 @@
 # Phase 11: Origin's interior and the tutorial village
 
-**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is merged and live (2026-12-29, Alex: "let's merge"); it started every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-live). Slice 3 (the required tutorial, Firstlight) is merged and live (2026-12-29, after Alex's review): [what a player meets, the readings, what was checked](#slice-3-the-required-tutorial-built-2026-12-28-live). Slice 4 (the optional tutorials: four teachers in Firstlight) is merged and live (pull request #42, merged by Alex 2026-12-30 00:27 UTC, three minutes after slice 3; the deploy ended without error): [what a player meets, the readings, what was checked](#slice-4-the-optional-tutorials-built-2026-12-29-live). All four slices are built and live. No walk on a real phone is recorded here yet; the readings under each slice stand until Alex corrects one.**
+**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is merged and live (2026-12-29, Alex: "let's merge"); it started every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-live). Slice 3 (the required tutorial, Firstlight) is merged and live (2026-12-29, after Alex's review): [what a player meets, the readings, what was checked](#slice-3-the-required-tutorial-built-2026-12-28-live). Slice 4 (the optional tutorials: four teachers in Firstlight) is merged and live (pull request #42, merged by Alex 2026-12-30 00:27 UTC, three minutes after slice 3; the deploy ended without error): [what a player meets, the readings, what was checked](#slice-4-the-optional-tutorials-built-2026-12-29-live). All four slices are built and live. A guided first use of each making tool follows on from the teachers (built 2026-12-31, Alex: "just build it"): [what a player meets, the readings, what was checked](#a-guided-first-use-of-each-making-tool-built-2026-12-31). No walk on a real phone is recorded here yet; the readings under each slice stand until Alex corrects one.**
 **Depends on:**
 - [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
 - [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
@@ -379,7 +379,7 @@ No model, no texture and no new download: plain shapes (Q9). No new table: `taug
 
 ### Readings by engineering (not Alex's words; say if any is wrong)
 
-1. **A teacher shows; the doing happens outside.** None of the four tools can be used inside Origin (it is closed to building, and a world is planted out in space), so a teacher's tutorial is two lines and "Show me", then where to go. A guided first use of each tool in a world of the player's own is a larger piece and is not built.
+1. **A teacher shows; the doing happens outside.** None of the four tools can be used inside Origin (it is closed to building, and a world is planted out in space), so a teacher's tutorial is two lines and "Show me", then where to go. A guided first use of each tool in a world of the player's own is a larger piece and is not built. **Built 2026-12-31** (Alex: *"just build it"*): [a guided first use of each making tool](#a-guided-first-use-of-each-making-tool-built-2026-12-31).
 2. **Each making tool is now behind its own teacher**, which slice 2 left to this slice (its reading 2). After the first flight the four tools stay locked until their teachers are seen; the two beside the door are passed on the way out.
 3. **"I've played before" opens all four making tools** (Alex, 2026-12-29, at the review of this pull request: yes to "make 'I've played before' count all four tools as shown"). Wherever it is tapped, the tutorial's card or Your journey, the required set counts as learned and Create, Plan, Plant a world and Games count as shown: someone who has played before has used them. Only a player who does the required steps meets the teachers. As first built it opened the required set and at most the one tool it was tapped from.
 4. **Nobody who has used a tool on this ladder is locked out of it**: a tool whose chapter 5 step is already ticked, and every tool for a player past Maker, is open whatever the teachers have shown. Players restored to their old chapter (slice 2's way back) are past Maker and meet no lock.
@@ -477,6 +477,75 @@ The engineering agent does not edit the design bible. It still describes warp in
 - **A returning player who opens the game with no card starts where they left off** (item 4 of the task). It is in the same arrival code as task AWE-150, which another run of the engineering agent is building today; it follows that one.
 - **Production's count** (above, under "Not checked").
 
+## A guided first use of each making tool (built 2026-12-31)
+
+**Status:** built by the engineering agent (task AWE-149) in one pull request. Alex, 2026-12-31, on reading 1 of slice 4 ("a teacher shows; the doing happens outside"), asked whether show-and-send is enough: *"I mean, we do technically need the guided first use anyway, right? I'd say just build it."* The session record's count of how far each guide got is a second, smaller pull request that waits for Alex, because it adds to what a session's record holds.
+
+### What a player meets
+
+1. **A teacher's "Show me" now begins a guide.** The teacher's sheet says where to go, as before; when it closes, the tutorial's card is back in its place with the first step of that tool's guide, and it goes out of the door with the player.
+2. **One step in hand, and no "Next".** Doing the thing moves the card on, as in the required tutorial. The steps:
+
+   | Guide (teacher) | Steps | Ends when |
+   | --- | --- | --- |
+   | Plant a world (World) | go out to the stars · fly to a spot and open Plant · name your world · step inside it | the player stands in the world they planted |
+   | Plan (Terrain) | step inside your world · open Plan · describe the land · shape the land | the ladder ticks "shape a world's terrain" |
+   | Create (Making) | step inside your world · open Create · describe one thing · it is being made | the ladder ticks "make an object" |
+   | Games (Games) | step inside your world · open Game · set up a game and save it | their world has a saved game |
+
+3. **An unsaved player is asked to save first**, with the Save button on the card (making needs a saved player). Saving loads the page again; the guide carries on where it was.
+4. **"In a world of the player's own."** Plan, Create and Games send the player into the newest world they planted, with a button on the card: **Take me to *its name***. With no world yet, the World teacher's guide comes first (it begins by itself if Plant is open to them; otherwise the card offers **Take me to the World teacher**).
+5. **While a tool's sheet is open, the sheet says the step**, in one strip at its top, and the card stands aside: a card over a sheet would cover the field the step is about. On a phone Make opens the Library first, so the Library carries "Tap Plan in the row above."
+6. **It says goodbye once** when the tool has been used ("This world is yours", "The land is shaped", "You made something", "Your world holds a game"), with Close.
+7. **"I know this"** on the card puts a guide away without a word (someone who has played before). A player who taps "I've played before" never meets a guide: no teacher shows them anything. The teacher can begin a guide again: once a tool is shown and not yet used, their sheet has **Guide me**.
+
+### How it is made
+
+| Part | Where |
+| --- | --- |
+| The guides as data: each tool's steps, which step is in hand from where the player is and what is open, the words for a thumb and for keys, the goodbye, the numbers | `shared/guides.ts` (pure; `shared/guides.test.ts`) |
+| Which guides this browser has begun and ended; the step in hand | `src/stores/guideStore.ts`. Kept in the browser's local storage (`aweborn.guides`), sent nowhere. Privacy's "On your device" says so, in the same pull request |
+| Keeping the step current (the ladder, where the player is, the open sheet, Plan's plan, Create's making, the world's game) | `src/systems/guides.ts`, on the pattern of `src/systems/firstlight.ts` |
+| The card | `src/components/GuideCard.tsx`: the tutorial's own card and place (`.tutorial-card`), loaded with the late interface |
+| The strip inside a sheet | `src/components/GuideLine.tsx`, in the Plant sheet, Plan, Create, the Game tab and the Library |
+| Beginning a guide | `src/components/TeacherSheet.tsx`: "Show me", and "Guide me" for a tool shown earlier |
+
+A guide is finished by **the ladder's own step** (`shared/progress.ts` → `TOOL_STEP`), so the guide, Your journey and chapter 5 cannot disagree. Nothing new is stored about a player and the server is unchanged.
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **A guide begins only from a teacher** ("following on from its teacher in Firstlight"). Someone who used "I've played before" has every tool open and no guide; they can still ask a teacher for one.
+2. **"A world of the player's own" is the newest world they planted.** A world they only help to build counts as a place to do the steps if they are standing in it, but the card never sends them to one.
+3. **The World teacher's guide plants out in space**, not a portal inside another world (Plant does both). A player inside some other world is told to leave it first.
+4. **One guide in hand at a time, the world first**, then Plan, Create, Games, whatever order the teachers were visited in.
+5. **Which guides are begun and ended is kept in the browser, not with the player.** On another device a guide does not follow; the tool is open there all the same, and the teacher's "Guide me" begins it again. Keeping it with the player would be one more stored fact about them.
+6. **Games has no step on the ladder** (slice 4, reading 6), so its guide ends when the world the player stands in has a saved game, any game. It does not walk them through marking places or playing a match; the Game tab's own "to do" count does that.
+7. **Create's guide is finished by a made object** (the ladder's step), not by a picture or a sound. Someone who makes a picture first is brought back to "Open Create".
+8. **The wait while a thing is made is one plain line** ("This takes a minute or two…"). The awe-gathering mini game is where that line would give way (below).
+9. **The words are engineering's draft**, fixed text like the teachers', and say nothing of giving (a tested rule).
+
+### Planned, not built
+
+- **A guided first use of making a model from scratch, including the awe-gathering wait, and of making an NPC** (Alex, 2026-12-31: *"Eventually the 'collect the awe' minigame might be represented as that is a difficult piece to understand the first time someone creates something. There needs to be a guided first use on creating models from scratch or NPCs for that matter."*). They wait for those features to be in the game: [the creative studio's note](../docs/research/2026-11-creative-studio/README.md#a-guided-first-use-for-making-a-model-and-making-an-npc-alex-2026-12-31). They are two more entries in `shared/guides.ts`; Create's "it is being made" step is the one the mini game replaces.
+- **The session record's count of each guide** (how far a session got through each, one small number per guide, as `tut_step` is for the required tutorial): the second pull request.
+
+### Checked
+
+- Typecheck (the site and the sync-service), lint (only warnings that were there before), the production build, the shared tests (368, seven of them new in `shared/guides.test.ts`: every guide's steps in order from any state, the words for a thumb and for keys, no word of giving). The sync-service's own tests ran before the rebase onto the warp removal (313 pass); this change does not touch the server.
+- A new walkthrough, `scripts/verify/rig/check-guides.mjs`, in the rig's browser (software drawing) at **390 × 844, 360 × 740, 844 × 390 and 1440 × 900**: 184 checks at each phone size and 175 at desktop, all pass. It was run again at 390 × 844 after the rebase: 184 of 184. It walks a first-timer from the World teacher's "Show me" through saving (the guide is still there after the page loads again), out to the stars, the Plant sheet, a named world and the goodbye; "I know this" and the teacher's "Guide me"; then Plan, Create and Games in that world, and a reload at the end. At each step it measures that the card or the strip is on screen, does not cover the joystick, the action buttons, the dock or the field the step is about, that buttons are at least 44 px, and that nothing scrolls sideways.
+- The older walks at 390 × 844 with the guides in: `check-teachers.mjs` 63 of 63, `check-firstlight.mjs` 75 of 75, `check-make-on-ground.mjs` and `check-creator-path.mjs` pass. `check-plan-sheet.mjs`: 32 pass and 2 fail, the same two that fail on `main` without this change (the Plan sheet over the brake and enter buttons on a phone, and over the dock in landscape).
+- What the checks changed in the build: the Game tab's strip sits inside the tab's body (beside Save it broke the phone's grid); the Library says "Tap Plan in the row above" (it said "Tap Make" with Make open); the card moves under a running match's bar, and under Create's row of makings in landscape; it hides while a level toast is up; the Games step's words were shortened for 360 px.
+
+### Not checked
+
+- **A person.** Nobody has walked a guide; whether the steps are the right ones, and the words, is Alex's to say (nine readings above).
+- **A real phone**, and a machine with a graphics card. The rig draws about a frame a second here, and another run of the engineering agent was using the same machine all day.
+- **The real planner and the real maker.** The walkthrough answers Plan's and Create's requests itself (a fixed plan; a small model after a few polls), and it sets the ladder's "make an object" step in the app's view by hand, because in the rig no worker turns a made model into that step. The step itself is slice 2's and is tested there.
+- **One thing seen and not explained.** In two of three landscape runs before the last, the page did not show the game it had just saved within about 40 seconds, though the server had saved it, so the Games guide did not end in that run. The next landscape run passed on the same code, and so did a script doing only that step. Read as the rig's slow sync under load, not shown to be. If a player saves a game and the card still says "set up a game", this is where to look (`src/systems/guides.ts` reads the world's game from the app's copy of the world).
+- **The Plant sheet in landscape scrolls**, as it did before; the strip adds about 50 px to it. The checks scroll to what they measure there.
+- **Another device.** Which guides are begun is in the browser (reading 5); nothing was run with two browsers.
+- **Insights.** Nothing counts a guide yet (the second pull request), so whether guides are finished cannot be read from the numbers until it is in.
+
 ## Decisions
 
 | Date | Decision |
@@ -509,6 +578,7 @@ The engineering agent does not edit the design bible. It still describes warp in
 
 | Date | What |
 | --- | --- |
+| 2026-12-31 | **A guided first use of each making tool, built by the engineering agent** (task AWE-149): a teacher's "Show me" begins a guide, one step in hand on the tutorial's card (inside the tool's sheet while it is open), into a world of the player's own, ended by the ladder's own step; "I know this" puts it away and the teacher's "Guide me" begins it again. Nothing new is stored about a player; which guides are begun is kept in the browser. Nine readings to confirm. Walked in a scripted browser at four sizes; no person, no real phone. The session record's count of each guide is a second pull request, for Alex. |
 | 2026-12-31 | **The names and the older documents follow** (task AWE-151, second piece): `WarpSystem` is `TargetLock`, `WarpEffect` is `ArrivalEffect`; dated notes in phases 04, 05, 07, 08, 09, the rough draft, the README's tables and the plans; what `ROADMAP.md` still says about warp is listed for Alex. [The second piece](#the-second-piece-names-and-documents-2026-12-31). |
 | 2026-12-31 | **Warp taken out of the game by the engineering agent** (task AWE-151, first piece, pull request #56, merged and deployed the same day): no charge, no leap, no WARP button, no chapter gate; locking on stays; the World Index shows the way instead of warping; chapter 7 is Voyager; stored column names kept. [What a player meets, five readings, what was checked and what was not](#warp-is-removed-chapter-7-is-voyager-built-2026-12-31). |
 | 2026-12-30 | **All four slices are live.** Alex merged slices 2, 3 and 4 (pull requests #40, #41, #42; the last two on 2026-12-30 at 00:24 and 00:27 UTC) and each deploy ended without error. Checked by the engineering agent on 2026-12-30 from GitHub only: the three pull requests show as merged and the three deploy runs as successful. Not checked: the live game itself, the ladder reset on production's data, a real phone, a person. The readings under each slice stand until Alex corrects one. |
