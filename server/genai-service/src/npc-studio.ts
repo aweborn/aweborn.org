@@ -153,7 +153,8 @@ export async function writePersona(words: string, adult: boolean, existing: Benc
     : `The description: "${words}"`;
   for (let attempt = 0; attempt < 2; attempt++) {
     const out = await deps.chat({
-      model: adult ? ADULT_MODEL : PERSONA_MODEL, adult: adult || undefined, noReasoning: true, maxTokens: 1200, temperature: 0.8,
+      // The persona model refuses to have its reasoning turned off (seen live 2026-12-30: "Reasoning is mandatory"), so it gets room for it
+      model: adult ? ADULT_MODEL : PERSONA_MODEL, adult: adult || undefined, ...(adult ? { noReasoning: true } : {}), maxTokens: adult ? 1200 : 3000, temperature: 0.8,
       messages: [{ role: "system", content: personaSystem(adult) }, { role: "user", content: user }],
     }, AbortSignal.timeout(60_000));
     if (/^\W*REFUSED\b/.test(out.content)) throw new BenchRefused("it will not write that character");
