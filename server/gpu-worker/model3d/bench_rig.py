@@ -35,5 +35,7 @@ for line in sys.stdin:
         out = {"wrote": Path(parts[1]).exists()}
     except Exception as err:  # noqa: BLE001
         out = {"error": str(err)[:200]}
-    out.update(total=round(time.time() - t, 1), peakVramMb=mb(torch.cuda.max_memory_allocated()), heldMb=mb(torch.cuda.memory_allocated()), reservedMb=mb(torch.cuda.memory_reserved()))
+    peak = torch.cuda.max_memory_allocated()
+    torch.cuda.empty_cache()  # hand its working memory back, so the card only carries the weights between rigs
+    out.update(total=round(time.time() - t, 1), peakVramMb=mb(peak), heldMb=mb(torch.cuda.memory_allocated()), reservedMb=mb(torch.cuda.memory_reserved()))
     print(json.dumps(out), flush=True)

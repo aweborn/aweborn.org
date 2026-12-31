@@ -135,6 +135,21 @@ So on this card the picture model and the mesh model cannot both stay: each job 
 
 **Bigger memory or a faster card (estimates from the split above, not measured):** a 48 GB card (L40S) holds everything at once, about 35 GB at peak, which is what turns 215 s into roughly 33 and 49 s; being a faster card too, perhaps 25 and 35 s. An 80 GB A100 or H100 adds nothing more from memory and would only shorten the 21 s (thing) or 37 s (character) that is card work, to perhaps 17 to 20 s and 22 to 25 s, because the 11 s of processor work stays. Memory is worth about five times; speed after that less than two. AWS's price pages could not be read from here, so no prices.
 
+### Parking the picture model in ordinary memory (measured 2026-12-31, second round)
+
+It does not get this card near the floor.
+
+- **ComfyUI's own unload does not park.** `POST /free {"unload_models": true}` returns at once and clears the card (12.2 GB to 0.4 GB), but it lets go of ordinary memory too (ComfyUI 21.5 GB to 5.6 GB). The next picture took 85.5, 85.2 and 84.7 s, the same as cold.
+- **The 85 s is the disk.** The picture model is 20.3 GB of files (12.3 GB model, 8.0 GB text encoder); reading them took 76.7 s, about 265 MB a second. Read a second time, from memory: 1.7 s.
+- **With the files already in memory a picture takes 17 s** (twice; 10.5 s when the model is already on the card). So the move from memory to the card is about 6 s.
+- **But they do not stay in memory.** The box has 31.7 GB. Loaded, ComfyUI holds 21.5 GB of its own, which pushes the 20.3 GB of cached files out; after the unload only 6.8 GB of cache was left. So the files have to be read from disk again for every job. Holding them needs about 42 GB of ordinary memory beside everything else, or a faster disk.
+- **Whole jobs in a row, judge running** (mesh and rig kept loaded, picture unloaded after each picture, files read back in the background, the wait for them counted): a chest **124 s**, a fisherman with a rig **129 s**; the third and fourth jobs ran out of card memory, from the fault below. The picture step was 52 to 58 s because the card had only 8 GB free for it and the files were only partly back.
+- **Judge stopped: no clean numbers.** A live job arrived as that run began (see below), so the two jobs that finished (244 s and 154 s) were sharing the card and say nothing.
+- **The fault showed again every time:** 2.2 GB more after each model (5.3, 7.5, 9.7, 11.8 GB). Collecting garbage and emptying PyTorch's cache between models does not stop it. What stays is the mesh decoder's working grids, about 1.3, 0.8, 0.6 and 0.5 GB a model, with nothing in Python that I could find holding them. Until that is found, a kept-loaded mesh program has to be restarted every two or three models (25 to 40 s).
+- **Seen, not tested:** the box has a 419 GB local NVMe disk (`nvme1n1`) beside its network disk. I did not check whether it is in use. Local disks of this kind usually read several times faster, which would cut the 77 s; it is wiped when the box stops, so the files would be copied at each start.
+
+**What went wrong:** my kept-loaded programs were holding the card when a live 3D job came from the operator page at 01:39 UTC, and that job failed after 164 s with out of memory. The queue was quiet when I started, but nothing made my programs give way once a job arrived. A measurement like this needs the bench to watch the live worker and let go at once, or a time when nobody is using the page.
+
 ## Turning it on
 
 For the operator's page only; the game's switch is a separate, unbuilt step.
