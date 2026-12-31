@@ -7,8 +7,8 @@
  *   keep    POST /v1/text-to-voice          a preview → a voice in the account (voice_id)
  *   speak   POST /v1/text-to-speech/:id     a line in that voice
  *   drop    DELETE /v1/voices/:id           only a voice this bench made (checked by its name)
- * Read from elevenlabs.io/docs/api-reference on 2026-12-30; NOT yet run against the live API
- * from here (the cloud session has no key), so the first run on the page is the test.
+ * Read from elevenlabs.io/docs/api-reference on 2026-12-30 and run once on the live page that
+ * evening: design, keep, speak and drop all answered 200.
  *
  * Unlike the premade palette through OpenRouter (media.ts), this path is not under OpenRouter's
  * zero-data-retention rule: the description and the lines go to ElevenLabs under its own terms,
