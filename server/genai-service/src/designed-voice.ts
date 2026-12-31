@@ -1,0 +1,137 @@
+/**
+ * Voices made from words, for the NPC bench on the operator's page (2026-12-30, Alex: "Can we
+ * create voices instead of choosing from a drop-down? I want it to be created through the prompt").
+ *
+ * ElevenLabs Voice Design, called directly (ELEVENLABS_API_KEY, the key sounds and music use):
+ *   design  POST /v1/text-to-voice/design   words → a few previews (audio + generated_voice_id)
+ *   keep    POST /v1/text-to-voice          a preview → a voice in the account (voice_id)
+ *   speak   POST /v1/text-to-speech/:id     a line in that voice
+ *   drop    DELETE /v1/voices/:id           only a voice this bench made (checked by its name)
+ * Read from elevenlabs.io/docs/api-reference on 2026-12-30; NOT yet run against the live API
+ * from here (the cloud session has no key), so the first run on the page is the test.
+ *
+ * Unlike the premade palette through OpenRouter (media.ts), this path is not under OpenRouter's
+ * zero-data-retention rule: the description and the lines go to ElevenLabs under its own terms,
+ * and a kept voice is stored in the ElevenLabs account until it is dropped. That is why it is on
+ * the operator's bench only. Before players get designed voices: Privacy, a per-mind voice record,
+ * the account's voice-slot limit, and the rule below.
+ *
+ * Rule on the bench: a designed voice is an adult's voice and nobody real's (voiceAllowed, asked
+ * of the text model, failing closed), because one bench voice may speak 18+ lines.
+ */
+import { chat, llmConfigured, type LlmRequest, type LlmResult } from "./llm.js";
+
+const ELEVEN = "https://api.elevenlabs.io/v1";
+const key = (): string => process.env.ELEVENLABS_API_KEY ?? "";
+export const designConfigured = (): boolean => !!key();
+
+const DESIGN_MODEL = process.env.VOICE_DESIGN_MODEL || "eleven_ttv_v4";
+/** Speaks a kept voice. v4 Turbo takes [audio tags] as the game's lines use; if the account refuses it, the next is tried. */
+const SPEAK_MODELS = (process.env.DESIGNED_VOICE_MODELS || "eleven_v4_turbo,eleven_v4,eleven_v3").split(",").map((s) => s.trim()).filter(Boolean);
+const CHECK_MODEL = process.env.REWRITE_MODEL ?? "deepseek/deepseek-v4.1-flash";
+/** Every voice this bench keeps is named like this, and only such a voice is ever deleted. */
+export const BENCH_VOICE_PREFIX = "aweborn-bench ";
+export const VOICE_WORDS_MAX = 500;
+const VOICE_ID = /^[A-Za-z0-9]{8,64}$/;
+export const isVoiceRef = (v: unknown): v is string => typeof v === "string" && VOICE_ID.test(v);
+
+type Fetch = typeof fetch;
+export interface VoiceDeps { fetch: Fetch; chat: (req: LlmRequest, signal?: AbortSignal) => Promise<LlmResult>; configured: () => boolean }
+const live = (): VoiceDeps => ({ fetch, chat, configured: llmConfigured });
+
+/** ElevenLabs error body → a short reason ({ detail: { message } } or { detail: string }). */
+function reason(status: number, text: string): string {
+  try {
+    const d = (JSON.parse(text) as { detail?: unknown }).detail;
+    const m = typeof d === "string" ? d : (d as { message?: unknown } | undefined)?.message;
+    if (typeof m === "string") return `${status} ${m}`.slice(0, 200);
+  } catch { /* not JSON */ }
+  return `${status} ${text}`.trim().slice(0, 200);
+}
+
+async function eleven(deps: VoiceDeps, method: string, path: string, body?: unknown, accept = "application/json"): Promise<Response> {
+  const res = await deps.fetch(`${ELEVEN}${path}`, {
+    method,
+    headers: { "xi-api-key": key(), Accept: accept, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(90_000),
+  });
+  if (!res.ok) throw new Error(`elevenlabs ${reason(res.status, await res.text().catch(() => ""))}`);
+  return res;
+}
+
+export const VOICE_CHECK_SYSTEM = `A written description will be used to create a synthetic voice for a character in a game for adults.
+Answer BLOCKED if the voice is a child's or a teenager's, or is meant to sound childlike or under 18 in any way, or if it imitates a real, identifiable person (by name or as "sounds like ..."). A small creature, a robot or a monster is fine when nothing says it is a child.
+Otherwise answer OK. One word.`;
+
+/** May this description become a voice? Fails closed. */
+export async function voiceAllowed(description: string, deps: VoiceDeps = live()): Promise<boolean> {
+  if (!deps.configured()) return false;
+  try {
+    const out = await deps.chat({ model: CHECK_MODEL, adult: true, noReasoning: true, maxTokens: 8, temperature: 0, messages: [{ role: "system", content: VOICE_CHECK_SYSTEM }, { role: "user", content: description }] }, AbortSignal.timeout(15_000));
+    return out.content.trim().toUpperCase().replace(/[^A-Z]/g, "") === "OK";
+  } catch {
+    return false;
+  }
+}
+
+export interface VoicePreview { generatedVoiceId: string; mp3: Buffer }
+
+/** Words → previews. `line` is what they say when it is long enough (the API wants 100 to 1000 characters); otherwise ElevenLabs writes a fitting text. */
+export async function designVoice(description: string, line: string, deps: VoiceDeps = live()): Promise<VoicePreview[]> {
+  const own = line.length >= 100 && line.length <= 1000;
+  const res = await eleven(deps, "POST", "/text-to-voice/design?output_format=mp3_44100_128", {
+    voice_description: description, model_id: DESIGN_MODEL, ...(own ? { text: line } : { auto_generate_text: true }),
+  });
+  const body = (await res.json()) as { previews?: { audio_base_64?: unknown; generated_voice_id?: unknown }[] };
+  const previews = (body.previews ?? []).flatMap((p): VoicePreview[] =>
+    typeof p.audio_base_64 === "string" && isVoiceRef(p.generated_voice_id) ? [{ generatedVoiceId: p.generated_voice_id, mp3: Buffer.from(p.audio_base_64, "base64") }] : []);
+  if (!previews.length) throw new Error("elevenlabs returned no preview");
+  return previews.slice(0, 4);
+}
+
+/** A preview → a voice kept in the account. Returns its voice_id. */
+export async function keepVoice(generatedVoiceId: string, name: string, description: string, deps: VoiceDeps = live()): Promise<string> {
+  const res = await eleven(deps, "POST", "/text-to-voice", {
+    voice_name: (BENCH_VOICE_PREFIX + name).slice(0, 80), voice_description: description, generated_voice_id: generatedVoiceId, labels: { aweborn: "bench" },
+  });
+  const id = ((await res.json()) as { voice_id?: unknown }).voice_id;
+  if (!isVoiceRef(id)) throw new Error("elevenlabs kept the voice but gave no id");
+  return id;
+}
+
+async function isBenchVoice(voiceId: string, deps: VoiceDeps): Promise<boolean> {
+  const res = await eleven(deps, "GET", `/voices/${voiceId}`);
+  const name = ((await res.json()) as { name?: unknown }).name;
+  return typeof name === "string" && name.startsWith(BENCH_VOICE_PREFIX);
+}
+
+/** A line in a kept voice. Only a voice this bench made is spoken, so the page cannot be pointed at any other voice in the account. */
+const known = new Set<string>();
+export async function speakDesigned(voiceId: string, text: string, deps: VoiceDeps = live()): Promise<Buffer> {
+  if (!known.has(voiceId)) {
+    if (!(await isBenchVoice(voiceId, deps))) throw new Error("that is not a voice this page made");
+    known.add(voiceId);
+  }
+  let last: unknown;
+  for (const model of SPEAK_MODELS) {
+    try {
+      const res = await eleven(deps, "POST", `/text-to-speech/${voiceId}?output_format=mp3_44100_128`, { text, model_id: model }, "audio/mpeg");
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.length > 10 * 1024 * 1024) throw new Error("audio too large");
+      return buf;
+    } catch (err) {
+      last = err;
+      // Only a refusal of the model itself moves on to the next model
+      if (!(err instanceof Error) || !/elevenlabs (400|403|404|422)\b.*model/i.test(err.message)) throw err;
+    }
+  }
+  throw last instanceof Error ? last : new Error("no speech model took the voice");
+}
+
+/** Delete a voice this bench made. Refuses any other voice in the account. */
+export async function dropVoice(voiceId: string, deps: VoiceDeps = live()): Promise<void> {
+  if (!(await isBenchVoice(voiceId, deps))) throw new Error("that is not a voice this page made");
+  await eleven(deps, "DELETE", `/voices/${voiceId}`);
+  known.delete(voiceId);
+}

@@ -47,7 +47,7 @@ Everything below the next heading is the agent's suggestion for the grill. The t
 
 ## The NPC builder: the private page, ported into the game (Alex, 2026-12-30)
 
-**Status:** a direction from Alex, so build toward it. Not grilled and not scheduled; nothing is built. The questions at the end of this section come before the first slice.
+**Status:** a direction from Alex, so build toward it. Not grilled and not scheduled; nothing is built in the game. The questions at the end of this section come before the first slice. **2026-12-30:** a first draft of the one panel (persona, a voice created from words, talking with the character, picture and 3D body) is on the operator's page, as a bench to learn from before the port: [server/gpu-worker/README.md → The operator's page](../../../server/gpu-worker/README.md#the-operators-page).
 
 Alex, 2026-12-30, 11:20 AM Eastern:
 

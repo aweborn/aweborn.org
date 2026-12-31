@@ -5,7 +5,11 @@
  * One small page: type a prompt, pick a model, get the picture; or pick "3D model"
  * and get an animated GLB in a viewer that plays its idle clip, with a link to
  * save it (2026-12-30; the box's model3d recipe, which the box refuses unless it
- * was given MODEL3D_DIR). It wakes the
+ * was given MODEL3D_DIR). The NPC tab (2026-12-30, the first draft of the NPC
+ * creator studio; npc-studio.ts) writes a persona from a description, speaks
+ * lines in a voice created from a written description (designed-voice.ts; a
+ * ready-made voice stands in until one is created), talks back in character, and sends the character's
+ * look to the picture or 3D recipe. It wakes the
  * box if it is asleep (gpu.ts), so the first picture after a quiet spell
  * takes a few minutes. It is for trying models, not for players:
  *
@@ -13,12 +17,16 @@
  *    so only the Tailnet reaches it, and only the devices the Tailnet policy
  *    lets through to tag:server on this port. It has no route in Caddy and
  *    must never get one (as for the insights service).
- *  - Nothing is kept. A picture lives in memory for ten minutes and is never
- *    written to disk, to the library or to a bucket. No prompt is logged.
+ *  - Nothing is kept. A picture, model or spoken line lives in memory for ten
+ *    minutes and is never written to disk, to the library or to a bucket. No
+ *    prompt, persona or line is logged. (The page keeps the persona being
+ *    worked on in the browser's own storage, on Alex's device, until Start over.)
  *  - The month's cap and the box's own limits apply as for any other job.
  *
  *   PORT               default 1241
- *   OPENROUTER_API_KEY   for "Tighten" (below). Unset: the button says so.
+ *   OPENROUTER_API_KEY   for "Tighten" (below) and the NPC tab's persona, voice and replies. Unset: they say so.
+ *   ELEVENLABS_API_KEY   for voices created from words (designed-voice.ts). Unset: only the ready-made voices.
+ *   PERSONA_MODEL, MIND_MODEL, VOICE_MODEL   as in the game (npc-studio.ts, media.ts)
  *   REWRITE_MODEL        default deepseek/deepseek-v4.1-flash (the 18+ text model)
  *   OPERATOR_RECIPES   what the page offers (default "z-image-turbo,chroma1-hd,model3d")
  *   GPU_*              as for the genai service (gpu.ts)
@@ -28,6 +36,13 @@ import express from "express";
 import { gpuConfigured, runOnBox, wake } from "./gpu.js";
 import { chat, llmConfigured } from "./llm.js";
 import { askRig } from "./rig-ask.js";
+import { openrouterSpeech } from "./media.js";
+import {
+  BENCH_DELIVERY, BENCH_RATE, BENCH_SIZES, BENCH_VOICES, BenchRefused, LINE_MAX, WORDS_MAX,
+  cleanBenchPersona, cleanHistory, lineAllowed, replyAs, writePersona, type BenchSize,
+} from "./npc-studio.js";
+import { VOICE_WORDS_MAX, designConfigured, designVoice, dropVoice, isVoiceRef, keepVoice, speakDesigned, voiceAllowed } from "./designed-voice.js";
+import { MEDIA_USD } from "./media.js";
 
 /**
  * "Tighten" (Alex, 2026-12-29: "a prompt rewriter", "make sure [it] can handle 18 plus").
@@ -54,9 +69,9 @@ const RECIPES = (process.env.OPERATOR_RECIPES ?? "z-image-turbo,chroma1-hd,model
 const MODEL3D = "model3d";
 const MODEL3D_MAX_PROMPT = 600; // the recipe's own limit (gpu-worker recipes/model3d.json)
 const KEEP_MS = 10 * 60_000;
-const MAX_HELD = 6;
+const MAX_HELD = 24; // pictures, models and spoken lines together (a line is some tens of kB)
 
-interface Made { status: "working" | "done" | "failed"; step: string; error?: string; png?: Buffer; glb?: Buffer; detail?: Record<string, unknown>; costUsd?: number; seconds?: number; at: number }
+interface Made { status: "working" | "done" | "failed"; step: string; error?: string; png?: Buffer; glb?: Buffer; mp3?: Buffer; detail?: Record<string, unknown>; costUsd?: number; seconds?: number; at: number }
 const made = new Map<string, Made>();
 function sweep(): void {
   for (const [id, m] of made) if (m.status !== "working" && Date.now() - m.at > KEEP_MS) made.delete(id);
@@ -126,6 +141,99 @@ app.get("/made/:id/model.glb", (req, res) => {
   res.end(m.glb);
 });
 
+// ── The NPC bench (npc-studio.ts) ────────────────────────────────────
+
+const fail = (res: express.Response, err: unknown): void =>
+  void res.status(err instanceof BenchRefused ? 422 : 502).json({ error: err instanceof Error ? err.message.slice(0, 160) : "failed" });
+
+/** Check the line, speak it, hold the sound for ten minutes. Never logs the line. */
+function hold(mp3: Buffer, costUsd?: number): string {
+  const id = `op-${randomUUID()}`;
+  made.set(id, { status: "done", step: "done", mp3, costUsd, at: Date.now() });
+  sweep();
+  return id;
+}
+/** `voiceId` is a voice created on this page; without one the ready-made `voice` speaks. */
+async function speak(text: string, voice: string, size: BenchSize, voiceId?: string): Promise<{ id: string; costUsd: number }> {
+  if (!(await lineAllowed(text))) throw new BenchRefused("that line will not be spoken (it crosses a hard line, or the check did not answer)");
+  const said = BENCH_DELIVERY[size] + text;
+  // A created voice is billed in ElevenLabs credits; the figure is the same list price per character, as an estimate
+  const out = voiceId
+    ? { buf: await speakDesigned(voiceId, said), costUsd: Math.round(MEDIA_USD.voicePerChar * said.length * 1e6) / 1e6 }
+    : await openrouterSpeech(said, voice, () => {});
+  const id = hold(out.buf, out.costUsd);
+  console.log(`[operator] ${id}: spoken voice=${voiceId ? "created" : voice} chars=${text.length}`); // never the line
+  return { id, costUsd: out.costUsd };
+}
+const voiceOf = (v: unknown): string => (typeof v === "string" && Object.hasOwn(BENCH_VOICES, v) ? v : "george");
+const sizeOf = (v: unknown): BenchSize => ((BENCH_SIZES as readonly string[]).includes(v as string) ? (v as BenchSize) : "human");
+
+app.post("/npc/persona", (req, res) => {
+  const { words, adult, existing } = (req.body ?? {}) as { words?: unknown; adult?: unknown; existing?: unknown };
+  if (typeof words !== "string" || !words.trim() || words.length > WORDS_MAX) return void res.status(400).json({ error: `a description of 1 to ${WORDS_MAX} characters is required` });
+  void writePersona(words.trim(), adult === true, cleanBenchPersona(existing)).then((persona) => res.json({ persona })).catch((err) => fail(res, err));
+});
+
+app.post("/npc/speak", (req, res) => {
+  const { text, voice, size, voiceId } = (req.body ?? {}) as { text?: unknown; voice?: unknown; size?: unknown; voiceId?: unknown };
+  if (typeof text !== "string" || !text.trim() || text.length > LINE_MAX) return void res.status(400).json({ error: `a line of 1 to ${LINE_MAX} characters is required` });
+  void speak(text.trim(), voiceOf(voice), sizeOf(size), isVoiceRef(voiceId) ? voiceId : undefined).then((out) => res.json(out)).catch((err) => fail(res, err));
+});
+
+app.post("/npc/say", (req, res) => {
+  const { persona, history, text, adult, spoken, voiceId } = (req.body ?? {}) as { persona?: unknown; history?: unknown; text?: unknown; adult?: unknown; spoken?: unknown; voiceId?: unknown };
+  const p = cleanBenchPersona(persona);
+  if (!p) return void res.status(400).json({ error: "write a persona first" });
+  if (typeof text !== "string" || !text.trim() || text.length > LINE_MAX) return void res.status(400).json({ error: `say something of 1 to ${LINE_MAX} characters` });
+  void (async () => {
+    const say = await replyAs(p, cleanHistory(history), text.trim(), adult === true);
+    if (spoken === false) return void res.json({ say });
+    // The words still come back when the voice does not
+    const voiced = await speak(say, p.voice, p.size, isVoiceRef(voiceId) ? voiceId : undefined).catch((err: unknown) => ({ voiceError: err instanceof Error ? err.message.slice(0, 160) : "no voice" }));
+    res.json({ say, ...voiced });
+  })().catch((err) => fail(res, err));
+});
+
+// A voice from words: previews to listen to, then one is kept (designed-voice.ts)
+app.post("/npc/voice/design", (req, res) => {
+  const { description, line } = (req.body ?? {}) as { description?: unknown; line?: unknown };
+  if (typeof description !== "string" || description.trim().length < 20 || description.length > VOICE_WORDS_MAX) return void res.status(400).json({ error: `describe the voice in 20 to ${VOICE_WORDS_MAX} characters` });
+  if (!designConfigured()) return void res.status(503).json({ error: "this server has no ElevenLabs key, so only the ready-made voices work" });
+  void (async () => {
+    if (!(await voiceAllowed(description))) throw new BenchRefused("that voice will not be made (a created voice is an adult's and nobody real's, or the check did not answer)");
+    const previews = await designVoice(description.trim(), typeof line === "string" ? line.trim() : "");
+    console.log(`[operator] voice designed: ${previews.length} previews`); // never the description
+    res.json({ previews: previews.map((p) => ({ id: hold(p.mp3), generatedVoiceId: p.generatedVoiceId })) });
+  })().catch((err) => fail(res, err));
+});
+
+app.post("/npc/voice/keep", (req, res) => {
+  const { generatedVoiceId, name, description, replaces } = (req.body ?? {}) as { generatedVoiceId?: unknown; name?: unknown; description?: unknown; replaces?: unknown };
+  if (!isVoiceRef(generatedVoiceId) || typeof description !== "string" || !description.trim()) return void res.status(400).json({ error: "create a voice first" });
+  if (!designConfigured()) return void res.status(503).json({ error: "this server has no ElevenLabs key" });
+  void (async () => {
+    const voiceId = await keepVoice(generatedVoiceId, typeof name === "string" && name.trim() ? name.trim().slice(0, 40) : "unnamed", description.trim().slice(0, VOICE_WORDS_MAX));
+    // The voice it replaces leaves the account, so slots are not used up; a failure here only leaves a stray "aweborn-bench" voice
+    if (isVoiceRef(replaces) && replaces !== voiceId) await dropVoice(replaces).catch(() => {});
+    console.log("[operator] voice kept");
+    res.json({ voiceId });
+  })().catch((err) => fail(res, err));
+});
+
+app.post("/npc/voice/drop", (req, res) => {
+  const { voiceId } = (req.body ?? {}) as { voiceId?: unknown };
+  if (!isVoiceRef(voiceId)) return void res.status(400).json({ error: "no voice to drop" });
+  void dropVoice(voiceId).then(() => res.json({ dropped: true })).catch((err) => fail(res, err));
+});
+
+app.get("/made/:id/voice.mp3", (req, res) => {
+  const m = made.get(req.params.id);
+  if (!m?.mp3) return void res.status(404).end();
+  res.setHeader("Content-Type", "audio/mpeg");
+  if (req.query.save !== undefined) res.setHeader("Content-Disposition", 'attachment; filename="aweborn-line.mp3"');
+  res.end(m.mp3);
+});
+
 app.post("/rewrite", (req, res) => {
   const { prompt } = (req.body ?? {}) as { prompt?: unknown };
   if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 2000) return void res.status(400).json({ error: "a prompt of 1 to 2000 characters is required" });
@@ -143,7 +251,12 @@ app.post("/wake", (_req, res) => { void wake().then((state) => res.json({ state 
 
 app.get("/", (_req, res) => {
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.end(PAGE.replace("__RECIPES__", RECIPES.map((r) => `<option value="${r}">${r === MODEL3D ? "3D model (animated)" : r}</option>`).join("")));
+  res.end(PAGE
+    .replace("__RECIPES__", RECIPES.map((r) => `<option value="${r}">${r === MODEL3D ? "3D model (animated)" : r}</option>`).join(""))
+    .replace("__VOICES__", Object.entries(BENCH_VOICES).map(([id, d]) => `<option value="${id}">${id}: ${d}</option>`).join(""))
+    .replace("__SIZES__", BENCH_SIZES.map((s) => `<option value="${s}">${s}</option>`).join(""))
+    .replace("__RATES__", JSON.stringify(BENCH_RATE))
+    .replace("__MODEL3D__", RECIPES.includes(MODEL3D) ? MODEL3D : ""));
 });
 
 const PAGE = `<!doctype html>
@@ -157,37 +270,106 @@ const PAGE = `<!doctype html>
     padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
     min-height: 100svh; display: flex; flex-direction: column; } /* the padding is inside the screen's height, so the last button is not cut off */
   main { width: min(640px, 100%); margin: 0 auto; display: flex; flex-direction: column; gap: 12px; flex: 1; }
+  section { display: flex; flex-direction: column; gap: 12px; flex: 1; } section[hidden] { display: none; }
   h1 { font-size: 18px; margin: 0; } p { margin: 0; color: #9aa3b5; font-size: 14px; }
-  #out { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-  #out img { width: 100%; height: auto; border-radius: 12px; background: #161a22; }
-  #out model-viewer { width: 100%; height: min(70svh, 100vw - 32px); border-radius: 12px; background: #161a22; }
-  #out .made { display: flex; flex-direction: column; gap: 6px; }
-  #out .made a { display: inline-flex; align-items: center; min-height: 44px; }
-  #out .made small { color: #9aa3b5; font-size: 14px; overflow-wrap: anywhere; }
-  #status { min-height: 22px; font-size: 14px; color: #c9d1e0; }
-  textarea, select, button { font: inherit; font-size: 16px; border-radius: 12px; border: 1px solid #2a3040; background: #161a22; color: inherit; padding: 12px; width: 100%; }
-  textarea { min-height: 96px; resize: vertical; }
-  .row { display: flex; gap: 8px; } .row select { flex: 1; }
+  .out { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .out img { width: 100%; height: auto; border-radius: 12px; background: #161a22; }
+  .out model-viewer { width: 100%; height: min(70svh, 100vw - 32px); border-radius: 12px; background: #161a22; }
+  .made { display: flex; flex-direction: column; gap: 6px; }
+  .made a, .take a { display: inline-flex; align-items: center; min-height: 44px; }
+  .made small, .take small { color: #9aa3b5; font-size: 14px; overflow-wrap: anywhere; }
+  .status { min-height: 22px; font-size: 14px; color: #c9d1e0; }
+  textarea, select, input[type=text], button { font: inherit; font-size: 16px; border-radius: 12px; border: 1px solid #2a3040; background: #161a22; color: inherit; padding: 12px; width: 100%; }
+  textarea { min-height: 96px; resize: vertical; } textarea.short { min-height: 60px; }
+  .row { display: flex; gap: 8px; align-items: stretch; } .row select, .row input[type=text] { flex: 1; min-width: 0; }
   button.quiet { background: #161a22; border-color: #2a3040; color: #c9d1e0; font-weight: 500; }
   button { min-height: 48px; background: #6d5df6; border-color: #6d5df6; color: #fff; font-weight: 600; }
-  .row button { flex: 1; } /* only beside the model list: as a child of the page's column, flex made Tighten grow to fill the screen */
+  .row button { flex: 1; } /* only inside a row: as a child of the page's column, flex made Tighten grow to fill the screen */
   button:disabled { opacity: .5; }
   a { color: #a99bff; }
+  .tabs { display: flex; gap: 8px; } .tabs button { flex: 1; }
+  .tabs button[aria-selected=false] { background: #161a22; border-color: #2a3040; color: #c9d1e0; font-weight: 500; }
+  details { border: 1px solid #2a3040; border-radius: 12px; padding: 0 12px; }
+  details[open] { padding-bottom: 12px; }
+  summary { min-height: 48px; display: flex; align-items: center; font-weight: 600; cursor: pointer; }
+  details > div { display: flex; flex-direction: column; gap: 8px; }
+  label { font-size: 14px; color: #9aa3b5; display: flex; flex-direction: column; gap: 4px; }
+  label.check { flex-direction: row; align-items: center; gap: 8px; min-height: 48px; padding: 0 12px; border: 1px solid #2a3040; border-radius: 12px; color: #e8eaf0; font-size: 16px; flex: 0 0 auto; }
+  label.check input { width: 22px; height: 22px; }
+  .take { display: flex; flex-direction: column; gap: 4px; padding-top: 8px; border-top: 1px solid #2a3040; }
+  audio { width: 100%; min-height: 44px; }
+  #talk-log { display: flex; flex-direction: column; gap: 8px; }
+  #talk-log div { font-size: 16px; overflow-wrap: anywhere; } #talk-log .you { color: #9aa3b5; }
 </style></head><body><main>
   <h1>Aweborn GPU box</h1>
-  <p>Private, Tailnet only. Nothing is saved: a picture or model is gone after ten minutes, so keep the ones you want. The first after a quiet spell takes a few minutes while the box wakes. A 3D model takes a few minutes and always comes with an idle animation.</p>
-  <div id="out"><div id="status"></div></div>
-  <textarea id="prompt" placeholder="What should it draw?" maxlength="2000"></textarea>
-  <div class="row"><select id="recipe" aria-label="Model">__RECIPES__</select><button id="go">Make</button></div>
-  <button id="tighten" class="quiet">Tighten my scene into a prompt</button>
+  <div class="tabs" role="tablist">
+    <button id="tab-make" role="tab" aria-selected="true">Make</button>
+    <button id="tab-npc" role="tab" aria-selected="false">NPC</button>
+  </div>
+  <section id="pane-make">
+    <p>Private, Tailnet only. Nothing is saved: a picture or model is gone after ten minutes, so keep the ones you want. The first after a quiet spell takes a few minutes while the box wakes. A 3D model takes a few minutes and always comes with an idle animation.</p>
+    <div id="out" class="out"><div id="status" class="status"></div></div>
+    <textarea id="prompt" placeholder="What should it draw?" maxlength="2000"></textarea>
+    <div class="row"><select id="recipe" aria-label="Model">__RECIPES__</select><button id="go">Make</button></div>
+    <button id="tighten" class="quiet">Tighten my scene into a prompt</button>
+  </section>
+  <section id="pane-npc" hidden>
+    <p>A first draft of the NPC studio: describe a character, get a persona, create its voice from words, talk with it, give it a body. Nothing is saved on the server; sounds are gone after ten minutes. The persona you are working on stays in this browser, and its created voice in the ElevenLabs account, until you start over.</p>
+    <details id="d-persona" hidden open><summary>Persona</summary><div>
+      <div class="row"><input type="text" id="p-name" aria-label="Name" maxlength="40" placeholder="Name"><input type="text" id="p-epithet" aria-label="Epithet" maxlength="60" placeholder="the …"></div>
+      <label>What it is, how it looks, its story<textarea id="p-description" maxlength="500"></textarea></label>
+      <label>Traits, separated by commas<input type="text" id="p-personality" maxlength="200"></label>
+      <label>How it talks<input type="text" id="p-speech" maxlength="200"></label>
+      <label>Greeting<textarea id="p-greeting" class="short" maxlength="200"></textarea></label>
+      <button id="copy" class="quiet">Copy the persona as JSON</button>
+    </div></details>
+    <details id="d-voice" hidden open><summary>Voice</summary><div>
+      <label>The voice, in words<textarea id="p-voiceDesign" class="short" maxlength="500" placeholder="An old woman with a low, dry, unhurried voice and a faint northern accent"></textarea></label>
+      <button id="design">Create the voice</button>
+      <div id="previews"></div>
+      <small id="using" class="status"></small>
+      <textarea id="line" class="short" maxlength="600" placeholder="A line to hear. An acting cue in [brackets] works: [whispers] Follow me."></textarea>
+      <div class="row"><select id="p-size" aria-label="Size" style="flex:0 0 110px">__SIZES__</select><button id="speak">Speak the line</button></div>
+      <div id="takes"></div>
+      <details><summary>Ready-made voice (until one is created)</summary><div>
+        <select id="p-voice" aria-label="Ready-made voice">__VOICES__</select>
+        <button id="drop" class="quiet" hidden>Go back to the ready-made voice</button>
+      </div></details>
+    </div></details>
+    <details id="d-talk" hidden><summary>Talk with it</summary><div>
+      <div id="talk-log"></div>
+      <div class="row"><input type="text" id="said" maxlength="600" placeholder="Say something" enterkeyhint="send"><button id="say" style="flex:0 0 96px">Say</button></div>
+    </div></details>
+    <details id="d-body" hidden><summary>Body</summary><div>
+      <label>What the picture or model is made from<textarea id="p-look" class="short" maxlength="500"></textarea></label>
+      <div class="row"><button id="npc-picture" class="quiet">Picture</button><button id="npc-model" class="quiet">3D body (minutes)</button></div>
+      <div id="npc-out" class="out"></div>
+    </div></details>
+    <div id="npc-status" class="status"></div>
+    <textarea id="words" maxlength="2000" placeholder="Who is this character?"></textarea>
+    <div class="row"><label class="check"><input type="checkbox" id="adult">18+</label><button id="write">Write the persona</button></div>
+    <button id="reset" class="quiet" hidden>Start over</button>
+  </section>
 </main><script>
   const $ = (id) => document.getElementById(id);
   const status = (t) => { $("status").textContent = t; };
+  const post = async (path, body) => {
+    const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const out = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(out.error || "refused");
+    return out;
+  };
   $("recipe").value = localStorage.getItem("recipe") || $("recipe").value;
+  function tab(name) {
+    for (const t of ["make", "npc"]) { $("pane-" + t).hidden = t !== name; $("tab-" + t).setAttribute("aria-selected", String(t === name)); }
+    localStorage.setItem("tab", name);
+  }
+  $("tab-make").addEventListener("click", () => tab("make"));
+  $("tab-npc").addEventListener("click", () => tab("npc"));
   // The 3D viewer is Google's <model-viewer> (Apache-2.0), from Google's own CDN, loaded only when a model is shown.
   let viewer;
   const loadViewer = () => viewer ||= import("https://ajax.googleapis.com/ajax/libs/model-viewer/4.1.0/model-viewer.min.js");
-  function showModel(id, prompt, s) {
+  function showModel(id, prompt, s, out) {
     const box = document.createElement("div");
     box.className = "made";
     const mv = document.createElement("model-viewer");
@@ -207,43 +389,47 @@ const PAGE = `<!doctype html>
       + ". Seconds: " + Object.entries(d.stages || {}).map(([k, v]) => k + " " + v).join(", ")
       + (s.costUsd !== undefined ? ". Card time about $" + s.costUsd.toFixed(3) : "") + ".";
     box.append(mv, link, note);
-    $("out").insertBefore(box, $("status").nextSibling);
+    out.prepend(box);
     loadViewer().catch(() => { note.textContent += " The viewer could not be loaded; the download still works."; });
   }
-  async function make() {
-    const prompt = $("prompt").value.trim();
-    if (!prompt) return status("Type a prompt first.");
-    localStorage.setItem("recipe", $("recipe").value);
-    $("go").disabled = true;
+  // One picture or model: asked, waited for, and put at the top of \`out\`. Used by both tabs.
+  async function make(prompt, recipe, out, say, buttons) {
+    for (const b of buttons) b.disabled = true;
     const started = Date.now();
     try {
-      const res = await fetch("make", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt, recipe: $("recipe").value }) });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || "refused");
+      const body = await post("make", { prompt, recipe });
       for (;;) {
         await new Promise((r) => setTimeout(r, 2000));
         const s = await (await fetch("made/" + body.id)).json();
         const secs = Math.round((Date.now() - started) / 1000);
         if (s.status === "failed" || s.error) throw new Error(s.error || "failed");
         if (s.status === "done" && s.kind === "model") {
-          showModel(body.id, prompt, s);
-          status("Done in " + secs + " s (" + s.seconds + " s on the box). Drag to turn it.");
+          showModel(body.id, prompt, s, out);
+          say("Done in " + secs + " s (" + s.seconds + " s on the box). Drag to turn it.");
           break;
         }
         if (s.status === "done") {
           const img = new Image();
           img.alt = prompt;
           img.src = "made/" + body.id + "/picture.png";
-          $("out").insertBefore(img, $("status").nextSibling);
-          status("Done in " + secs + " s (" + s.seconds + " s on the card). Press and hold the picture to save it.");
+          out.prepend(img);
+          say("Done in " + secs + " s (" + s.seconds + " s on the card). Press and hold the picture to save it.");
           break;
         }
-        status(s.step + "… " + secs + " s");
+        say(s.step + "… " + secs + " s");
       }
-    } catch (err) { status("Could not make it: " + err.message); }
-    $("go").disabled = false;
+    } catch (err) { say("Could not make it: " + err.message); }
+    for (const b of buttons) b.disabled = false;
   }
-  $("go").addEventListener("click", make);
+  const makeButtons = [$("go"), $("npc-picture"), $("npc-model")]; // the box makes one thing at a time
+  $("go").addEventListener("click", () => {
+    const prompt = $("prompt").value.trim();
+    if (!prompt) return status("Type a prompt first.");
+    localStorage.setItem("recipe", $("recipe").value);
+    // Results go under the status line, newest first
+    const out = $("made-list") || $("out").appendChild(Object.assign(document.createElement("div"), { id: "made-list", className: "out" }));
+    make(prompt, $("recipe").value, out, status, makeButtons);
+  });
   let before = "";
   $("tighten").addEventListener("click", async () => {
     const prompt = $("prompt").value.trim();
@@ -251,9 +437,7 @@ const PAGE = `<!doctype html>
     $("tighten").disabled = true;
     status("Tightening…");
     try {
-      const res = await fetch("rewrite", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ prompt }) });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error || "refused");
+      const body = await post("rewrite", { prompt });
       before = prompt;
       $("prompt").value = body.prompt;
       status("Rewritten: edit it if you like, then Make. Tap this line to get your own words back.");
@@ -261,6 +445,183 @@ const PAGE = `<!doctype html>
     $("tighten").disabled = false;
   });
   $("status").addEventListener("click", () => { if (before) { $("prompt").value = before; before = ""; status("Your own words are back."); } });
+
+  // ── The NPC tab ────────────────────────────────────────────────────
+  const RATES = __RATES__, MODEL3D = "__MODEL3D__";
+  const FIELDS = ["name", "epithet", "description", "personality", "speech", "greeting", "voiceDesign", "voice", "size", "look"];
+  // The created voice belongs to the page, not to the persona the model writes: a revision keeps it
+  let voiceId = localStorage.getItem("npc-voice") || "";
+  function setVoice(id) {
+    voiceId = id || "";
+    if (voiceId) localStorage.setItem("npc-voice", voiceId); else localStorage.removeItem("npc-voice");
+    $("using").textContent = voiceId ? "Speaking in the voice you created." : "Speaking in the ready-made voice " + $("p-voice").value + " until you create one.";
+    $("drop").hidden = !voiceId;
+  }
+  const npcSay = (t) => { $("npc-status").textContent = t; };
+  let P = null, history = [];
+  try { P = JSON.parse(localStorage.getItem("npc") || "null"); } catch {}
+  $("adult").checked = localStorage.getItem("npc-adult") === "1";
+  $("adult").addEventListener("change", () => localStorage.setItem("npc-adult", $("adult").checked ? "1" : ""));
+  function fromFields() {
+    if (!P) return;
+    for (const f of FIELDS) P[f] = f === "personality" ? $("p-" + f).value.split(",").map((s) => s.trim()).filter(Boolean) : $("p-" + f).value;
+    localStorage.setItem("npc", JSON.stringify(P));
+  }
+  function show() {
+    for (const d of ["persona", "voice", "talk", "body"]) $("d-" + d).hidden = !P;
+    $("reset").hidden = !P;
+    $("write").textContent = P ? "Revise the persona" : "Write the persona";
+    $("words").placeholder = P ? "What should change about " + P.name + "?" : "Who is this character?";
+    $("npc-model").hidden = !MODEL3D;
+    if (!P) return;
+    for (const f of FIELDS) $("p-" + f).value = f === "personality" ? (P[f] || []).join(", ") : P[f] || "";
+    if (!$("line").value) $("line").value = P.greeting || "";
+    setVoice(voiceId);
+  }
+  $("p-voice").addEventListener("change", () => setVoice(voiceId));
+  $("design").addEventListener("click", async () => {
+    fromFields();
+    const description = $("p-voiceDesign").value.trim();
+    if (description.length < 20) return npcSay("Describe the voice first: age, accent, timbre, pace.");
+    $("design").disabled = true;
+    npcSay("Creating the voice…");
+    try {
+      const out = await post("npc/voice/design", { description, line: $("line").value.trim() });
+      $("previews").replaceChildren(...out.previews.map((p, i) => {
+        const take = document.createElement("div");
+        take.className = "take";
+        const note = document.createElement("small");
+        note.textContent = "Version " + (i + 1);
+        const use = document.createElement("button");
+        use.className = "quiet";
+        use.textContent = "Use version " + (i + 1);
+        use.addEventListener("click", async () => {
+          use.disabled = true;
+          npcSay("Keeping that voice…");
+          try {
+            const kept = await post("npc/voice/keep", { generatedVoiceId: p.generatedVoiceId, name: P.name, description, replaces: voiceId });
+            setVoice(kept.voiceId);
+            $("previews").replaceChildren();
+            npcSay("That is " + P.name + "'s voice now. Speak a line, or talk with it.");
+          } catch (err) { npcSay("Could not keep it: " + err.message); use.disabled = false; }
+        });
+        take.append(note, player(p.id, "human", false), use);
+        return take;
+      }));
+      npcSay("Listen, then pick one. Change the words and create again for others.");
+    } catch (err) { npcSay("Could not create it: " + err.message); }
+    $("design").disabled = false;
+  });
+  const drop = async () => {
+    const id = voiceId;
+    setVoice("");
+    if (id) await post("npc/voice/drop", { voiceId: id }).catch(() => {});
+  };
+  $("drop").addEventListener("click", () => { drop(); npcSay("Back to the ready-made voice."); });
+  for (const f of FIELDS) $("p-" + f).addEventListener("input", fromFields);
+  $("write").addEventListener("click", async () => {
+    const words = $("words").value.trim();
+    if (!words) return npcSay(P ? "Say what should change first." : "Describe the character first.");
+    $("write").disabled = true;
+    npcSay(P ? "Revising…" : "Writing the persona…");
+    try {
+      fromFields();
+      const greeted = P && P.greeting;
+      const out = await post("npc/persona", { words, adult: $("adult").checked, existing: P });
+      const fresh = !P;
+      P = out.persona;
+      localStorage.setItem("npc", JSON.stringify(P));
+      if (fresh) { history = []; $("talk-log").replaceChildren(); }
+      if (fresh || $("line").value === greeted) $("line").value = P.greeting || "";
+      $("words").value = "";
+      show();
+      npcSay(P.name + (P.epithet ? ", " + P.epithet : "") + ". Edit anything above, hear the voice, or say what should change.");
+    } catch (err) { npcSay("Could not write it: " + err.message); }
+    $("write").disabled = false;
+  });
+  $("reset").addEventListener("click", () => {
+    P = null; history = [];
+    localStorage.removeItem("npc");
+    drop(); // the created voice leaves the ElevenLabs account too
+    for (const id of ["talk-log", "takes", "npc-out", "previews"]) $(id).replaceChildren();
+    $("line").value = "";
+    show();
+    npcSay("Started over.");
+  });
+  $("copy").addEventListener("click", async () => {
+    fromFields();
+    try { await navigator.clipboard.writeText(JSON.stringify(P, null, 2)); npcSay("Copied."); }
+    catch { npcSay("This browser would not copy it (the page is not on https)."); }
+  });
+  // A size is a slower, lower playback as in the game (shared/life.ts VOICE_RATE)
+  function player(id, size, autoplay) {
+    const a = document.createElement("audio");
+    a.controls = true; a.preload = "auto";
+    a.src = "made/" + id + "/voice.mp3";
+    const rate = () => { a.preservesPitch = false; a.playbackRate = RATES[size] || 1; };
+    a.addEventListener("loadedmetadata", rate); a.addEventListener("play", rate);
+    if (autoplay) a.play().catch(() => {}); // a phone may want a tap: the controls are there
+    return a;
+  }
+  $("speak").addEventListener("click", async () => {
+    const text = $("line").value.trim();
+    if (!text) return npcSay("Type a line first.");
+    fromFields();
+    $("speak").disabled = true;
+    npcSay("Speaking…");
+    try {
+      const voice = $("p-voice").value, size = $("p-size").value;
+      const out = await post("npc/speak", { text, voice, size, voiceId });
+      const take = document.createElement("div");
+      take.className = "take";
+      const note = document.createElement("small");
+      note.textContent = (voiceId ? "created voice" : voice) + ", " + size + ": " + text;
+      const save = document.createElement("a");
+      save.href = "made/" + out.id + "/voice.mp3?save";
+      save.textContent = "Download the MP3";
+      take.append(note, player(out.id, size, true), save);
+      $("takes").prepend(take);
+      npcSay("Spoken for about $" + out.costUsd.toFixed(4) + ". Change the voice or the line and compare.");
+    } catch (err) { npcSay("Could not speak it: " + err.message); }
+    $("speak").disabled = false;
+  });
+  async function talk() {
+    const text = $("said").value.trim();
+    if (!text || $("say").disabled) return;
+    fromFields();
+    $("say").disabled = true;
+    const line = (cls, who, t) => { const d = document.createElement("div"); d.className = cls; d.textContent = who + ": " + t; $("talk-log").append(d); return d; };
+    line("you", "You", text);
+    $("said").value = "";
+    npcSay(P.name + " is thinking…");
+    try {
+      const out = await post("npc/say", { persona: P, history, text, adult: $("adult").checked, voiceId });
+      history.push({ who: "you", text }, { who: "npc", text: out.say });
+      history = history.slice(-12);
+      const d = line("npc", P.name, out.say);
+      if (out.id) d.append(player(out.id, P.size, true));
+      npcSay(out.voiceError ? "No voice for that line: " + out.voiceError : "");
+    } catch (err) { npcSay("No answer: " + err.message); }
+    $("say").disabled = false;
+  }
+  $("say").addEventListener("click", talk);
+  $("said").addEventListener("keydown", (e) => { if (e.key === "Enter") talk(); });
+  const body = (recipe) => {
+    fromFields();
+    const look = $("p-look").value.trim();
+    if (!look) return npcSay("Describe the look first.");
+    make(look, recipe, $("npc-out"), npcSay, makeButtons);
+  };
+  // The picture model is the one chosen on the Make tab, or the first that is not 3D
+  $("npc-picture").addEventListener("click", () => {
+    const options = [...$("recipe").options].map((o) => o.value).filter((r) => r !== MODEL3D);
+    const chosen = $("recipe").value;
+    if (!options.length) return npcSay("No picture model is offered on this page.");
+    body(options.includes(chosen) ? chosen : options[0]);
+  });
+  $("npc-model").addEventListener("click", () => body(MODEL3D));
+  show();
+  if (localStorage.getItem("tab") === "npc") tab("npc");
 </script></body></html>`;
 
 app.listen(PORT, HOST, () => console.log(`[operator] listening on ${HOST}:${PORT}; box ${gpuConfigured() ? "configured" : "NOT configured"}; models: ${RECIPES.join(", ")}`));
