@@ -146,9 +146,24 @@ It does not get this card near the floor.
 - **Whole jobs in a row, judge running** (mesh and rig kept loaded, picture unloaded after each picture, files read back in the background, the wait for them counted): a chest **124 s**, a fisherman with a rig **129 s**; the third and fourth jobs ran out of card memory, from the fault below. The picture step was 52 to 58 s because the card had only 8 GB free for it and the files were only partly back.
 - **Judge stopped: no clean numbers.** A live job arrived as that run began (see below), so the two jobs that finished (244 s and 154 s) were sharing the card and say nothing.
 - **The fault showed again every time:** 2.2 GB more after each model (5.3, 7.5, 9.7, 11.8 GB). Collecting garbage and emptying PyTorch's cache between models does not stop it. What stays is the mesh decoder's working grids, about 1.3, 0.8, 0.6 and 0.5 GB a model, with nothing in Python that I could find holding them. Until that is found, a kept-loaded mesh program has to be restarted every two or three models (25 to 40 s).
-- **Seen, not tested:** the box has a 419 GB local NVMe disk (`nvme1n1`) beside its network disk. I did not check whether it is in use. Local disks of this kind usually read several times faster, which would cut the 77 s; it is wiped when the box stops, so the files would be copied at each start.
+- **The local disk was then tested (below): it is only a little faster.**
 
 **What went wrong:** my kept-loaded programs were holding the card when a live 3D job came from the operator page at 01:39 UTC, and that job failed after 164 s with out of memory. The queue was quiet when I started, but nothing made my programs give way once a job arrived. A measurement like this needs the bench to watch the live worker and let go at once, or a time when nobody is using the page.
+
+### The box's local disk (measured 2026-12-31, third round)
+
+It does not fix the reload. The box (g5.2xlarge) has a 412 GB local NVMe disk, an instance store: the machine image formats it empty and mounts it at `/opt/dlami/nvme` at every boot, so whatever is on it is gone after each stop. Nothing used it.
+
+| The picture model's 20.3 GB | Network disk | Local disk |
+|---|---|---|
+| Read cold, one after the other | 76.5 s (265 MB/s) | 61.3 and 62.4 s (330 MB/s) |
+| 12.3 GB file in 8 parallel streams | 45.9 s (268 MB/s) | 36.9 s (334 MB/s) |
+| A picture with the model loaded cold | 84 to 85 s | 72.2, 68.5 and 68.7 s |
+| Copying the files onto it | | 134.5 s |
+
+Cold reads were made by dropping only those files from the page cache, so live jobs kept theirs. The pictures ran on a second ComfyUI (port 8198, started by hand, its models folder on the local disk), with the judge running and the live ComfyUI untouched; they failed at the last step, decoding the picture, on a library mismatch in my hand-started copy, so the times cover loading and drawing and miss under a second of decoding. Warm on that copy: 10.2 s. No mesh or rig jobs were run this round: 15 s off the picture step would not change those numbers.
+
+**To make it permanent** would take a step at every boot that copies the 20.3 GB over (134 s, in the background, with the network disk used until it finishes) and ComfyUI's model folders pointed at the copy. That buys about 15 s on each cold load of the picture model. Not worth building. Reading in parallel does not help on either disk, so the limit is the disks' own throughput. Not tested: a network disk provisioned for more throughput, which costs more each month.
 
 ## Turning it on
 
