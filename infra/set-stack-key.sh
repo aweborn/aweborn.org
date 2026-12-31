@@ -22,6 +22,11 @@
 #         mercury is a Mercury API token of type "Read Only", made for this function alone
 #         (Mercury -> Settings -> API tokens), saved to ~/keys by hand. mana-bank must match
 #         the VPS copy (set-secret.sh generate MANA_BANK_TOKEN).
+#   infra/set-stack-key.sh bank-labels    -> aweborn-website BankLabelRules      <- AWEBORN_BANK_LABEL_RULES.txt
+# bank-labels: optional. A private table from payee to ledger label, one JSON list:
+#         [["part of a payee's name","Servers"],["another payee","Legal"]]. It labels a payment
+#         that carries no label in Mercury. It names payees, so it lives in ~/keys and the
+#         function's settings only, never in the repository. Spaces and case do not count.
 # stripe-webhook / mana-inflow: the donation webhook Lambda's env (gifts -> mana
 #         ledger). mana-inflow must match the VPS copy (set-secret.sh generate MANA_INFLOW_TOKEN).
 set -euo pipefail
@@ -37,7 +42,8 @@ case "${1:-}" in
   mana-inflow)    STACK=aweborn-website; TPL=infra/cloudformation.yml; PARAM=ManaInflowToken;     FILE=AWEBORN_MANA_INFLOW_TOKEN.txt;     PREFIX='????????????????????*' ;;
   mercury)        STACK=aweborn-website; TPL=infra/cloudformation.yml; PARAM=MercuryToken;        FILE=AWEBORN_MERCURY_LEDGER_TOKEN.txt;  PREFIX='????????????????????*' ;;
   mana-bank)      STACK=aweborn-website; TPL=infra/cloudformation.yml; PARAM=ManaBankToken;       FILE=AWEBORN_MANA_BANK_TOKEN.txt;       PREFIX='????????????????????*' ;;
-  *) echo "usage: $0 tailscale|stripe|stripe-webhook|mana-inflow|mercury|mana-bank" >&2; exit 1 ;;
+  bank-labels)    STACK=aweborn-website; TPL=infra/cloudformation.yml; PARAM=BankLabelRules;      FILE=AWEBORN_BANK_LABEL_RULES.txt;      PREFIX='\[\[*\]\]' ;;
+  *) echo "usage: $0 tailscale|stripe|stripe-webhook|mana-inflow|mercury|mana-bank|bank-labels" >&2; exit 1 ;;
 esac
 
 KEY_FILE="${AWEBORN_KEYS_DIR:-$HOME/keys}/$FILE"

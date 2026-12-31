@@ -1245,8 +1245,9 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
  * can't draw money freely or fake a grant.
  * Bank function (Authorization: Bearer $MANA_BANK_TOKEN; bank.ts): the scheduled function that reads the bank.
  *   GET  /api/mana/bank   { start }: the day the tie starts from, or null while it is off (the admin token gets the full status)
- *   POST /api/mana/bank   { transactions: [{ id, postedAt, dollars, kind, category, tag }], balanceDollars? }
- *   Each labeled payment becomes one draw, once (ref `mercury:<id>`). The key opens nothing else, and a payment
+ *   POST /api/mana/bank   { transactions: [{ id, postedAt, dollars, kind, category, tag }], balanceDollars?, last? }
+ *   Labeled payments become one draw per label for each month, once the month has ended (ref
+ *   `mercury:<month>:<label>:<function>`), never a draw of their own. The key opens nothing else, and a payment
  *   above BANK_MAX_PAYMENT_DOLLARS waits for a person.
  */
 const MANA_ADMIN_TOKEN = process.env.MANA_ADMIN_TOKEN ?? "";
@@ -1352,7 +1353,8 @@ async function handleManaAdmin(req: IncomingMessage, res: ServerResponse, path: 
     const body = await readJson(req, 256 * 1024).catch(() => null);
     if (!body) return json(400, { error: "bad_json" });
     const r = bankTie.ingest(body);
-    console.log(`[bank] ${r.booked} drawn ($${r.bookedDollars.toFixed(2)}), ${r.skipped} seen and not drawn, ${r.held} waiting for a label, ${r.known} known, ${r.beforeStart} before the start, ${r.invalid} invalid`);
+    console.log(`[bank] ${r.ready} newly labeled, ${r.held} waiting for a label, ${r.skipped} not spending, ${r.known} known, ${r.beforeStart} before the start, ${r.invalid} invalid` +
+      (r.months.length ? `; entered ${r.months.join(", ")}: ${r.entries} entr${r.entries === 1 ? "y" : "ies"}, $${r.entriesDollars.toFixed(2)}` : ""));
     return json(200, r);
   }
   if (!MANA_ADMIN_TOKEN && !MANA_INFLOW_TOKEN) return json(503, { error: "mana_admin_disabled" });

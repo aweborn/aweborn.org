@@ -5,35 +5,48 @@
  * A small scheduled function (infra/cloudformation.yml, `aweborn-bank-ledger`)
  * reads Aweborn's bank account with a read-only token and posts here, for
  * each payment that left it: the bank's id, the day it posted, the amount,
- * the bank's own kind, and the label a person gave it in the bank. Nothing
- * else: who was paid, memos and account numbers never leave that function,
- * so this server cannot store or show them.
+ * the bank's own kind, and its label (as given in the bank, or as found in a
+ * private payee table that only the function holds). Nothing else: who was paid, memos and
+ * account numbers never leave that function, so this server cannot store or
+ * show them.
  *
- * Each labeled payment becomes one draw in the ledger (shared/bank-labels.ts
- * says what each label means), with the ref `mercury:<id>`, so a payment is
- * drawn once however often it is posted. What is not labeled yet is held, not
- * guessed: the ledger cannot be edited, so a wrong label could never be taken
- * back. Alex gets a private email while something waits.
+ * What reaches the public ledger is **one total per label for each month**,
+ * entered once the month has ended and dated at its end, never a payment by
+ * itself: a single payment's day and amount can point at the person who was
+ * paid. shared/bank-labels.ts says what each label means and gives the one
+ * fixed note the public sees. The entry's ref is `mercury:<month>:<label>:<function>`
+ * and is hidden, like every ref.
+ *
+ * A month is entered only when every payment in it has a label. What is not
+ * labeled yet is held, not guessed: the ledger cannot be edited, so a wrong
+ * label could never be taken back. Alex gets a private email while something
+ * waits. Until a month is entered, a label can still be changed in the bank.
  *
  * Nothing counted twice:
- *   - Payments before `BANK_LEDGER_START` are ignored; that time is entered by
- *     hand, a month at a time, from the bank's statements.
+ *   - Nothing that posted before the start day is ever entered. The start day
+ *     (`BANK_LEDGER_START`) cannot be earlier than `BANK_EARLIEST_START`:
+ *     everything up to the end of 2026 is entered by hand from the bank's
+ *     statements.
  *   - Moves between Aweborn's own accounts, and payments labeled "Not
  *     spending", are seen and draw nothing.
  *   - The ledger already draws creations as they settle and card costs at
- *     fulfilment. A payment whose label covers one of those ("AI compute",
- *     "Cards") draws only the part the ledger has not drawn already since the
- *     start, so the pool is level with the bank at each such payment.
- *   - A payment already entered by hand under its ref is not entered again.
+ *     fulfilment. A label that covers one of those ("AI compute", "Cards")
+ *     draws for a month only what the bank paid beyond what the ledger had
+ *     drawn by the end of that month, counted from the start day.
+ *   - A payment entered by hand under the ref `mercury:<id>` is left out of
+ *     the totals.
  */
 
 import type Database from "better-sqlite3";
-import { parseBankLabel } from "../../../shared/bank-labels.js";
+import { BANK_LABELS, bankLabelKey, parseBankLabel, type BankLabel } from "../../../shared/bank-labels.js";
+import type { ManaFunction } from "../../../shared/crdt-schema.js";
 import type { Email } from "./email.js";
 import type { ManaLedger } from "./mana.js";
 
-/** The ledger ref of a bank payment. */
+/** The start of every ledger ref this file writes or looks for. */
 export const BANK_REF = "mercury:";
+/** The tie never enters anything that posted before this day: 2026 is entered by hand (treasurer agent, 2026-12-31). */
+export const BANK_EARLIEST_START = "2027-01-01";
 /** Kinds the bank itself marks as a move between Aweborn's own accounts. */
 const OWN_TRANSFER_KINDS = new Set(["internalTransfer", "treasuryTransfer"]);
 /** A payment above this waits for a person, so a leaked key can't empty the pool in one call. */
@@ -47,15 +60,16 @@ const RESEND_MS = 7 * DAY;
 const HELD_GRACE_MS = 2 * DAY;
 /** The function runs every 6 hours; this long without it means it is broken (or its token was deleted). */
 const SILENT_MS = 2 * DAY;
+/** A month is entered this long after it ends, so a payment that posts late still lands in its own month. */
+export const CLOSE_GRACE_MS = 3 * DAY;
 
 export type HeldReason = "no_label" | "unknown_label" | "needs_function" | "large";
 
 export interface BankResult {
   started: boolean;
-  /** Payments drawn in this call, and their dollars. */
-  booked: number;
-  bookedDollars: number;
-  /** Seen and nothing drawn: own transfers, "Not spending", or fully covered by what the ledger drew already. */
+  /** Labeled in this call and waiting for their month to end. */
+  ready: number;
+  /** Seen and never drawn: own transfers and "Not spending". */
   skipped: number;
   /** Waiting for a label (all of them, not only this call's). */
   held: number;
@@ -63,6 +77,10 @@ export interface BankResult {
   known: number;
   beforeStart: number;
   invalid: number;
+  /** Months entered in the ledger by this call: how many entries, and their dollars. */
+  months: string[];
+  entries: number;
+  entriesDollars: number;
 }
 
 export interface BankStatus {
@@ -72,7 +90,11 @@ export interface BankStatus {
   balanceDollars: number | null;
   poolDollars: number;
   gapDollars: number | null;
-  booked: { count: number; dollars: number };
+  /** The last month entered in the ledger, and everything entered so far. */
+  lastMonth: string | null;
+  entered: { entries: number; dollars: number };
+  /** Labeled and waiting for the month to end: what the next entries will be, before what the ledger already drew is taken off. */
+  open: { month: string; label: string; fn: ManaFunction; payments: number; dollars: number }[];
   skipped: number;
   held: { id: string; postedOn: string; dollars: number; reason: HeldReason }[];
 }
@@ -81,19 +103,31 @@ interface TxnRow {
   id: string;
   posted_at: number;
   cents: number;
-  state: "booked" | "skipped" | "held";
+  state: "ready" | "booked" | "skipped" | "held";
   label: string | null;
-  covers: string | null;
-  drawn_cents: number;
+  fn: string | null;
+  month: string | null;
   reason: string | null;
   first_seen: number;
 }
 
-/** `2027-01-01` → that day's first millisecond, UTC. Anything else → null (not started). */
-export function parseStart(v: string | undefined | null): number | null {
+const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
+/** First millisecond after a month (`2027-01` → 2027-02-01T00:00Z). */
+function monthEnd(month: string): number {
+  const [y, m] = month.split("-").map(Number);
+  return Date.UTC(y, m, 1);
+}
+const nextMonth = (month: string) => monthOf(monthEnd(month));
+
+/**
+ * `2027-01-01` → that day's first millisecond, UTC; a day before `earliest` counts as `earliest`.
+ * Anything that is not a day → null (the tie is off).
+ */
+export function parseStart(v: string | undefined | null, earliest: string = BANK_EARLIEST_START): number | null {
   if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
   const ms = Date.parse(`${v}T00:00:00Z`);
-  return Number.isFinite(ms) ? ms : null;
+  if (!Number.isFinite(ms)) return null;
+  return Math.max(ms, Date.parse(`${earliest}T00:00:00Z`));
 }
 
 export class BankTie {
@@ -118,12 +152,22 @@ export class BankTie {
         id          TEXT PRIMARY KEY,
         posted_at   INTEGER NOT NULL,
         cents       INTEGER NOT NULL CHECK (cents > 0),
-        state       TEXT    NOT NULL CHECK (state IN ('booked','skipped','held')),
+        state       TEXT    NOT NULL CHECK (state IN ('ready','booked','skipped','held')),
         label       TEXT,
-        covers      TEXT,
-        drawn_cents INTEGER NOT NULL DEFAULT 0,
+        fn          TEXT,
+        month       TEXT,
         reason      TEXT,
         first_seen  INTEGER NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS bank_entry (
+        ref         TEXT PRIMARY KEY,
+        month       TEXT    NOT NULL,
+        label       TEXT    NOT NULL,
+        fn          TEXT    NOT NULL,
+        covers      TEXT,
+        paid_cents  INTEGER NOT NULL,
+        drawn_cents INTEGER NOT NULL,
+        at          INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS bank_state (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS alert_log (key TEXT PRIMARY KEY, at INTEGER NOT NULL);
@@ -134,57 +178,58 @@ export class BankTie {
     return (this.opts.now ?? Date.now)();
   }
 
-  /** The start day as written, or null while the tie is not started. */
+  /** The start day in force, or null while the tie is off. */
   get start(): string | null {
     return this.startMs === null ? null : new Date(this.startMs).toISOString().slice(0, 10);
   }
 
-  /** One call from the bank function: the payments that left the account, and what the bank holds. */
+  /**
+   * One call from the bank function: payments that left the account, and what the bank holds.
+   * `last: true` on the call that ends a run; only then are finished months entered, so a month
+   * is never entered while part of it is still on its way.
+   */
   ingest(body: unknown): BankResult {
-    const out: BankResult = { started: this.startMs !== null, booked: 0, bookedDollars: 0, skipped: 0, held: 0, known: 0, beforeStart: 0, invalid: 0 };
+    const out: BankResult = { started: this.startMs !== null, ready: 0, skipped: 0, held: 0, known: 0, beforeStart: 0, invalid: 0, months: [], entries: 0, entriesDollars: 0 };
     if (this.startMs === null) return out;
-    const b = (body ?? {}) as { transactions?: unknown; balanceDollars?: unknown };
+    const b = (body ?? {}) as { transactions?: unknown; balanceDollars?: unknown; last?: unknown };
     const list = Array.isArray(b.transactions) ? b.transactions.slice(0, BANK_MAX_BATCH) : [];
-    const clean: { id: string; postedAt: number; cents: number; kind: string; category: string | null; tag: string | null }[] = [];
+    const maxCents = Math.round((this.opts.maxPaymentDollars ?? BANK_MAX_PAYMENT_DOLLARS) * 100);
+    const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.slice(0, 80) : null);
+
     for (const raw of list) {
-      const t = (raw ?? {}) as Record<string, unknown>;
-      const postedAt = typeof t.postedAt === "string" ? Date.parse(t.postedAt) : NaN;
-      const cents = typeof t.dollars === "number" && Number.isFinite(t.dollars) ? Math.round(t.dollars * 100) : NaN;
-      if (typeof t.id !== "string" || !/^[\w-]{1,80}$/.test(t.id) || !Number.isFinite(postedAt) || !(cents > 0) || postedAt > this.now() + DAY) {
+      const r = (raw ?? {}) as Record<string, unknown>;
+      const postedAt = typeof r.postedAt === "string" ? Date.parse(r.postedAt) : NaN;
+      const cents = typeof r.dollars === "number" && Number.isFinite(r.dollars) ? Math.round(r.dollars * 100) : NaN;
+      if (typeof r.id !== "string" || !/^[\w-]{1,80}$/.test(r.id) || !Number.isFinite(postedAt) || !(cents > 0) || postedAt > this.now() + DAY) {
         out.invalid++;
         continue;
       }
-      const text = (v: unknown) => (typeof v === "string" && v.trim() ? v.slice(0, 80) : null);
-      clean.push({ id: t.id, postedAt, cents, kind: typeof t.kind === "string" ? t.kind : "", category: text(t.category), tag: text(t.tag) });
-    }
-    // Oldest first, so "what the ledger already drew" is taken up in the order the money left
-    clean.sort((a, b2) => a.postedAt - b2.postedAt || (a.id < b2.id ? -1 : 1));
-    const maxCents = Math.round((this.opts.maxPaymentDollars ?? BANK_MAX_PAYMENT_DOLLARS) * 100);
-
-    for (const t of clean) {
-      if (t.postedAt < this.startMs) {
+      const t = { id: r.id, postedAt, cents };
+      if (postedAt < this.startMs) {
         out.beforeStart++;
         continue;
       }
       const prior = this.db.prepare("SELECT state FROM bank_txn WHERE id = ?").get(t.id) as { state: TxnRow["state"] } | undefined;
-      if (prior && prior.state !== "held") {
+      if (prior && (prior.state === "booked" || prior.state === "skipped")) {
         out.known++;
         continue;
       }
-      const ref = BANK_REF + t.id;
-      if (this.ledger.hasDraw(ref)) {
-        // entered by hand, or drawn just before a crash: it is in the ledger once, and stays once
-        this.put(t, "booked", { label: "entered by hand", drawn: t.cents });
+      if (this.ledger.hasDraw(BANK_REF + t.id)) {
+        // entered by hand under its own ref: it is in the ledger already and stays out of the totals
+        this.put(t, "booked", { label: "entered by hand" });
         out.known++;
         continue;
       }
-      if (OWN_TRANSFER_KINDS.has(t.kind)) {
+      if (OWN_TRANSFER_KINDS.has(typeof r.kind === "string" ? r.kind : "")) {
         this.put(t, "skipped", { label: "own transfer" });
         out.skipped++;
         continue;
       }
-      // The line in the note is the more deliberate of the two, so it wins over the category
-      const parsed = parseBankLabel(t.tag ?? t.category);
+      // A line in the note is the most deliberate, so it decides alone. Otherwise the bank's category,
+      // and where that is none of our labels, the private payee table's answer (the function sends
+      // only the label it found there, never the payee).
+      let parsed = parseBankLabel(text(r.tag) ?? text(r.category));
+      if (!parsed.ok && !text(r.tag) && text(r.rule)) parsed = parseBankLabel(text(r.rule));
       if (!parsed.ok) {
         this.put(t, "held", { reason: parsed.reason });
         continue;
@@ -198,59 +243,98 @@ export class BankTie {
         this.put(t, "held", { reason: "large" });
         continue;
       }
-      const { label, fn } = parsed;
-      let drawCents = t.cents;
-      if (label.covers) {
-        const sums = this.db
-          .prepare("SELECT COALESCE(SUM(cents), 0) AS paid, COALESCE(SUM(drawn_cents), 0) AS drawn FROM bank_txn WHERE state = 'booked' AND covers = ?")
-          .get(label.covers) as { paid: number; drawn: number };
-        const ledgerOwn = this.ledger.drawnSince(label.covers, this.startMs, BANK_REF); // mana = cents
-        drawCents = Math.max(0, Math.min(t.cents, Math.round(sums.paid + t.cents - ledgerOwn - sums.drawn)));
+      // Until its month is entered, a payment follows the label it carries in the bank now
+      this.put(t, "ready", { label: parsed.label.name, fn: parsed.fn });
+      if (prior?.state !== "ready") out.ready++;
+    }
+
+    if (b.last === true) {
+      for (const m of this.closeMonths()) {
+        out.months.push(m.month);
+        out.entries += m.entries;
+        out.entriesDollars = Math.round(out.entriesDollars * 100 + m.cents) / 100;
       }
-      this.db.transaction(() => {
-        if (drawCents > 0) {
-          this.ledger.recordDraw({
-            purpose: label.purpose,
-            fn,
-            nature: label.nature,
-            dollars: drawCents / 100,
-            periodDays: label.periodDays,
-            ref,
-            note: label.note,
-            at: t.postedAt,
-          });
-        }
-        this.put(t, "booked", { label: label.name, covers: label.covers, drawn: drawCents });
-      })();
-      if (drawCents > 0) {
-        out.booked++;
-        out.bookedDollars = Math.round(out.bookedDollars * 100 + drawCents) / 100;
-      } else {
-        out.skipped++;
-      }
+      this.setState("last_run_at", String(this.now()));
     }
     out.held = (this.db.prepare("SELECT COUNT(*) AS n FROM bank_txn WHERE state = 'held'").get() as { n: number }).n;
-    this.setState("last_run_at", String(this.now()));
     if (typeof b.balanceDollars === "number" && Number.isFinite(b.balanceDollars)) this.setState("balance_cents", String(Math.round(b.balanceDollars * 100)));
     return out;
   }
 
-  /** For Alex (admin token): where the tie stands, and what waits for a label. No payees: this server never has them. */
+  /**
+   * Enter every month that has ended (plus a few days), oldest first, and stop at the first
+   * month that still has a payment without a label: months are entered in order, whole.
+   */
+  private closeMonths(): { month: string; entries: number; cents: number }[] {
+    const done: { month: string; entries: number; cents: number }[] = [];
+    const start = this.startMs!;
+    for (;;) {
+      const lastClosed = this.getState("last_month");
+      const oldest = this.db.prepare("SELECT MIN(posted_at) AS at FROM bank_txn WHERE state IN ('ready','held')").get() as { at: number | null };
+      if (oldest.at === null) break;
+      // A payment that turns up after its month was entered goes into the next month that is still open
+      const firstOpen = lastClosed ? nextMonth(lastClosed) : monthOf(start);
+      const month = monthOf(oldest.at) > firstOpen ? monthOf(oldest.at) : firstOpen;
+      const end = monthEnd(month);
+      if (this.now() < end + CLOSE_GRACE_MS) break;
+      const waits = this.db.prepare("SELECT 1 FROM bank_txn WHERE state = 'held' AND posted_at < ? LIMIT 1").get(end);
+      if (waits) break;
+      const groups = this.db
+        .prepare("SELECT label, fn, SUM(cents) AS cents FROM bank_txn WHERE state = 'ready' AND posted_at < ? GROUP BY label, fn ORDER BY label, fn")
+        .all(end) as { label: string; fn: ManaFunction; cents: number }[];
+      const at = end - 1; // the month's last millisecond
+      let entries = 0;
+      let cents = 0;
+      this.db.transaction(() => {
+        for (const g of groups) {
+          const label = BANK_LABELS.find((l) => l.name === g.label) as BankLabel;
+          const ref = `${BANK_REF}${month}:${bankLabelKey(label)}:${g.fn}`;
+          let draw = g.cents;
+          if (label.covers) {
+            const sums = this.db
+              .prepare("SELECT COALESCE(SUM(paid_cents), 0) AS paid, COALESCE(SUM(drawn_cents), 0) AS drawn FROM bank_entry WHERE covers = ?")
+              .get(label.covers) as { paid: number; drawn: number };
+            const ledgerOwn = this.ledger.drawnSince(label.covers, start, BANK_REF, end); // mana = cents
+            draw = Math.max(0, Math.min(g.cents, Math.round(sums.paid + g.cents - ledgerOwn - sums.drawn)));
+          }
+          if (draw > 0) {
+            this.ledger.recordDraw({ purpose: label.purpose, fn: g.fn, nature: label.nature, dollars: draw / 100, periodDays: label.periodDays, ref, note: label.note, at });
+            entries++;
+            cents += draw;
+          }
+          this.db
+            .prepare("INSERT INTO bank_entry (ref, month, label, fn, covers, paid_cents, drawn_cents, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            .run(ref, month, label.name, g.fn, label.covers ?? null, g.cents, draw, this.now());
+        }
+        this.db.prepare("UPDATE bank_txn SET state = 'booked', month = ? WHERE state = 'ready' AND posted_at < ?").run(month, end);
+        this.setState("last_month", month);
+      })();
+      done.push({ month, entries, cents });
+    }
+    return done;
+  }
+
+  /** For Alex (admin token): where the tie stands, and what waits. No payees: this server never has them. */
   status(): BankStatus {
     const lastRun = this.getState("last_run_at");
     const balance = this.getState("balance_cents");
     const poolDollars = Math.round(this.ledger.state().pool) / 100;
     const balanceDollars = balance === null ? null : Number(balance) / 100;
-    const booked = this.db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(drawn_cents), 0) AS c FROM bank_txn WHERE state = 'booked' AND drawn_cents > 0").get() as { n: number; c: number };
-    const skipped = this.db.prepare("SELECT COUNT(*) AS n FROM bank_txn WHERE state = 'skipped' OR (state = 'booked' AND drawn_cents = 0)").get() as { n: number };
+    const entered = this.db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(drawn_cents), 0) AS c FROM bank_entry WHERE drawn_cents > 0").get() as { n: number; c: number };
+    const skipped = this.db.prepare("SELECT COUNT(*) AS n FROM bank_txn WHERE state = 'skipped'").get() as { n: number };
     const held = this.db.prepare("SELECT * FROM bank_txn WHERE state = 'held' ORDER BY posted_at").all() as TxnRow[];
+    const open = this.db
+      .prepare("SELECT substr(datetime(posted_at / 1000, 'unixepoch'), 1, 7) AS month, label, fn, COUNT(*) AS payments, SUM(cents) AS cents FROM bank_txn WHERE state = 'ready' GROUP BY 1, label, fn ORDER BY 1, label, fn")
+      .all() as { month: string; label: string; fn: ManaFunction; payments: number; cents: number }[];
     return {
       start: this.start,
       lastRunAt: lastRun === null ? null : Number(lastRun),
       balanceDollars,
       poolDollars,
       gapDollars: balanceDollars === null ? null : Math.round((poolDollars - balanceDollars) * 100) / 100,
-      booked: { count: booked.n, dollars: booked.c / 100 },
+      lastMonth: this.getState("last_month"),
+      entered: { entries: entered.n, dollars: entered.c / 100 },
+      open: open.map((o) => ({ month: o.month, label: o.label, fn: o.fn, payments: o.payments, dollars: o.cents / 100 })),
       skipped: skipped.n,
       held: held.map((h) => ({ id: h.id, postedOn: new Date(h.posted_at).toISOString().slice(0, 10), dollars: h.cents / 100, reason: h.reason as HeldReason })),
     };
@@ -270,7 +354,7 @@ export class BankTie {
     if (this.startMs === null) return false;
     const now = this.now();
     const s = this.status();
-    const waiting = (this.db.prepare("SELECT * FROM bank_txn WHERE state = 'held' AND first_seen <= ? ORDER BY posted_at").all(now - HELD_GRACE_MS) as TxnRow[]);
+    const waiting = this.db.prepare("SELECT * FROM bank_txn WHERE state = 'held' AND first_seen <= ? ORDER BY posted_at").all(now - HELD_GRACE_MS) as TxnRow[];
     // Silence only counts once the start day is behind us: before it there is nothing to post
     const silent = now >= this.startMs + SILENT_MS && (s.lastRunAt === null || now - s.lastRunAt > SILENT_MS);
     if (!waiting.length && !silent) return false;
@@ -286,9 +370,10 @@ export class BankTie {
     };
     const lines: string[] = [];
     if (waiting.length) {
+      const many = waiting.length > 1;
       lines.push(
-        `${waiting.length} payment${waiting.length > 1 ? "s" : ""} from the bank ${waiting.length > 1 ? "are" : "is"} not in the public ledger yet (${usd(waiting.reduce((n, w) => n + w.cents, 0))} in all).`,
-        `Until ${waiting.length > 1 ? "they are" : "it is"}, the pool reads that much above the bank.`,
+        `${waiting.length} payment${many ? "s" : ""} from the bank ${many ? "have" : "has"} no usable label (${usd(waiting.reduce((n, w) => n + w.cents, 0))} in all).`,
+        `A month is entered in the public ledger only when every payment in it has a label, so ${many ? "these hold" : "this holds"} ${many ? "their" : "its"} month back.`,
         ``,
         ...waiting.map((w) => `  ${new Date(w.posted_at).toISOString().slice(0, 10)}  ${usd(w.cents).padStart(10)}  ${why[w.reason as HeldReason] ?? w.reason}`),
         ``,
@@ -308,29 +393,25 @@ export class BankTie {
     }
     if (s.gapDollars !== null) lines.push(``, `Pool ${usd(Math.round(s.poolDollars * 100))}, bank ${usd(Math.round((s.balanceDollars ?? 0) * 100))} when last read.`);
     lines.push(``, `This email is private; it names no payee, because the game's server is never told one. Next reminder in a week if it still holds.`);
-    const text = lines.join("\n");
+    const body = lines.join("\n");
     await this.opts.send({
       to: this.opts.to,
       subject: waiting.length ? `Aweborn ledger: ${waiting.length} bank payment${waiting.length > 1 ? "s" : ""} waiting for a label` : `Aweborn ledger: the bank function is silent`,
-      text,
-      html: `<pre style="font: 14px/1.5 ui-monospace, monospace">${text.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`,
+      text: body,
+      html: `<pre style="font: 14px/1.5 ui-monospace, monospace">${body.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`,
     });
     return true;
   }
 
-  private put(
-    t: { id: string; postedAt: number; cents: number },
-    state: TxnRow["state"],
-    x: { label?: string; covers?: string; drawn?: number; reason?: HeldReason },
-  ): void {
+  private put(t: { id: string; postedAt: number; cents: number }, state: TxnRow["state"], x: { label?: string; fn?: string; reason?: HeldReason }): void {
     this.db
       .prepare(
-        `INSERT INTO bank_txn (id, posted_at, cents, state, label, covers, drawn_cents, reason, first_seen)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `INSERT INTO bank_txn (id, posted_at, cents, state, label, fn, reason, first_seen)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT(id) DO UPDATE SET posted_at = excluded.posted_at, cents = excluded.cents, state = excluded.state,
-           label = excluded.label, covers = excluded.covers, drawn_cents = excluded.drawn_cents, reason = excluded.reason`,
+           label = excluded.label, fn = excluded.fn, reason = excluded.reason`,
       )
-      .run(t.id, t.postedAt, t.cents, state, x.label ?? null, x.covers ?? null, x.drawn ?? 0, x.reason ?? null, this.now());
+      .run(t.id, t.postedAt, t.cents, state, x.label ?? null, x.fn ?? null, x.reason ?? null, this.now());
   }
 
   private getState(key: string): string | null {

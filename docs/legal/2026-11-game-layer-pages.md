@@ -400,3 +400,19 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 48. Is the consent text enough as an agreement to research, and does anything in it promise more than Aweborn does? In particular "what you did while it was on then leaves our research": the records themselves stay (replays, chat, the AI history), and only their use in research stops.
 49. Players who turned on 18+ content between 2026-11-24 and 2026-12-31 were told their play was studied. Nothing was published and their play is no longer used as theirs. Is anything owed to them beyond the one-time question in the game?
 50. What players taking part do in 18+ worlds is sensitive data, and Alex decided on 2026-12-31 that it stays in research. What must the consent say and what protection is needed for that, in the US and for players in the EU (special-category data)?
+
+## Addendum 13: what Aweborn spends is in the public ledger, by label and month (2026-12-31)
+
+**What changed in the product:** Alex decided on 2026-12-31 that spending is tied to the public ledger and that the bank is connected to it ([Phase 05 → Decisions](../../phases/05-mana-economy.md#architecture-decisions)). What the bank pays out reaches the ledger as one total per label for each month, entered after the month ends: by hand for 2026, and from 2027 by a connection to the bank ([Phase 05 → Money out is tied to the bank](../../phases/05-mana-economy.md#money-out-is-tied-to-the-bank-alex-2026-12-31)). An entry is an amount, a date and a label with a fixed note; who was paid never reaches the game's server. Pay is one combined line. The wording is the counsel agent's (2026-12-31). Not reviewed by a lawyer. The number 13 was free on the day this was written; if another change took it first, this one is renumbered when it merges.
+
+### Every sentence added or changed
+
+- **Giving** (`public/giving.html`): "How mana works", first item (the labels, where the bank's payments come from, "never who was paid"); the note under it ("what each was for … never the name of anyone we paid"); "The living sky", second item (one sentence on pay at its end).
+- **Privacy** (`public/privacy.html`): "Donations", two sentences at its end (what the ledger shows of spending and of refunds).
+- **Terms**: nothing.
+- **Left out on purpose:** the counsel agent also suggested dropping "our accountant will confirm them" from the note under "The living sky". The task did not ask for it, so it is not in this change; it is Alex's to take or leave.
+
+### More questions for the lawyer
+
+51. A month's total for a label can be a single payment (one legal bill, one contractor). It shows an amount and the month, never a name. Is that enough where the payee is a person, or should labels with few payees be combined further or shown per quarter?
+52. Pay is shown as one combined line per Form 990 column per month. With one paid person, that line is that person's pay. Officer pay appears on a filed Form 990 anyway; is anything owed to a paid person who is not an officer before their pay can be read this way?

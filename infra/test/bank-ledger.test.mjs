@@ -44,7 +44,7 @@ const txn = (over) => ({
 });
 
 /** Run the handler once with the given bank and sync behaviour. */
-async function run({ accounts, transactions = {}, start = '2027-01-01', token = 'secret-token:test', mercuryStatus = 200, syncStatus = 200 }) {
+async function run({ accounts, transactions = {}, start = '2027-01-01', token = 'secret-token:test', mercuryStatus = 200, syncStatus = 200, rules }) {
   const seen = { mercury: [], posts: [], gets: 0, logs: [] };
   const mercury = await listen((req, res) => {
     seen.mercury.push(req.url);
@@ -64,9 +64,9 @@ async function run({ accounts, transactions = {}, start = '2027-01-01', token = 
     if (req.method === 'GET') { seen.gets++; return json(res, 200, { start }); }
     const b = JSON.parse(body);
     seen.posts.push(b);
-    json(res, 200, { started: true, booked: b.transactions.length, bookedDollars: 1, skipped: 0, known: 0, beforeStart: 0, invalid: 0, held: 2 });
+    json(res, 200, { started: true, ready: b.transactions.length, skipped: 0, known: 0, beforeStart: 0, invalid: 0, held: 2, months: b.last ? ['2027-01'] : [], entries: b.last ? 3 : 0, entriesDollars: b.last ? 170 : 0 });
   });
-  const env = { MERCURY_TOKEN: token, MANA_BANK_TOKEN: 'bank-key', SYNC_URL: sync.url, MERCURY_API_BASE: mercury.url + '/api/v1' };
+  const env = { MERCURY_TOKEN: token, MANA_BANK_TOKEN: 'bank-key', SYNC_URL: sync.url, MERCURY_API_BASE: mercury.url + '/api/v1', ...(rules ? { LABEL_RULES: JSON.stringify(rules) } : {}) };
   const exports = {};
   const log = (...a) => seen.logs.push(a.join(' '));
   new Function('exports', 'process', 'console', 'fetch', code)(exports, { env }, { log }, fetch);
@@ -92,15 +92,27 @@ test('only id, day, amount, kind and label leave the function; never a payee, a 
   assert.equal(seen.posts.length, 1);
   assert.deepEqual(seen.posts[0], {
     balanceDollars: 700.25,
+    last: true,
     transactions: [
-      { id: 't-cat', postedAt: '2027-01-05T10:00:00Z', dollars: 42.5, kind: 'debitCardTransaction', category: 'Servers', tag: null },
-      { id: 't-note', postedAt: '2027-01-05T10:00:00Z', dollars: 300, kind: 'debitCardTransaction', category: null, tag: 'Compensation / program' },
-      { id: 't-none', postedAt: '2027-01-05T10:00:00Z', dollars: 7, kind: 'debitCardTransaction', category: null, tag: null },
+      { id: 't-cat', postedAt: '2027-01-05T10:00:00Z', dollars: 42.5, kind: 'debitCardTransaction', category: 'Servers', tag: null, rule: null },
+      { id: 't-note', postedAt: '2027-01-05T10:00:00Z', dollars: 300, kind: 'debitCardTransaction', category: null, tag: 'Compensation / program', rule: null },
+      { id: 't-none', postedAt: '2027-01-05T10:00:00Z', dollars: 7, kind: 'debitCardTransaction', category: null, tag: null, rule: null },
     ],
   });
   const left = JSON.stringify(seen.posts) + seen.logs.join('\n') + result;
   assert.ok(!/jane|roe|memo|9876543210|000123456789|021000021|1234/i.test(left), 'nothing private in what was posted or logged');
   assert.match(result, /^payments 3 /);
+});
+
+test('the private payee table: the first match gives a label, and only the label leaves the function', async () => {
+  const a = [txn({ id: 'p1', counterpartyName: 'Amazon Web Services' }), txn({ id: 'p2', counterpartyName: 'J. Roe', counterpartyNickname: 'Jane Roe bookkeeping' }),
+    txn({ id: 'p3', counterpartyName: 'Somebody New' }), txn({ id: 'p4', counterpartyName: 'AMAZON WEB SERVICES', categoryData: { id: 'c', name: 'Software' } })];
+  const { seen, result } = await run({
+    accounts: [{ id: 'acc1', status: 'active', currentBalance: 1 }], transactions: { acc1: a },
+    rules: [['amazon web', 'Servers'], ['jane roe', 'Accounting'], ['roe', 'Other']],
+  });
+  assert.deepEqual(seen.posts[0].transactions.map((t) => [t.id, t.category, t.rule]), [['p1', null, 'Servers'], ['p2', null, 'Accounting'], ['p3', null, null], ['p4', 'Software', 'Servers']]);
+  assert.ok(!/amazon|roe|somebody/i.test(JSON.stringify(seen.posts) + seen.logs.join('\n') + result));
 });
 
 test('money in, and payments that are pending, failed or not posted, are not sent', async () => {
@@ -119,13 +131,14 @@ test('every account and every page is read, from ten days before the start day; 
   assert.deepEqual(seen.mercury.filter((u) => u.includes('acc1')).map((u) => new URL(u, 'http://x').searchParams.get('offset')), ['0', '500']);
   assert.ok(seen.mercury.every((u) => !u.includes('transactions') || u.includes('start=2026-12-22')));
   assert.deepEqual(seen.posts.map((p) => p.transactions.length), [200, 200, 200, 21]);
+  assert.deepEqual(seen.posts.map((p) => p.last), [false, false, false, true], 'only the call that ends the run lets sync enter a finished month');
   assert.ok(seen.posts.every((p) => p.balanceDollars === 850.25));
-  assert.match(result, /^payments 621 .*"booked":621.*"held":2/);
+  assert.match(result, /^payments 621 .*"ready":621.*"held":2,"entries":3,"entriesDollars":170} entered 2027-01$/);
 });
 
 test('with no payment at all it still reports once, so the balance and the time of the run are known', async () => {
   const { seen } = await run({ accounts: [{ id: 'acc1', status: 'active', currentBalance: 12 }] });
-  assert.deepEqual(seen.posts, [{ transactions: [], balanceDollars: 12 }]);
+  assert.deepEqual(seen.posts, [{ transactions: [], balanceDollars: 12, last: true }]);
 });
 
 test('while the tie has no start day, the accounts are read (the token stays alive) and no payment is', async () => {

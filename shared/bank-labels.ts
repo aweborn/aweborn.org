@@ -1,16 +1,19 @@
 /**
  * The labels a bank payment can carry (Phase 05, "Money out is tied to the bank"; Alex, 2026-12-31).
  *
- * Every dollar that leaves Aweborn's bank account becomes a labeled draw in the
- * public ledger. The label is given where the money is: as the payment's
- * category in the bank, or as a line `ledger: <label>` in its note. This file
- * is the whole list, and what each label means in the ledger (purpose,
- * Form 990 function and nature). It is public on purpose: the labels are what
+ * Every dollar that leaves Aweborn's bank account reaches the public ledger
+ * under a label, as part of that label's total for the month. The label is
+ * given where the money is: as the payment's category in the bank, as a line
+ * `ledger: <label>` in its note, or by a private table from payee to label
+ * that only the bank function holds. This file is the whole list, and what
+ * each label means in the ledger (purpose, Form 990 function and nature, and
+ * the one note the public sees). It is public on purpose: the labels are what
  * the public sees. Who was paid is never part of a label and never leaves the bank.
  *
  * A label may name its function after a slash, `Compensation / program`.
- * Compensation has no default: pay is allocated across the functions by time
- * spent (Phase 05, "Pay, the standard way"), so a person says which.
+ * "Compensation" is pay to people and nothing else, and has no default
+ * function: pay is allocated across the functions by time spent (Phase 05,
+ * "Pay, the standard way"), so a person says which.
  */
 
 import type { ManaFunction, ManaPurpose } from "./crdt-schema.js";
@@ -52,6 +55,9 @@ export const BANK_LABELS: readonly BankLabel[] = [
   { name: "Events", purpose: "other", fn: "program", nature: "conferences", periodDays: 0, note: "events and meetings" },
   { name: "Fees", purpose: "other", fn: "management", nature: "other", periodDays: 0, note: "bank and filing fees" },
   { name: "Other", purpose: "other", fn: "management", nature: "other", periodDays: 0, note: "other expenses" },
+  // Aweborn giving on its own giving page to test it: the gift is already in the ledger as money in,
+  // so the payment that made it goes out under its own name and the two cancel. Not a bill.
+  { name: "Test gift", purpose: "other", fn: "fundraising", nature: "other", periodDays: 0, note: "Aweborn's own test gifts, which came back in as gifts" },
 ];
 
 /**
@@ -62,8 +68,12 @@ export const BANK_LABELS: readonly BankLabel[] = [
 export const NOT_SPENDING = "Not spending";
 
 const FUNCTIONS: readonly ManaFunction[] = ["program", "management", "fundraising"];
-const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+/** Case and spacing do not matter: "AI compute", "ai  compute" and "aicompute" are one label. */
+const norm = (s: string) => s.toLowerCase().replace(/\s+/g, "");
 const BY_NAME = new Map(BANK_LABELS.map((l) => [norm(l.name), l]));
+
+/** A label's name as it appears in a ledger ref: `ai-compute`. */
+export const bankLabelKey = (l: BankLabel) => l.name.toLowerCase().replace(/\s+/g, "-");
 
 export type ParsedBankLabel =
   | { ok: true; skip: false; label: BankLabel; fn: ManaFunction }
@@ -73,9 +83,9 @@ export type ParsedBankLabel =
 /** Read a label as written in the bank: `Servers`, `ledger: servers`, `Compensation / program`. */
 export function parseBankLabel(raw: string | null | undefined): ParsedBankLabel {
   if (typeof raw !== "string") return { ok: false, reason: "no_label" };
-  const text = norm(raw).replace(/^ledger\s*:\s*/, "");
+  const text = norm(raw).replace(/^ledger:/, "");
   if (!text) return { ok: false, reason: "no_label" };
-  const parts = text.split("/").map((p) => p.trim());
+  const parts = text.split("/");
   if (parts.length > 2) return { ok: false, reason: "unknown_label" };
   if (parts.length === 1 && parts[0] === norm(NOT_SPENDING)) return { ok: true, skip: true };
   const label = BY_NAME.get(parts[0]);

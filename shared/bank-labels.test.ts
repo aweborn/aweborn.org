@@ -4,7 +4,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BANK_LABELS, NOT_SPENDING, parseBankLabel } from "./bank-labels.js";
+import { BANK_LABELS, NOT_SPENDING, bankLabelKey, parseBankLabel } from "./bank-labels.js";
 import { isNature } from "./sky.js";
 
 test("a label is read without regard to case, spacing or the 'ledger:' prefix", () => {
@@ -14,9 +14,12 @@ test("a label is read without regard to case, spacing or the 'ledger:' prefix", 
     assert.equal(p.label.name, "Servers");
     assert.equal(p.fn, "program");
   }
-  const two = parseBankLabel("ai   compute");
-  assert.ok(two.ok && !two.skip);
-  assert.equal(two.label.covers, "creations");
+  for (const raw of ["ai   compute", "AIcompute", "ledger:aicompute"]) {
+    const two = parseBankLabel(raw);
+    assert.ok(two.ok && !two.skip, raw);
+    assert.equal(two.label.covers, "creations");
+    assert.equal(bankLabelKey(two.label), "ai-compute");
+  }
 });
 
 test("a function after a slash replaces the usual one", () => {
@@ -46,6 +49,7 @@ test("nothing, an empty string and a made-up label are not labels", () => {
 test("'Not spending' is seen and draws nothing", () => {
   assert.deepEqual(parseBankLabel(NOT_SPENDING), { ok: true, skip: true });
   assert.deepEqual(parseBankLabel("ledger: not spending"), { ok: true, skip: true });
+  assert.deepEqual(parseBankLabel("notspending"), { ok: true, skip: true });
 });
 
 test("every label is a real ledger category, and none can book a creation or a refund", () => {
@@ -57,5 +61,7 @@ test("every label is a real ledger category, and none can book a creation or a r
     assert.ok(!names.has(l.name.toLowerCase()), `${l.name} is listed twice`);
     names.add(l.name.toLowerCase());
     assert.ok(!l.name.includes("/"), l.name);
+    assert.match(bankLabelKey(l), /^[a-z-]+$/, "a key that can sit in a ledger ref");
+    assert.ok(!/\d/.test(l.note), "the public note is fixed words, never a figure or an id");
   }
 });

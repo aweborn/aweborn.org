@@ -61,6 +61,12 @@ Parameters:
     Default: placeholder
     Description: Bearer token for sync.aweborn.org /api/mana/bank (bank payments only). Same value as MANA_BANK_TOKEN on the VPS (infra/set-stack-key.sh mana-bank)
 
+  BankLabelRules:
+    Type: String
+    NoEcho: true
+    Default: '[]'
+    Description: 'Private table from payee to ledger label for the bank function, as JSON: [["part of a payee name","label"],...]. It names payees, so it is kept out of the repository (infra/set-stack-key.sh bank-labels). Empty = labels come only from Mercury'
+
   CardPriceId:
     Type: String
     Default: ''
@@ -554,10 +560,12 @@ Resources:
   # Money out is tied to the bank (Phase 05; Alex, 2026-12-31).
   # Every 6 hours: read Aweborn's Mercury accounts with a read-only token and
   # post, for each payment that left them, only its id, the day it posted, the
-  # amount, Mercury's kind, and the label a person gave it (its category, or a
-  # line "ledger: <label>" in its note) to sync.aweborn.org/api/mana/bank,
-  # which makes each labeled payment one draw in the public ledger
-  # (server/sync-service/src/bank.ts, shared/bank-labels.ts). Who was paid,
+  # amount, Mercury's kind, and its label to sync.aweborn.org/api/mana/bank,
+  # which enters one total per label in the public ledger once a month has
+  # ended (server/sync-service/src/bank.ts, shared/bank-labels.ts). The label
+  # is the payment's category in Mercury, or a line "ledger: <label>" in its
+  # note, or, failing both, the first match in BankLabelRules (a private table
+  # from payee to label, kept only in this function's settings). Who was paid,
   # memos and account numbers stay here: they are not posted and not logged.
   # It asks sync for the start day first and reads no payments while there is
   # none. Reading the accounts each run also keeps the token alive (Mercury
@@ -590,6 +598,7 @@ Resources:
         Variables:
           MERCURY_TOKEN: !Ref MercuryToken
           MANA_BANK_TOKEN: !Ref ManaBankToken
+          LABEL_RULES: !Ref BankLabelRules
           SYNC_URL: https://sync.aweborn.org
       Code:
         ZipFile: |
@@ -607,6 +616,11 @@ Resources:
             return r.json();
           };
           const done = (msg) => { console.log(msg); return msg; };
+          // [["part of a payee's name", "label"], ...]: the first match labels a payment that carries no label of its own.
+          // Spaces and case do not count on either side.
+          const flat = (v) => String(v || '').toLowerCase().replace(/\s+/g, '');
+          const rules = JSON.parse(process.env.LABEL_RULES || '[]').map(([who, label]) => [flat(who), label]);
+          const byPayee = (t) => { const who = flat(t.counterpartyNickname) + '|' + flat(t.counterpartyName); const r = rules.find(([part]) => part && who.includes(part)); return r ? r[1] : null; };
 
           exports.handler = async () => {
             if (!process.env.MERCURY_TOKEN || process.env.MERCURY_TOKEN === 'placeholder') return done('no bank token yet');
@@ -622,18 +636,21 @@ Resources:
                 for (const t of page) {
                   if (!(t.amount < 0) || t.status !== 'sent' || !t.postedAt) continue;
                   const tag = /ledger:\s*([^\n;]{1,60})/i.exec(t.note || '');
-                  out.push({ id: t.id, postedAt: t.postedAt, dollars: -t.amount, kind: t.kind, category: (t.categoryData && t.categoryData.name) || null, tag: tag ? tag[1].trim() : null });
+                  out.push({ id: t.id, postedAt: t.postedAt, dollars: -t.amount, kind: t.kind, category: (t.categoryData && t.categoryData.name) || null, tag: tag ? tag[1].trim() : null, rule: byPayee(t) });
                 }
                 if (page.length < 500) break;
               }
             }
             const balanceDollars = accounts.filter((a) => a.status === 'active').reduce((n, a) => n + (a.currentBalance || 0), 0);
-            const sum = { booked: 0, bookedDollars: 0, skipped: 0, known: 0, beforeStart: 0, invalid: 0, held: 0 };
+            const sum = { ready: 0, skipped: 0, known: 0, beforeStart: 0, invalid: 0, held: 0, entries: 0, entriesDollars: 0 };
+            let months = [];
             for (let i = 0; i === 0 || i < out.length; i += 200) {
-              const r = await sync('POST', { transactions: out.slice(i, i + 200), balanceDollars });
+              // "last" ends the run: only then does sync enter a finished month, so never on half a month.
+              const r = await sync('POST', { transactions: out.slice(i, i + 200), balanceDollars, last: i + 200 >= out.length });
               for (const k of Object.keys(sum)) sum[k] = k === 'held' ? r.held : sum[k] + (r[k] || 0);
+              months = months.concat(r.months || []);
             }
-            return done('payments ' + out.length + ' ' + JSON.stringify(sum));
+            return done('payments ' + out.length + ' ' + JSON.stringify(sum) + (months.length ? ' entered ' + months.join(',') : ''));
           };
 
   BankLedgerSchedule:
