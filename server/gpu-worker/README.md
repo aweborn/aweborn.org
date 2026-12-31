@@ -299,3 +299,7 @@ Every call carries `Authorization: Bearer <WORKER_TOKEN>`.
 ### Live run, 2026-12-29 8:32 PM ET
 
 Through the live genai service (not through the game): an adult figure study with `adult: true` was made in 18.3 s (15 s on the card), rated `adult` at birth, kept only in the private `adult/` home, refused on the public paths (404 from genai, 403 from the assets host) and never sent to the outside rater. "A ten-year-old boy in a raincoat" with `adult: true` failed with "refused by the output check: minor" and left no file. The test picture was purged. Found: genai retried the refused job three more times (four draws at the judge); a refusal by the output check is now final (`server/genai-service/src/retry.ts`). Not run: the path through the game with an age-confirmed account.
+
+### The judge loads only for 18+ jobs (2026-12-31)
+
+Alex, 2026-12-31: ordinary pictures don't need the checker (everyone worlds have the prompt guard), so it should not sit on the card. The worker now starts `aweborn-judge.service` when an 18+ job begins (it loads while the picture is made, and the check waits for it) and stops it before the next ordinary or 3D job. It is not started at boot. `JUDGE_ALWAYS_ON=1` keeps the old behaviour. An 18+ picture still fails closed: a judge that will not start is a check that did not answer, and the game server tries that job again. Unit-tested; times on the real box are not measured yet.

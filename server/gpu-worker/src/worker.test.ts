@@ -21,14 +21,14 @@ const TOKEN = "t".repeat(32);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const listen = (s: Server) => new Promise<string>((r) => s.listen(0, "127.0.0.1", () => r(`http://127.0.0.1:${(s.address() as { port: number }).port}`)));
 
-async function rig(opts: { runMs?: number; fail?: boolean; idleMs?: number; onIdle?: () => void; extra?: Recipe; adultCheck?: Check } = {}) {
+async function rig(opts: { runMs?: number; fail?: boolean; idleMs?: number; onIdle?: () => void; extra?: Recipe; adultCheck?: Check; judgeSwitch?: { up(): Promise<void>; down(): Promise<void> } } = {}) {
   const outputDir = mkdtempSync(join(tmpdir(), "aw-comfy-out-"));
   const fake = fakeComfy(outputDir, opts);
   const comfyUrl = await listen(fake.server);
   const recipes = loadRecipes(RECIPES);
   if (opts.extra) recipes.set(opts.extra.name, opts.extra);
   const lines: string[] = [];
-  const worker = createWorker({ comfy: comfyClient(comfyUrl, { outputDir, pollMs: 10 }), recipes, idleMs: opts.idleMs ?? 60_000, onIdle: opts.onIdle, adultCheck: opts.adultCheck, log: (l) => lines.push(l) });
+  const worker = createWorker({ comfy: comfyClient(comfyUrl, { outputDir, pollMs: 10 }), recipes, idleMs: opts.idleMs ?? 60_000, onIdle: opts.onIdle, adultCheck: opts.adultCheck, judgeSwitch: opts.judgeSwitch, log: (l) => lines.push(l) });
   const http = workerServer(worker, TOKEN);
   const url = await listen(http);
   const call = (path: string, init: RequestInit = {}) => fetch(`${url}${path}`, { ...init, headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", ...(init.headers ?? {}) } });
@@ -399,4 +399,38 @@ test("18+ pictures: each look is asked in a fixed JSON shape, on this box only",
   garble = true;
   assert.equal((await check(Buffer.from("png"))).ok, false, "an answer that cannot be read is still a refusal");
   server.close();
+});
+
+test("the judge is loaded only around 18+ jobs, and an 18+ picture still fails closed when it won't start", async () => {
+  const seen: string[] = [];
+  let up = false;
+  const r = await rig({
+    adultCheck: async () => { seen.push(up ? "check:up" : "check:down"); if (!up) throw new Error("down"); return { ok: true }; },
+    judgeSwitch: { up: async () => { seen.push("up"); up = true; }, down: async () => { seen.push("down"); up = false; } },
+  });
+  const post = (id: string, adult: boolean) => r.call("/jobs", { method: "POST", body: JSON.stringify({ id, recipe: "z-image-turbo", ...(adult ? { adult } : {}), inputs: { prompt: "x" } }) });
+  // The box just woke: the first ordinary job stops the judge once, the next one leaves it alone.
+  await post("e1", false); await r.until("e1");
+  await post("e2", false); await r.until("e2");
+  assert.deepEqual(seen, ["down"]);
+  // An 18+ job starts it and is checked with it up; a second one finds it up.
+  await post("a1", true); assert.equal((await r.until("a1")).status, "done");
+  await post("a2", true); assert.equal((await r.until("a2")).status, "done");
+  assert.deepEqual(seen.filter((x) => x.startsWith("check")), ["check:up", "check:up"]);
+  // The next ordinary job stops it again.
+  await post("e3", false); await r.until("e3");
+  assert.equal(seen.at(-1), "down");
+  r.close();
+
+  // A judge that will not start: the 18+ picture is refused and dropped.
+  const broken = await rig({
+    adultCheck: async () => { throw new Error("down"); },
+    judgeSwitch: { up: async () => { throw new Error("no"); }, down: async () => {} },
+  });
+  await broken.call("/jobs", { method: "POST", body: JSON.stringify({ id: "a9", recipe: "z-image-turbo", adult: true, inputs: { prompt: "x" } }) });
+  const j = await broken.until("a9");
+  assert.equal(j.status, "failed");
+  assert.match(j.error ?? "", /refused by the output check: the check did not answer/);
+  assert.equal((await broken.call("/jobs/a9/file")).status, 404);
+  broken.close();
 });

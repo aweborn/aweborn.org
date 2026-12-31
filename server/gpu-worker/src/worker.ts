@@ -55,6 +55,12 @@ export interface WorkerOptions {
   capLingerMs?: number;
   /** The judge every 18+ picture must pass before it is handed over (adult.ts). Unset: 18+ jobs are refused. */
   adultCheck?: Check;
+  /**
+   * Starts and stops the judge, so it holds card memory only around 18+ jobs (Alex, 2026-12-31: ordinary
+   * pictures don't need it). `up` resolves once the judge answers. Unset: the judge is left as it is.
+   * An 18+ picture still fails closed: a judge that isn't up is a check that did not answer.
+   */
+  judgeSwitch?: { up(): Promise<void>; down(): Promise<void> };
   /** What makes a 3D model on this box (model3d.ts). Unset: recipes of kind "model3d" are refused. */
   model3d?: Model3dTools;
   jobTimeoutMs?: number;
@@ -148,8 +154,22 @@ export function createWorker(o: WorkerOptions) {
     log(`[worker] ${j.id}: ${j.status} recipe=${j.recipe} seconds=${j.seconds}${j.bytes ? ` bytes=${j.bytes}` : ""}${d ? ` idle=${d.idle.tier}:${d.idle.clips.join("+")} rig=${d.rig.split(":")[0]} stages=${JSON.stringify(d.stages)} vramMb=${JSON.stringify(d.peakVramMb)}` : ""}${j.error ? ` error=${j.error}` : ""}`);
   }
 
+  /** null: not known yet (the box just woke), so the first ordinary job stops it to be sure. */
+  let judgeUp: boolean | null = null;
+
   async function run(j: Held): Promise<void> {
     const recipe = o.recipes.get(j.recipe)!;
+    let judgeReady: Promise<void> = Promise.resolve();
+    if (o.judgeSwitch) {
+      if (j.adult) {
+        // Loads while the picture is being made; the check below waits for it.
+        judgeUp = true;
+        judgeReady = o.judgeSwitch.up().catch((err) => log(`[worker] ${j.id}: the judge did not come up: ${err instanceof Error ? err.message : "error"}`));
+      } else if (judgeUp !== false) {
+        await o.judgeSwitch.down().catch((err) => log(`[worker] ${j.id}: could not stop the judge: ${err instanceof Error ? err.message : "error"}`));
+        judgeUp = false;
+      }
+    }
     if (recipe.kind === "model3d") return runModel3d(j, recipe);
     const weights = recipe.models.join("|");
     if (loaded !== null && loaded !== weights) {
@@ -166,6 +186,7 @@ export function createWorker(o: WorkerOptions) {
       files = await o.comfy.wait(promptId, recipe.output.node, jobTimeoutMs);
       const made = await o.comfy.read(files[0]);
       if (j.adult) {
+        await judgeReady;
         // Fails closed: no judge, a judge that throws, or anything but a clear pass, and the picture is dropped here.
         const v = o.adultCheck ? await o.adultCheck(made).catch(() => ({ ok: false, why: "the check did not answer" })) : { ok: false, why: "no check is installed" };
         if (!v.ok) throw new Error(`refused by the output check: ${v.why ?? "refused"}`);
