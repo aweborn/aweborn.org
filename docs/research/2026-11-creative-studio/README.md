@@ -134,7 +134,7 @@ Offered the awe meter written into this plan, 7:48 PM:
 | A rigged creature | 208 to 227 s | about 80 s (**an estimate, not built or measured**) |
 | A box that was asleep | adds about 2.6 minutes of boot | |
 
-Most of the measured time is loading, not making: each 3D job clears the card, so the picture model loads again every time. A faster card would not fix that; keeping the models loaded would, and the 24 GB card cannot hold the 3D models, the picture model and the judge at once (MODEL3D.md has the detail). Meshy's waits in the game today are of a similar order and get the same treatment.
+Most of the measured time is loading, not making: each 3D job clears the card, so the picture model loads again every time. A faster card would not fix that; keeping the models loaded would, and that is not built: the picture model and the 3D model would have to share the card (MODEL3D.md), beside the judge, and whether they fit together in its 24 GB has not been measured. Models made through Meshy also have a wait and get the same treatment.
 
 ### What it must not contradict
 
