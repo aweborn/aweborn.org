@@ -11,7 +11,7 @@
  * bits of sin/cos (see flight.test.ts); trig goes through dmath.ts so other
  * engines agree bit for bit.
  *
- * Not in here yet (logged in phases/09): warp leaps and link teleports still
+ * Not in here yet (logged in phases/09): card and link teleports still
  * move the player outside the sim (the client adapter copies the result
  * back in); 9B/9C turn them into input actions.
  *

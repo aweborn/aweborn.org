@@ -30,7 +30,7 @@ test("chapters follow the ladder; the explorer bar shrinks with a sparse univers
 test("the required set is what Alex listed: move, sprint, jump, place a block, leave, fly (Q3)", () => {
   assert.deepEqual([...REQUIRED_SKILLS], ["walk", "sprint", "jump", "place", "leave", "move"]);
   assert.equal(REQUIRED_CHAPTERS, 4);
-  assert.deepEqual(CHAPTERS.map((c) => c.n), [1, 2, 3, 4, 5, 6, 7], "the leash (6) and warp (7) keep their numbers");
+  assert.deepEqual(CHAPTERS.map((c) => c.n), [1, 2, 3, 4, 5, 6, 7], "the leash (6) and Voyager (7, once Warp) keep their numbers");
   // Everything the required set asks for is something the app itself reports
   for (const s of REQUIRED_SKILLS) assert.ok(CLIENT_SKILLS.includes(s), s);
   const s = emptyStats();

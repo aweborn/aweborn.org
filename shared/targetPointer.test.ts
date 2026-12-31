@@ -95,6 +95,6 @@ test("a newcomer is not pointed at a world outside the beginner cradle", () => {
   const canGo = (cradle: number | null) => (c: typeof origin) => newcomerCanGo({ adult: false, distanceFromOrigin: c.far }, false, cradle);
   assert.equal(autoLockPick([origin, outside, inside], "origin", true, canGo(100)), inside, "the nearer world past the edge is passed over");
   assert.equal(autoLockPick([origin, outside], "origin", true, canGo(100)), origin, "nothing in reach: Origin, as before");
-  assert.equal(autoLockPick([origin, outside, inside], "origin", true, canGo(null)), outside, "no cradle (no progress yet, or warp): any world");
+  assert.equal(autoLockPick([origin, outside, inside], "origin", true, canGo(null)), outside, "no cradle (no progress yet, or chapter 7): any world");
   assert.equal(newcomerCanGo({ adult: false, distanceFromOrigin: 100 }, false, 100), true, "on the edge counts as inside");
 });

@@ -26,7 +26,7 @@ const { trail: TRAIL_LABELS, aura: AURA_LABELS, shape: SHAPE_LABELS } = MOD_LABE
 type ActionKey = keyof ReturnType<typeof inputManager.getActions>
 
 /** Actions that have a key cap or key hint on screen; polled each frame for the pressed highlight. */
-const HUD_ACTIONS: readonly ActionKey[] = ['yawLeft', 'thrust', 'pitchUp', 'yawRight', 'rollRight', 'reverse', 'pitchDown', 'rollLeft', 'strafeLeft', 'strafeRight', 'autoOrient', 'lockBehind', 'freeLook', 'lookBehind', 'gravityToggle', 'modTrail', 'modAura', 'modShape', 'modEmote', 'lockOn', 'warp', 'scan', 'interact', 'worldIndex', 'cameraClose', 'cameraMedium', 'cameraFar', 'cameraCinematic', 'brake', 'escape']
+const HUD_ACTIONS: readonly ActionKey[] = ['yawLeft', 'thrust', 'pitchUp', 'yawRight', 'rollRight', 'reverse', 'pitchDown', 'rollLeft', 'strafeLeft', 'strafeRight', 'autoOrient', 'lockBehind', 'freeLook', 'lookBehind', 'gravityToggle', 'modTrail', 'modAura', 'modShape', 'modEmote', 'lockOn', 'scan', 'interact', 'worldIndex', 'cameraClose', 'cameraMedium', 'cameraFar', 'cameraCinematic', 'brake', 'escape']
 
 /** What a cap shows for an action: its current key (follows the player's remaps), or a dash if unbound. */
 function useKeyText(action: string): string {
@@ -86,7 +86,7 @@ function pointerPlace(angle: number | null): { x: number; y: number; angle: numb
 }
 
 /**
- * HUD overlay — displays flight telemetry, warp status, mod slots,
+ * HUD overlay — displays flight telemetry, the lock-on target, mod slots,
  * and a live keyboard layout with active-key highlighting.
  */
 export function HUD() {
@@ -96,10 +96,9 @@ export function HUD() {
 
   const isInWorld = activeWorldId !== null
 
-  // Get warp state
+  // The lock-on target
   const warp = warpSystem.getState()
-  const isWarping = warp.phase === 'charging' || warp.phase === 'leaping'
-  const isLocked = warp.phase === 'locked' || warp.phase === 'charging'
+  const isLocked = warp.phase === 'locked'
 
   // Get mod slot state
   const mods = starModSlots.getState()
@@ -116,7 +115,7 @@ export function HUD() {
   const framesRef = useRef(0)
   const lastTimeRef = useRef(performance.now())
   const prevKeysRef = useRef<string>('')
-  // Warp lock changes don't touch any store (e.g. a World Index lock while stationary): poll them too.
+  // Lock changes don't touch any store (e.g. a World Index lock while stationary): poll them too.
   const [, setWarpKey] = useState('')
   const prevWarpRef = useRef('')
   const crosshairRef = useRef<HTMLDivElement>(null)
@@ -161,7 +160,7 @@ export function HUD() {
       // here, straight to the elements, so that costs no React redraw; React redraws (the key
       // below) only when one of them appears or goes, or the arrow's label changes side.
       const place = pointerPlace(w.targetPointerAngle)
-      const lockShown = (w.phase === 'locked' || w.phase === 'charging') && w.targetScreenPos != null
+      const lockShown = w.phase === 'locked' && w.targetScreenPos != null
       const marker = crosshairRef.current
       if (marker && lockShown && w.targetScreenPos) {
         marker.style.left = `${w.targetScreenPos.x}%`
@@ -187,7 +186,7 @@ export function HUD() {
           if (el && el.textContent !== distance) el.textContent = distance
         }
       }
-      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${Math.round(w.chargeProgress * 50)}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
+      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
       if (warpKey !== prevWarpRef.current) {
         prevWarpRef.current = warpKey
         setWarpKey(warpKey)
@@ -333,9 +332,8 @@ export function HUD() {
               <KeyCap action="lockOn" pressed={isPressed('lockOn')} />
               <KeyCap action="scan" pressed={isPressed('scan')} />
             </div>
-            {/* Shift + Space */}
+            {/* Space */}
             <div className="hud-key-row hud-key-row--space">
-              <KeyCap action="warp" pressed={isPressed('warp')} />
               <KeyCap action="pitchUp" pressed={isPressed('pitchUp')} wide />
             </div>
           </div>
@@ -399,13 +397,13 @@ export function HUD() {
         )
       })()}
 
-      {/* Center — Crosshair (subtle) + Warp charge ring */}
+      {/* Center — Crosshair (subtle), or the marker on the locked world */}
       {!isInWorld && (
         <div
           ref={crosshairRef}
           className="hud-crosshair"
           style={
-            (isLocked || isWarping) && warp.targetScreenPos
+            isLocked && warp.targetScreenPos
               ? {
                   left: `${warp.targetScreenPos.x}%`,
                   top: `${warp.targetScreenPos.y}%`,
@@ -413,29 +411,7 @@ export function HUD() {
               : undefined
           }
         >
-          {isWarping ? (
-            <div className="hud-warp-charge-ring">
-              <svg viewBox="0 0 40 40" className="hud-charge-svg">
-                <circle
-                  cx="20" cy="20" r="16"
-                  fill="none"
-                  stroke="rgba(100, 140, 255, 0.15)"
-                  strokeWidth="2"
-                />
-                <circle
-                  cx="20" cy="20" r="16"
-                  fill="none"
-                  stroke="rgba(140, 180, 255, 0.9)"
-                  strokeWidth="2.5"
-                  strokeDasharray={`${warp.chargeProgress * 100.53} 100.53`}
-                  strokeLinecap="round"
-                  transform="rotate(-90 20 20)"
-                  style={{ filter: 'drop-shadow(0 0 4px rgba(140, 180, 255, 0.6))' }}
-                />
-              </svg>
-              <div className="hud-crosshair-dot hud-crosshair-dot--charging" />
-            </div>
-          ) : isLocked && warp.targetPointerAngle == null ? (
+          {isLocked && warp.targetPointerAngle == null ? (
             <div className={`hud-lock-indicator${warp.newcomer ? ' hud-lock-indicator--newcomer' : ''}`}>
               <div className="hud-lock-diamond" />
             </div>

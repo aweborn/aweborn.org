@@ -44,8 +44,6 @@ export interface DirectorInput {
   /** 0 … 1, how far past the Frontier you are. */
   beyondFrontier: number
   speed: number
-  charge: number
-  leaping: boolean
   company: number
   sun: number
   band: PoolBand
@@ -76,7 +74,6 @@ class MusicDirector {
   private universe: GenerativePiece | null = null
   private universeLevel = -1
   private slots = new Map<string, Slot>()
-  private wasCharging = false
   /** Console previews (`awebornMusic.*`): fixed values that win over the game's. */
   overrides: MusicOverrides = {}
   /** Console preview: play this world's seeded music as if you stood inside it. */
@@ -96,7 +93,6 @@ class MusicDirector {
       unresolved: 0,
       home: 0,
       company: o.company ?? input.company,
-      charge: input.charge,
     }
 
     // Which worlds sing, and how loud
@@ -166,13 +162,6 @@ class MusicDirector {
         slot.source.tick()
       }
     }
-
-    // A warp: everything is pulled into the charge, then blooms on a new chord
-    if (this.wasCharging && input.leaping) {
-      this.universe.leap()
-      for (const s of this.slots.values()) if (s.source instanceof GenerativePiece) s.source.leap()
-    }
-    this.wasCharging = input.charge > 0.05
   }
 
   /** What's playing (console: `awebornMusic.status()`). */

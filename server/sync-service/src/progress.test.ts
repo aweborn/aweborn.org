@@ -17,7 +17,7 @@ const fresh = (worlds = 10) => {
 test("a new character starts at chapter 1; walking, sprinting and jumping opens chapter 2", () => {
   const { p } = fresh();
   assert.equal(p.view("c1").chapter, 1);
-  assert.deepEqual(p.playerProgress("c1"), { chapter: 1, warpUnlocked: false, levelsSinceWarp: 0 });
+  assert.deepEqual(p.playerProgress("c1"), { chapter: 1, voyager: false, levelsSinceVoyager: 0 });
   p.useSkill("c1", "walk");
   p.useSkill("c1", "sprint");
   const d = p.useSkill("c1", "jump");
@@ -83,7 +83,7 @@ test("the village's ladder: everyone starts at the beginning once, and what they
   const db = new Database(":memory:");
   let t = 5_000;
   const old = new Progress(db, () => 2, () => t);
-  // An explorer with warp, from before
+  // A player at chapter 7, from before
   for (const k of SKILLS) old.useSkill("vet", k, masteryUses(k));
   old.firstVisit("vet", "w1", 0);
   old.firstVisit("vet", "w2", 0);
@@ -104,7 +104,7 @@ test("the village's ladder: everyone starts at the beginning once, and what they
   const p = new Progress(db, () => 2, () => t);
   const now = p.view("vet");
   assert.equal(now.chapter, 1, "the ladder starts again");
-  assert.equal(now.warpUnlocked, false);
+  assert.equal(now.voyager, false);
   assert.equal(now.steps.every((s) => s.have === 0), true, "every step undone");
   assert.equal(now.xp, vet.xp, "awe untouched");
   assert.equal(now.level, vet.level, "level untouched");
@@ -123,12 +123,12 @@ test("the village's ladder: everyone starts at the beginning once, and what they
   assert.equal(new Progress(db, () => 2, () => t).view("mid").chapter, 5);
   assert.equal((db.prepare("SELECT COUNT(*) AS n FROM progress_before_village").get() as { n: number }).n, 2);
 
-  // Walking it again: no awe twice for the same chapters, and the levels since warp are not lost
+  // Walking it again: no awe twice for the same chapters, and the levels since chapter 7 are not lost
   const levelAtWarp = (db.prepare("SELECT level_at_warp AS l FROM progress WHERE character_id = 'vet'").get() as { l: number }).l;
   p.playedBefore("vet");
   for (const k of ["mesh", "terrain", "world"] as const) p.useSkill("vet", k);
   const again = p.view("vet");
-  assert.equal(again.chapter, 7, "an explorer is back at warp after the required set and the three maker tools");
+  assert.equal(again.chapter, 7, "an explorer is back at chapter 7 after the required set and the three maker tools");
   assert.equal(again.xp, vet.xp, "no chapter pays twice");
   assert.equal((db.prepare("SELECT level_at_warp AS l FROM progress WHERE character_id = 'vet'").get() as { l: number }).l, levelAtWarp);
 });
@@ -188,7 +188,7 @@ test("creation XP is concave and capped per rolling day", () => {
   assert.equal(p.creation("c1", 100, "job4").xp, 0, "same job never pays twice");
 });
 
-test("the whole ladder: chapter 7 unlocks warp and starts counting levels since", () => {
+test("the whole ladder: chapter 7 is Voyager and starts counting levels since", () => {
   const { p, tick } = fresh(3); // sparse universe: visit 3, sight 3
   for (const s of SKILLS) p.useSkill("c1", s, masteryUses(s));
   assert.equal(p.view("c1").chapter, 6);
@@ -202,9 +202,9 @@ test("the whole ladder: chapter 7 unlocks warp and starts counting levels since"
   const v = p.view("c1");
   assert.ok(v.stats.distance >= 5000);
   assert.equal(v.chapter, 7);
-  assert.equal(v.warpUnlocked, true);
-  assert.equal(v.levelsSinceWarp, 0);
-  assert.deepEqual(p.playerProgress("c1"), { chapter: 7, warpUnlocked: true, levelsSinceWarp: 0 });
+  assert.equal(v.voyager, true);
+  assert.equal(v.levelsSinceVoyager, 0);
+  assert.deepEqual(p.playerProgress("c1"), { chapter: 7, voyager: true, levelsSinceVoyager: 0 });
 });
 
 test("matches: awe once per match, capped per rolling day", () => {

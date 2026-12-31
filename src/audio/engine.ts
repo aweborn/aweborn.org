@@ -15,7 +15,6 @@ export type { MusicKit }
  *   Creation     an inhale when you ask; an exhale when it arrives (thinner
  *                when the pool is low, a strained whisper when it's critical)
  *   Discovery    a soft bell on a sighting, a rising arpeggio on a reveal
- *   Warp         a rising charge while held, a crack on release
  *   Approach     (the world's own music grows as you near it: the director)
  *   UI           a faint tick on buttons
  *
@@ -48,8 +47,6 @@ class AudioEngine {
   private hidden = false
   private suspendTimer: number | undefined
   private lastTick = 0
-  private lastPhase = 'idle'
-  private warpVoice: { osc: OscillatorNode; sub: OscillatorNode; filter: BiquadFilterNode; g: GainNode } | null = null
   private analyser: AnalyserNode | null = null
 
   /** 'none' until the first tap creates the context. */
@@ -301,55 +298,6 @@ class AudioEngine {
     if (!ctx) return
     const t = ctx.currentTime + 0.05
     ;[72, 74, 76, 79, 81, 84].forEach((m, i) => this.bell(NOTE(m), t + i * 0.085, 0.05, 2.4, 'triangle'))
-  }
-
-  // ── Warp (called every physics step from WarpSystem) ─────────────
-
-  warp(phase: string, charge: number): void {
-    const ctx = this.ctx
-    const prev = this.lastPhase
-    this.lastPhase = phase
-    if (!ctx || ctx.state !== 'running') return
-    const t = ctx.currentTime
-
-    if (phase === 'charging') {
-      let v = this.warpVoice
-      if (!v) {
-        const g = this.gain(0, this.sfx)
-        const filter = this.filter('lowpass', 300, 6, g)
-        const osc = this.tone('sawtooth', 90, t, t + 600, filter)
-        const sub = this.tone('sine', 45, t, t + 600, g)
-        v = this.warpVoice = { osc, sub, filter, g }
-      }
-      const f = 90 * 2 ** (charge * 2.3)
-      v.osc.frequency.setTargetAtTime(f, t, 0.03)
-      v.sub.frequency.setTargetAtTime(f / 2, t, 0.03)
-      v.filter.frequency.setTargetAtTime(300 + charge * 2500, t, 0.03)
-      v.g.gain.setTargetAtTime(0.02 + 0.06 * charge, t, 0.03)
-    } else if (this.warpVoice) {
-      const v = this.warpVoice
-      this.warpVoice = null
-      v.g.gain.setTargetAtTime(0, t, 0.04)
-      v.osc.stop(t + 0.3)
-      v.sub.stop(t + 0.3)
-      if (phase === 'leaping' && prev === 'charging') this.crack()
-    }
-
-  }
-
-  private crack(): void {
-    const ctx = this.live()
-    if (!ctx) return
-    const t = ctx.currentTime
-    const g = this.gain(0, this.sfx)
-    g.connect(this.gain(0.4, this.echo))
-    g.gain.setValueAtTime(0.25, t)
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.3)
-    this.noiseSrc(this.white, t, 0.32, this.filter('highpass', 1200, 0.7, g))
-    const dG = this.gain(0, this.sfx)
-    dG.gain.setValueAtTime(0.2, t)
-    dG.gain.exponentialRampToValueAtTime(0.0001, t + 0.6)
-    this.tone('sine', 220, t, t + 0.62, dG).frequency.exponentialRampToValueAtTime(40, t + 0.5)
   }
 
   // ── World sounds (Rough Draft M5) ───────────────────────────────

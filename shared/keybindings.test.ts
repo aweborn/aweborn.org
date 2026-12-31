@@ -103,6 +103,10 @@ test("sanitize drops junk and repairs collisions from old or hand-edited storage
   assert.equal([m.thrust, m.reverse].filter((c) => c === "KeyW").length, 1);
   for (const d of BINDING_DEFS) if (m[d.id]) assert.deepEqual(conflictsFor({ ...m, [d.id]: null }, d.id, m[d.id]!), []);
   assert.deepEqual(sanitizeOverrides("garbage"), {});
+  // Sprint was called 'warp' until 2026-12-31: a player's own key for it carries over
+  assert.equal(resolveBindings(s).sprint, "KeyJ");
+  assert.equal(resolveBindings(sanitizeOverrides({ warp: "KeyJ", sprint: "KeyK" })).sprint, "KeyK");
+  assert.equal("warp" in resolveBindings(s), false);
 });
 
 test("labels", () => {

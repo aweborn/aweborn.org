@@ -12,7 +12,6 @@
  *  - LB/RB → A/F (roll)
  *  - A/Cross → N (interact)
  *  - Y/Triangle → J (lock-on)
- *  - X/Square (hold) → K (warp)
  *  - D-pad → U/I/O/P (mod slots)
  */
 
@@ -154,7 +153,7 @@ class GamepadInputAdapter {
       inputManager.setAxis('yaw', shapeAxis(gp.axes[2] ?? 0, STICK_DEADZONE), 'gamepad')
       inputManager.setAxis('pitch', -shapeAxis(gp.axes[3] ?? 0, STICK_DEADZONE), 'gamepad')
       inputManager.setAction('brake', gp.buttons[BUTTON.A]?.pressed ?? false)
-      inputManager.setAction('warp', (gp.buttons[BUTTON.X]?.pressed || gp.buttons[10]?.pressed) ?? false)
+      inputManager.setAction('sprint', (gp.buttons[BUTTON.X]?.pressed || gp.buttons[10]?.pressed) ?? false)
       inputManager.setAction('interact', gp.buttons[BUTTON.B]?.pressed ?? false) // kick
       inputManager.setAction('escape', gp.buttons[BUTTON.BACK]?.pressed ?? false)
       return
@@ -184,7 +183,6 @@ class GamepadInputAdapter {
     // ── Face buttons ──
     inputManager.setAction('interact', gp.buttons[BUTTON.A]?.pressed ?? false)
     inputManager.setAction('lockOn', gp.buttons[BUTTON.Y]?.pressed ?? false)
-    inputManager.setAction('warp', gp.buttons[BUTTON.X]?.pressed ?? false)
     inputManager.setAction('scan', gp.buttons[BUTTON.B]?.pressed ?? false)
 
     // ── D-pad → mod slots ──

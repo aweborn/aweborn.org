@@ -9,8 +9,8 @@ import { ManaAdmission, waterFill, REPLENISH_MESSAGE } from "./admission.js";
 import { baseCap, MANA_CAPS } from "../../../shared/crdt-schema.js";
 
 const DAY = 24 * 60 * 60 * 1000;
-const maker = { chapter: 5, warpUnlocked: false, levelsSinceWarp: 0 };
-const explorer = { chapter: 6, warpUnlocked: false, levelsSinceWarp: 0 };
+const maker = { chapter: 5, voyager: false, levelsSinceVoyager: 0 };
+const explorer = { chapter: 6, voyager: false, levelsSinceVoyager: 0 };
 
 function setup(dollars = 1000) {
   let clock = 1_800_000_000_000;
@@ -20,12 +20,12 @@ function setup(dollars = 1000) {
   return { mana, adm, tick: (ms: number) => (clock += ms) };
 }
 
-test("base(level): 0 / maker / explorer / +perLevel after warp, up to max", () => {
-  assert.equal(baseCap({ chapter: 3, warpUnlocked: false, levelsSinceWarp: 0 }), 0);
+test("base(level): 0 / maker / explorer / +perLevel as a Voyager, up to max", () => {
+  assert.equal(baseCap({ chapter: 3, voyager: false, levelsSinceVoyager: 0 }), 0);
   assert.equal(baseCap(maker), MANA_CAPS.maker);
   assert.equal(baseCap(explorer), MANA_CAPS.explorer);
-  assert.equal(baseCap({ chapter: 7, warpUnlocked: true, levelsSinceWarp: 4 }), MANA_CAPS.explorer + 4 * MANA_CAPS.perLevel);
-  assert.equal(baseCap({ chapter: 7, warpUnlocked: true, levelsSinceWarp: 100 }), MANA_CAPS.max);
+  assert.equal(baseCap({ chapter: 7, voyager: true, levelsSinceVoyager: 4 }), MANA_CAPS.explorer + 4 * MANA_CAPS.perLevel);
+  assert.equal(baseCap({ chapter: 7, voyager: true, levelsSinceVoyager: 100 }), MANA_CAPS.max);
 });
 
 test("water-filling is max-min fair and redistributes what light users don't need", () => {
@@ -42,7 +42,7 @@ test("global flow: creative / τ, never below p_solo, never above creative", () 
 
 test("chapters 1–4 can't draw yet", () => {
   const { adm } = setup();
-  const d = adm.requestDraw({ playerId: "p1", ref: "r1", estimate: 1, progress: { chapter: 2, warpUnlocked: false, levelsSinceWarp: 0 } });
+  const d = adm.requestDraw({ playerId: "p1", ref: "r1", estimate: 1, progress: { chapter: 2, voyager: false, levelsSinceVoyager: 0 } });
   assert.equal(d.ok, false);
   assert.equal(!d.ok && d.reason, "not_unlocked");
 });
@@ -114,7 +114,7 @@ test("players idle for 30 minutes leave the split", () => {
 
 test("a lone player can always make a whole world when the pool is small (p_solo)", () => {
   const { adm } = setup(20); // creative 1,000 → G = max(33, 400) = 400
-  const d = adm.requestDraw({ playerId: "p1", ref: "r1", estimate: 376, progress: { chapter: 7, warpUnlocked: true, levelsSinceWarp: 6 } });
+  const d = adm.requestDraw({ playerId: "p1", ref: "r1", estimate: 376, progress: { chapter: 7, voyager: true, levelsSinceVoyager: 6 } });
   assert.equal(d.ok, true);
 });
 

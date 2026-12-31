@@ -8,7 +8,9 @@
  *
  * Chapters are the one ladder (Phase 11, Q6, Alex 2026-12-27: "merge the tutorials and
  * chapters and levels. The tutorials will carry the player through the first few levels and
- * then they need to exit the tutorial to go into space"). Warp last (2026-10-14):
+ * then they need to exit the tutorial to go into space"). The top of the ladder was Warp
+ * (2026-10-14) until warp was removed (Alex, 2026-12-31: "Let's remove warp. We want it to
+ * feel vast!"); chapter 7 keeps its place and its other rewards as Voyager:
  *   1 First steps   walk, sprint, jump                      ┐
  *   2 Builder       place something                         │ the required set (Q3):
  *   3 Out the door  leave a world                           │ the village teaches these
@@ -17,7 +19,7 @@
  *                   plant a world): the optional tutorials
  *   6 Explorer      master every core skill (3 uses), visit N, sight M, fly 5,000 u,
  *                   one flight ≥ 1,000 u from Origin
- *   7 Warp          K-warp + "Warp here" unlocked
+ *   7 Voyager       no leash at all, and a mana cap that grows with each level
  *
  * Numbers are the agent's defaults (Alex: "defaults approved"); tune after
  * playtests. Pure functions so client and server agree.
@@ -74,22 +76,23 @@ export const CHAPTERS = [
   { n: 4, name: "First flight", skills: ["move"] as Skill[] },
   { n: 5, name: "Maker", skills: ["mesh", "terrain", "world"] as Skill[] },
   { n: 6, name: "Explorer", skills: [] as Skill[] },
-  { n: 7, name: "Warp", skills: [] as Skill[] },
+  { n: 7, name: "Voyager", skills: [] as Skill[] },
 ] as const;
 
-export const WARP_CHAPTER = 7;
+/** The top of the ladder (it was `WARP_CHAPTER`). */
+export const VOYAGER_CHAPTER = 7;
 
 /** The required set (Q3) is chapters 1 to this one; finishing it is "the tutorial is done". */
 export const REQUIRED_CHAPTERS = 4;
 /** What the required set teaches, in order. "I've played before" (Q2) marks exactly these as learned. */
 export const REQUIRED_SKILLS: readonly Skill[] = CHAPTERS.slice(0, REQUIRED_CHAPTERS).flatMap((c) => c.skills);
 
-/** What reaching a chapter opens up (Journey panel; enforced by the locks below, caps, the leash and the warp gate). */
+/** What reaching a chapter opens up (Journey panel; enforced by the locks below, caps and the leash). */
 export const CHAPTER_UNLOCKS: Partial<Record<number, string>> = {
   2: "The Library: place things",
   5: "The teachers in Firstlight show you Create, Plan, Plant a world and Games · make with mana: 600 a day",
   6: "Fly beyond the Frontier · 1,000 mana a day",
-  7: "Warp anywhere · fly without limits · more mana every level",
+  7: "Fly without limits · more mana every level",
 };
 
 /**
@@ -223,7 +226,7 @@ export interface ProgressStats {
   taught: Partial<Record<Tool, true>>;
   visits: number;
   sightings: number;
-  /** Total distance flown (u), warp leaps excluded. */
+  /** Total distance flown (u), teleports excluded. */
   distance: number;
   /** Farthest flight from Origin (u). */
   farthest: number;
@@ -277,10 +280,10 @@ export function chapterSteps(n: number, stats: ProgressStats, worldsInFrontier: 
   return [];
 }
 
-/** The chapter a character is in: the first one whose steps aren't all done (7 = warp unlocked). */
+/** The chapter a character is in: the first one whose steps aren't all done (7 = Voyager, the top). */
 export function chapterFor(stats: ProgressStats, worldsInFrontier: number, floor = 1): number {
-  let n = Math.max(1, Math.min(WARP_CHAPTER, floor));
-  while (n < WARP_CHAPTER && chapterSteps(n, stats, worldsInFrontier).every((s) => s.have >= s.need)) n++;
+  let n = Math.max(1, Math.min(VOYAGER_CHAPTER, floor));
+  while (n < VOYAGER_CHAPTER && chapterSteps(n, stats, worldsInFrontier).every((s) => s.have >= s.need)) n++;
   return n;
 }
 
@@ -297,7 +300,8 @@ export interface ProgressView {
   chapter: number;
   chapterName: string;
   steps: ChapterStep[];
-  warpUnlocked: boolean;
+  /** Chapter 7: no leash, and the mana cap grows with each level from here. */
+  voyager: boolean;
   /** The required set (chapters 1 to 4) is done: the tutorial is behind this character. */
   requiredDone: boolean;
   stats: ProgressStats;
@@ -316,7 +320,7 @@ export function progressView(xp: number, stats: ProgressStats, chapter: number, 
     chapter,
     chapterName: CHAPTERS[chapter - 1]?.name ?? "",
     steps: chapterSteps(chapter, stats, worldsInFrontier),
-    warpUnlocked: chapter >= WARP_CHAPTER,
+    voyager: chapter >= VOYAGER_CHAPTER,
     requiredDone: chapter > REQUIRED_CHAPTERS,
     stats,
   };

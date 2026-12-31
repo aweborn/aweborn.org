@@ -12,7 +12,7 @@
  *  sim-correct (server → client)
  *    u32 ackSeq · u16 epoch · 11 × f64 server state after ackSeq
  *  sim-reset   (client → server: the game moved the player outside the sim:
- *               warp leap, card/link teleport, leaving a world, spawn, resume)
+ *               card/link teleport, leaving a world, spawn, resume)
  *    u32 nextSeq · 11 × f64 new state
  *  sim-resume  (client → server, 0x10, 9C: back online with an offline flight log;
  *               the log's sim-input / sim-reset messages follow straight after)

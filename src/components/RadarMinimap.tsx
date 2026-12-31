@@ -378,7 +378,7 @@ export const RadarMinimap = memo(function RadarMinimap() {
     rafRef.current = requestAnimationFrame(draw)
   }, [])
 
-  // Tap / click a blip → lock onto that world (then WARP appears)
+  // Tap / click a blip → lock onto that world
   const onPick = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     if (!r.width) return

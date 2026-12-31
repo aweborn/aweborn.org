@@ -1,13 +1,13 @@
 /**
  * Beginner cradle (Rough Draft M3c; Phase 05, Alex 2026-10-14 option b).
  *
- * Until warp unlocks, a soft leash keeps a new pilot near Origin: lots of
+ * Until chapter 7 (Voyager), a soft leash keeps a new pilot near Origin: lots of
  * controls, and it's 3D, so cradle them in.
  *
  *   chapters 1–5   the Living Frontier
  *   chapter 6      max(1,500 u, Frontier + 500 u): the first supervised trip
  *                  into the Ghost dark (the ≥ 1,000 u Explorer flight)
- *   chapter 7      no leash (warp)
+ *   chapter 7      no leash (Voyager)
  *
  * Soft: past the edge, outward speed is bled off and the overshoot eases
  * back, so you feel a gentle turn, not a wall. Card and `/w/` link arrivals
@@ -18,7 +18,7 @@
  */
 
 import { ORIGIN_POSITION } from '@aweborn/shared/crdt-schema'
-import { WARP_CHAPTER } from '@aweborn/shared/progress'
+import { VOYAGER_CHAPTER } from '@aweborn/shared/progress'
 import { useProgressStore } from '../stores/progressStore'
 import { useUniverseStore } from '../stores/universeStore'
 import { useChatStore } from '../stores/chatStore'
@@ -44,7 +44,7 @@ function distFromOrigin(p: { x: number; y: number; z: number }): number {
 /** The leash radius right now, or null when there's none. */
 export function leashRadius(): number | null {
   const v = useProgressStore.getState().view
-  if (!v || v.chapter >= WARP_CHAPTER) return null
+  if (!v || v.chapter >= VOYAGER_CHAPTER) return null
   const frontier = useUniverseStore.getState().mana?.frontierRadius ?? MIN_RADIUS
   const base = v.chapter >= 6 ? Math.max(EXPLORER_MIN, frontier + EXPLORER_EXTRA) : Math.max(MIN_RADIUS, frontier)
   return Math.max(base, granted)
@@ -67,7 +67,7 @@ export function noteLeashed(): void {
     const ch = useProgressStore.getState().view?.chapter ?? 1
     useChatStore.getState().showNotice(
       ch >= 6
-        ? 'This is as far as you go before warp. Finish chapter 6 to fly without limits.'
+        ? 'This is as far as you go for now. Finish chapter 6 (Explorer) to fly without limits.'
         : 'The Frontier holds you for now. Chapter 6 (Explorer) lets you fly beyond it.',
     )
   }

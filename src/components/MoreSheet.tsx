@@ -171,7 +171,6 @@ export function MoreSheet() {
               <li><b>THRUST</b> hold to fly · let go to stop</li>
               <li><b>Pinch</b> zoom camera in or out</li>
               <li><b>Tap a world</b> (or its radar dot) to lock on · tap the name at the top to switch</li>
-              <li><b>WARP</b> appears when you're locked on · hold, then let go to leap</li>
               <li><b>ENTER</b> appears when you're close enough to land</li>
               <li><b>DRIVE / NEUTRAL</b> switch flight mode</li>
             </>

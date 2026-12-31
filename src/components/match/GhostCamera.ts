@@ -89,7 +89,7 @@ class GhostCam {
       camera.lookAt(target.x, target.y + 1.4, target.z)
       return
     }
-    const v = (a.warp ? FAST : SPEED) * dt
+    const v = (a.sprint ? FAST : SPEED) * dt
     this.x += (fx * move + Math.cos(this.yaw) * strafe) * v
     this.y += (fy * move + b(a.brake)) * v
     this.z += (fz * move - Math.sin(this.yaw) * strafe) * v

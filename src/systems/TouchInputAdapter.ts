@@ -20,7 +20,7 @@
  * On-screen buttons:
  *  - Space: THRUST (hold = fly, let go = stop thrusting; no brake on it since
  *    2026-12-21) · DRIVE / NEUTRAL (G) · and, only
- *    when they'd do something, WARP (hold, K; while locked on) and ENTER (N; near a world)
+ *    when it would do something, ENTER (N; near a world)
  *  - World: JUMP (big, right thumb; hold in the air = jetpack) · KICK (C); hold the
  *    top-right place pill (0.6 s) to return to space
  *  The dock between the thumbs is React (TouchDock.tsx).
@@ -102,7 +102,6 @@ type ButtonSpec = {
 const BUTTONS: ButtonSpec[] = [
   // World only: the big right-thumb button (space has THRUST in this spot)
   { id: 'touch-btn-brake', label: 'JUMP', action: 'brake', className: 'touch-btn touch-btn--brake', ariaLabel: 'Jump (hold in the air for jetpack)' },
-  { id: 'touch-btn-warp', label: 'WARP', action: 'warp', className: 'touch-btn touch-btn--warp', ariaLabel: 'Warp (hold to charge, release to leap)' },
   { id: 'touch-btn-enter', label: 'ENTER', action: 'interact', className: 'touch-btn touch-btn--enter', ariaLabel: 'Enter the nearby world' },
 ]
 
@@ -138,11 +137,9 @@ export class TouchInputAdapter {
   /** Non-stick canvas touches (for 2-finger pinch-to-zoom camera in/out). */
   private _canvasTouches = new Map<number, { x: number; y: number }>()
   /** Contextual buttons' last shown state (null = not rendered yet). */
-  private _warpShown: boolean | null = null
   private _enterShown: boolean | null = null
   private _placeShown: boolean | null = null
   private _grabCarrying: boolean | null = null
-  private _warpBtn: HTMLButtonElement | null = null
   private _enterBtn: HTMLButtonElement | null = null
   private _grabBtn: HTMLButtonElement | null = null
   private _placeBtn: HTMLButtonElement | null = null
@@ -387,7 +384,7 @@ export class TouchInputAdapter {
   private _setStickSprint(on: boolean): void {
     if (on === this._stickSprint) return
     this._stickSprint = on
-    inputManager.setAction('warp', on)
+    inputManager.setAction('sprint', on)
     this._stickBase?.classList.toggle('touch-joystick-base--sprint', on)
   }
 
@@ -550,11 +547,9 @@ export class TouchInputAdapter {
     const neutral = flightController.isGravityEnabled()
     if (neutral !== this._modeIsNeutral) this._renderMode(neutral)
 
-    // Contextual buttons (space): WARP while locked on (or charging), ENTER near a world
+    // Contextual button (space): ENTER near a world
     if (!this._inWorld) {
-      const phase = warpSystem.getState().phase
-      this._showContextual('warp', phase === 'locked' || phase === 'charging')
-      this._showContextual('enter', sceneHints.canEnter)
+      this._showEnter(sceneHints.canEnter)
       this._showPlace(false)
     } else {
       this._showPlace(sceneHints.hasHeldItem && !sceneHints.isCarryingObject)
@@ -570,13 +565,11 @@ export class TouchInputAdapter {
     this._rafId = requestAnimationFrame(this._tick)
   }
 
-  /** Space's contextual buttons fade in only when they'd do something (SPEC: "only when actionable"). */
-  private _showContextual(which: 'warp' | 'enter', on: boolean): void {
-    const btn = which === 'warp' ? this._warpBtn : this._enterBtn
-    const shown = which === 'warp' ? this._warpShown : this._enterShown
-    if (!btn || on === shown) return
-    if (which === 'warp') this._warpShown = on
-    else this._enterShown = on
+  /** Space's ENTER fades in only when it would do something (SPEC: "only when actionable"). */
+  private _showEnter(on: boolean): void {
+    const btn = this._enterBtn
+    if (!btn || on === this._enterShown) return
+    this._enterShown = on
     btn.classList.toggle('touch-btn--off', !on)
     btn.setAttribute('aria-hidden', String(!on))
     btn.tabIndex = on ? 0 : -1
@@ -635,7 +628,6 @@ export class TouchInputAdapter {
       this._enterBtn?.classList.remove('touch-btn--off')
       this._enterBtn?.removeAttribute('aria-hidden')
       this._enterShown = null
-      this._warpShown = null
       this._placeShown = null
       this._grabCarrying = null
       const enter = this._overlay.querySelector<HTMLButtonElement>('#touch-btn-enter')
@@ -871,11 +863,9 @@ export class TouchInputAdapter {
     this._rightStickBase = rightBase
     this._rightStickKnob = rightKnob
     this._stickR = 0
-    this._warpBtn = cluster.querySelector<HTMLButtonElement>('#touch-btn-warp')
     this._enterBtn = cluster.querySelector<HTMLButtonElement>('#touch-btn-enter')
     this._grabBtn = grab
     this._placeBtn = place
-    this._warpShown = null
     this._enterShown = null
     this._placeShown = null
     this._grabCarrying = null
@@ -934,7 +924,6 @@ export class TouchInputAdapter {
     this._stickLabel = null
     this._rightStickBase = null
     this._rightStickKnob = null
-    this._warpBtn = null
     this._enterBtn = null
     this._grabBtn = null
     this._placeBtn = null

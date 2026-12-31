@@ -98,7 +98,7 @@ interface SceneProps {
 }
 
 /**
- * Flight System — runs the input → flight → gravity → warp → camera pipeline
+ * Flight System — runs the input → lock-on → flight → gravity → camera pipeline
  * each frame inside the R3F render loop.
  *
  * This is a headless component (no JSX output) that drives the player's
@@ -144,7 +144,7 @@ function FlightSystem() {
     if (isInWorld) {
       inputManager.setContext('world')
       flightController.setEnabled(false)
-      warpSystem.cancel() // Cancel any active warp on world entry
+      warpSystem.cancel() // Drop the lock on world entry
     } else {
       inputManager.setContext('universe')
       flightController.setEnabled(true)
@@ -153,21 +153,13 @@ function FlightSystem() {
     }
   }, [isInWorld])
 
-  // Warp gate (M3c): charging opens at chapter 7. No progress (guest, outage) → open.
+  // Until a player has visited a world, the lock skips Origin (shared/targetPointer.ts)
   useEffect(() => {
     const sync = () => {
       const view = useProgressStore.getState().view
-      warpSystem.setAllowed(view?.warpUnlocked ?? true)
-      // Until a player has visited a world, the lock skips Origin (shared/targetPointer.ts)
       warpSystem.setNewcomer(view != null && view.stats.visits === 0)
     }
     sync()
-    warpSystem.onDenied = () =>
-      useChatStore.getState().showNotice(
-        document.documentElement.classList.contains('touch-ui')
-          ? 'Warp opens at chapter 7. See Your journey in ••• More.'
-          : 'Warp opens at chapter 7. See Your journey (the Level chip, top left).',
-      )
     // …and only for a world they can enter (not 18+ behind a closed door) and reach (inside the cradle)
     warpSystem.newcomerCanGo = (w) =>
       newcomerCanGo(
@@ -183,10 +175,7 @@ function FlightSystem() {
         leashRadius(),
       )
     const unsub = useProgressStore.subscribe(sync)
-    return () => {
-      unsub()
-      warpSystem.onDenied = null
-    }
+    return unsub
   }, [])
 
   /**
@@ -218,7 +207,7 @@ function FlightSystem() {
     }
     setPickCamera(state.camera) // touch: tap a planet to lock on
 
-    // Latch J / Esc for the fixed-step warp logic below (a frame may have 0..4 steps)
+    // Latch J / Esc for the fixed-step lock logic below (a frame may have 0..4 steps)
     warpSystem.captureInput()
 
     // ── Fixed-timestep physics accumulator ──
@@ -241,18 +230,15 @@ function FlightSystem() {
     let leashed = false
 
     while (physicsAccumulator.current >= PHYSICS_DT && substeps < MAX_SUBSTEPS) {
-      // Warp system (uses its own dt-based logic)
-      warpSystem.update(PHYSICS_DT, flightController.position, worlds)
+      // Lock-on: which worlds are in range, and the keys that pick one
+      warpSystem.update(flightController.position, worlds)
 
-      // Flight physics (skip if warping — warp system handles position)
-      const warpState = warpSystem.getState()
-      if (warpState.phase !== 'leaping') {
-        const info = flightController.step(input, simWorld)
-        if (info) {
-          gravResult = gravitySystem.resultFrom(info.gravity, simWorld, worlds)
-          slingshotImpulse ||= info.slingshotImpulse
-          leashed ||= info.leashed
-        }
+      // Flight physics
+      const info = flightController.step(input, simWorld)
+      if (info) {
+        gravResult = gravitySystem.resultFrom(info.gravity, simWorld, worlds)
+        slingshotImpulse ||= info.slingshotImpulse
+        leashed ||= info.leashed
       }
 
       physicsAccumulator.current -= PHYSICS_DT
@@ -262,10 +248,9 @@ function FlightSystem() {
     // ── Beginner cradle (M3c): the pull ran in the sim; tell them why ──
     if (leashed) noteLeashed()
 
-    // ── Camera (per-frame for smooth visuals; snap on first frame + after teleports / remote warps) ──
+    // ── Camera (per-frame for smooth visuals; snap on first frame + after teleports) ──
     const teleportSnap = teleportSystem.consumeSnapRequest()
-    const warpSnap = warpSystem.consumeSnapRequest()
-    if (!hasSnapped.current || teleportSnap || warpSnap) {
+    if (!hasSnapped.current || teleportSnap) {
       cameraController.snapToTarget(camera, flightController.position, flightController.quaternion)
       hasSnapped.current = true
     } else {
@@ -281,7 +266,7 @@ function FlightSystem() {
     // ── Project locked target to screen space (for crosshair tracking) ──
     const warpState = warpSystem.getState()
     const warpLockPos = warpState.lockedTargetPosition
-    if (warpLockPos && (warpState.phase === 'locked' || warpState.phase === 'charging')) {
+    if (warpLockPos && warpState.phase === 'locked') {
       const projected = warpLockPos.clone().project(camera)
       // projected.x/y are in NDC (-1 to 1), convert to CSS percentages
       const screenX = (projected.x * 0.5 + 0.5) * 100
@@ -332,7 +317,7 @@ function FlightSystem() {
       progress.use('drive')
     }
 
-    // ── Progress (M3): piloting skills + distance flown (warp leaps excluded) ──
+    // ── Progress (M3): piloting skills + distance flown (teleports excluded) ──
     {
       const a = inputManager.getActions()
       const hold = skillHold.current
@@ -351,8 +336,7 @@ function FlightSystem() {
       if ((a.brake && !hold.brake && speedSqBefore > 4) || letGo) progress.use('brake')
       hold.brake = a.brake
       hold.thrusting = thrusting
-      const phase = warpSystem.getState().phase
-      progress.flightFrame(dt, flightController.position, phase === 'leaping' || phase === 'arriving' || teleportSnap || warpSnap, prevPos.current)
+      progress.flightFrame(dt, flightController.position, teleportSnap, prevPos.current)
     }
 
     // ── Slingshot event (VFX + mana hook; the velocity impulse is in the sim, once per pass) ──
@@ -457,7 +441,7 @@ function UniverseView({ playerColor }: { playerColor: string }) {
       {/* Local player orb (the camera follows this) */}
       <PlayerOrb color={playerColor} />
 
-      {/* Warp visual effects (charge streaks, leap flash, arrival) */}
+      {/* The flash and burst when a card or link lands you somewhere */}
       <WarpEffect />
 
       {/* The Aweborn Portal: Origin's door (the giving sheet moved inside, to the Wellkeeper) */}

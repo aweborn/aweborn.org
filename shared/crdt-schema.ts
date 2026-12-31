@@ -256,9 +256,9 @@ export const MANA_CAPS = {
   guest: 0,
   /** Chapter 5 (Maker tutorials). */
   maker: 600,
-  /** Chapters 6–7 and the start of post-warp play. */
+  /** Chapter 6, and chapter 7 (Voyager) at the level it was reached. */
   explorer: 1000,
-  /** Added per level after warp… */
+  /** Added per level earned as a Voyager… */
   perLevel: 50,
   /** …up to this. */
   max: 2500,
@@ -266,18 +266,18 @@ export const MANA_CAPS = {
   pSolo: 1200,
 } as const;
 
-/** Where a player is on the ladder (chapters 1–7; warp unlocks at the end of 7). */
+/** Where a player is on the ladder (chapters 1–7; 7 is Voyager, reached by finishing Explorer). */
 export interface PlayerProgress {
   chapter: number;
-  warpUnlocked: boolean;
-  /** Levels earned since warp unlocked. */
-  levelsSinceWarp: number;
+  voyager: boolean;
+  /** Levels earned since reaching Voyager. */
+  levelsSinceVoyager: number;
 }
 
 /** `base(level)`: a player's personal cap per 24 h, before solar. */
 export function baseCap(p: PlayerProgress): number {
-  if (p.warpUnlocked) {
-    return Math.min(MANA_CAPS.max, MANA_CAPS.explorer + MANA_CAPS.perLevel * Math.max(0, Math.floor(p.levelsSinceWarp)));
+  if (p.voyager) {
+    return Math.min(MANA_CAPS.max, MANA_CAPS.explorer + MANA_CAPS.perLevel * Math.max(0, Math.floor(p.levelsSinceVoyager)));
   }
   if (p.chapter >= 6) return MANA_CAPS.explorer;
   if (p.chapter === 5) return MANA_CAPS.maker;
@@ -470,7 +470,7 @@ export interface PlayerPresence {
 
 /**
  * - `sighted`: came close enough to see it (flying, or arriving by link/card
- *   next to it). Face-down card; can warp there.
+ *   next to it). Face-down card.
  * - `visited`: went inside. Full art.
  * A world only ever moves sighted → visited.
  */
@@ -478,8 +478,7 @@ export type WorldIndexState = "sighted" | "visited";
 
 /**
  * How a world was first found: flying up to it, or arriving by link (a
- * physical card is a link). Warping adds nothing: you can only warp to
- * worlds already in your index.
+ * physical card is a link).
  */
 export type DiscoveryMethod = "flight" | "link";
 
