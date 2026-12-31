@@ -41,7 +41,9 @@ export interface BankLabel {
 export const BANK_LABELS: readonly BankLabel[] = [
   { name: "Servers", purpose: "servers", fn: "program", nature: "it", periodDays: 30, note: "servers and hosting" },
   { name: "AI compute", purpose: "servers", fn: "program", nature: "it", periodDays: 0, covers: "creations", note: "AI providers, beyond what creations already drew" },
-  { name: "Software", purpose: "other", fn: "management", nature: "it", periodDays: 30, note: "software and tools" },
+  // Under "servers" with the hosting, not "other": the tools that build and run the site are the largest
+  // cost, and the entries made by hand for 2026 show them there (the treasurer agent, 2026-12-31).
+  { name: "Software", purpose: "servers", fn: "management", nature: "it", periodDays: 30, note: "software and tools" },
   { name: "Compensation", purpose: "compensation", fn: null, nature: "compensation", periodDays: 30, note: "compensation, all people combined" },
   { name: "Research", purpose: "research", fn: "program", nature: "other_fees", periodDays: 0, note: "research" },
   { name: "Cards", purpose: "cards", fn: "program", nature: "other", periodDays: 0, covers: "cards", note: "card printing and postage, beyond what orders already drew" },

@@ -65,3 +65,9 @@ test("every label is a real ledger category, and none can book a creation or a r
     assert.ok(!/\d/.test(l.note), "the public note is fixed words, never a figure or an id");
   }
 });
+
+test("software sits with the servers, as the entries made by hand for 2026 show it, with its own note", () => {
+  const p = parseBankLabel("Software");
+  assert.ok(p.ok && !p.skip);
+  assert.deepEqual([p.label.purpose, p.fn, p.label.note], ["servers", "management", "software and tools"]);
+});
