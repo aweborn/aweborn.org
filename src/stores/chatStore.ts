@@ -23,6 +23,13 @@ interface ChatState {
   notice: string | null
   /** What's been said out in space (server-stamped, newest last). */
   space: ChatMessage[]
+  /**
+   * Lines only this player heard: a mind's greeting when they first come near it.
+   * Never sent anywhere; shown in the log of the place they were said, and gone on reload.
+   */
+  heard: Array<ChatMessage & { where: string }>
+  /** Add a line only this player heard, said in a world (or SPACE_CHAT). */
+  hear: (where: string, sender: string, text: string, t: number) => void
   setSender: (s: ChatSender | null) => void
   setOpen: (open: boolean) => void
   /** Send a line to a world (or SPACE_CHAT); returns false if there's nothing to send or no connection. */
@@ -43,6 +50,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   open: false,
   notice: null,
   space: [],
+  heard: [],
+  hear: (where, sender, text, t) => set((s) => ({ heard: [...s.heard, { where, sender, text, t }].slice(-CHAT_HISTORY) })),
   setSender: (sender) => set({ sender }),
   setOpen: (open) => set({ open }),
   send: (worldId, text) => {
