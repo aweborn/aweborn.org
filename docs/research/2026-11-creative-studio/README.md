@@ -1,6 +1,6 @@
 # The creative studio, imports, and publishing out of Aweborn
 
-**Status:** an idea from Alex, 2026-11-24. Not grilled, not decided, not built. **Direction added 2026-12-30:** the operator's private generation page is to be ported into the game as part of this studio, as a one-panel NPC builder ([below](#the-npc-builder-the-private-page-ported-into-the-game-alex-2026-12-30)). Written into the repo 2026-12-22; until then it sat only in a chat and a Claude project note, which is why the 2026-12-10 notes say "no design in the repo yet".
+**Status:** an idea from Alex, 2026-11-24. Not grilled, not decided, not built. **Direction added 2026-12-30:** the operator's private generation page is to be ported into the game as part of this studio, as a one-panel NPC builder ([below](#the-npc-builder-the-private-page-ported-into-the-game-alex-2026-12-30)), and the wait while something is made becomes a mini game of gathering awe ([below](#the-mini-game-to-create-gather-awe-while-it-is-made-alex-2026-12-30)). Written into the repo 2026-12-22; until then it sat only in a chat and a Claude project note, which is why the 2026-12-10 notes say "no design in the repo yet".
 
 Alex, 2026-11-24:
 
@@ -107,6 +107,52 @@ The page is safe because only Alex reaches it and it keeps nothing. In the game 
 5. Does a finished NPC become a blueprint entity, so the planner and games (Phase 10's NPC players and hosts) can use it?
 6. Which model serves players when both exist: Meshy, our own box, or the player's choice?
 7. Does the 18+ panel differ from the everyone panel in anything but its checks?
+
+## The mini game to create: gather awe while it is made (Alex, 2026-12-30)
+
+**Status:** a direction from Alex, so build toward it. Not grilled, not scheduled, nothing built. It belongs with [the NPC builder](#the-npc-builder-the-private-page-ported-into-the-game-alex-2026-12-30): every "make" and "make again" in that panel has a wait, and this fills it.
+
+Alex, 2026-12-30, 7:47 PM Eastern, on how long our own box takes to make a model:
+
+> *"And we would need to host on h100s I guess to speed that up to a more reasonable time? Or maybe that \*is\* a reasonable time and we need to build something that makes it feel extremely powerful. Like, imagine waiting 5 minutes for a single iteration of the model, it would feel slow or something unless there was like a resource gathering thing during it like a mini game of sorts? Like collect the awe to fill the meter and then when the meter finishes the model completes?"*
+
+Offered the awe meter written into this plan, 7:48 PM:
+
+> *"Yeah! I really like this mini game to create idea to fill in the space"*
+
+### What it means, as understood
+
+- **The wait becomes play.** While a creation is being made, the player gathers awe in the world and a meter fills; when the meter is full the creation arrives. Waiting should feel like forging something powerful, not like a progress bar.
+- **It works at any length.** It is wanted whether the wait is short or long, so it is not a patch to remove once the box is faster.
+- **Speed is a separate lever, and still worth pulling.** The mini game does not replace making the box quicker (see the numbers below).
+
+### How long the wait is (from [MODEL3D.md](../../../server/gpu-worker/MODEL3D.md), measured 2026-12-30)
+
+| | Measured | If the models stayed loaded |
+|---|---|---|
+| A thing | 154 s | about 40 s (**an estimate, not built or measured**) |
+| A rigged creature | 208 to 227 s | about 80 s (**an estimate, not built or measured**) |
+| A box that was asleep | adds about 2.6 minutes of boot | |
+
+Most of the measured time is loading, not making: each 3D job clears the card, so the picture model loads again every time. A faster card would not fix that; keeping the models loaded would, and the 24 GB card cannot hold the 3D models, the picture model and the judge at once (MODEL3D.md has the detail). Meshy's waits in the game today are of a similar order and get the same treatment.
+
+### What it must not contradict
+
+- **Awe never mints spendable mana** ([Phase 05](../../../phases/05-mana-economy.md): awe is growth, experience and the Frontier; mana comes from giving). So the meter is not a way to pay for the creation: the mana hold is taken as today, and what is gathered is awe in the existing sense, or a meter of its own that is spent on nothing.
+- **The meter is honest.** The job finishes when the box finishes it. The meter cannot make it faster, and a finished model must not be held back long because the player stopped playing. A player who gathers nothing still gets what they paid for.
+- **Finished creations already give awe** (Phase 05 → awe events). The grill should say whether gathering during the wait is that same award made visible, or something new.
+- **Portrait phone first, and the world stays visible** (AGENTS.md): the gathering happens in the world, not in a panel over it.
+- **Research data.** If what a player does during the wait is recorded, Privacy and RESEARCH.md say so in the same change.
+
+### Questions for the grill
+
+1. What is gathered, and where: motes that appear around the player, something flown or walked to, or a rhythm with the thing taking shape in front of them?
+2. How do the meter and the job stay in step when the wait is unknown in advance (a sleeping box, a queue)? Suggestion: the meter fills toward the box's own progress steps, and the last stretch waits on the job.
+3. What happens when the job ends first, or fails? Suggestion: the creation arrives at once with a flourish; on failure the hold is released as today and the gathered awe stays.
+4. Does gathering earn real awe (experience), and if so how is farming it by starting cheap jobs stopped?
+5. Can other players nearby help fill the meter? It would make creating a shared act, which is what the research studies.
+6. Does every kind of creation get it (pictures take seconds), or only waits over some length?
+7. Can the player walk away and be told when it is done, as today?
 
 ## Research to do (nothing looked up yet)
 
