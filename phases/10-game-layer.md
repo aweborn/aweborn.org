@@ -249,6 +249,8 @@ Options:
 
 ### Q10b ✅ Which recorded matches may research use? (answered 2026-11-23, see Decisions)
 **Answer:** the 18+ opt-in is the filter. A player who has opted into 18+ is automatically a research candidate. Disclosed, no consent form. No separate research opt-in. Original options below for history.
+
+> **Note, 2026-12-31 (not a decision):** asked whether to add a separate "take part in research" choice, Alex leaned yes: *"hmm, yeah, perhaps it should be a different opt-in?"* This answer stands until he confirms. What the opt-in would look like and what it would change: [the conference plan](../docs/research/2026-12-first-conference/README.md#a-separate-research-opt-in-alexs-lean-2026-12-31-not-decided-not-built).
 *(From Q10a. Alex: "We need everything. In research, the first step is filtering out the data we cannot use.")* Everything is recorded and linked. This question is only about the **filter** applied before analysis, and whether the Nov 20 decision (studied only if opted in, and only behind the 18+ opt-in) still stands as that filter.
 - **(a) The opt-in is the filter.** Every record carries each player's research ID. An analysis includes a player's trace only if that player has opted in. In a mixed match, players who haven't opted in appear as anonymous stand-ins ("other player"), so the match is still usable.
 - **(b) No filter by consent:** all recorded play is research data, disclosed in Privacy (what RESEARCH.md rule 1 says today: "disclosed, no consent form"). This reverses the Nov 20 decision.

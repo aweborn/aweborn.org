@@ -76,7 +76,39 @@ Not legal advice, and an ethics board (IRB) has the last word.
 3. **It also skews the sample.** Only people who wanted 18+ content would be studied, and a reviewer will ask about it.
 4. **A demo can collect data by accident.** Every match is recorded. Play at a demo must not be studied, and notes on how testers behaved must not be reported as findings without asking the university first.
 
-**Suggested, for Alex to decide:** keep the 18+ switch as the age filter and add one separate, plain "take part in research" choice. This would reopen the 2026-11-23 decision (Phase 10, Q10b). It is not needed for the first submission.
+## A separate research opt-in (Alex's lean, 2026-12-31; not decided, not built)
+
+Asked whether to add a separate "take part in research" choice beside the 18+ switch, Alex said: *"hmm, yeah, perhaps it should be a different opt-in?"* That is a lean. The 2026-11-23 decision ([Phase 10](../../../phases/10-game-layer.md), Q10b) stands until he confirms.
+
+**What it would look like:**
+
+- A second switch in the saved player's panel, **"Take part in research"**, off by default.
+- Beside it, in a few plain lines: what is studied (how you play in matches, what you say in chat, what you make with AI), that it is studied under a random ID, how long it is kept, and that turning it off takes your earlier play out of research too.
+- Turning it on is also the player's statement that they are 18 or older, the same statement the 18+ switch carries today. So nobody is asked their age, and children's play stays out of research.
+- The 18+ switch goes back to meaning one thing: showing 18+ content.
+
+**What it changes about the 2026-11-23 decision:**
+
+| | Today (Q10b) | With a separate opt-in |
+| --- | --- | --- |
+| Who is studied | Everyone who turned on 18+ content | Only players who turned on research |
+| How they agreed | Told at the 18+ switch; no choice of their own | Their own yes, which can be withdrawn |
+| Sample | Only people who wanted 18+ content | Any adult player |
+| Size | Larger | Smaller: some will not turn it on |
+
+It brings back the idea of 2026-11-20 (a separate, revocable research opt-in), which Q10b dropped to keep things *"as simple as possible"*. The cost is one more switch.
+
+**What stays the same:** every match is recorded and replayable for everyone (Q10a); players who are not in research appear as anonymous stand-ins; research IDs; no age entry.
+
+**What would have to change if confirmed:** [RESEARCH.md](../../../RESEARCH.md) data principles 1 and 5 and Matches rule 3; the Privacy and Terms wording at the 18+ switch, in the same push; the filter in `researchCopy` (`match-store.ts`) and the stamp each match takes at its start, to read the new switch.
+
+**Still to answer:**
+
+1. Confirm it, or keep Q10b as it is.
+2. Should the research switch stand alone, or be offered only to players who already turned on 18+ content? Recommended: alone. Tying it to 18+ content keeps the skewed sample.
+3. Players who are research candidates today through the 18+ switch: recommended that they are asked once in the game, and are out of research until they say yes.
+
+It is not needed for the first submission, which uses no player data.
 
 ## Plan to March 18
 
