@@ -42,6 +42,7 @@ import { CLIENT_SKILLS, TAUGHT_TOOLS, type Skill, type Tool } from "../../../sha
 import type { ProgressDelta } from "./progress.js";
 import { isNature } from "../../../shared/sky.js";
 import { RunwayWatch } from "./runway.js";
+import { BankTie } from "./bank.js";
 import { sendEmail, playerDeletedEmail } from "./email.js";
 import { CardOrders, CHECKOUT_BODY_LIMIT } from "./cards.js";
 import { CardSets } from "./card-sets.js";
@@ -85,6 +86,14 @@ rooms.onWorldChat = (worldId, playerId, text, at) => minds.heard(worldId, player
 
 // Private runway warning (M4): email when the non-creative money would last < 90 days.
 new RunwayWatch(getDb(), rooms.mana, sendEmail, process.env.RUNWAY_ALERT_TO ?? "hello@aweborn.org").start();
+
+// Money out is tied to the bank (bank.ts; Alex, 2026-12-31). Enters nothing until BANK_LEDGER_START names a day.
+const bankTie = new BankTie(getDb(), rooms.mana, {
+  start: process.env.BANK_LEDGER_START,
+  send: sendEmail,
+  to: process.env.RUNWAY_ALERT_TO ?? "hello@aweborn.org",
+});
+bankTie.startWatch();
 
 // Card orders (M6): Get this card → Stripe (payment Lambda) → paid webhook → a person approves → print → mail.
 const cardOrders = new CardOrders(getDb(), {
@@ -1234,9 +1243,15 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
  * creative override and no note (an opt-in `publicName` is allowed), and
  * POST /api/mana/refund (which can't exceed the gift it names): a leaked copy
  * can't draw money freely or fake a grant.
+ * Bank function (Authorization: Bearer $MANA_BANK_TOKEN; bank.ts): the scheduled function that reads the bank.
+ *   GET  /api/mana/bank   { start }: the day the tie starts from, or null while it is off (the admin token gets the full status)
+ *   POST /api/mana/bank   { transactions: [{ id, postedAt, dollars, kind, category, tag }], balanceDollars? }
+ *   Each labeled payment becomes one draw, once (ref `mercury:<id>`). The key opens nothing else, and a payment
+ *   above BANK_MAX_PAYMENT_DOLLARS waits for a person.
  */
 const MANA_ADMIN_TOKEN = process.env.MANA_ADMIN_TOKEN ?? "";
 const MANA_INFLOW_TOKEN = process.env.MANA_INFLOW_TOKEN ?? "";
+const MANA_BANK_TOKEN = process.env.MANA_BANK_TOKEN ?? "";
 
 /**
  * POST /api/telemetry/session (play-sessions.ts). Sent as text/plain, so a closing tab needs no preflight.
@@ -1328,6 +1343,18 @@ async function handleManaAdmin(req: IncomingMessage, res: ServerResponse, path: 
     res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(body));
   };
+  if (path === "/api/mana/bank") {
+    const admin = bearerMatches(req, MANA_ADMIN_TOKEN);
+    if (!admin && !MANA_BANK_TOKEN) return json(503, { error: "bank_disabled" });
+    if (!admin && !bearerMatches(req, MANA_BANK_TOKEN)) return json(401, { error: "unauthorized" });
+    if (req.method === "GET") return json(200, admin ? bankTie.status() : { start: bankTie.start });
+    if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+    const body = await readJson(req, 256 * 1024).catch(() => null);
+    if (!body) return json(400, { error: "bad_json" });
+    const r = bankTie.ingest(body);
+    console.log(`[bank] ${r.booked} drawn ($${r.bookedDollars.toFixed(2)}), ${r.skipped} seen and not drawn, ${r.held} waiting for a label, ${r.known} known, ${r.beforeStart} before the start, ${r.invalid} invalid`);
+    return json(200, r);
+  }
   if (!MANA_ADMIN_TOKEN && !MANA_INFLOW_TOKEN) return json(503, { error: "mana_admin_disabled" });
   const role = manaRole(req);
   if (!role) return json(401, { error: "unauthorized" });

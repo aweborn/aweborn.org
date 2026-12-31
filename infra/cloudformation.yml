@@ -49,6 +49,18 @@ Parameters:
     Default: placeholder
     Description: Bearer token for sync.aweborn.org POST /api/mana/inflow (gifts only). Same value as MANA_INFLOW_TOKEN on the VPS (infra/set-stack-key.sh mana-inflow)
 
+  MercuryToken:
+    Type: String
+    NoEcho: true
+    Default: placeholder
+    Description: Mercury API token of type "Read Only", made for the bank function alone (infra/set-stack-key.sh mercury). While it is the placeholder the function does nothing
+
+  ManaBankToken:
+    Type: String
+    NoEcho: true
+    Default: placeholder
+    Description: Bearer token for sync.aweborn.org /api/mana/bank (bank payments only). Same value as MANA_BANK_TOKEN on the VPS (infra/set-stack-key.sh mana-bank)
+
   CardPriceId:
     Type: String
     Default: ''
@@ -537,6 +549,111 @@ Resources:
       FunctionName: !Ref StripeWebhookFunction
       Principal: apigateway.amazonaws.com
       SourceArn: !Sub 'arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${PaymentApi}/*'
+
+  # ============================================
+  # Money out is tied to the bank (Phase 05; Alex, 2026-12-31).
+  # Every 6 hours: read Aweborn's Mercury accounts with a read-only token and
+  # post, for each payment that left them, only its id, the day it posted, the
+  # amount, Mercury's kind, and the label a person gave it (its category, or a
+  # line "ledger: <label>" in its note) to sync.aweborn.org/api/mana/bank,
+  # which makes each labeled payment one draw in the public ledger
+  # (server/sync-service/src/bank.ts, shared/bank-labels.ts). Who was paid,
+  # memos and account numbers stay here: they are not posted and not logged.
+  # It asks sync for the start day first and reads no payments while there is
+  # none. Reading the accounts each run also keeps the token alive (Mercury
+  # deletes one that goes 45 days unused).
+  # ============================================
+  BankLedgerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: aweborn-bank-ledger-role
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+
+  BankLedgerFunction:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: aweborn-bank-ledger
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt BankLedgerRole.Arn
+      Timeout: 60
+      MemorySize: 128
+      Environment:
+        Variables:
+          MERCURY_TOKEN: !Ref MercuryToken
+          MANA_BANK_TOKEN: !Ref ManaBankToken
+          SYNC_URL: https://sync.aweborn.org
+      Code:
+        ZipFile: |
+          const API = process.env.MERCURY_API_BASE || 'https://api.mercury.com/api/v1';
+          const DAY = 86400000;
+          // Errors and logs carry a path and a status, never a response body: bodies name payees.
+          const bank = async (path) => {
+            const r = await fetch(API + path, { headers: { Authorization: 'Bearer ' + process.env.MERCURY_TOKEN, Accept: 'application/json' } });
+            if (!r.ok) throw new Error('mercury ' + r.status + ' ' + path.split('?')[0]);
+            return r.json();
+          };
+          const sync = async (method, body) => {
+            const r = await fetch(process.env.SYNC_URL + '/api/mana/bank', { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + process.env.MANA_BANK_TOKEN }, body: body && JSON.stringify(body) });
+            if (!r.ok) throw new Error('sync ' + method + ' ' + r.status);
+            return r.json();
+          };
+          const done = (msg) => { console.log(msg); return msg; };
+
+          exports.handler = async () => {
+            if (!process.env.MERCURY_TOKEN || process.env.MERCURY_TOKEN === 'placeholder') return done('no bank token yet');
+            const accounts = (await bank('/accounts')).accounts || [];
+            const { start } = await sync('GET');
+            if (!start) return done('the tie has no start day yet; ' + accounts.length + ' account(s) read');
+            // Ask a few days early (a payment made before the start day can post after it); sync keeps what posted from the start day on.
+            const from = new Date(Date.parse(start) - 10 * DAY).toISOString().slice(0, 10);
+            const out = [];
+            for (const a of accounts) {
+              for (let offset = 0; ; offset += 500) {
+                const page = (await bank('/account/' + a.id + '/transactions?start=' + from + '&limit=500&offset=' + offset + '&order=asc')).transactions || [];
+                for (const t of page) {
+                  if (!(t.amount < 0) || t.status !== 'sent' || !t.postedAt) continue;
+                  const tag = /ledger:\s*([^\n;]{1,60})/i.exec(t.note || '');
+                  out.push({ id: t.id, postedAt: t.postedAt, dollars: -t.amount, kind: t.kind, category: (t.categoryData && t.categoryData.name) || null, tag: tag ? tag[1].trim() : null });
+                }
+                if (page.length < 500) break;
+              }
+            }
+            const balanceDollars = accounts.filter((a) => a.status === 'active').reduce((n, a) => n + (a.currentBalance || 0), 0);
+            const sum = { booked: 0, bookedDollars: 0, skipped: 0, known: 0, beforeStart: 0, invalid: 0, held: 0 };
+            for (let i = 0; i === 0 || i < out.length; i += 200) {
+              const r = await sync('POST', { transactions: out.slice(i, i + 200), balanceDollars });
+              for (const k of Object.keys(sum)) sum[k] = k === 'held' ? r.held : sum[k] + (r[k] || 0);
+            }
+            return done('payments ' + out.length + ' ' + JSON.stringify(sum));
+          };
+
+  BankLedgerSchedule:
+    Type: AWS::Events::Rule
+    Properties:
+      Name: aweborn-bank-ledger-every-6h
+      Description: Runs aweborn-bank-ledger, which ties money out of the bank to the public ledger
+      ScheduleExpression: rate(6 hours)
+      State: ENABLED
+      Targets:
+        - Id: bank-ledger
+          Arn: !GetAtt BankLedgerFunction.Arn
+
+  BankLedgerSchedulePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref BankLedgerFunction
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt BankLedgerSchedule.Arn
 
   # ============================================
   # API Gateway — HTTP API for Stripe

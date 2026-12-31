@@ -344,6 +344,34 @@ export class ManaLedger {
     return { days: monthly > 0 ? (reserve / monthly) * 30 : Infinity, monthlyOverhead: round3(monthly), reserve: round3(reserve) };
   }
 
+  /**
+   * Is there already a draw with this ref, or with it and a part after a colon (`<ref>:1`)?
+   * (bank.ts: a payment entered by hand, whole or split in two, is not entered again.)
+   */
+  hasDraw(ref: string): boolean {
+    return !!this.db
+      .prepare("SELECT 1 FROM mana_ledger WHERE kind = 'draw' AND (ref = ? OR substr(ref, 1, ?) = ?) LIMIT 1")
+      .get(ref, ref.length + 1, `${ref}:`);
+  }
+
+  /**
+   * Mana the ledger drew for a purpose by itself since `since`: creations as
+   * they settled; for any other purpose, its draws except those whose ref
+   * starts with `exceptRefPrefix` (bank.ts leaves its own draws out).
+   */
+  drawnSince(purpose: ManaPurpose, since: number, exceptRefPrefix: string): number {
+    const row = (purpose === "creations"
+      ? this.db.prepare("SELECT COALESCE(SUM(amount_mm), 0) AS mm FROM mana_ledger WHERE kind = 'settle' AND at >= ?").get(since)
+      : this.db
+          .prepare(
+            `SELECT COALESCE(SUM(amount_mm), 0) AS mm FROM mana_ledger
+              WHERE kind = 'draw' AND purpose = ? AND at >= ?
+                AND (ref IS NULL OR substr(ref, 1, ?) != ?)`,
+          )
+          .get(purpose, since, exceptRefPrefix.length, exceptRefPrefix)) as { mm: number };
+    return toMana(row.mm);
+  }
+
   onChange(fn: (state: ManaState) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);

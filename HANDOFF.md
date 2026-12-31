@@ -128,6 +128,21 @@ infra/set-stack-key.sh mana-inflow                   # 5. token → Lambda
 ```
 Check: `aws logs tail /aws/lambda/aweborn-stripe-webhook --since 1h`, `https://sync.aweborn.org/mana/ledger`, and Stripe dashboard → Webhooks (delivery attempts; "Resend" is safe).
 
+**Money out is tied to the bank (Phase 05, written 2026-12-31; not set up yet).** Every 6 hours the Lambda `aweborn-bank-ledger` reads Aweborn's Mercury accounts with a read-only token and posts, for each payment that left them, its id, the day it posted, the amount, Mercury's kind and the label a person gave it in Mercury to `https://sync.aweborn.org/api/mana/bank` with `MANA_BANK_TOKEN`. Each labeled payment becomes one draw (ref `mercury:<id>`, so once); an unlabeled one waits and Alex gets a private email after two days. Who was paid never leaves the Lambda. What a label means, what is never counted twice, and what is not checked: [Phase 05 → Money out is tied to the bank](./phases/05-mana-economy.md#money-out-is-tied-to-the-bank-alex-2026-12-31).
+
+To label a payment in Mercury: set its category to one of the names in [`shared/bank-labels.ts`](./shared/bank-labels.ts) (make them once under Mercury's custom categories), or add a line `ledger: <label>` to its note. `Compensation` needs its function: `Compensation / program`.
+
+One-time setup (Alex; adds a function, a role and a schedule to `aweborn-website`, so the workflow step holds it):
+```bash
+infra/set-secret.sh generate MANA_BANK_TOKEN         # 1. VPS + ~/keys
+infra/cfn-preview.sh aweborn-website                 # 2. read the change, then deploy (Infrastructure stacks)
+# 3. Mercury → Settings → API tokens → a new token of type "Read Only" → ~/keys/AWEBORN_MERCURY_LEDGER_TOKEN.txt
+infra/set-stack-key.sh mercury                       # 4. token → Lambda
+infra/set-stack-key.sh mana-bank                     # 5. token → Lambda
+# 6. when the months up to a day are entered by hand: BANK_LEDGER_START in infra/k3s/sync-service-deployment.yaml = the next day, and push
+```
+Check: `aws lambda invoke --function-name aweborn-bank-ledger /dev/stdout` (prints counts, never a payee), `aws logs tail /aws/lambda/aweborn-bank-ledger --since 1d`, and `curl -H "Authorization: Bearer $MANA_ADMIN_TOKEN" https://sync.aweborn.org/api/mana/bank` (the start day, the last run, what the bank held, what waits for a label). A payment above $5,000, or one the tie should not label by itself, is entered by hand with `POST /api/mana/draw` and the ref `mercury:<the id from that status>` (or, split in two, `…:1` and `…:2`); the tie then leaves it alone.
+
 ## Deployment instructions
 
 1. **Set your Stripe publishable key** — edit `.env.production` and ensure the live key is present (starts with `pk_live_`).
