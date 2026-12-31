@@ -13,6 +13,7 @@
  *
  * None of these tools can be used inside Origin (it is closed to building, and a world is
  * planted out in space), so a teacher shows and sends: the doing happens out there.
+ * The tool's guide goes out with them (`shared/guides.ts`): it begins at "Show me".
  *
  * Pure: the app draws them, tests hold them.
  */

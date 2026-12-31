@@ -14,6 +14,7 @@ import { matchesBinding } from '../stores/keybindingStore'
 import { useSheet } from '../stores/sheetStore'
 import { LockMark } from './LockMark'
 import { MakeTabs } from './MakeTabs'
+import { GuideLine } from './GuideLine'
 import { ManaSeal, useCanChannel } from './ManaSeal'
 import { useOwnsCurrentWorld } from '../lib/worldActor'
 import { audio } from '../audio/engine'
@@ -456,6 +457,7 @@ export function PlannerPanel() {
   return (
     <aside className="planner" aria-label="World planner">
       <MakeTabs current="plan" />
+      <GuideLine tool="plan" />
       <header className="planner-head">
         <h2 className="planner-title">{blueprint?.name ?? 'Dream a world'}</h2>
         <select id="planner-model" className="planner-model" value={model} onChange={(e) => setModel(e.target.value)} title="Planner model">

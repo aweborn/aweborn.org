@@ -19,6 +19,9 @@ import { useUniverseStore } from '../stores/universeStore'
 import { teach, useProgressStore } from '../stores/progressStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { openAccount } from './ManaSeal'
+import { guideOffered } from '@aweborn/shared/guides'
+import { useGuideStore } from '../stores/guideStore'
+import { beginGuide } from '../systems/guides'
 
 /** The tools that only a saved player can use (the server's rule; here it is said before the walk out). */
 const NEEDS_SAVED = new Set(['plant', 'plan', 'create'])
@@ -29,6 +32,8 @@ export function TeacherSheet() {
   const view = useProgressStore((s) => s.view)
   const player = useSyncExternalStore(subscribePlayer, getPlayerSnapshot, getPlayerSnapshot)
   const [busy, setBusy] = useState<'no' | 'busy' | 'failed'>('no')
+  // Is this teacher's guide running (begun and not ended)?
+  const guiding = useGuideStore((s) => { const tool = id ? TEACHERS[id].tool : ''; return (s.begun as string[]).includes(tool) && !(s.ended as string[]).includes(tool) })
   const close = () => useOriginStore.getState().setTalkingTo(null)
 
   // Leaving Origin ends the talk
@@ -45,8 +50,15 @@ export function TeacherSheet() {
 
   const show = async () => {
     setBusy('busy')
-    setBusy((await teach(t.tool)) ? 'no' : 'failed')
+    const ok = await teach(t.tool)
+    setBusy(ok ? 'no' : 'failed')
+    // The guide follows on from here: it goes out of the door with them (shared/guides.ts)
+    const shown = t.tool
+    if (ok && guideOffered(shown, useProgressStore.getState().view?.stats.learned ?? {})) beginGuide(shown)
   }
+  // Shown earlier and not used yet (or the guide was put away): the teacher can still walk them through it
+  const tool = t.tool
+  const canGuide = state === 'shown' && !guiding && !!view && guideOffered(tool, view.stats.learned) ? tool : null
 
   return (
     <section id="teacher-sheet" className="wellkeeper-sheet teacher-sheet" data-teacher={t.id} data-state={state} aria-labelledby="teacher-title">
@@ -71,7 +83,12 @@ export function TeacherSheet() {
             Show me
           </button>
         )}
-        {state === 'shown' && unsaved && (
+        {canGuide && (
+          <button id="teacher-guide" type="button" className="wellkeeper-give" onClick={() => { beginGuide(canGuide); close() }}>
+            Guide me
+          </button>
+        )}
+        {state === 'shown' && unsaved && !canGuide && (
           <button id="teacher-save" type="button" className="wellkeeper-give" onClick={() => { close(); openAccount() }}>
             Save your player
           </button>
