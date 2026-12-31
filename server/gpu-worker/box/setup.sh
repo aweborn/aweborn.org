@@ -111,7 +111,7 @@ install -d -m 750 -o aweborn -g aweborn /var/lib/aweborn-gpu
 echo 'aweborn ALL=(root) NOPASSWD: /sbin/shutdown -h now' > /etc/sudoers.d/aweborn-gpu-sleep
 chmod 440 /etc/sudoers.d/aweborn-gpu-sleep
 visudo -cf /etc/sudoers.d/aweborn-gpu-sleep
-# The judge runs only around 18+ jobs: the worker starts it for one and stops it before the next ordinary job.
+# Only used with JUDGE_ON_DEMAND=1 (off by default): the worker may start and stop the judge.
 echo 'aweborn ALL=(root) NOPASSWD: /usr/bin/systemctl stop aweborn-judge.service, /usr/bin/systemctl start aweborn-judge.service' > /etc/sudoers.d/aweborn-gpu-judge
 chmod 440 /etc/sudoers.d/aweborn-gpu-judge
 visudo -cf /etc/sudoers.d/aweborn-gpu-judge
@@ -186,11 +186,7 @@ $nrconf{override_rc}{qr(^aweborn-)} = 0;
 NR
 
 systemctl daemon-reload
-# The judge is not started at boot (the worker starts it for an 18+ job); it is started once here so the
-# smoke test below can prove it loads.
-systemctl disable aweborn-judge.service 2>/dev/null || true
-systemctl enable --now aweborn-comfy.service aweborn-gpu-worker.service
-systemctl start aweborn-judge.service
+systemctl enable --now aweborn-judge.service aweborn-comfy.service aweborn-gpu-worker.service
 
 # 6. Proof: one real picture through the worker, from this box.
 bash "$WORKER/box/smoke.sh"
