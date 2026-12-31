@@ -5,7 +5,7 @@
  * NFC cards and QR codes encode these URLs, so this is a permanent public API.
  *
  * Flow: parse the URL on boot → `GET /worlds/:id` on the sync-service →
- * reuse the warp arrival flash → **enter the world** (every link lands inside,
+ * play the arrival flash → **enter the world** (every link lands inside,
  * like opening a game pack; Alex, 2026-10-13) → show a notice. Older links may
  * carry `?a=in`; the query string is ignored.
  *
@@ -17,7 +17,7 @@
  *
  * Tapping a card while the app is open is a normal navigation (new page
  * load), so boot handling covers it. `teleportToId()` is the in-app entry
- * point for future share links / World Index warps.
+ * point for share links.
  */
 
 import * as THREE from 'three'
@@ -28,7 +28,7 @@ import {
   type Vec3,
 } from '@aweborn/shared/crdt-schema'
 import { flightController } from './FlightController'
-import { warpSystem } from './WarpSystem'
+import { targetLock } from './TargetLock'
 import { useUniverseStore } from '../stores/universeStore'
 import { recordArrival, useWorldIndexStore } from '../stores/worldIndexStore'
 import { grantLeashTo } from './leash'
@@ -369,15 +369,15 @@ class TeleportSystem {
     const store = useUniverseStore.getState()
     if (this._enterTimer) clearTimeout(this._enterTimer)
     if (store.activeWorldId) store.exitWorld(true)
-    warpSystem.cancel()
-    warpSystem.skipFirstSpawnLock() // auto-lock the world we arrive at, not the portal
+    targetLock.cancel()
+    targetLock.skipFirstSpawnLock() // auto-lock the world we arrive at, not the portal
 
     // Arrive on a scattered halo facing the world/portal so crowds don't stack on one spot.
     const { pos: arrivalPos, quat: arrivalQuat } = computeArrivalPose(world)
     flightController.reset(arrivalPos, arrivalQuat)
     grantLeashTo(arrivalPos) // card / link arrivals are never yanked back (M3c)
     this._snapRequested = true
-    warpSystem.requestArrivalEffect()
+    targetLock.requestArrivalEffect()
     recordArrival(world) // sighted by link (a card tap is a link)
 
     // Origin: a returning player lands inside, at the well; a first visit stays out at the portal

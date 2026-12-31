@@ -9,7 +9,7 @@
  * This class:
  *  - turns the InputManager's actions into a quantized `InputFrame`
  *  - keeps the THREE.js view of the player (`position`, `velocity`,
- *    `quaternion`) that the camera, warp and teleport read and write
+ *    `quaternion`) that the camera and teleport read and write
  *  - runs one fixed 60 Hz `stepFlight` per call to `step()`
  *
  * Two navigation modes (see shared/sim/flight.ts for the numbers):
@@ -109,7 +109,7 @@ class FlightController {
    * One fixed 60 Hz tick (FLIGHT_DT). Returns what the step saw (gravity,
    * slingshot, leash) or null while disabled.
    *
-   * Warp leaps, teleports, restores and brakes still move the THREE view
+   * Teleports, restores and brakes still move the THREE view
    * outside the sim; such a move is noticed here (the view no longer matches
    * the last stepped state) and reported to the server as a `sim-reset`
    * (9B, src/lib/simLink.ts). A server correction rewinds to its state and

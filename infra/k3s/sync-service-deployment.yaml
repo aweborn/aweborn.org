@@ -146,13 +146,18 @@ spec:
               cpu: "50m"
             limits:
               memory: "256Mi"
-              cpu: "250m"
+              # One core, not a quarter (2026-12-31): at 250m the process was held back in one period
+              # of six with a single player, a world took over two minutes to load, /health went
+              # past its second and the liveness probe restarted the server (18:56 UTC). The box
+              # has two cores and was at 5 %.
+              cpu: "1000m"
           livenessProbe:
             httpGet:
               path: /health
               port: 1234
             initialDelaySeconds: 5
             periodSeconds: 15
+            timeoutSeconds: 5 # a busy moment is not a dead server (the default second was)
             failureThreshold: 3
           readinessProbe:
             httpGet:
@@ -160,6 +165,7 @@ spec:
               port: 1234
             initialDelaySeconds: 3
             periodSeconds: 5
+            timeoutSeconds: 3
 ---
 apiVersion: v1
 kind: Service

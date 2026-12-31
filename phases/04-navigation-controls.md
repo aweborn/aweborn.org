@@ -1,13 +1,13 @@
 # Phase 04: Navigation & Controls
 
-**Status:** `[x]` Complete† (warp sign-off, on-device touch, and physical gamepad verification deferred)
+**Status:** `[x]` Complete† (on-device touch and physical gamepad verification deferred). **Warp was removed on 2026-12-31** (Alex: *"Let's remove warp. We want it to feel vast!"*): locking on stays, the charge and the leap are gone, and the sign-off that was open for warp is closed with it. What changed: [Phase 11 → Warp is removed](./11-tutorial-village.md#warp-is-removed-chapter-7-is-voyager-built-2026-12-31). Below, everything about warp is the record of what was built in 2026-08 and is no longer in the game.
 **Depends on:** [Phase 03: Universe Rendering & LOD](./03-universe-rendering.md)
 **ROADMAP reference:** [Navigation & Interaction](../ROADMAP.md#navigation--interaction)
 **Estimated sessions:** 3-4
 
 ## Goal
 
-Implement the keyboard-first cockpit control scheme where **left hand navigates, right hand acts**. The player flies through the universe as a glowing orb, can lock onto worlds, warp across distances, and enter/exit worlds. Touch and gamepad inputs translate to the same keyboard layout. Movement should feel fluid and satisfying — doing nothing should be beautiful (passive drift).
+Implement the keyboard-first cockpit control scheme where **left hand navigates, right hand acts**. The player flies through the universe as a glowing orb, can lock onto worlds, ~~warp across distances,~~ *(removed 2026-12-31)* and enter/exit worlds. Touch and gamepad inputs translate to the same keyboard layout. Movement should feel fluid and satisfying — doing nothing should be beautiful (passive drift).
 
 ## Default PC controls (2026-12-22)
 
@@ -25,7 +25,7 @@ Alex, 2026-12-22: *"I need you to change the default controls on PC/keyboard lay
 | **Mouse drag** (either button, on the scene) | Steer | Turn and look |
 | **Mouse click** on a world | Lock on | n/a |
 | **Mouse wheel** | Zoom | Zoom |
-| **Shift** | Warp (hold to charge, when locked on) | Sprint |
+| **Shift** | Nothing *(was warp: hold to charge, when locked on; removed 2026-12-31)* | Sprint |
 | **V** | Lock on (tap again to cycle) | Place item in hand (unchanged) |
 | **B** | Scan | Library (unchanged) |
 | **L** | Look behind | n/a |
@@ -93,6 +93,9 @@ Alex gave the eight movement keys. These were chosen without asking, because his
 - `[x]` Gravitational slingshot: high-velocity pass → speed boost + dramatic path curve
 
 ### Warp Mechanic
+
+> **Removed 2026-12-31.** The lock-on system and the target indicator (the first two lines) stay, in `src/systems/TargetLock.ts`. The charge, the release and the arrival with momentum are gone. A card or link still teleports, with the arrival flash (`src/components/ArrivalEffect.tsx`).
+
 - `[x]` Lock-on system (J key): target nearest world/player, cycle with repeated taps
 - `[x]` Target indicator UI (arrow/dot showing locked target direction + distance)
 - `[x]` Warp charge (K key hold):
@@ -176,7 +179,7 @@ Also: the Touch Input checklist above marks tap-on-world → N, long-press → K
 - [x] Player can fly smoothly through the universe with keyboard (WASD+QR+V) *(verified in-browser by Alex, Aug 22–24)*
 - [x] Drift feels natural — releasing thrust coasts, brake decelerates *(retuned Aug 22 per Alex's feedback)*
 - [x] Gravity wells pull the player toward active worlds *(verified; remote players' positions update under gravity after Aug 24 fix)*
-- [ ] Warp mechanic works: lock → charge → leap with visual/audio feedback *(built Aug 21; explicit sign-off not recorded — verify)*
+- [x] ~~Warp mechanic works: lock → charge → leap with visual/audio feedback~~ *(built Aug 21; never signed off; **removed 2026-12-31**, so nothing is left to verify. Lock-on is checked by `scripts/verify/rig/check-world-pointer.mjs` and `check-no-warp.mjs`)*
 - [x] Can enter/exit worlds with N key — *universe-side entry/exit verified; interior movement not implemented (→ Phase 07)*
 - [ ] Touch controls work on mobile (virtual joystick + gestures) *(built; on-device verification deferred)*
 - [ ] Gamepad auto-detected and functional *(built; physical controller verification deferred)*
@@ -190,10 +193,10 @@ Also: the Touch Input checklist above marks tap-on-world → N, long-press → K
 | `src/systems/FlightController.ts` | NEW | 6DOF flight physics |
 | `src/systems/CameraController.ts` | NEW | Third-person camera with presets |
 | `src/systems/GravitySystem.ts` | NEW | Gravity wells, drift, slingshot |
-| `src/systems/WarpSystem.ts` | NEW | Lock-on + warp charge/leap |
+| `src/systems/WarpSystem.ts` | NEW | Lock-on + warp charge/leap *(since 2026-12-31: `TargetLock.ts`, lock-on only)* |
 | `src/systems/TouchInputAdapter.ts` | NEW | Mobile touch → keyboard translation |
 | `src/systems/GamepadInputAdapter.ts` | NEW | Gamepad → keyboard translation |
-| `src/components/HUD.tsx` | MODIFY | Add target indicator, warp charge UI |
+| `src/components/HUD.tsx` | MODIFY | Add target indicator, warp charge UI *(the charge UI went 2026-12-31)* |
 | `src/components/Scene.tsx` | MODIFY | Integrate flight controller, camera |
 | `src/components/RadarMinimap.tsx` | NEW | 3D radar (polish) |
 | `src/components/PortalBeacon.tsx` | NEW | Home indicator (polish) |

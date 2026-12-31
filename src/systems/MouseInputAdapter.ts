@@ -19,7 +19,7 @@
 import { inputManager } from './InputManager'
 import { cameraController } from './CameraController'
 import { interiorController } from './InteriorController'
-import { warpSystem } from './WarpSystem'
+import { targetLock } from './TargetLock'
 import { pickWorldAt } from './tapTargeting'
 import { TURN_RATE, LOOK_RATE } from '@aweborn/shared/sim/interior'
 import { FLIGHT_TURN_RATE } from '@aweborn/shared/sim/flight'
@@ -109,7 +109,7 @@ class MouseInputAdapter {
     this._end()
     if (click && inputManager.getContext() === 'universe' && inputManager.isEnabled()) {
       const id = pickWorldAt(e.clientX, e.clientY)
-      if (id) warpSystem.lockOnto(id)
+      if (id) targetLock.lockOnto(id)
     }
   }
 

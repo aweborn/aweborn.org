@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { CHAPTERS, CHAPTER_UNLOCKS, WARP_CHAPTER, toolLock } from '@aweborn/shared/progress'
+import { CHAPTERS, CHAPTER_UNLOCKS, VOYAGER_CHAPTER, toolLock } from '@aweborn/shared/progress'
 import { playedBefore, useProgressStore } from '../stores/progressStore'
 import { teacherOf } from '@aweborn/shared/teachers'
 import { goToTeacher } from '../systems/firstlight'
@@ -202,7 +202,7 @@ export function Journey() {
                         {state === 'done' && <span className="visually-hidden"> (done)</span>}
                       </span>
                       {unlock && <span className="jr-ch-unlock">{state === 'locked' ? 'Unlocks: ' : ''}{unlock}</span>}
-                      {state === 'current' && ch.n < WARP_CHAPTER && view.steps.length > 0 && (
+                      {state === 'current' && ch.n < VOYAGER_CHAPTER && view.steps.length > 0 && (
                         <ul className="jr-steps">
                           {view.steps.map((s) => {
                             const done = s.have >= s.need
@@ -217,7 +217,7 @@ export function Journey() {
                           })}
                         </ul>
                       )}
-                      {state === 'current' && ch.n === WARP_CHAPTER && (
+                      {state === 'current' && ch.n === VOYAGER_CHAPTER && (
                         <span className="jr-ch-unlock">Every level from here adds 50 mana a day.</span>
                       )}
                     </div>

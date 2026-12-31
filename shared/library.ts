@@ -66,3 +66,38 @@ export function stackedY(
   for (let i = 0; i < 64 && blocks.some((o) => Math.abs(o.y - cy) < 0.9); i++) cy += 1;
   return cy;
 }
+
+/**
+ * Where a block that was picked up comes to rest (Alex, 2026-12-31: set down again, it snaps to
+ * the grid as it did when first placed): the cell its center is in, not below the ground
+ * (`surfaceY`, the top of the terrain in that column, if there is terrain), stacked on any other
+ * blocks already in that column. `placed` must not include the block itself.
+ */
+export function snapBlockToGrid(
+  at: { x: number; y: number; z: number },
+  worldSize: readonly [number, number],
+  surfaceY: number | null,
+  placed: Iterable<{ type: string; x: number; y: number; z: number }>,
+): { x: number; y: number; z: number } {
+  const x = snapToCell(at.x, worldSize[0]);
+  const z = snapToCell(at.z, worldSize[1]);
+  let y = Math.round(at.y - 0.5) + 0.5;
+  if (surfaceY !== null) y = Math.max(y, surfaceY + 0.5);
+  return { x, y: stackedY(y, x, z, placed), z };
+}
+
+/**
+ * Snap on (the builder's switch): where a shape, model, sound, picture or sign rests along one
+ * axis. Its sides meet the cell lines: something an odd number of cells wide is centered in a
+ * cell, something an even number wide on the line between two.
+ */
+export function snapSpanToGrid(v: number, worldSize: number, extent: number): number {
+  const cells = Math.max(1, Math.round(Math.abs(extent) || 1));
+  return cells % 2 === 1 ? snapToCell(v, worldSize) : snapToCell(v - 0.5, worldSize) + 0.5;
+}
+
+/** Snap on: anything but a block turns in the steps of the turn buttons, a sixteenth of a circle. */
+export const snapTurnStep = (rotY: number): number => Math.round(rotY / (Math.PI / 8)) * (Math.PI / 8);
+
+/** A block set down again faces a side to the grid: the nearest quarter turn. */
+export const snapQuarterTurn = (rotY: number): number => Math.round(rotY / (Math.PI / 2)) * (Math.PI / 2);

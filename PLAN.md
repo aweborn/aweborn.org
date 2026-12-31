@@ -18,7 +18,7 @@ Aweborn.org is an immersive 3D cosmic universe in the browser. Users explore spa
 | VPS (Ubuntu 22.04 + k3s on Lightsail 2 GB, Caddy auto-TLS) | `infra/cloudformation-vps.yml`, `infra/k3s/` | ✅ Live (Phase 01) |
 | CRDT sync service | Node.js + Yjs, room-aware binary protocol, SQLite persistence | ✅ Live at `sync.aweborn.org` (Phase 02) |
 | Multiplayer | Universe/World CRDTs, sector rooms, presence relay over WebSocket | ✅ Live (Phases 02–04) |
-| Universe rendering + flight | LOD worlds, Ghost shader, 6DOF flight, gravity wells, warp, radar | ✅ Live (Phases 03–04) |
+| Universe rendering + flight | LOD worlds, Ghost shader, 6DOF flight, gravity wells, lock-on, radar (warp removed 2026-12-31) | ✅ Live (Phases 03–04) |
 | Gen AI service | Node.js placeholder (all routes 501) | 🟡 Placeholder at `api.aweborn.org` (Phase 07) |
 | Agent runner | Node.js cron LLM agents, HTTP API | ✅ Live, Tailnet-only (Sep 26, 2026) |
 | Mana economy | — | ❌ Not started (Phase 05) |
@@ -95,14 +95,14 @@ aweborn.org/
 │   │   ├── PlayerStars.tsx        # Remote players
 │   │   ├── RadarMinimap.tsx       # 3D-aware radar (bottom-left)
 │   │   ├── PortalBeacon.tsx       # "Where is home" indicator
-│   │   ├── GravityFieldLines.tsx / SlingshotArc.tsx / WarpEffect.tsx / WorldTransition.tsx
+│   │   ├── GravityFieldLines.tsx / SlingshotArc.tsx / ArrivalEffect.tsx / WorldTransition.tsx
 │   │   ├── SyncBridge.tsx         # Sync connection wiring + offline chip (replaced the dev panel, 2026-10-21)
 │   │   ├── PlantWorldPanel.tsx    # Create World: "Plant a world" (space only)
 │   │   ├── DonationPortal.tsx / DonationModal.tsx   # Stripe donation flow
-│   │   ├── HUD.tsx                # Keymap (lights on press), speed, lock/warp, FPS
+│   │   ├── HUD.tsx                # Keymap (lights on press), speed, lock-on, FPS
 │   │   └── LoadingScreen.tsx / FallbackScene.tsx / CanvasErrorBoundary.tsx
 │   ├── systems/                   # InputManager, FlightController, CameraController/State,
-│   │                              # GravitySystem, WarpSystem, Touch/GamepadInputAdapter, StarModSlots
+│   │                              # GravitySystem, TargetLock, Touch/GamepadInputAdapter, StarModSlots
 │   ├── stores/                    # universeStore, worldStore (CRDT-backed)
 │   ├── shaders/                   # worldGlow, ghostShader
 │   └── hooks/                     # useCRDT (wire protocol), usePresence, usePaymentIntent, useStripeCheckout

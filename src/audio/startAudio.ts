@@ -10,7 +10,7 @@ let started = false
 
 /**
  * Wire the sound engine to the game (Rough Draft M2). Call once on boot.
- * Creation, discovery and warp call `audio` directly where they happen.
+ * Creation and discovery call `audio` directly where they happen.
  */
 export function startAudio(): void {
   if (started) return

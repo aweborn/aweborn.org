@@ -3,7 +3,7 @@ import { usePhotoStore } from '../stores/photoStore'
 import { useUniverseStore } from '../stores/universeStore'
 import { useWorldIndexStore } from '../stores/worldIndexStore'
 import { keyCapLabel, matchesBinding, useKeybindingStore } from '../stores/keybindingStore'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { inputManager } from '../systems/InputManager'
 import { captureFrame, saveWholeScreen, shareOrSave } from '../lib/photo'
 
@@ -30,7 +30,7 @@ function isTypingTarget(t: EventTarget | null): boolean {
 
 function photoWorld(forWorldId: string | null): { id: string; name: string } | null {
   const u = useUniverseStore.getState()
-  const id = forWorldId ?? u.activeWorldId ?? warpSystem.getState().lockedTarget?.id ?? null
+  const id = forWorldId ?? u.activeWorldId ?? targetLock.getState().lockedTarget?.id ?? null
   if (!id) return null
   const name = u.worlds.get(id)?.name ?? useWorldIndexStore.getState().entries.get(id)?.world?.name ?? 'A world'
   return { id, name }
@@ -50,7 +50,7 @@ export function PhotoMode() {
   const layout = useKeybindingStore((s) => s.layout)
   const keyLabel = key ? keyCapLabel(key, layout) : null
 
-  // Toggle key (5) and Esc. Capture phase, so Esc leaves photo mode without also dropping a warp lock.
+  // Toggle key (5) and Esc. Capture phase, so Esc leaves photo mode without also dropping the lock.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return

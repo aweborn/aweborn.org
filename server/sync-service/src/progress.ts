@@ -27,7 +27,7 @@ import {
   REQUIRED_SKILLS,
   SKILLS,
   TAUGHT_TOOLS,
-  WARP_CHAPTER,
+  VOYAGER_CHAPTER,
   XP,
   chapterFor,
   creationXp,
@@ -87,6 +87,8 @@ export class Progress {
         stats         TEXT    NOT NULL,
         chapter       INTEGER NOT NULL DEFAULT 1,
         floor         INTEGER NOT NULL DEFAULT 1,
+        -- When chapter 7 was reached, and the level then. Chapter 7 was "Warp" until
+        -- 2026-12-31 and is "Voyager" now; the columns keep their names (no migration).
         warp_at       INTEGER,
         level_at_warp INTEGER,
         flight_at     INTEGER,
@@ -177,19 +179,19 @@ export class Progress {
 
   // ── Reading ──────────────────────────────────────────────────────
 
-  view(characterId: string): ProgressView & { levelsSinceWarp: number } {
+  view(characterId: string): ProgressView & { levelsSinceVoyager: number } {
     this.inheritRequired(characterId);
     this.inheritTaught(characterId);
     const r = this.load(characterId);
     const stats = parseStats(r.stats);
     const v = progressView(r.xp, stats, r.chapter, this.worldsInFrontier());
-    return { ...v, levelsSinceWarp: r.level_at_warp === null ? 0 : Math.max(0, v.level - r.level_at_warp) };
+    return { ...v, levelsSinceVoyager: r.level_at_warp === null ? 0 : Math.max(0, v.level - r.level_at_warp) };
   }
 
   /**
    * A character whose player has already done the required set on another character has done it
    * too: the same as "I've played before", for no awe. Only the required set travels; the maker
-   * tools, the leash and warp stay each character's own, as they were.
+   * tools and the leash stay each character's own, as they were.
    */
   private inheritRequired(characterId: string): void {
     if (this.load(characterId).chapter > REQUIRED_CHAPTERS) return;
@@ -224,7 +226,7 @@ export class Progress {
   /** What admission needs (`baseCap`). */
   playerProgress(characterId: string): PlayerProgress {
     const v = this.view(characterId);
-    return { chapter: v.chapter, warpUnlocked: v.warpUnlocked, levelsSinceWarp: v.levelsSinceWarp };
+    return { chapter: v.chapter, voyager: v.voyager, levelsSinceVoyager: v.levelsSinceVoyager };
   }
 
   // ── Events ───────────────────────────────────────────────────────
@@ -340,7 +342,7 @@ export class Progress {
   }
 
   /**
-   * Flight since the last report (client-reported, warp leaps excluded).
+   * Flight since the last report (client-reported, teleports excluded).
    * Cheap check: never more than max speed × elapsed time.
    */
   flight(characterId: string, distance: number, farthest: number): ProgressDelta {
@@ -383,10 +385,10 @@ export class Progress {
       if (award) for (let n = r.chapter + 1; n <= computed; n++) xp += this.grant(r, "chapter", XP.chapter, String(n));
       r.chapter = Math.max(r.chapter, computed);
       const level = levelFor(r.xp, masteredCount(stats));
-      let warpAt: number | null = null;
-      if (chapterBefore < WARP_CHAPTER && r.chapter >= WARP_CHAPTER) {
-        warpAt = this.now();
-        // Kept from the first time warp opened: a ladder walked again must not cost the levels earned since
+      let voyagerAt: number | null = null;
+      if (chapterBefore < VOYAGER_CHAPTER && r.chapter >= VOYAGER_CHAPTER) {
+        voyagerAt = this.now();
+        // Kept from the first time chapter 7 was reached: a ladder walked again must not cost the levels earned since
         r.level_at_warp ??= level;
       }
       this.db
@@ -394,7 +396,7 @@ export class Progress {
           `UPDATE progress SET xp = ?, stats = ?, chapter = ?, level_at_warp = ?, flight_at = ?, updated_at = ?,
                   warp_at = COALESCE(warp_at, ?) WHERE character_id = ?`,
         )
-        .run(r.xp, JSON.stringify(stats), r.chapter, r.level_at_warp, r.flight_at, this.now(), warpAt, characterId);
+        .run(r.xp, JSON.stringify(stats), r.chapter, r.level_at_warp, r.flight_at, this.now(), voyagerAt, characterId);
       const delta: ProgressDelta = { xp };
       if (level > levelBefore) delta.level = level;
       if (r.chapter > chapterBefore) delta.chapter = r.chapter;

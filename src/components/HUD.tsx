@@ -3,7 +3,7 @@ import type { Vector3 } from 'three'
 import { useUniverseStore } from '../stores/universeStore'
 import { inputManager } from '../systems/InputManager'
 import { flightController } from '../systems/FlightController'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { starModSlots, MOD_LABELS } from '../systems/StarModSlots'
 import { useHudPrefsStore } from '../stores/hudPrefsStore'
 import { RadarMinimap } from './RadarMinimap'
@@ -26,7 +26,7 @@ const { trail: TRAIL_LABELS, aura: AURA_LABELS, shape: SHAPE_LABELS } = MOD_LABE
 type ActionKey = keyof ReturnType<typeof inputManager.getActions>
 
 /** Actions that have a key cap or key hint on screen; polled each frame for the pressed highlight. */
-const HUD_ACTIONS: readonly ActionKey[] = ['yawLeft', 'thrust', 'pitchUp', 'yawRight', 'rollRight', 'reverse', 'pitchDown', 'rollLeft', 'strafeLeft', 'strafeRight', 'autoOrient', 'lockBehind', 'freeLook', 'lookBehind', 'gravityToggle', 'modTrail', 'modAura', 'modShape', 'modEmote', 'lockOn', 'warp', 'scan', 'interact', 'worldIndex', 'cameraClose', 'cameraMedium', 'cameraFar', 'cameraCinematic', 'brake', 'escape']
+const HUD_ACTIONS: readonly ActionKey[] = ['yawLeft', 'thrust', 'pitchUp', 'yawRight', 'rollRight', 'reverse', 'pitchDown', 'rollLeft', 'strafeLeft', 'strafeRight', 'autoOrient', 'lockBehind', 'freeLook', 'lookBehind', 'gravityToggle', 'modTrail', 'modAura', 'modShape', 'modEmote', 'lockOn', 'scan', 'interact', 'worldIndex', 'cameraClose', 'cameraMedium', 'cameraFar', 'cameraCinematic', 'brake', 'escape']
 
 /** What a cap shows for an action: its current key (follows the player's remaps), or a dash if unbound. */
 function useKeyText(action: string): string {
@@ -86,7 +86,7 @@ function pointerPlace(angle: number | null): { x: number; y: number; angle: numb
 }
 
 /**
- * HUD overlay — displays flight telemetry, warp status, mod slots,
+ * HUD overlay — displays flight telemetry, the lock-on target, mod slots,
  * and a live keyboard layout with active-key highlighting.
  */
 export function HUD() {
@@ -96,10 +96,9 @@ export function HUD() {
 
   const isInWorld = activeWorldId !== null
 
-  // Get warp state
-  const warp = warpSystem.getState()
-  const isWarping = warp.phase === 'charging' || warp.phase === 'leaping'
-  const isLocked = warp.phase === 'locked' || warp.phase === 'charging'
+  // The lock-on target
+  const lock = targetLock.getState()
+  const isLocked = lock.phase === 'locked'
 
   // Get mod slot state
   const mods = starModSlots.getState()
@@ -116,9 +115,9 @@ export function HUD() {
   const framesRef = useRef(0)
   const lastTimeRef = useRef(performance.now())
   const prevKeysRef = useRef<string>('')
-  // Warp lock changes don't touch any store (e.g. a World Index lock while stationary): poll them too.
-  const [, setWarpKey] = useState('')
-  const prevWarpRef = useRef('')
+  // Lock changes don't touch any store (e.g. a World Index lock while stationary): poll them too.
+  const [, setLockKey] = useState('')
+  const prevLockRef = useRef('')
   const crosshairRef = useRef<HTMLDivElement>(null)
   const pointerRef = useRef<HTMLDivElement>(null)
   const pointerArrowRef = useRef<HTMLDivElement>(null)
@@ -155,13 +154,13 @@ export function HUD() {
         setPressedKeys(active)
       }
 
-      const w = warpSystem.getState()
+      const w = targetLock.getState()
       // The lock marker and the arrow to an out-of-view lock follow the camera every frame, also
       // while the star is stopped and turning, when no store changes. Their positions are written
       // here, straight to the elements, so that costs no React redraw; React redraws (the key
       // below) only when one of them appears or goes, or the arrow's label changes side.
       const place = pointerPlace(w.targetPointerAngle)
-      const lockShown = (w.phase === 'locked' || w.phase === 'charging') && w.targetScreenPos != null
+      const lockShown = w.phase === 'locked' && w.targetScreenPos != null
       const marker = crosshairRef.current
       if (marker && lockShown && w.targetScreenPos) {
         marker.style.left = `${w.targetScreenPos.x}%`
@@ -187,10 +186,10 @@ export function HUD() {
           if (el && el.textContent !== distance) el.textContent = distance
         }
       }
-      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${Math.round(w.chargeProgress * 50)}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
-      if (warpKey !== prevWarpRef.current) {
-        prevWarpRef.current = warpKey
-        setWarpKey(warpKey)
+      const lockKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
+      if (lockKey !== prevLockRef.current) {
+        prevLockRef.current = lockKey
+        setLockKey(lockKey)
       }
 
       rafId = requestAnimationFrame(tick)
@@ -235,25 +234,25 @@ export function HUD() {
       </div>
 
       {/* Top center — Lock-on target. Tap / click = next target in range (like J). */}
-      {isLocked && warp.lockedTarget && (
+      {isLocked && lock.lockedTarget && (
         <div className="hud-top-center">
           <button
             id="hud-target-chip"
             type="button"
             className="hud-target-info"
             onClick={(e) => {
-              warpSystem.cycleTarget()
+              targetLock.cycleTarget()
               if (e.detail > 0) e.currentTarget.blur() // hand the keys back to flight
             }}
-            aria-label={`Locked on ${warp.lockedTarget.name}. Switch target`}
+            aria-label={`Locked on ${lock.lockedTarget.name}. Switch target`}
           >
             <span className="hud-target-name">
-              ◇ {warp.lockedTarget.name}
+              ◇ {lock.lockedTarget.name}
             </span>
             <span ref={chipDistanceRef} className="hud-target-distance">
-              {lockDistanceText(warp.lockedTargetPosition) ?? '? u'}
+              {lockDistanceText(lock.lockedTargetPosition) ?? '? u'}
             </span>
-            {warp.candidates.length > 1 && <span className="hud-target-switch">tap to switch</span>}
+            {lock.candidates.length > 1 && <span className="hud-target-switch">tap to switch</span>}
           </button>
         </div>
       )}
@@ -333,9 +332,8 @@ export function HUD() {
               <KeyCap action="lockOn" pressed={isPressed('lockOn')} />
               <KeyCap action="scan" pressed={isPressed('scan')} />
             </div>
-            {/* Shift + Space */}
+            {/* Space */}
             <div className="hud-key-row hud-key-row--space">
-              <KeyCap action="warp" pressed={isPressed('warp')} />
               <KeyCap action="pitchUp" pressed={isPressed('pitchUp')} wide />
             </div>
           </div>
@@ -375,8 +373,8 @@ export function HUD() {
       )}
 
       {/* Locked world out of view: an arrow on the side to turn toward (playtest 2026-12-21, item 6) */}
-      {!isInWorld && isLocked && warp.lockedTarget && (() => {
-        const place = pointerPlace(warp.targetPointerAngle)
+      {!isInWorld && isLocked && lock.lockedTarget && (() => {
+        const place = pointerPlace(lock.targetPointerAngle)
         if (!place) return null
         return (
           <div
@@ -388,10 +386,10 @@ export function HUD() {
           >
             <div ref={pointerArrowRef} className="hud-target-pointer-arrow" style={{ transform: `rotate(${place.angle}rad)` }} />
             <div className="hud-target-pointer-label">
-              <span className="hud-target-pointer-name">{warp.lockedTarget.name}</span>
-              {warp.lockedTargetPosition && (
+              <span className="hud-target-pointer-name">{lock.lockedTarget.name}</span>
+              {lock.lockedTargetPosition && (
                 <span ref={pointerDistanceRef} className="hud-target-pointer-distance">
-                  {lockDistanceText(warp.lockedTargetPosition)}
+                  {lockDistanceText(lock.lockedTargetPosition)}
                 </span>
               )}
             </div>
@@ -399,44 +397,22 @@ export function HUD() {
         )
       })()}
 
-      {/* Center — Crosshair (subtle) + Warp charge ring */}
+      {/* Center — Crosshair (subtle), or the marker on the locked world */}
       {!isInWorld && (
         <div
           ref={crosshairRef}
           className="hud-crosshair"
           style={
-            (isLocked || isWarping) && warp.targetScreenPos
+            isLocked && lock.targetScreenPos
               ? {
-                  left: `${warp.targetScreenPos.x}%`,
-                  top: `${warp.targetScreenPos.y}%`,
+                  left: `${lock.targetScreenPos.x}%`,
+                  top: `${lock.targetScreenPos.y}%`,
                 }
               : undefined
           }
         >
-          {isWarping ? (
-            <div className="hud-warp-charge-ring">
-              <svg viewBox="0 0 40 40" className="hud-charge-svg">
-                <circle
-                  cx="20" cy="20" r="16"
-                  fill="none"
-                  stroke="rgba(100, 140, 255, 0.15)"
-                  strokeWidth="2"
-                />
-                <circle
-                  cx="20" cy="20" r="16"
-                  fill="none"
-                  stroke="rgba(140, 180, 255, 0.9)"
-                  strokeWidth="2.5"
-                  strokeDasharray={`${warp.chargeProgress * 100.53} 100.53`}
-                  strokeLinecap="round"
-                  transform="rotate(-90 20 20)"
-                  style={{ filter: 'drop-shadow(0 0 4px rgba(140, 180, 255, 0.6))' }}
-                />
-              </svg>
-              <div className="hud-crosshair-dot hud-crosshair-dot--charging" />
-            </div>
-          ) : isLocked && warp.targetPointerAngle == null ? (
-            <div className={`hud-lock-indicator${warp.newcomer ? ' hud-lock-indicator--newcomer' : ''}`}>
+          {isLocked && lock.targetPointerAngle == null ? (
+            <div className={`hud-lock-indicator${lock.newcomer ? ' hud-lock-indicator--newcomer' : ''}`}>
               <div className="hud-lock-diamond" />
             </div>
           ) : (

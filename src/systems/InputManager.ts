@@ -59,7 +59,7 @@ export interface ActionState {
   // ── Interaction ──
   interact: boolean      // F (enter a world); world: C (kick / portal)
   lockOn: boolean        // V
-  warp: boolean          // Shift (world: sprint)
+  sprint: boolean        // Shift (inside a world)
   scan: boolean          // B
 
   // ── Star Mod Slots ──
@@ -157,7 +157,7 @@ function createEmptyState(): ActionState {
     autoOrient: false,
     interact: false,
     lockOn: false,
-    warp: false,
+    sprint: false,
     scan: false,
     modTrail: false,
     modAura: false,

@@ -210,6 +210,8 @@ Built by the engineering agent in one pull request. Nothing is locked and there 
 | 6 Explorer | as before | flying beyond the Frontier |
 | 7 Warp | as before | warp |
 
+*(Since 2026-12-31 chapter 7 is Voyager and there is no warp: [what changed](#warp-is-removed-chapter-7-is-voyager-built-2026-12-31).)*
+
 Chapters 1 to 4 are **the required set** (Q3: move, sprint, jump, place a block, leave, fly). Chapters 5, 6 and 7, the leash, the mana caps and warp keep their numbers and rules (Q7). The old first chapters' other skills (steer, switch flight mode, stop, fly close to a world, enter a world, move something) are still skills: they count for levels and for chapter 6's mastery, they are just no longer steps.
 
 ### What a player meets
@@ -413,6 +415,68 @@ No model, no texture and no new download: plain shapes (Q9). No new table: `taug
 - The teachers' lines and where they stand (`shared/teachers.ts`), on a phone.
 - This pull request stands on slices 2 and 3; it merges after them.
 
+## Warp is removed; chapter 7 is Voyager (built 2026-12-31)
+
+Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. We want it to feel vast!"*). Built by the engineering agent in pieces: **the first took the feature out of the game** (pull request #56, merged and deployed 2026-12-31); **the second renamed what was still called warp in the code and brought the older documents up to date**; the third is where a returning player with no card starts (below, "Still to do").
+
+### What a player meets
+
+- **No warp anywhere.** Holding Shift (or the gamepad's X, or a WARP button on a phone: the button is gone) no longer charges and leaps to the locked world. The charge ring, the streaks, the leap flash, the rising sound and the music's swell on a leap are gone with it. In space Shift now does nothing; inside a world it is still sprint.
+- **Locking on stays.** V, a click or a tap on a world or its radar dot still locks it: the name and distance at the top, the marker on the world, the arrow at the edge of the screen when it is out of view. That is how a player finds their way, and it never moved them.
+- **The World Index: "Show the way" where "Warp here" was.** It locks that world from any distance, so the arrow and the distance lead there; the player flies. It is open at every chapter (warp was shut until chapter 7). "Copy link" stays.
+- **Cards and links still teleport**, with the same flash and burst of sparks on arrival.
+- **Chapter 7 is "Voyager".** Reached as before, by finishing Explorer. It opens: no leash at all, and a mana cap that grows by 50 a day with each level, up to 2,500. Your journey says "Fly without limits · more mana every level".
+- **Privacy** no longer lists "a warp" among the ways a world was found (it never was one: the record has only flying and links).
+
+### How it is made
+
+- `src/systems/TargetLock.ts` (it was `WarpSystem.ts`; the object is `targetLock`) keeps the lock and loses the charge, the leap, the chapter gate and the "not yet" notice.
+- `src/components/ArrivalEffect.tsx` (it was `WarpEffect.tsx`) keeps the arrival flash that `TeleportSystem` asks for; the charge streaks and the leap flash are gone.
+- Nothing in `src/`, `shared/` or `server/` is named after warp any more, except the two stored columns below, the old binding name that is still read, and comments that say what a thing used to be. `scripts/video/warp.mjs` is not about this: it bends the page's clock for the video recorder.
+- The input action `warp` is `sprint` (`src/systems/InputManager.ts`, `shared/keybindings.ts`), live inside a world only. A key a player chose for it is stored under the old name on their device; it is read as their sprint key, so nobody loses a binding.
+- `shared/progress.ts`: chapter 7's name and what it opens; `WARP_CHAPTER` is `VOYAGER_CHAPTER`; the view's `warpUnlocked` is `voyager`. `shared/crdt-schema.ts`: `levelsSinceWarp` is `levelsSinceVoyager`; the mana cap's rule is unchanged.
+- **Stored fields keep their names: no migration.** The `progress` table's columns `warp_at` and `level_at_warp` (and the same two in `progress_before_village`) still hold when chapter 7 was reached and the level then. A comment on the table says so.
+- `shared/actions.ts` loses its planned `sim.warp` action (49 actions now, not 50).
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **"Show the way" in the World Index.** The decision says "Warp here" goes. What is built is that button without the leap: it locks the world and the HUD points to it. Without it a found world far away can only be reached by reading its coordinates. Taking the button out altogether is a few lines.
+2. **"Show the way" is open at every chapter.** A player on the leash can be shown a world the leash will not let them reach yet (one they came to by card); the leash's own notice then says why.
+3. **Shift does nothing in space.** It is free for something else; nothing was put on it.
+4. **Chapter 7's line in Your journey** is "Fly without limits · more mana every level", the old line without "Warp anywhere".
+5. **The leash's notice at chapter 6** said "This is as far as you go before warp"; it says "…for now. Finish chapter 6 (Explorer) to fly without limits."
+
+### Checked
+
+- Typecheck, lint (only warnings that were there before), 399 shared tests, the sync-service's tests. A new test: a sprint key stored under the old name carries over.
+- A new walkthrough, `scripts/verify/rig/check-no-warp.mjs`, in the rig's browser (software drawing) at **390 × 844, 360 × 740, 844 × 390 and 1440 × 900**, as a saved player at chapter 5: no WARP button; no Shift key cap on desktop; holding Shift for 3.5 s moves nothing; the World Index's detail has "Show the way" (44 px high, on screen once scrolled to), enabled; tapping it closes the index, names the far world (413 u away, out of lock range) on the target chip, leaves the star where it was and keeps the lock; Your journey says Voyager; no text on those screens says "warp". Screenshots looked at for the phone and desktop sizes.
+- `check-world-pointer.mjs` (the pointer to the locked world, four sizes): 99 checks pass. **6 fail, all in one step and all on the count of frames**: "flying at a steady speed with THRUST held" wants at least 8 drawn frames in its window and got 3 at the phone size and 6 at desktop (it passed at the small and landscape sizes in the same run). No frame was out of step and the speed held. That is a check that measures time on a machine that was drawing about a frame a second with two other runs on it; a faster machine is the judge of it. Neither the game nor the check was changed for it.
+- `check-card-link.mjs` (a card for a new player and for a returning one): 7 of 7 pass. The arrival by card is untouched.
+- `check-firstlight.mjs` at the phone size (the tutorial from the first tap to flying, with the pointer to the card's world, which is a lock with no range): 75 of 75 pass.
+
+### Not checked
+
+- **Production's `progress_before_village`** (item 3 of the task: that nobody had reached chapter 7). The engineering agent cannot read production's database, and the insights service does not hold the ladder. The count comes from `SELECT COUNT(*) FROM progress_before_village WHERE chapter >= 7;` and, for today, `SELECT COUNT(*) FROM progress WHERE chapter >= 7;` on the game server. If either is not 0, those characters keep chapter 7 and its rewards; they lose only the leap.
+- A real phone, and a machine with a graphics card (the rig here draws about a frame a second: it shows what is on the screen, not how it feels).
+- A gamepad. Its X button in space is now unmapped; the change is two lines and was read, not played.
+- The music by ear: the swell on a charge and the bloom on a leap were removed with their inputs; nothing else in the music changed.
+- A browser tab that was open before the deploy keeps the old code, warp included, until it is loaded again.
+
+### The second piece: names and documents (2026-12-31)
+
+- The renames above, by search and replace; the walkthrough scripts that reach into the lock follow the new file name. Checked: typecheck, lint, the build, the shared and sync-service tests, and `check-no-warp.mjs` and `check-card-link.mjs` again after the rename: 61 of 61 at four sizes and 7 of 7.
+- Dated notes, not rewrites, where an older document states warp as a rule: [Phase 04](./04-navigation-controls.md) (status, the controls table, the Warp Mechanic section, the exit criterion that was never signed off), [Phase 05](./05-mana-economy.md) (the ladder, the gate), [Phase 08](./08-nfc-trading-cards.md) (World Index Warp), [Phase 09](./09-authoritative-flight.md) (warp as a sim action), [Phase 07](./07-genai-creation.md) (the music's live shaping), [ROUGH_DRAFT.md](./ROUGH_DRAFT.md), the README's tables, `HANDOFF.md`, `PLAN.md`, `MASTER_PLAN.md`, `MANA_COSTS.md`, `docs/BUSINESS_PLAN.md` and `docs/mobile-ui/SPEC.md`. Session logs are left as they were written.
+- Not touched: `public/proto/mobile-ui.html` (an old design mock-up with a WARP button drawn on it; it is a record of the 2026-10-21 grill, not a page players are sent to) and `docs/research/2026-11-adult-models/reconciliation-inventory.md` (an inventory dated 2026-11).
+
+### For Alex: `ROADMAP.md`
+
+The engineering agent does not edit the design bible. It still describes warp in these places (line numbers as of 2026-12-31): the table of contents entry and the section "Warp Mechanic (K Key)" (39, 496 to 505); the key tables (461, 520, 539, 550); "Teleport vs. Warp" under the cards (596); the World Index ("can be warped to", "World Index Warp", "can now be warped to from anywhere", 624, 625, 638); "by flying or … by warp" (663); "Warp comes last" in the ladder (797); the music ("a warp pulls everything into the charge", 858); and the two decided questions on the World Index's warp rules (954, 955).
+
+### Still to do
+
+- **A returning player who opens the game with no card starts where they left off** (item 4 of the task). It is in the same arrival code as task AWE-150, which another run of the engineering agent is building today; it follows that one.
+- **Production's count** (above, under "Not checked").
+
 ## Decisions
 
 | Date | Decision |
@@ -445,6 +509,8 @@ No model, no texture and no new download: plain shapes (Q9). No new table: `taug
 
 | Date | What |
 | --- | --- |
+| 2026-12-31 | **The names and the older documents follow** (task AWE-151, second piece): `WarpSystem` is `TargetLock`, `WarpEffect` is `ArrivalEffect`; dated notes in phases 04, 05, 07, 08, 09, the rough draft, the README's tables and the plans; what `ROADMAP.md` still says about warp is listed for Alex. [The second piece](#the-second-piece-names-and-documents-2026-12-31). |
+| 2026-12-31 | **Warp taken out of the game by the engineering agent** (task AWE-151, first piece, pull request #56, merged and deployed the same day): no charge, no leap, no WARP button, no chapter gate; locking on stays; the World Index shows the way instead of warping; chapter 7 is Voyager; stored column names kept. [What a player meets, five readings, what was checked and what was not](#warp-is-removed-chapter-7-is-voyager-built-2026-12-31). |
 | 2026-12-30 | **All four slices are live.** Alex merged slices 2, 3 and 4 (pull requests #40, #41, #42; the last two on 2026-12-30 at 00:24 and 00:27 UTC) and each deploy ended without error. Checked by the engineering agent on 2026-12-30 from GitHub only: the three pull requests show as merged and the three deploy runs as successful. Not checked: the live game itself, the ladder reset on production's data, a real phone, a person. The readings under each slice stand until Alex corrects one. |
 | 2026-12-29 | **Slice 4 built by the engineering agent** (task AWE-116), in a pull request on top of slice 3 that waits for Alex (`needs-alex`): four teachers stand in Firstlight (World and Terrain beside the door, Making and Games by the street); each making tool is locked until its teacher has shown it; a locked tool names its teacher and Your journey can take the player there; being shown pays no awe. Nine readings to confirm. Walked in a scripted browser at four sizes; no person, no real phone. |
 | 2026-12-28 | **Slice 3 built by the engineering agent** (task AWE-116), in a pull request on top of slice 2 that waits for Alex (`needs-alex`): anyone who has not finished the required set starts in Firstlight, inside Origin, whatever card they tapped; one card on screen says the step in hand; walk, sprint and jump alone in a lane with one control at a time on a phone; through a gate into the shared village; a block on the player's own plot that only they see; out by the door and fly, with the pointer on their card's world; then the card portal unseals. The old controls guide is removed; the session record gains the furthest step reached and Privacy says so. The first layout stood outside Origin's 40 m of ground and the first rig run caught it. [Slice 3](#slice-3-the-required-tutorial-built-2026-12-28-live). |

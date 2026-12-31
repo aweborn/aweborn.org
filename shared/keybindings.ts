@@ -69,7 +69,8 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   { id: 'jump', action: 'brake', group: 'move', label: 'Jump', contexts: WORLD, default: 'Space' },
   { id: 'lookUp', action: 'pitchUp', group: 'move', label: 'Look up', contexts: WORLD, default: 'KeyR' },
   { id: 'lookDown', action: 'pitchDown', group: 'move', label: 'Look down', contexts: WORLD, default: 'KeyF' },
-  { id: 'warp', group: 'move', label: 'Warp (hold to charge)', worldLabel: 'Sprint', contexts: BOTH, default: 'ShiftLeft' },
+  // Was 'warp' in both places (hold to charge in space, sprint in a world) until warp was removed, 2026-12-31
+  { id: 'sprint', group: 'move', label: 'Sprint', contexts: WORLD, default: 'ShiftLeft' },
   { id: 'gravityToggle', group: 'move', label: 'Neutral / drive mode', contexts: UNI, default: 'KeyG' },
   { id: 'autoOrient', group: 'move', label: 'Auto-orient', contexts: UNI, default: 'KeyT' },
 
@@ -103,6 +104,7 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   { id: 'heldRotateRight', group: 'build', label: 'Rotate held item right', contexts: WORLD, default: 'KeyX' },
   { id: 'heldGrow', group: 'build', label: 'Grow held item', contexts: WORLD, default: 'Equal' },
   { id: 'heldShrink', group: 'build', label: 'Shrink held item', contexts: WORLD, default: 'Minus' },
+  { id: 'snapToggle', group: 'build', label: 'Snap to grid on / off', contexts: WORLD, default: 'KeyT' },
 
   // Panels
   { id: 'worldIndex', group: 'panels', label: 'World Index', contexts: BOTH, default: 'KeyM' },
@@ -224,7 +226,9 @@ export function resetBinding(overrides: BindingOverrides, id: string): RebindRes
 export function sanitizeOverrides(raw: unknown): BindingOverrides {
   if (!raw || typeof raw !== 'object') return {}
   const out: Record<string, string | null> = {}
-  for (const [id, v] of Object.entries(raw as Record<string, unknown>)) {
+  for (const [rawId, v] of Object.entries(raw as Record<string, unknown>)) {
+    // A key a player chose for sprint is stored under the action's old name, 'warp'
+    const id = rawId === 'warp' && !('sprint' in (raw as object)) ? 'sprint' : rawId
     if (!DEF_BY_ID.has(id)) continue
     if (v === null || (typeof v === 'string' && isBindable(v))) out[id] = v
   }

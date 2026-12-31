@@ -49,6 +49,7 @@ import { createWorldDoc } from "./world-factory.js";
 import { resolveNewWorld } from "./resolver.js";
 import { prepareChat, cleanChatText, ChatLimiter, CHAT_HISTORY, CHAT_MAX_BYTES } from "../../../shared/chat.js";
 import { touchesChat } from "./chat-guard.js";
+import { recentChat } from "./moderation.js";
 import { scrubUniverseDoc, scrubWorldDoc } from "./erase-player.js";
 import { FORMER_PLAYER_ID } from "../../../shared/names.js";
 import { WorldAuthority, CreateLimiter } from "./world-authority.js";
@@ -138,7 +139,7 @@ export class RoomManager {
   private chatLimiter = new ChatLimiter();
   /** New objects per socket: 60 per 30 s (steady building is ~2/s; stops spam walls). */
   private createLimiter = new CreateLimiter<WebSocket>(60, 30_000);
-  /** Space chat: last CHAT_HISTORY lines, in memory (the archive keeps them all). */
+  /** Space chat: last CHAT_HISTORY lines, in memory; read back from the archive (which keeps them all) at start. */
   private spaceChat: Array<{ sender: string; text: string; t: number }> = [];
   /** Latest presence per socket, sent out in batches. */
   private presence = new Map<WebSocket, PresenceEntry>();
@@ -167,6 +168,12 @@ export class RoomManager {
 
   constructor() {
     this.universeDoc = initUniverseDoc();
+    // What was said in space before this start (it used to begin empty after every restart)
+    try {
+      this.spaceChat = recentChat(SPACE_CHAT_ID, CHAT_HISTORY);
+    } catch (err) {
+      console.error("[rooms] could not read space chat back", err);
+    }
     this.sim.sampler = (id, s, neutral, t) => this.telemetry.note(id, s, neutral, t);
     this.sim.onActive = (ws, id) => this.sendSteer(this.steering.active(ws as WebSocket, id));
     this.startFlushTimer();
@@ -1745,7 +1752,7 @@ export class RoomManager {
   //   0x0c = ping             (client → server; echoed back with the server's clock, float64 LE ms: heartbeat M7c + clock sync)
   //   0x0d = sim-input        (client → server: binary input bundle + predicted state, shared/sim/wire.ts, 9B)
   //   0x0e = sim-correct      (server → client: authoritative state + acked seq, only on disagreement)
-  //   0x0f = sim-reset        (client → server: an out-of-sim move — spawn, warp, teleport, world exit)
+  //   0x0f = sim-reset        (client → server: an out-of-sim move — spawn, teleport, world exit)
   //   0x10 = sim-resume       (client → server: back online; the offline flight log follows, 9C)
   //   0x11 = steer            (server → client: 1 byte, 1 = this screen steers, 0 = another screen of the player does;
   //                            client → server: empty, "Play here", M9)

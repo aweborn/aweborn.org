@@ -166,14 +166,17 @@ const NO_METHODS: AuthMethods = { enabled: false, passkey: false, google: false,
 let methodsPromise: Promise<AuthMethods> | null = null;
 /** Which sign-in methods the server offers (cached for the page's life). */
 export function fetchAuthMethods(): Promise<AuthMethods> {
+  // A server that didn't answer (down, restarting) is asked again next time: the answer is kept
+  // only once it has one (2026-12-31: a page loaded during a restart had no player panel until reload)
+  const forget = (): AuthMethods => { methodsPromise = null; return NO_METHODS; };
   methodsPromise ??= fetch(`${AUTH_URL}/api/auth/methods`)
-    .then((r) => (r.ok ? (r.json() as Promise<AuthMethods>) : NO_METHODS))
+    .then((r) => (r.ok ? (r.json() as Promise<AuthMethods>) : forget()))
     .then((m) => ({
       ...m,
       // WebAuthn needs browser support (and a secure context).
       passkey: m.passkey && typeof window !== "undefined" && "PublicKeyCredential" in window,
     }))
-    .catch(() => NO_METHODS);
+    .catch(forget);
   return methodsPromise;
 }
 

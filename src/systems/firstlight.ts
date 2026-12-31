@@ -18,7 +18,7 @@ import { getPlayerSnapshot, playerReady } from '../lib/player'
 import { useLastCard } from '../lib/lastCard'
 import { noteTutorial } from '../lib/sessionTelemetry'
 import { interiorController } from './InteriorController'
-import { warpSystem } from './WarpSystem'
+import { targetLock } from './TargetLock'
 
 /** How often the step is looked at again (it follows the ladder and where the player stands). */
 const TICK_MS = 300
@@ -75,7 +75,7 @@ function tick(): void {
     // (Origin's own card has nowhere to lead: the newcomer's pointer picks the nearest world, as before.)
     // A lock with no range, as the World Index's is: the card's world may be far beyond what a nearby lock reaches
     const world = card && card.id !== ORIGIN_WORLD_ID ? useUniverseStore.getState().worlds.get(card.id) : null
-    if (world) { warpSystem.lockRemote(world); pointed = true }
+    if (world) { targetLock.lockRemote(world); pointed = true }
   }
 }
 

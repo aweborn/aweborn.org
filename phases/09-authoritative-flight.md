@@ -58,7 +58,7 @@ Quake, Source (CS, Valorant), Overwatch, Rocket League, Fortnite: **server-autho
 - `[x]` Replace `Date.now()` (gravity age bonus) with sim time / world `createdAt` in sim time *(client reads the clock at minute resolution into `SimWorld`; 9B: server builds it from its clock)*
 - `[x]` `dmath.ts`: deterministic `sin`, `cos`, `pow`/`exp` used by the sim; three.js math only via wrappers that use them
 - `[x]` Client: fixed-step accumulator (60 Hz) + render interpolation; `FlightController` becomes a thin adapter *(render interpolation of the orb between ticks not added; the camera already smooths)* (input → `InputFrame` → `step`)
-- `[ ]` Warp + teleport as sim actions (`warpTo(worldId)`, `linkTo(worldId, enter?)`), so they replay and can be validated (warp target must be in the World Index at that tick)
+- `[ ]` Warp + teleport as sim actions (`warpTo(worldId)`, `linkTo(worldId, enter?)`), so they replay and can be validated (warp target must be in the World Index at that tick) *(2026-12-31: warp is removed, so only the link teleport is left to become a sim action)*
 - `[x]` **Determinism harness:** record an input log, replay in Node + Chromium + WebKit + Firefox (Playwright), compare final states bit for bit; runs in CI
 - `[ ]` Feel check with Alex: A/B against today's flight (should be indistinguishable, or better on high-refresh screens)
 
@@ -73,7 +73,7 @@ Quake, Source (CS, Valorant), Overwatch, Rocket League, Fortnite: **server-autho
 ### 9C: Offline replay (same code, big batch)
 - `[x]` Input log persisted in IndexedDB while unacked (survives reload/close) *(the offline part only: online ticks aren't kept once sent)*
 - `[x]` On reconnect: upload the log in chunks; server replays in a worker thread from its last confirmed state *(60-tick chunks; main thread, not a worker)*
-- `[~]` Enforce the bound: ticks ≤ elapsed real time + slack; warps only to worlds in the index *at that tick* (or sighted earlier in the same log); link teleports allowed (anyone can open any link)
+- `[~]` Enforce the bound: ticks ≤ elapsed real time + slack; warps only to worlds in the index *at that tick* (or sighted earlier in the same log); link teleports allowed (anyone can open any link) *(2026-12-31: no warps exist any more; the planned action `sim.warp` left `shared/actions.ts`)*
 - `[ ]` Universe drift: replay against the server's current worlds (worlds rarely move once placed); small divergence → server state wins with one smoothed correction
 - `[ ]` Server derives sightings + visits along the replayed path → World Index (with the right times)
 - `[~]` Caps: max log length per upload, chunked processing, back-pressure *(30 min cap both sides, 60-tick chunks; no back-pressure)*
@@ -122,7 +122,7 @@ Quake, Source (CS, Valorant), Overwatch, Rocket League, Fortnite: **server-autho
 - [ ] The same input log gives bit-identical states in Node, Chromium, WebKit and Firefox (CI)
 - [ ] Online: a modified client that sends impossible movement can't move faster than the sim allows; normal play shows no corrections on a healthy connection
 - [ ] Offline 30 min → reconnect: server replay matches the client (or one smooth correction); sightings appear in the World Index with their real times
-- [ ] An offline log claiming more flight than elapsed time, or a warp to an unindexed world, is cut at that point
+- [ ] An offline log claiming more flight than elapsed time~~, or a warp to an unindexed world,~~ is cut at that point *(warp removed 2026-12-31)*
 - [ ] Flight feels the same as before (Alex sign-off)
 - [ ] Telemetry: a character's path for a session can be queried; storage stays within the retention budget
 

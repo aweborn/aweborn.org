@@ -48,11 +48,17 @@ import { ResearchChoice } from './ResearchChoice'
 import { DeletePlayer, DeletePlayerEntry, PlayerDeletedNotice } from './DeletePlayer'
 import { takeDeletedNotice } from '../lib/deletePlayer'
 import { OPEN_ACCOUNT_EVENT } from './ManaSeal'
+import { useChatStore } from '../stores/chatStore'
 import { NameField } from './NameField'
 import { useNameStore, displayName, requestNames } from '../stores/nameStore'
 import { DeviceLink } from './DeviceLink'
 import { takePendingLinkCode } from '../lib/deviceLink'
 import { ABOUT_LINE } from '../lib/about'
+
+/** Said when the panel is asked for and this page is a guest (sign-in didn't answer when it loaded). */
+export const ACCOUNT_GUEST_NOTICE = 'Aweborn didn’t answer when this page loaded, so you’re a guest for now. Reload the page to get your player back.'
+/** Said when the panel is asked for and the server hasn't said how players sign in. */
+export const ACCOUNT_RETRY_NOTICE = 'Aweborn isn’t answering right now. Trying again…'
 
 type Busy = null | 'passkey-save' | 'passkey-signin' | 'google' | 'signout' | 'switch' | 'confirm' | `remove-${string}`
 type Tab = 'signin' | 'save'
@@ -171,7 +177,22 @@ export function PlayerAccount() {
     }
   }, [isAnonymous, canSave])
 
+  /** Asked to open while the panel had nothing to show: open once the server has answered. */
+  const [wanted, setWanted] = useState(false)
   const open = useCallback(() => {
+    // The panel can't be shown: say why instead of doing nothing (Alex, 2026-12-31: "player and
+    // account button not working?", on a page loaded while the server was restarting)
+    if (!player || player.isGuest) {
+      useChatStore.getState().showNotice(ACCOUNT_GUEST_NOTICE)
+      return
+    }
+    if (!canSave) {
+      useChatStore.getState().showNotice(ACCOUNT_RETRY_NOTICE)
+      setWanted(true)
+      void fetchAuthMethods().then(setMethods)
+      return
+    }
+    setWanted(false)
     setNudge(false)
     setStatus(null)
     setAddingEmail(false)
@@ -186,7 +207,11 @@ export function PlayerAccount() {
     refreshLinked()
     setShown(true)
     dialogRef.current?.showModal()
-  }, [refreshLinked])
+  }, [refreshLinked, player, canSave])
+  // The server answered after all: open the panel that was asked for
+  useEffect(() => {
+    if (wanted && canSave && player && !player.isGuest) open()
+  }, [wanted, canSave, player, open])
 
   const close = useCallback(() => dialogRef.current?.close(), [])
 

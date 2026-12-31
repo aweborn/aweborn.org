@@ -18,7 +18,6 @@ Portrait phone (390 × 844) first. One layout to learn: **the same positions mea
 │  chat line (faded)                   │
 │  chat line (faded)        [DRIVE]    │  ← mode pill (space only)
 │                     [ ENTER / KICK ] │  ← contextual (only when actionable)
-│                     [ WARP ] (locked)│
 │   ( stick )                ( THRUST )│  ← thumbs
 │              🗺  💬  🧱  •••          │  ← dock (between thumbs)
 └──────────────────────────────────────┘
@@ -30,7 +29,7 @@ Portrait phone (390 × 844) first. One layout to learn: **the same positions mea
 | **Anywhere on the open screen (drag)** | Drag = steer the star, added to the stick (built 2026-12-10; was planned as right-side look / orbit and never built) | Drag = look |
 | **Right thumb button** | **THRUST** (hold = fly, let go = stop; no slide-to-brake since 2026-12-21, see [PLAYTEST.md](../../phases/PLAYTEST.md)) | **JUMP** (tap); hold in the air = jetpack |
 | **Contextual button** (above thumb) | ENTER (near a world) | KICK / PICK UP (near object) · SET DOWN (holding) |
-| **Second button** | WARP (hold to charge), only while locked on | Held-item strip ⟲ ⟳ − + while holding |
+| **Second button** | None *(was WARP, hold to charge, only while locked on; removed with warp, 2026-12-31)* | Held-item strip ⟲ ⟳ − + while holding |
 | **Mode pill** | DRIVE / NEUTRAL | — |
 | **Two fingers** | Pinch = camera zoom (close ↔ far) | Pinch = zoom · while holding: twist = rotate, pinch = scale |
 | **Top-left** | Radar (tap = expand, tap blip = lock on) | Hidden |
@@ -45,7 +44,7 @@ Portrait phone (390 × 844) first. One layout to learn: **the same positions mea
 | Thrust / reverse (W/S) | THRUST button hold (on or off; no brake since 2026-12-21) | Replaces "right half = thrust" |
 | Steer yaw/pitch/roll (Q/E/R/F, A/D) | Left stick | Roll: auto-orient handles it |
 | Brake (Space) | Slide down on THRUST | No separate BRAKE button |
-| Warp (K) | WARP hold button, appears only when locked on | Also "Warp here" in World Index |
+| ~~Warp (K)~~ | None | Removed 2026-12-31. The World Index has "Show the way" (a lock with no range) where "Warp here" was |
 | Drive / Neutral (G) | Mode pill | |
 | Auto-orient (T) | Always on for touch | Dropped |
 | Camera 1/2/3 | Pinch zoom | |

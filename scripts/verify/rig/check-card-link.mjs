@@ -9,7 +9,7 @@ const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
 const probe = (page) => page.evaluate(async () => {
   const { flightController: f } = await import("/src/systems/FlightController.ts");
   const { useTeleportStore } = await import("/src/systems/TeleportSystem.ts");
-  const { warpSystem: w } = await import("/src/systems/WarpSystem.ts");
+  const { targetLock: w } = await import("/src/systems/TargetLock.ts");
   const p = f.getState().position;
   return { path: location.pathname, dist: Math.hypot(p.x, p.y, p.z), notice: useTeleportStore.getState().notice?.detail ?? null, lock: w.getState?.().lockedTarget?.name ?? null };
 });

@@ -3,7 +3,7 @@
  *
  * Every world this account has found, as cards:
  *   - sighted: came within SIGHT_DISTANCE (flying), or landed next to it by
- *     link / card tap. Face-down card; you can warp there.
+ *     link / card tap. Face-down card.
  *   - visited: went inside. Face-up card with full art.
  *
  * Offline-first: the client detects sightings itself, shows them at once

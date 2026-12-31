@@ -13,8 +13,9 @@
  *   AWAKE_STATE_FILE     where the month's count is kept (default /var/lib/aweborn-gpu/awake.json)
  *   JUDGE_URL / JUDGE_MODEL  the vision model on this box that checks every 18+ picture
  *                      (adult.ts; 127.0.0.1 only). Unset: 18+ jobs are refused.
- *   JUDGE_ALWAYS_ON    "1" keeps the judge loaded all the time. Otherwise the worker starts it for
- *                      an 18+ job and stops it before the next ordinary job, so it holds no card memory.
+ *   JUDGE_ON_DEMAND    "1": the worker starts the judge for an 18+ job and stops it before the next ordinary
+ *                      job, so it holds no card memory in between. Default: the judge stays loaded
+ *                      (Alex, 2026-12-31: on demand cost about 90 s at every switch for little gain).
  *   MODEL3D_DIR        where box/setup-model3d.sh installed TRELLIS and SkinTokens
  *                      (/opt/model3d). Unset: the model3d recipe is refused.
  *
@@ -61,7 +62,7 @@ const shutdown = () => {
 // Under the cap (a new month, or the cap was raised): make sure the mark is off.
 if (sleeps && !meter.capped()) spawn("bash", [capTag, "clear"], { stdio: "ignore", detached: true }).unref();
 
-// The judge runs only around 18+ jobs. The worker's user may run exactly these two systemctl commands
+// With JUDGE_ON_DEMAND=1 the judge runs only around 18+ jobs. The worker's user may run exactly these two systemctl commands
 // (box/setup.sh writes the sudoers line). `up` waits until llama-server's /health says the model is loaded.
 const judgeCtl = (verb: "start" | "stop"): Promise<void> => new Promise((resolve, reject) => {
   const c = spawn("sudo", ["-n", "/usr/bin/systemctl", verb, "aweborn-judge.service"], { stdio: "ignore" });
@@ -69,7 +70,7 @@ const judgeCtl = (verb: "start" | "stop"): Promise<void> => new Promise((resolve
   c.on("close", (code) => (code === 0 ? resolve() : reject(new Error(`systemctl ${verb} exit ${code}`))));
 });
 const judgeUrl = (process.env.JUDGE_URL ?? "").replace(/\/$/, "");
-const judgeSwitch = judgeUrl && process.env.JUDGE_MODEL && process.env.JUDGE_ALWAYS_ON !== "1"
+const judgeSwitch = judgeUrl && process.env.JUDGE_MODEL && process.env.JUDGE_ON_DEMAND === "1"
   ? {
       up: async (): Promise<void> => {
         await judgeCtl("start");

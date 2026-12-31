@@ -7,7 +7,7 @@
  *  - numbers every fixed tick (`seq`) and keeps the last RING inputs,
  *  - online: sends them to the server in bundles of BUNDLE ticks (~20 Hz)
  *    together with where the client thinks it ended up (`sim-input`),
- *  - tells the server about out-of-sim moves (`sim-reset`: spawn, warp leap,
+ *  - tells the server about out-of-sim moves (`sim-reset`: spawn,
  *    teleport, leaving a world, brake, a new socket),
  *  - hands FlightController a server correction (`sim-correct`) to rewind to
  *    and replay the unacknowledged inputs on top of (rollback),
