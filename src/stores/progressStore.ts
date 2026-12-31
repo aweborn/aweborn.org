@@ -9,7 +9,7 @@
  *   progress.use('brake')            a skill was used (cool-down per skill, so
  *                                    "3 uses" means three separate moments)
  *   progress.flightFrame(dt, pos, w) every flight frame: distance + farthest
- *                                    from Origin, warp leaps excluded
+ *                                    from Origin, teleports excluded
  *   refreshProgress()                re-read after the server granted something
  *                                    (first visit, sighting, a finished creation)
  *
@@ -99,7 +99,7 @@ function mastered(skill: Skill): boolean {
 /**
  * Why a tool is locked for this player right now, or null when it is open (Phase 11: a new
  * player starts with every tool locked). No progress (no session, an outage, still loading)
- * means no lock, the same as the leash and warp.
+ * means no lock, the same as the leash.
  */
 export function toolLockNow(tool: Tool): string | null {
   const v = get().view
@@ -222,14 +222,14 @@ export const progress = {
     pendingSkills.add(skill)
   },
 
-  /** Called once per flight frame with the ship's position (skipped while warping). */
-  flightFrame(dt: number, pos: { x: number; y: number; z: number }, warping: boolean, prev: { x: number; y: number; z: number }): void {
-    if (!canReport() || warping || dt <= 0) return
+  /** Called once per flight frame with the ship's position (skipped on a frame where a card or link moved it). */
+  flightFrame(dt: number, pos: { x: number; y: number; z: number }, teleported: boolean, prev: { x: number; y: number; z: number }): void {
+    if (!canReport() || teleported || dt <= 0) return
     const dx = pos.x - prev.x
     const dy = pos.y - prev.y
     const dz = pos.z - prev.z
     const step = Math.sqrt(dx * dx + dy * dy + dz * dz)
-    if (step > MAX_SPEED * Math.max(dt, 1 / 30)) return // teleport, snap or warp arrival
+    if (step > MAX_SPEED * Math.max(dt, 1 / 30)) return // teleport or snap
     pendingDistance += step
     const ox = pos.x - ORIGIN_POSITION.x
     const oy = pos.y - ORIGIN_POSITION.y

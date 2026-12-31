@@ -120,14 +120,14 @@ class InteriorController {
     const a = inputManager.getActions()
     const b = (v: boolean) => (v ? 1 : 0)
     const go = this.hold ? 0 : 1
-    // Action names come from the flight map and mean the same here (brake = jump, warp = sprint)
+    // Action names come from the flight map and mean the same here (brake = jump)
     return {
       move: go * Math.max(-1, Math.min(1, b(a.thrust) - b(a.reverse) + inputManager.getAxis('moveY'))),
       strafe: go * Math.max(-1, Math.min(1, b(a.strafeRight) - b(a.strafeLeft) + inputManager.getAxis('moveX'))),
       turn: Math.max(-1, Math.min(1, b(a.yawRight) - b(a.yawLeft) + inputManager.getAxis('yaw') + inputManager.getAxis('lookYaw'))),
       look: Math.max(-1, Math.min(1, b(a.pitchUp) - b(a.pitchDown) + inputManager.getAxis('pitch') + inputManager.getAxis('lookPitch'))),
       jump: a.brake && !this.hold,
-      sprint: a.warp,
+      sprint: a.sprint,
     }
   }
 

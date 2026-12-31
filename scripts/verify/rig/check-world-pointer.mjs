@@ -44,7 +44,7 @@ const hud = (page) => page.evaluate(async () => {
     big: !!document.querySelector(".hud-lock-indicator--newcomer"), marker: box(".hud-lock-diamond"), diamond: !!document.querySelector(".hud-lock-diamond"),
     others: {
       radar: box("#radar"), stick: box(".touch-joystick-base"), thrust: box("#touch-btn-thrust"),
-      chip: box("#hud-target-chip"), guide: box("#tutorial-card"), mode: box("#touch-btn-mode"), warp: box("#touch-btn-warp"),
+      chip: box("#hud-target-chip"), guide: box("#tutorial-card"), mode: box("#touch-btn-mode"),
       speed: box(".hud-speed"), dock: box(".touch-dock"), keys: box(".hud-keyboard"),
     },
   };
@@ -218,7 +218,7 @@ for (const size of SIZES) {
         const [w, hgt] = [window.innerWidth, window.innerHeight];
         const box = tp.pointerBox(w, hgt, touch);
         const lr = document.querySelector(".hud-target-pointer-label").getBoundingClientRect();
-        const parts = ["#radar", ".hud-speed", "#hud-target-chip", "#tutorial-card", ".touch-joystick-base", "#touch-btn-thrust", "#touch-btn-mode", "#touch-btn-warp", ".touch-dock", ".hud-keyboard", ".hud-top-left", ".hud-top-right"]
+        const parts = ["#radar", ".hud-speed", "#hud-target-chip", "#tutorial-card", ".touch-joystick-base", "#touch-btn-thrust", "#touch-btn-mode", ".touch-dock", ".hud-keyboard", ".hud-top-left", ".hud-top-right"]
           .map((s) => [s, document.querySelector(s)?.getBoundingClientRect()]).filter(([, r]) => r && r.width);
         const hit = (a, r) => a.l < r.right && a.r > r.left && a.t < r.bottom && a.b > r.top;
         const bad = [];

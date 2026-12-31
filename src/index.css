@@ -470,17 +470,6 @@ html, body, #root {
   box-shadow: 0 0 6px rgba(255, 255, 255, 0.1);
 }
 
-.hud-crosshair-dot--charging {
-  background: rgba(140, 180, 255, 0.6);
-  box-shadow: 0 0 10px rgba(140, 180, 255, 0.4);
-  animation: crosshair-pulse 0.5s ease-in-out infinite;
-}
-
-@keyframes crosshair-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.5); }
-}
-
 /* ── Lock-on Target Info ── */
 
 .hud-top-center {
@@ -518,24 +507,6 @@ html, body, #root {
   font-size: 11px;
   color: rgba(140, 180, 255, 0.5);
   letter-spacing: 0.05em;
-}
-
-/* ── Warp Charge Ring ── */
-
-.hud-warp-charge-ring {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.hud-charge-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 /* ── Lock-on Diamond ── */
@@ -960,7 +931,7 @@ html.touch-ui .hud-top-center {
   grid-template-areas:
     'mode  mode'
     '.     enter'
-    'warp  thrust';
+    '.     thrust';
   align-items: end;
   justify-items: center;
   gap: 12px;
@@ -1003,29 +974,23 @@ html.touch-ui .hud-top-center {
   border-color: rgba(232, 185, 74, 0.6);
   box-shadow: 0 0 18px rgba(232, 185, 74, 0.3);
 }
-/* Contextual buttons (2026-10-22): WARP only while locked on, ENTER only near a
-   world. They keep their grid cell, so nothing else shifts when they appear. */
+/* Contextual button (2026-10-22): ENTER only near a world. It keeps its grid
+   cell, so nothing else shifts when it appears. */
 .touch-btn.touch-btn--off {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: scale(0.8);
 }
-.touch-btn--warp, .touch-btn--enter {
+.touch-btn--enter {
   transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s, background 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
 }
-.touch-btn--warp { grid-area: warp; color: rgba(190, 160, 255, 0.95); }
 .touch-btn--brake { grid-area: brake; }
 /* JUMP, GRAB, and PLACE are world-only; THRUST is space-only */
 .touch-overlay:not(.touch-overlay--in-world) .touch-btn--brake,
 .touch-overlay:not(.touch-overlay--in-world) .touch-btn--grab,
 .touch-overlay:not(.touch-overlay--in-world) .touch-btn--place,
 .touch-overlay--in-world .touch-btn--thrust { display: none; }
-
-.touch-btn--warp.touch-btn--pressed {
-  box-shadow: 0 0 22px rgba(170, 130, 255, 0.6);
-  border-color: rgba(190, 160, 255, 0.8);
-}
 
 /* DRIVE / NEUTRAL — top of the right-thumb cluster in space */
 .touch-mode-toggle {
@@ -1062,7 +1027,6 @@ html.touch-ui .hud-top-center {
 
 /* Inside a world: left stick walks (rim = sprint), right stick looks, and
    JUMP + KICK form an arc above the right stick (#touch-stick-right). */
-.touch-overlay--in-world .touch-btn--warp,
 .touch-overlay--in-world .touch-mode-toggle {
   display: none;
 }
@@ -1915,7 +1879,7 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
 .teleport-toast {
   --teleport-color: var(--color-accent-primary);
   position: fixed;
-  /* Sits below the top-center warp lock-on indicator. */
+  /* Sits below the top-center lock-on indicator. */
   top: calc(6.5rem + env(safe-area-inset-top, 0px));
   left: 50%;
   z-index: 60;
@@ -3446,7 +3410,7 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   display: flex;
   gap: 0.6rem;
 }
-.wi-actions .pa-btn { width: auto; flex: 1 1 0; }
+.wi-actions .pa-btn { width: auto; flex: 1 1 0; min-height: 44px; }
 .wi-actions .pa-btn--primary { flex-grow: 1.6; }
 .wi-actions .pa-btn:disabled { cursor: not-allowed; }
 .wi-hint {

@@ -50,7 +50,7 @@ export function PhotoMode() {
   const layout = useKeybindingStore((s) => s.layout)
   const keyLabel = key ? keyCapLabel(key, layout) : null
 
-  // Toggle key (5) and Esc. Capture phase, so Esc leaves photo mode without also dropping a warp lock.
+  // Toggle key (5) and Esc. Capture phase, so Esc leaves photo mode without also dropping the lock.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTypingTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) return

@@ -91,7 +91,7 @@ await touch('touchStart', [[jump.x, jump.y, 3]]); await sleep(150); await touch(
 await sleep(250)
 r.jump = { y0, yAfter: (await state()).y }
 // layout of the right-thumb cluster + hidden buttons
-r.layout = await page.evaluate(() => Object.fromEntries(['touch-btn-brake', 'touch-btn-enter', 'touch-btn-warp', 'touch-btn-lock', 'touch-btn-exit'].map((id) => {
+r.layout = await page.evaluate(() => Object.fromEntries(['touch-btn-brake', 'touch-btn-enter', 'touch-btn-lock', 'touch-btn-exit'].map((id) => {
   const el = document.getElementById(id); if (!el) return [id, null]
   const b = el.getBoundingClientRect(); return [id, getComputedStyle(el).display === 'none' ? 'hidden' : `${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)} "${el.textContent}"`]
 })))

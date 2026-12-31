@@ -35,7 +35,7 @@ export function TutorialCard() {
   const toast = useProgressStore((s) => s.toast)
   const keys: Record<string, string> = {
     forward: useKeyLabel('thrust'),
-    sprint: useKeyLabel('warp'),
+    sprint: useKeyLabel('sprint'),
     jump: useKeyLabel('jump'),
     library: useKeyLabel('library'),
     use: useKeyLabel('kick'),

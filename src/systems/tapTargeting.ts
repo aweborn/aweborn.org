@@ -54,7 +54,7 @@ export function worldScreenPos(worldId: string): { x: number; y: number } | null
 }
 
 /**
- * The lockable world (in warp range, in front of the camera) whose centre is
+ * The lockable world (in lock-on range, in front of the camera) whose centre is
  * nearest the tap, within PICK_RADIUS_PX; null if none.
  */
 export function pickWorldAt(clientX: number, clientY: number): string | null {

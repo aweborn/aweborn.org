@@ -6,7 +6,6 @@ import { music, HEAR_FAR, type SoundingWorld } from '../audio/music/director'
 import { audio } from '../audio/engine'
 import { flightController } from '../systems/FlightController'
 import { interiorController } from '../systems/InteriorController'
-import { warpSystem } from '../systems/WarpSystem'
 import { useUniverseStore } from '../stores/universeStore'
 import { useWorldStore } from '../stores/worldStore'
 import { useSkyStore } from '../stores/skyStore'
@@ -16,7 +15,7 @@ import { getPresenceState } from '../hooks/usePresence'
 /**
  * Feeds the music director from the game, ~15 times a second (2026-11-03):
  * where your character is and which way it faces (the ears), the worlds
- * near you in space, the world you're in, the pool, the sun, speed, warp and
+ * near you in space, the world you're in, the pool, the sun, speed and
  * company. Rendered in both views; renders nothing.
  */
 
@@ -87,7 +86,6 @@ export function MusicDriver() {
       }
     }
 
-    const warp = warpSystem.getState()
     const quality = useQualityStore.getState()
     music.update({
       ear,
@@ -96,8 +94,6 @@ export function MusicDriver() {
       originDistance,
       beyondFrontier,
       speed,
-      charge: warp.phase === 'charging' ? warp.chargeProgress : 0,
-      leaping: warp.phase === 'leaping',
       company: Math.min(4, company),
       sun: useSkyStore.getState().sun,
       band: audio.currentBand ?? 'medium',

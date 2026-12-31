@@ -8,7 +8,7 @@
  * account, and the device keeps playing it. Each session plays one character
  * (`session_character`) and can switch to any of the account's characters.
  *
- * The World Index is per account (any character can warp to anything the
+ * The World Index is per account (every character shares what the
  * person has found).
  *
  * Tables live in `universe.db` beside the auth tables, so backups/DR cover them.

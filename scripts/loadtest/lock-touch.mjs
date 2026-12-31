@@ -1,7 +1,7 @@
-// Tap-to-lock + contextual ENTER / WARP check (2026-10-22).
+// Tap-to-lock + contextual ENTER check (2026-10-22; the WARP button went with warp, 2026-12-31).
 // usage: W=390 H=844 OUT=<dir> node scripts/loadtest/lock-touch.mjs [url]   (needs the Vite dev server; Chrome installed)
 // Space: no LOCK button; tapping a planet locks it; tapping the target chip switches; tapping a radar
-// blip locks it; WARP shows only while locked (gone with nothing in range); ENTER shows only when
+// blip locks it; no WARP button exists; ENTER shows only when
 // close to a world, and tapping it goes in.
 import puppeteer from 'puppeteer-core'
 
@@ -36,7 +36,7 @@ const state = () => page.evaluate(() => {
   const vis = (s) => { const el = document.querySelector(s); return el ? (el.classList.contains('touch-btn--off') ? 'off' : getComputedStyle(el).visibility) : 'absent' }
   return {
     target: document.querySelector('#hud-target-chip .hud-target-name')?.textContent?.replace('◇', '').trim() ?? null,
-    warp: vis('#touch-btn-warp'),
+    warp: vis('#touch-btn-warp'), // 'absent' since 2026-12-31
     enter: vis('#touch-btn-enter'),
     lock: vis('#touch-btn-lock'),
   }
@@ -97,7 +97,7 @@ if (radar && blip) {
   await shot('3-radar')
 }
 
-// Nothing in range → no lock, no WARP
+// Nothing in range → no lock
 await page.evaluate(async () => {
   const { flightController } = await window.__imp('/src/systems/FlightController.ts')
   flightController.position.set(4000, 900, 4000)

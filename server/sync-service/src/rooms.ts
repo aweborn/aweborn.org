@@ -1745,7 +1745,7 @@ export class RoomManager {
   //   0x0c = ping             (client → server; echoed back with the server's clock, float64 LE ms: heartbeat M7c + clock sync)
   //   0x0d = sim-input        (client → server: binary input bundle + predicted state, shared/sim/wire.ts, 9B)
   //   0x0e = sim-correct      (server → client: authoritative state + acked seq, only on disagreement)
-  //   0x0f = sim-reset        (client → server: an out-of-sim move — spawn, warp, teleport, world exit)
+  //   0x0f = sim-reset        (client → server: an out-of-sim move — spawn, teleport, world exit)
   //   0x10 = sim-resume       (client → server: back online; the offline flight log follows, 9C)
   //   0x11 = steer            (server → client: 1 byte, 1 = this screen steers, 0 = another screen of the player does;
   //                            client → server: empty, "Play here", M9)

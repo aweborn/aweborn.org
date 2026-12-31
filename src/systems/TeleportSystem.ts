@@ -5,7 +5,7 @@
  * NFC cards and QR codes encode these URLs, so this is a permanent public API.
  *
  * Flow: parse the URL on boot → `GET /worlds/:id` on the sync-service →
- * reuse the warp arrival flash → **enter the world** (every link lands inside,
+ * play the arrival flash → **enter the world** (every link lands inside,
  * like opening a game pack; Alex, 2026-10-13) → show a notice. Older links may
  * carry `?a=in`; the query string is ignored.
  *
@@ -17,7 +17,7 @@
  *
  * Tapping a card while the app is open is a normal navigation (new page
  * load), so boot handling covers it. `teleportToId()` is the in-app entry
- * point for future share links / World Index warps.
+ * point for share links.
  */
 
 import * as THREE from 'three'

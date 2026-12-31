@@ -129,7 +129,7 @@ export default function App() {
     if (webglSupported) startWaveWatcher()
   }, [webglSupported])
 
-  // Procedural sound (ambience follows the pool; wave, creation, discovery, warp).
+  // Procedural sound (ambience follows the pool; wave, creation, discovery).
   useEffect(() => {
     if (webglSupported) startAudio()
   }, [webglSupported])
