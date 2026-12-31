@@ -417,7 +417,7 @@ No model, no texture and no new download: plain shapes (Q9). No new table: `taug
 
 ## Warp is removed; chapter 7 is Voyager (built 2026-12-31)
 
-Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. We want it to feel vast!"*). Built by the engineering agent in pieces: **the first took the feature out of the game** (pull request #56, merged and deployed 2026-12-31); **the second renamed what was still called warp in the code and brought the older documents up to date**; the third is where a returning player with no card starts (below, "Still to do").
+Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. We want it to feel vast!"*). Built by the engineering agent in pieces: **the first took the feature out of the game** (pull request #56, merged and deployed 2026-12-31); **the second renamed what was still called warp in the code and brought the older documents up to date**; **the third is where a returning player with no card starts** ([below](#the-third-piece-with-no-card-a-player-starts-where-they-left-off-built-2026-12-31)).
 
 ### What a player meets
 
@@ -472,10 +472,31 @@ Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. 
 
 The engineering agent does not edit the design bible. It still describes warp in these places (line numbers as of 2026-12-31): the table of contents entry and the section "Warp Mechanic (K Key)" (39, 496 to 505); the key tables (461, 520, 539, 550); "Teleport vs. Warp" under the cards (596); the World Index ("can be warped to", "World Index Warp", "can now be warped to from anywhere", 624, 625, 638); "by flying or … by warp" (663); "Warp comes last" in the ladder (797); the music ("a warp pulls everything into the charge", 858); and the two decided questions on the World Index's warp rules (954, 955).
 
+### The third piece: with no card, a player starts where they left off (built 2026-12-31)
+
+Alex, on slice 3's readings: *"agree with last one from 4, where they left off"*. Firstlight is for Origin's card and for someone with nowhere to return to.
+
+**What a player meets.** Before, a player who had not finished the required set was put in Firstlight every time they opened the game without a card, at the place of their next step, wherever they had been. Now the game puts them back where they were: at their spot in the village, inside another world, or out in space. The tutorial's card still names their step, and away from Firstlight it offers "Take me there". A player who has finished the required set already started where they left off; nothing changes for them. A first visit still starts in Firstlight.
+
+**How it is made.** `TeleportSystem.handleBootLink`, the branch with no card: it asks `locationStore` for the saved place (`teleportSystem.savedPlace`), and when there is one that counts it calls `firstlight.stayPut()` and leaves the rest to `locationStore`'s `restore()`, as for any returning player. `stayPut()` also stops the late landing (a ladder that answers after the start has decided). The saved place is read once per page now, not twice.
+
+**A start that could only be decided late.** The app gives its sign-in 5 s and then starts the page as a guest; on a slow phone or a crowded network the player is known only after that. The start has then found no saved place (a guest has none), and the late landing in `firstlight.ts` used to put the returning player in Firstlight after all. It now asks first (`setReturnHook`): with no card, the player still in space and a saved place that counts, `locationStore` puts them back there; otherwise the landing goes on as before. This was found by the walkthrough on the operations server, where sign-in often runs past its 5 s.
+
+**Readings by engineering (not Alex's words; say if any is wrong)**
+
+1. **A place saved before the player had been anywhere does not count** (`shared/startPlace.ts`). The game saves a place a second or two after the first page load, so a first-timer who closes the tab while the village is still loading has one: the point every new star is made at, in space. Coming back, they would have started out there, never having seen Firstlight. That one point is treated as nowhere to return to. Anywhere else, in a world or in space, counts.
+2. **"Where they left off" inside Firstlight is their own spot**, not the starting place of their step. A room of people who come back together stand where each of them stood.
+3. **A world that is gone**: the player starts in space where their star was parked beside it (the rule the saved place always had).
+4. **Guests** (no session at all) are as before: no tutorial is read for them, and their place is kept for the tab's life only.
+5. **The late start moves the player after a few seconds in space**, as the late landing in Firstlight already did. If in those seconds they have gone into a world, or a card has arrived, they are left alone (a world other than Origin: the late landing takes them to Firstlight, as before).
+
+**Checked.** Typecheck, lint, the shared tests (four new, for the rule in reading 1). A new walkthrough, `scripts/verify/rig/check-left-off.mjs`, phone size, three first-timers: one walks to another spot in the village and comes back to it; one left off far out in space and comes back there, and the card's "Take me there" takes them to Firstlight; one had only the fresh starting point saved and starts in Firstlight. 10 of 10, at normal speed and again with the page's CPU divided by 4 (`SLOW=4`), which is how a start that is decided late was tried on purpose. Which of the two starts a given run took is not recorded; the late one was certainly taken in the run that found the fault. The same script run against the old start fails the first two cases, so it does test the change. `check-card-link.mjs` and `check-firstlight.mjs` (phone) again: 7 of 7 and 75 of 75.
+
+**Not checked.** A real phone. A second device (the place is read from the server there; the walkthrough's browser also had its own copy). The other screen sizes: nothing new is drawn. With task AWE-150 (a first-timer's card lands in its world), which was not merged when this was built: the two change different branches of the same function, and the case "left off inside a card's world" is what case B stands in for.
+
 ### Still to do
 
-- **A returning player who opens the game with no card starts where they left off** (item 4 of the task). It is in the same arrival code as task AWE-150, which another run of the engineering agent is building today; it follows that one.
-- **Production's count** (above, under "Not checked").
+- **Production's count** of characters who had reached chapter 7 (above, under "Not checked"): for someone who can read production's database.
 
 ## A guided first use of each making tool (built 2026-12-31)
 
@@ -578,8 +599,9 @@ A guide is finished by **the ladder's own step** (`shared/progress.ts` → `TOOL
 
 | Date | What |
 | --- | --- |
+| 2026-12-31 | **With no card, a player starts where they left off** (task AWE-151, third piece): also with the required set not done; Firstlight is for a first visit and for Origin's card. [What a player meets, five readings, what was checked](#the-third-piece-with-no-card-a-player-starts-where-they-left-off-built-2026-12-31). |
 | 2026-12-31 | **A guided first use of each making tool, built by the engineering agent** (task AWE-149): a teacher's "Show me" begins a guide, one step in hand on the tutorial's card (inside the tool's sheet while it is open), into a world of the player's own, ended by the ladder's own step; "I know this" puts it away and the teacher's "Guide me" begins it again. Nothing new is stored about a player; which guides are begun is kept in the browser. Nine readings to confirm. Walked in a scripted browser at four sizes; no person, no real phone. The session record's count of each guide is a second pull request, for Alex. |
-| 2026-12-31 | **The names and the older documents follow** (task AWE-151, second piece): `WarpSystem` is `TargetLock`, `WarpEffect` is `ArrivalEffect`; dated notes in phases 04, 05, 07, 08, 09, the rough draft, the README's tables and the plans; what `ROADMAP.md` still says about warp is listed for Alex. [The second piece](#the-second-piece-names-and-documents-2026-12-31). |
+| 2026-12-31 | **The names and the older documents follow** (task AWE-151, second piece, pull request #57, merged the same day): `WarpSystem` is `TargetLock`, `WarpEffect` is `ArrivalEffect`; dated notes in phases 04, 05, 07, 08, 09, the rough draft, the README's tables and the plans; what `ROADMAP.md` still says about warp is listed for Alex. [The second piece](#the-second-piece-names-and-documents-2026-12-31). |
 | 2026-12-31 | **Warp taken out of the game by the engineering agent** (task AWE-151, first piece, pull request #56, merged and deployed the same day): no charge, no leap, no WARP button, no chapter gate; locking on stays; the World Index shows the way instead of warping; chapter 7 is Voyager; stored column names kept. [What a player meets, five readings, what was checked and what was not](#warp-is-removed-chapter-7-is-voyager-built-2026-12-31). |
 | 2026-12-30 | **All four slices are live.** Alex merged slices 2, 3 and 4 (pull requests #40, #41, #42; the last two on 2026-12-30 at 00:24 and 00:27 UTC) and each deploy ended without error. Checked by the engineering agent on 2026-12-30 from GitHub only: the three pull requests show as merged and the three deploy runs as successful. Not checked: the live game itself, the ladder reset on production's data, a real phone, a person. The readings under each slice stand until Alex corrects one. |
 | 2026-12-29 | **Slice 4 built by the engineering agent** (task AWE-116), in a pull request on top of slice 3 that waits for Alex (`needs-alex`): four teachers stand in Firstlight (World and Terrain beside the door, Making and Games by the street); each making tool is locked until its teacher has shown it; a locked tool names its teacher and Your journey can take the player there; being shown pays no awe. Nine readings to confirm. Walked in a scripted browser at four sizes; no person, no real phone. |

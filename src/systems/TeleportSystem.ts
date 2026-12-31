@@ -34,7 +34,8 @@ import { recordArrival, useWorldIndexStore } from '../stores/worldIndexStore'
 import { grantLeashTo } from './leash'
 import { forgetCard, rememberCard } from '../lib/lastCard'
 import { hasPlayedBefore } from '../lib/sessionTelemetry'
-import { landInFirstlight, setLandedHook } from './firstlight'
+import { landInFirstlight, setLandedHook, setReturnHook, stayPut } from './firstlight'
+import { wentSomewhere, type SavedPlace } from '@aweborn/shared/startPlace'
 
 // ── Config ───────────────────────────────────────────────────────────
 
@@ -237,6 +238,10 @@ class TeleportSystem {
   private _enterTimer: ReturnType<typeof setTimeout> | null = null
   /** How many teleports have landed this page load. A saved spot is never restored on top of one. */
   arrivals = 0
+  /** The place this player left off at, if one is saved. Set by locationStore, which reads it (and imports this file). */
+  savedPlace: () => Promise<SavedPlace | null> = async () => null
+  /** Put the player back at that place now. Set by locationStore too (its `restore()`). */
+  restoreSavedPlace: () => Promise<void> = async () => {}
 
   /**
    * Handle a teleport link in the current URL, if any. Call once on boot.
@@ -252,7 +257,13 @@ class TeleportSystem {
         else this.waitForOnline(waiting)
         return
       }
-      // No card at all: someone who has not finished the required set still starts in Firstlight (Phase 11)
+      // No card at all. A player with a place to return to starts where they left off, also with the required
+      // set not done (Alex, 2026-12-31): locationStore puts them there. Firstlight is for someone with nowhere
+      // to return to (Phase 11); a place saved before they had been anywhere does not count (shared/startPlace.ts).
+      if (wentSomewhere(await this.savedPlace())) {
+        stayPut()
+        return
+      }
       await landInFirstlight()
       return
     }
@@ -416,3 +427,11 @@ class TeleportSystem {
 /** Singleton teleport system. */
 export const teleportSystem = new TeleportSystem()
 setLandedHook(() => teleportSystem.arrivedInFirstlight())
+// The start could not tell who this was (sign-in ran past its 5 s on a slow phone or a crowded network), and now
+// it can: with no card and a place to return to, they go back there instead of being landed in Firstlight
+setReturnHook(async () => {
+  if (teleportSystem.arrivals > 0 || useUniverseStore.getState().activeWorldId) return false
+  if (!wentSomewhere(await teleportSystem.savedPlace())) return false
+  await teleportSystem.restoreSavedPlace()
+  return true
+})

@@ -45,6 +45,15 @@ let landed = false
 let onLanded: () => void = () => {}
 /** TeleportSystem's part of a landing (the saved place stands down, the notice): set by it, so this file need not import it. */
 export function setLandedHook(fn: () => void): void { onLanded = fn }
+/**
+ * The start put the player back where they left off (TeleportSystem → handleBootLink): nothing lands them
+ * in Firstlight on this page, also not a ladder that answers late. The tutorial's card still says the step
+ * and offers the way there.
+ */
+export function stayPut(): void { landed = true }
+/** TeleportSystem's answer for a late start: did it put the player back where they left off instead? */
+let returnInstead: () => Promise<boolean> = async () => false
+export function setReturnHook(fn: () => Promise<boolean>): void { returnInstead = fn }
 /** A ladder that answers after the start has decided still lands the player, for this long after the page opened. */
 const LATE_LANDING_MS = 120_000
 
@@ -67,7 +76,7 @@ function tick(): void {
   // The ladder came too late for the start to wait for it (a slow phone, a slow network): land them now, once
   if (!landed && step && landing(step) && useUniverseStore.getState().activeWorldId !== ORIGIN_WORLD_ID && performance.now() < LATE_LANDING_MS) {
     landed = true
-    void landInFirstlight()
+    void returnInstead().then((returned) => { if (!returned) void landInFirstlight() })
   }
   // Out of the door with flying left to do: the pointer leads to the world of the card they came with (Q1b)
   if (step === 'fly' && useUniverseStore.getState().activeWorldId === null && !pointed) {
