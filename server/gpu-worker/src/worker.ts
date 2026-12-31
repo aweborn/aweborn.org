@@ -159,12 +159,31 @@ export function createWorker(o: WorkerOptions) {
 
   async function run(j: Held): Promise<void> {
     const recipe = o.recipes.get(j.recipe)!;
-    let judgeReady: Promise<void> = Promise.resolve();
     if (o.judgeSwitch) {
       if (j.adult) {
-        // Loads while the picture is being made; the check below waits for it.
+        // Up before the picture is started, not beside it: the picture model then takes what is left of the
+        // card. Started beside Chroma it ran out of memory six times (real box, 2026-12-31).
         judgeUp = true;
-        judgeReady = o.judgeSwitch.up().catch((err) => log(`[worker] ${j.id}: the judge did not come up: ${err instanceof Error ? err.message : "error"}`));
+        const coming = o.judgeSwitch.up().then(() => true, (err) => { log(`[worker] ${j.id}: the judge did not come up: ${err instanceof Error ? err.message : "error"}`); return false; });
+        // Beside a small picture model it loads in seconds. If it has not, a big one (Chroma) is holding
+        // the card: clear it, and the judge's next start finds room.
+        let slow: ReturnType<typeof setTimeout> | undefined;
+        const quick = await Promise.race([coming, new Promise<null>((r) => { slow = setTimeout(() => r(null), 25_000); })]);
+        clearTimeout(slow);
+        if (quick === null && loaded !== null) {
+          log(`[worker] ${j.id}: clearing the card so the judge can load`);
+          await o.comfy.free().catch(() => {});
+          loaded = null;
+        }
+        const up = quick ?? await coming;
+        if (!up) {
+          // Fails closed, and before any card time is spent on a picture that could not be checked.
+          j.doneAt = now(); j.seconds = 0; j.inputs = {};
+          j.error = "refused by the output check: the check did not answer";
+          j.status = "failed";
+          log(`[worker] ${j.id}: failed recipe=${j.recipe} error=${j.error}`);
+          return;
+        }
       } else if (judgeUp !== false) {
         await o.judgeSwitch.down().catch((err) => log(`[worker] ${j.id}: could not stop the judge: ${err instanceof Error ? err.message : "error"}`));
         judgeUp = false;
@@ -186,7 +205,6 @@ export function createWorker(o: WorkerOptions) {
       files = await o.comfy.wait(promptId, recipe.output.node, jobTimeoutMs);
       const made = await o.comfy.read(files[0]);
       if (j.adult) {
-        await judgeReady;
         // Fails closed: no judge, a judge that throws, or anything but a clear pass, and the picture is dropped here.
         const v = o.adultCheck ? await o.adultCheck(made).catch(() => ({ ok: false, why: "the check did not answer" })) : { ok: false, why: "no check is installed" };
         if (!v.ok) throw new Error(`refused by the output check: ${v.why ?? "refused"}`);
