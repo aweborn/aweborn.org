@@ -10,7 +10,7 @@ import { DonationPortal } from './DonationPortal'
 import { UniverseWorlds } from './UniverseWorlds'
 import { PlayerStars } from './PlayerStars'
 import { PlayerOrb, triggerSlingshotPulse } from './PlayerOrb'
-import { WarpEffect } from './WarpEffect'
+import { ArrivalEffect } from './ArrivalEffect'
 import { GravityFieldLines } from './GravityFieldLines'
 import { SlingshotArc } from './SlingshotArc'
 import { PortalBeacon } from './PortalBeacon'
@@ -48,7 +48,7 @@ import { inputManager } from '../systems/InputManager'
 import { flightController } from '../systems/FlightController'
 import { cameraController } from '../systems/CameraController'
 import { gravitySystem } from '../systems/GravitySystem'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { newcomerCanGo, onScreen, pointerAngle } from '@aweborn/shared/targetPointer'
 import { MusicDriver } from './MusicDriver'
 import { sceneHints, setPickCamera } from '../systems/tapTargeting'
@@ -146,7 +146,7 @@ function FlightSystem() {
     if (isInWorld) {
       inputManager.setContext('world')
       flightController.setEnabled(false)
-      warpSystem.cancel() // Drop the lock on world entry
+      targetLock.cancel() // Drop the lock on world entry
     } else {
       inputManager.setContext('universe')
       flightController.setEnabled(true)
@@ -159,11 +159,11 @@ function FlightSystem() {
   useEffect(() => {
     const sync = () => {
       const view = useProgressStore.getState().view
-      warpSystem.setNewcomer(view != null && view.stats.visits === 0)
+      targetLock.setNewcomer(view != null && view.stats.visits === 0)
     }
     sync()
     // …and only for a world they can enter (not 18+ behind a closed door) and reach (inside the cradle)
-    warpSystem.newcomerCanGo = (w) =>
+    targetLock.newcomerCanGo = (w) =>
       newcomerCanGo(
         {
           adult: isAdultWorld(w),
@@ -210,7 +210,7 @@ function FlightSystem() {
     setPickCamera(state.camera) // touch: tap a planet to lock on
 
     // Latch J / Esc for the fixed-step lock logic below (a frame may have 0..4 steps)
-    warpSystem.captureInput()
+    targetLock.captureInput()
 
     // ── Fixed-timestep physics accumulator ──
     // Accumulate frame time, then step the shared deterministic sim
@@ -233,7 +233,7 @@ function FlightSystem() {
 
     while (physicsAccumulator.current >= PHYSICS_DT && substeps < MAX_SUBSTEPS) {
       // Lock-on: which worlds are in range, and the keys that pick one
-      warpSystem.update(flightController.position, worlds)
+      targetLock.update(flightController.position, worlds)
 
       // Flight physics
       const info = flightController.step(input, simWorld)
@@ -266,29 +266,29 @@ function FlightSystem() {
     }
 
     // ── Project locked target to screen space (for crosshair tracking) ──
-    const warpState = warpSystem.getState()
-    const warpLockPos = warpState.lockedTargetPosition
-    if (warpLockPos && warpState.phase === 'locked') {
-      const projected = warpLockPos.clone().project(camera)
+    const lockState = targetLock.getState()
+    const lockPos = lockState.lockedTargetPosition
+    if (lockPos && lockState.phase === 'locked') {
+      const projected = lockPos.clone().project(camera)
       // projected.x/y are in NDC (-1 to 1), convert to CSS percentages
       const screenX = (projected.x * 0.5 + 0.5) * 100
       const screenY = (-projected.y * 0.5 + 0.5) * 100
       // Only show if target is in front of the camera (z < 1)
       if (projected.z < 1) {
-        warpSystem.setTargetScreenPos({ x: screenX, y: screenY })
+        targetLock.setTargetScreenPos({ x: screenX, y: screenY })
       } else {
-        warpSystem.setTargetScreenPos(null)
+        targetLock.setTargetScreenPos(null)
       }
       // Out of view (off the screen or behind): an arrow at the edge says which way to turn
       if (onScreen(screenX, screenY, projected.z < 1)) {
-        warpSystem.setTargetPointerAngle(null)
+        targetLock.setTargetPointerAngle(null)
       } else {
-        const inCamera = projected.copy(warpLockPos).applyMatrix4(camera.matrixWorldInverse)
-        warpSystem.setTargetPointerAngle(pointerAngle(inCamera.x, inCamera.y))
+        const inCamera = projected.copy(lockPos).applyMatrix4(camera.matrixWorldInverse)
+        targetLock.setTargetPointerAngle(pointerAngle(inCamera.x, inCamera.y))
       }
     } else {
-      warpSystem.setTargetScreenPos(null)
-      warpSystem.setTargetPointerAngle(null)
+      targetLock.setTargetScreenPos(null)
+      targetLock.setTargetPointerAngle(null)
     }
 
     // ── Update stores ──
@@ -444,7 +444,7 @@ function UniverseView({ playerColor }: { playerColor: string }) {
       <PlayerOrb color={playerColor} />
 
       {/* The flash and burst when a card or link lands you somewhere */}
-      <WarpEffect />
+      <ArrivalEffect />
 
       {/* The Aweborn Portal: Origin's door (the giving sheet moved inside, to the Wellkeeper) */}
       <DonationPortal onActivate={enterOriginByTap} />

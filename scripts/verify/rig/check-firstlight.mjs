@@ -184,7 +184,7 @@ if (touch) check("at the door the button says LEAVE", !!(await waitFor(() => pag
 await press(page, "#touch-btn-enter", "KeyC");
 check("the door leads out to space", !!(await waitFor(async () => (await world(page)) === null, 20000)), `in ${await world(page)}`);
 check("leaving ticks Leave, and the card says fly", !!(await waitFor(has("leave"), 15000, 500)) && !!(await stepIs(page, "fly")), JSON.stringify(await tut(page)));
-const locked = await waitFor(() => page.evaluate(async (W) => (await import("/src/systems/WarpSystem.ts")).warpSystem.getState().lockedTarget?.id === W, W), 30000);
+const locked = await waitFor(() => page.evaluate(async (W) => (await import("/src/systems/TargetLock.ts")).targetLock.getState().lockedTarget?.id === W, W), 30000);
 check("the pointer is on the world the card was for", !!locked);
 await waitFor(() => card(page), 20000);
 await cardFits(page, "fly");

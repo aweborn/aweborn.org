@@ -2,7 +2,7 @@ import { memo, useRef, useEffect, useCallback, type PointerEvent as ReactPointer
 import { useUniverseStore } from '../stores/universeStore'
 import { getPresenceState } from '../hooks/usePresence'
 import { flightController } from '../systems/FlightController'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { radarHits } from '../systems/tapTargeting'
 import { ORIGIN_WORLD_ENTRY } from '@aweborn/shared/crdt-schema'
 import * as THREE from 'three'
@@ -391,7 +391,7 @@ export const RadarMinimap = memo(function RadarMinimap() {
       const d = Math.hypot(h.x - x, h.y - y)
       if (d < bestD) { bestD = d; best = h.id }
     }
-    if (best) warpSystem.lockOnto(best)
+    if (best) targetLock.lockOnto(best)
   }, [])
 
   // Start/stop render loop

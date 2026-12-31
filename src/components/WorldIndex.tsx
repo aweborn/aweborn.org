@@ -14,7 +14,7 @@ import {
 import { useUniverseStore } from '../stores/universeStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { inputManager } from '../systems/InputManager'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { showNotice } from '../systems/TeleportSystem'
 import { WorldCard } from './WorldCard'
 import { matchesBinding, keyLabel } from '../stores/keybindingStore'
@@ -400,7 +400,7 @@ function WorldDetail({
   // it is and points to it when it is out of view; the player flies there.
   const showWay = () => {
     if (!target) return
-    warpSystem.lockRemote(target)
+    targetLock.lockRemote(target)
     onShowWay()
     showNotice({
       kind: 'arrived',

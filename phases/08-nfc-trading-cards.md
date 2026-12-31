@@ -21,7 +21,7 @@ Turn Aweborn worlds into **physical NFC trading cards**. Tap a phone to a card a
 | Chip | NTAG213 (≈60-byte payload fits in its 144 bytes), NDEF URI record, **locked read-only** |
 | Per-card serials | **No.** The card is just the world ID |
 | Anti-clone | **Not needed.** Low stakes by design. NTAG 424 DNA (SUN) is a documented future option only |
-| World Index | Persistent personal index; any discovery method counts; warp to any entry from anywhere |
+| World Index | Persistent personal index; any discovery method counts; warp to any entry from anywhere *(warp removed 2026-12-31: the index shows the way to an entry and the player flies; a card or link teleports. [Phase 11 → Warp is removed](./11-tutorial-village.md#warp-is-removed-chapter-7-is-voyager-built-2026-12-31))* |
 | First discovery | `first-world-visit` awe (**XP + high-water reach**, never pool mana; Phase 05, 2026-10-13) + card-reveal animation + World Index entry |
 | Programs | Curated sets (Aweborn) **and** print-your-world on demand (players, companies, events) |
 | Money | Sold as fundraiser (proceeds → Stripe → mana pool) **and** given free at events |
@@ -36,7 +36,7 @@ Turn Aweborn worlds into **physical NFC trading cards**. Tap a phone to a card a
 | Teleport | Set player position directly + reuse WarpSystem arrival effects | Feels native; no lock-on or charge required |
 | World Index storage | Server-side per-player record + local IndexedDB cache | Must survive tab closes and work offline; currently `playerId` is `sessionStorage` only |
 | Card permanence | IDs immutable, worlds never hard-deleted, `/w/` + `?a=` is a permanent public API | Printed cards can't be patched |
-| Card role | **Shortcut and souvenir, never the only door** (Alex, 2026-10-14). A card is the fastest way to a world (instant jump, even to the far reaches) and a keepsake you can hold and give; every world stays reachable by flying or, after the warp chapter, by warp | The cosmos is vast, so cards move people across it, without money buying access |
+| Card role | **Shortcut and souvenir, never the only door** (Alex, 2026-10-14). A card is the fastest way to a world (instant jump, even to the far reaches) and a keepsake you can hold and give; every world stays reachable by flying or, after the warp chapter, by warp *(by flying only, since warp was removed on 2026-12-31)* | The cosmos is vast, so cards move people across it, without money buying access |
 | Cards and the mission | **Cards are part of the mission, not merchandise** (Alex, 2026-10-14): they bring people into the game, and their play feeds the research into humane, engaging work. Pricing ~$8–10 per card vs ~$2 production (before art, packaging, shipping) | "We need the cards to move people"; the attorney confirms the substantially-related framing (business plan v0.4 §9) |
 
 ---
@@ -268,6 +268,9 @@ All sizes come from one file, [`scripts/cards/lib/format.mjs`](../scripts/cards/
 - `[x]` Replace the temporary `CRDTDevOverlay` world list in production with the World Index (2026-10-13): the panel stays mounted (it owns the sync connection) but starts hidden in prod and has no world list there; backtick still opens it (only world-creation tool until Phase 07)
 
 ### World Index Warp
+
+> **Removed 2026-12-31** (Alex: *"Let's remove warp. We want it to feel vast!"*). The detail's button is "Show the way": `targetLock.lockRemote` locks the world from any distance, the HUD names it, says how far it is and points to it, and the player flies. [Phase 11 → Warp is removed](./11-tutorial-village.md#warp-is-removed-chapter-7-is-voyager-built-2026-12-31).
+
 - `[x]` Select entry → warp charge (K visuals) → teleport (`warpSystem.lockRemote`, hold K; camera snaps on arrival). Hold-K leap from a remote lock not yet tried by hand
 - `[x]` Rules: free, standard K charge, no cooldown
 
@@ -336,7 +339,7 @@ All sizes come from one file, [`scripts/cards/lib/format.mjs`](../scripts/cards/
 - [ ] All world IDs are UUIDv4; no legacy short IDs remain (or legacy is explicitly supported)
 - [ ] World Index persists across tab closes and page reloads
 - [ ] First discovery generates awe (XP + Frontier reach) and shows the card-reveal moment; repeat visits don't
-- [ ] Player can warp to any World Index world from anywhere in the universe (once warp is unlocked: [Phase 05 ladder](./05-mana-economy.md#experience--levels))
+- [x] ~~Player can warp to any World Index world from anywhere in the universe (once warp is unlocked: [Phase 05 ladder](./05-mana-economy.md#experience--levels))~~ *(dropped 2026-12-31: warp is removed; the index shows the way instead)*
 - [ ] A physical NTAG213 card, locked, opens the correct world on both iOS and Android with no app installed
 - [ ] Every card in a set has an identical back
 - [ ] A player can order cards of their own world and the surplus becomes mana

@@ -5,11 +5,11 @@
  * "Show the way"); the HUD then marks it, says how far it is and points to it
  * when it is out of view. Getting there is flying.
  *
- * This file was the warp system. Warp (hold to charge, let go to leap to the
- * locked world) was removed on 2026-12-31 (Alex: "Let's remove warp. We want
- * it to feel vast!"; phases/11-tutorial-village.md → Decisions). What is left
- * is the lock, and the arrival flash that card and link teleports ask for.
- * The file and its names keep "warp" until the pull request that renames them.
+ * Until 2026-12-31 this was `WarpSystem.ts`: the lock, plus a warp (hold to
+ * charge, let go to leap to the locked world). Alex removed warp ("Let's
+ * remove warp. We want it to feel vast!"; phases/11-tutorial-village.md →
+ * Decisions). What is left is the lock, and the request for the arrival flash
+ * that card and link teleports make (drawn by ArrivalEffect.tsx).
  */
 
 import * as THREE from 'three'
@@ -35,10 +35,10 @@ const PORTAL_ENTRY: WorldEntry = ORIGIN_WORLD_ENTRY
 
 // ── Types ────────────────────────────────────────────────────────────
 
-export type WarpPhase = 'idle' | 'locked'
+export type LockPhase = 'idle' | 'locked'
 
-export interface WarpState {
-  phase: WarpPhase
+export interface LockState {
+  phase: LockPhase
   /** The world currently locked on to (null if no lock). */
   lockedTarget: WorldEntry | null
   /** Scene-space position of the locked target. */
@@ -58,10 +58,10 @@ export interface WarpState {
   newcomer: boolean
 }
 
-// ── Warp System ──────────────────────────────────────────────────────
+// ── Target lock ──────────────────────────────────────────────────────
 
-class WarpSystem {
-  private _phase: WarpPhase = 'idle'
+class TargetLock {
+  private _phase: LockPhase = 'idle'
   private _lockedTarget: WorldEntry | null = null
   private _lockedTargetPosition: THREE.Vector3 | null = null
   private _candidates: { world: WorldEntry; distance: number; scenePos: THREE.Vector3 }[] = []
@@ -185,7 +185,7 @@ class WarpSystem {
   }
 
   /** The current lock (for HUD/visuals). */
-  getState(): WarpState {
+  getState(): LockState {
     return {
       phase: this._phase,
       lockedTarget: this._lockedTarget,
@@ -204,14 +204,14 @@ class WarpSystem {
   }
 
   /**
-   * Ask WarpEffect to play the arrival flash + particles at the player's
+   * Ask ArrivalEffect to play the arrival flash + particles at the player's
    * position (e.g. after a teleport link). Consumed once per request.
    */
   requestArrivalEffect(): void {
     this._arrivalEffectRequested = true
   }
 
-  /** Used by WarpEffect: true once per requestArrivalEffect(). */
+  /** Used by ArrivalEffect: true once per requestArrivalEffect(). */
   consumeArrivalEffect(): boolean {
     const requested = this._arrivalEffectRequested
     this._arrivalEffectRequested = false
@@ -265,7 +265,7 @@ class WarpSystem {
     this._targetScreenPos = pos
   }
 
-  /** The locked target is out of view: which way to turn (see WarpState.targetPointerAngle). */
+  /** The locked target is out of view: which way to turn (see LockState.targetPointerAngle). */
   setTargetPointerAngle(angle: number | null): void {
     this._targetPointerAngle = angle
   }
@@ -331,4 +331,4 @@ class WarpSystem {
 }
 
 /** Singleton lock-on system. */
-export const warpSystem = new WarpSystem()
+export const targetLock = new TargetLock()

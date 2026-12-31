@@ -470,7 +470,7 @@ Every player-made thing has to be able to come back to life in another world: mo
 | Presence | **Always on:** one continuous piece that keeps changing (slow chord changes, swelling pads, a lead that drifts in and out). Replaces the drone |
 | Universe music source | **Generative synth in the browser:** no files, works offline, free, reacts live |
 | Pool level | Always on, the pool shapes it: **high = lush and full, medium = calmer, low = thin and sparse, critical = one faint voice. Never silent.** *(ROADMAP's audio table said critical = silence and medium = "gentle hum"; rewritten to match, at Alex's request, 2026-11-03.)* |
-| Live shaping | **All of:** pool level; real day/night solar cycle (warmer + brighter by day, deeper + more spacious by night); flight (speed opens the filter and adds motion; warp pulls everything into the charge and lands on a new chord); a recognizable **home theme near Origin**; **Frontier edge / Ghost worlds** more distant and unresolved; **other players nearby** each add a faint voice to the harmony |
+| Live shaping | **All of:** pool level; real day/night solar cycle (warmer + brighter by day, deeper + more spacious by night); flight (speed opens the filter and adds motion; warp pulls everything into the charge and lands on a new chord *(removed with warp, 2026-12-31)*); a recognizable **home theme near Origin**; **Frontier edge / Ghost worlds** more distant and unresolved; **other players nearby** each add a faint voice to the harmony |
 | Every world sings | Every world is an audio source in space. **Unprompted worlds play their own version of the universe music, seeded from the world ID** (own key, own lead voice, own swell tempo). Planner music replaces it |
 | Flying past | **Crossfade by distance:** universe music fades down as the nearest world's music fades up; only the 1–2 closest worlds play; generated music downloads only when you get close |
 | Inside a world | The world's music (seeded or planner) plays everywhere inside. **A creator-set ambient sound replaces the music.** What you hear inside is what you hear from outside (music, seeded music or the ambient sound) |
@@ -494,7 +494,7 @@ Every player-made thing has to be able to come back to life in another world: mo
 3. **Worlds sing in space:** nearest 1–2 worlds, distance crossfade + panning; seeded worlds morph the engine toward their seed; planner music streams as a positional source.
 4. **Inside worlds:** world music everywhere inside; creator ambient sound replaces it (inside and from outside).
 5. **Planner music:** blueprint always has one music asset (~3 min, instrumental, seamless loop) → world `meta` music; Make → Music → *Use as world music* for owners; verify ElevenLabs on prod; check Privacy/Terms wording.
-6. **Live shaping:** solar, flight + warp, Origin home theme, Frontier/Ghost, nearby players.
+6. **Live shaping:** solar, flight ~~+ warp~~ *(the warp part went with warp, 2026-12-31)*, Origin home theme, Frontier/Ghost, nearby players.
 
 Alex has to listen to each slice (agent checks are meters only); expose `awebornAudio.music.*` console previews (band, solar, seed, warp).
 
