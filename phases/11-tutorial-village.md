@@ -417,7 +417,7 @@ No model, no texture and no new download: plain shapes (Q9). No new table: `taug
 
 ## Warp is removed; chapter 7 is Voyager (built 2026-12-31)
 
-Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. We want it to feel vast!"*). Built by the engineering agent in pieces: **this first piece takes the feature out of the game**; the second renames what is still called warp in the code and brings the older documents up to date; the third is where a returning player with no card starts (below, "Not in this piece").
+Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. We want it to feel vast!"*). Built by the engineering agent in pieces: **the first took the feature out of the game** (pull request #56, merged and deployed 2026-12-31); **the second renamed what was still called warp in the code and brought the older documents up to date**; the third is where a returning player with no card starts (below, "Still to do").
 
 ### What a player meets
 
@@ -430,8 +430,9 @@ Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. 
 
 ### How it is made
 
-- `src/systems/WarpSystem.ts` keeps the lock and loses the charge, the leap, the chapter gate and the "not yet" notice. It still carries its old name in this piece; the next piece renames it.
-- `src/components/WarpEffect.tsx` keeps the arrival flash that `TeleportSystem` asks for; the charge streaks and the leap flash are gone.
+- `src/systems/TargetLock.ts` (it was `WarpSystem.ts`; the object is `targetLock`) keeps the lock and loses the charge, the leap, the chapter gate and the "not yet" notice.
+- `src/components/ArrivalEffect.tsx` (it was `WarpEffect.tsx`) keeps the arrival flash that `TeleportSystem` asks for; the charge streaks and the leap flash are gone.
+- Nothing in `src/`, `shared/` or `server/` is named after warp any more, except the two stored columns below, the old binding name that is still read, and comments that say what a thing used to be. `scripts/video/warp.mjs` is not about this: it bends the page's clock for the video recorder.
 - The input action `warp` is `sprint` (`src/systems/InputManager.ts`, `shared/keybindings.ts`), live inside a world only. A key a player chose for it is stored under the old name on their device; it is read as their sprint key, so nobody loses a binding.
 - `shared/progress.ts`: chapter 7's name and what it opens; `WARP_CHAPTER` is `VOYAGER_CHAPTER`; the view's `warpUnlocked` is `voyager`. `shared/crdt-schema.ts`: `levelsSinceWarp` is `levelsSinceVoyager`; the mana cap's rule is unchanged.
 - **Stored fields keep their names: no migration.** The `progress` table's columns `warp_at` and `level_at_warp` (and the same two in `progress_before_village`) still hold when chapter 7 was reached and the level then. A comment on the table says so.
@@ -461,10 +462,20 @@ Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. 
 - The music by ear: the swell on a charge and the bloom on a leap were removed with their inputs; nothing else in the music changed.
 - A browser tab that was open before the deploy keeps the old code, warp included, until it is loaded again.
 
-### Not in this piece
+### The second piece: names and documents (2026-12-31)
 
-- **The names and the older documents** (next pull request): `WarpSystem` and `WarpEffect` renamed, phases 04, 05, 08 and 09, the README's tables, HANDOFF and the plans. `ROADMAP.md` is Alex's: what it says about warp is listed for him there.
+- The renames above, by search and replace; the walkthrough scripts that reach into the lock follow the new file name. Checked: typecheck, lint, the build, the shared and sync-service tests, and `check-no-warp.mjs` and `check-card-link.mjs` again after the rename: 61 of 61 at four sizes and 7 of 7.
+- Dated notes, not rewrites, where an older document states warp as a rule: [Phase 04](./04-navigation-controls.md) (status, the controls table, the Warp Mechanic section, the exit criterion that was never signed off), [Phase 05](./05-mana-economy.md) (the ladder, the gate), [Phase 08](./08-nfc-trading-cards.md) (World Index Warp), [Phase 09](./09-authoritative-flight.md) (warp as a sim action), [Phase 07](./07-genai-creation.md) (the music's live shaping), [ROUGH_DRAFT.md](./ROUGH_DRAFT.md), the README's tables, `HANDOFF.md`, `PLAN.md`, `MASTER_PLAN.md`, `MANA_COSTS.md`, `docs/BUSINESS_PLAN.md` and `docs/mobile-ui/SPEC.md`. Session logs are left as they were written.
+- Not touched: `public/proto/mobile-ui.html` (an old design mock-up with a WARP button drawn on it; it is a record of the 2026-10-21 grill, not a page players are sent to) and `docs/research/2026-11-adult-models/reconciliation-inventory.md` (an inventory dated 2026-11).
+
+### For Alex: `ROADMAP.md`
+
+The engineering agent does not edit the design bible. It still describes warp in these places (line numbers as of 2026-12-31): the table of contents entry and the section "Warp Mechanic (K Key)" (39, 496 to 505); the key tables (461, 520, 539, 550); "Teleport vs. Warp" under the cards (596); the World Index ("can be warped to", "World Index Warp", "can now be warped to from anywhere", 624, 625, 638); "by flying or … by warp" (663); "Warp comes last" in the ladder (797); the music ("a warp pulls everything into the charge", 858); and the two decided questions on the World Index's warp rules (954, 955).
+
+### Still to do
+
 - **A returning player who opens the game with no card starts where they left off** (item 4 of the task). It is in the same arrival code as task AWE-150, which another run of the engineering agent is building today; it follows that one.
+- **Production's count** (above, under "Not checked").
 
 ## Decisions
 
@@ -498,7 +509,8 @@ Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. 
 
 | Date | What |
 | --- | --- |
-| 2026-12-31 | **Warp taken out of the game by the engineering agent** (task AWE-151, first piece): no charge, no leap, no WARP button, no chapter gate; locking on stays; the World Index shows the way instead of warping; chapter 7 is Voyager; stored column names kept. [What a player meets, five readings, what was checked and what was not](#warp-is-removed-chapter-7-is-voyager-built-2026-12-31). |
+| 2026-12-31 | **The names and the older documents follow** (task AWE-151, second piece): `WarpSystem` is `TargetLock`, `WarpEffect` is `ArrivalEffect`; dated notes in phases 04, 05, 07, 08, 09, the rough draft, the README's tables and the plans; what `ROADMAP.md` still says about warp is listed for Alex. [The second piece](#the-second-piece-names-and-documents-2026-12-31). |
+| 2026-12-31 | **Warp taken out of the game by the engineering agent** (task AWE-151, first piece, pull request #56, merged and deployed the same day): no charge, no leap, no WARP button, no chapter gate; locking on stays; the World Index shows the way instead of warping; chapter 7 is Voyager; stored column names kept. [What a player meets, five readings, what was checked and what was not](#warp-is-removed-chapter-7-is-voyager-built-2026-12-31). |
 | 2026-12-30 | **All four slices are live.** Alex merged slices 2, 3 and 4 (pull requests #40, #41, #42; the last two on 2026-12-30 at 00:24 and 00:27 UTC) and each deploy ended without error. Checked by the engineering agent on 2026-12-30 from GitHub only: the three pull requests show as merged and the three deploy runs as successful. Not checked: the live game itself, the ladder reset on production's data, a real phone, a person. The readings under each slice stand until Alex corrects one. |
 | 2026-12-29 | **Slice 4 built by the engineering agent** (task AWE-116), in a pull request on top of slice 3 that waits for Alex (`needs-alex`): four teachers stand in Firstlight (World and Terrain beside the door, Making and Games by the street); each making tool is locked until its teacher has shown it; a locked tool names its teacher and Your journey can take the player there; being shown pays no awe. Nine readings to confirm. Walked in a scripted browser at four sizes; no person, no real phone. |
 | 2026-12-28 | **Slice 3 built by the engineering agent** (task AWE-116), in a pull request on top of slice 2 that waits for Alex (`needs-alex`): anyone who has not finished the required set starts in Firstlight, inside Origin, whatever card they tapped; one card on screen says the step in hand; walk, sprint and jump alone in a lane with one control at a time on a phone; through a gate into the shared village; a block on the player's own plot that only they see; out by the door and fly, with the pointer on their card's world; then the card portal unseals. The old controls guide is removed; the session record gains the furthest step reached and Privacy says so. The first layout stood outside Origin's 40 m of ground and the first rig run caught it. [Slice 3](#slice-3-the-required-tutorial-built-2026-12-28-live). |

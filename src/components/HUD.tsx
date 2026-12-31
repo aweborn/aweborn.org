@@ -3,7 +3,7 @@ import type { Vector3 } from 'three'
 import { useUniverseStore } from '../stores/universeStore'
 import { inputManager } from '../systems/InputManager'
 import { flightController } from '../systems/FlightController'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { starModSlots, MOD_LABELS } from '../systems/StarModSlots'
 import { useHudPrefsStore } from '../stores/hudPrefsStore'
 import { RadarMinimap } from './RadarMinimap'
@@ -97,8 +97,8 @@ export function HUD() {
   const isInWorld = activeWorldId !== null
 
   // The lock-on target
-  const warp = warpSystem.getState()
-  const isLocked = warp.phase === 'locked'
+  const lock = targetLock.getState()
+  const isLocked = lock.phase === 'locked'
 
   // Get mod slot state
   const mods = starModSlots.getState()
@@ -116,8 +116,8 @@ export function HUD() {
   const lastTimeRef = useRef(performance.now())
   const prevKeysRef = useRef<string>('')
   // Lock changes don't touch any store (e.g. a World Index lock while stationary): poll them too.
-  const [, setWarpKey] = useState('')
-  const prevWarpRef = useRef('')
+  const [, setLockKey] = useState('')
+  const prevLockRef = useRef('')
   const crosshairRef = useRef<HTMLDivElement>(null)
   const pointerRef = useRef<HTMLDivElement>(null)
   const pointerArrowRef = useRef<HTMLDivElement>(null)
@@ -154,7 +154,7 @@ export function HUD() {
         setPressedKeys(active)
       }
 
-      const w = warpSystem.getState()
+      const w = targetLock.getState()
       // The lock marker and the arrow to an out-of-view lock follow the camera every frame, also
       // while the star is stopped and turning, when no store changes. Their positions are written
       // here, straight to the elements, so that costs no React redraw; React redraws (the key
@@ -186,10 +186,10 @@ export function HUD() {
           if (el && el.textContent !== distance) el.textContent = distance
         }
       }
-      const warpKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
-      if (warpKey !== prevWarpRef.current) {
-        prevWarpRef.current = warpKey
-        setWarpKey(warpKey)
+      const lockKey = `${w.phase}:${w.lockedTarget?.id ?? ''}:${place?.side ?? ''}:${lockShown ? 1 : 0}:${w.newcomer ? 1 : 0}`
+      if (lockKey !== prevLockRef.current) {
+        prevLockRef.current = lockKey
+        setLockKey(lockKey)
       }
 
       rafId = requestAnimationFrame(tick)
@@ -234,25 +234,25 @@ export function HUD() {
       </div>
 
       {/* Top center — Lock-on target. Tap / click = next target in range (like J). */}
-      {isLocked && warp.lockedTarget && (
+      {isLocked && lock.lockedTarget && (
         <div className="hud-top-center">
           <button
             id="hud-target-chip"
             type="button"
             className="hud-target-info"
             onClick={(e) => {
-              warpSystem.cycleTarget()
+              targetLock.cycleTarget()
               if (e.detail > 0) e.currentTarget.blur() // hand the keys back to flight
             }}
-            aria-label={`Locked on ${warp.lockedTarget.name}. Switch target`}
+            aria-label={`Locked on ${lock.lockedTarget.name}. Switch target`}
           >
             <span className="hud-target-name">
-              ◇ {warp.lockedTarget.name}
+              ◇ {lock.lockedTarget.name}
             </span>
             <span ref={chipDistanceRef} className="hud-target-distance">
-              {lockDistanceText(warp.lockedTargetPosition) ?? '? u'}
+              {lockDistanceText(lock.lockedTargetPosition) ?? '? u'}
             </span>
-            {warp.candidates.length > 1 && <span className="hud-target-switch">tap to switch</span>}
+            {lock.candidates.length > 1 && <span className="hud-target-switch">tap to switch</span>}
           </button>
         </div>
       )}
@@ -373,8 +373,8 @@ export function HUD() {
       )}
 
       {/* Locked world out of view: an arrow on the side to turn toward (playtest 2026-12-21, item 6) */}
-      {!isInWorld && isLocked && warp.lockedTarget && (() => {
-        const place = pointerPlace(warp.targetPointerAngle)
+      {!isInWorld && isLocked && lock.lockedTarget && (() => {
+        const place = pointerPlace(lock.targetPointerAngle)
         if (!place) return null
         return (
           <div
@@ -386,10 +386,10 @@ export function HUD() {
           >
             <div ref={pointerArrowRef} className="hud-target-pointer-arrow" style={{ transform: `rotate(${place.angle}rad)` }} />
             <div className="hud-target-pointer-label">
-              <span className="hud-target-pointer-name">{warp.lockedTarget.name}</span>
-              {warp.lockedTargetPosition && (
+              <span className="hud-target-pointer-name">{lock.lockedTarget.name}</span>
+              {lock.lockedTargetPosition && (
                 <span ref={pointerDistanceRef} className="hud-target-pointer-distance">
-                  {lockDistanceText(warp.lockedTargetPosition)}
+                  {lockDistanceText(lock.lockedTargetPosition)}
                 </span>
               )}
             </div>
@@ -403,16 +403,16 @@ export function HUD() {
           ref={crosshairRef}
           className="hud-crosshair"
           style={
-            isLocked && warp.targetScreenPos
+            isLocked && lock.targetScreenPos
               ? {
-                  left: `${warp.targetScreenPos.x}%`,
-                  top: `${warp.targetScreenPos.y}%`,
+                  left: `${lock.targetScreenPos.x}%`,
+                  top: `${lock.targetScreenPos.y}%`,
                 }
               : undefined
           }
         >
-          {isLocked && warp.targetPointerAngle == null ? (
-            <div className={`hud-lock-indicator${warp.newcomer ? ' hud-lock-indicator--newcomer' : ''}`}>
+          {isLocked && lock.targetPointerAngle == null ? (
+            <div className={`hud-lock-indicator${lock.newcomer ? ' hud-lock-indicator--newcomer' : ''}`}>
               <div className="hud-lock-diamond" />
             </div>
           ) : (

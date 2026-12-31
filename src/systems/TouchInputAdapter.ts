@@ -46,7 +46,7 @@ import { useUniverseStore } from '../stores/universeStore'
 import { TURN_RATE, LOOK_RATE } from '@aweborn/shared/sim/interior'
 import { FLIGHT_TURN_RATE } from '@aweborn/shared/sim/flight'
 import { SPACE_LOOK_RAD_PER_RADIUS, spaceStickRate } from '@aweborn/shared/touchSteer'
-import { warpSystem } from './WarpSystem'
+import { targetLock } from './TargetLock'
 import { pickWorldAt, sceneHints } from './tapTargeting'
 import { triggerCarryToggle, triggerPlaceHeld } from '../stores/heldItemStore'
 
@@ -339,7 +339,7 @@ export class TouchInputAdapter {
       this._tap = null
       if (e.type === 'pointerup' && performance.now() - tap.t <= TAP_MAX_MS) {
         const id = pickWorldAt(e.clientX, e.clientY)
-        if (id) warpSystem.lockOnto(id)
+        if (id) targetLock.lockOnto(id)
       }
     }
     if (this._stick && e.pointerId === this._stick.id) {

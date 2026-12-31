@@ -26,11 +26,11 @@ const put = (page, at) => page.evaluate(async (at) => {
   flightController.velocity.set(0, 0, 0);
 }, at);
 const state = (page) => page.evaluate(async () => {
-  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
+  const { targetLock } = await import("/src/systems/TargetLock.ts");
   const { flightController } = await import("/src/systems/FlightController.ts");
   const { useUniverseStore } = await import("/src/stores/universeStore.ts");
   const { useWorldIndexStore } = await import("/src/stores/worldIndexStore.ts");
-  const w = warpSystem.getState();
+  const w = targetLock.getState();
   const p = flightController.position;
   const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width ? { l: r.left, t: r.top, r: r.right, b: r.bottom, w: r.width, h: r.height } : null; };
   return {

@@ -21,10 +21,10 @@ const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} 
 /** Turn the star so the world is `where` relative to its nose, and stop it. */
 const face = (page, where) => page.evaluate(async (where) => {
   const { flightController: f } = await import("/src/systems/FlightController.ts");
-  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
+  const { targetLock } = await import("/src/systems/TargetLock.ts");
   const V = f.position.constructor, Q = f.quaternion.constructor; // three's classes, without importing three here
   // Where the lock really is: the server may have moved the world from where it was planted
-  const to = warpSystem.getState().lockedTargetPosition.clone().sub(f.position).normalize();
+  const to = targetLock.getState().lockedTargetPosition.clone().sub(f.position).normalize();
   const side = new V().crossVectors(to, new V(0, 1, 0)).normalize(); // the world's right when facing it
   const nose = where === "ahead" ? to : where === "behind" ? to.clone().negate() : where === "right" ? side.clone().negate() : side;
   f.reset(f.position.clone(), new Q().setFromUnitVectors(new V(0, 0, -1), nose)); // the star's nose is -z
@@ -33,8 +33,8 @@ const face = (page, where) => page.evaluate(async (where) => {
 }, where);
 
 const hud = (page) => page.evaluate(async () => {
-  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
-  const w = warpSystem.getState();
+  const { targetLock } = await import("/src/systems/TargetLock.ts");
+  const w = targetLock.getState();
   const box = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r && r.width ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null; };
   const arrow = box(".hud-target-pointer-arrow"), label = box(".hud-target-pointer-label");
   return {
@@ -91,9 +91,9 @@ await adaCtx.close();
  * is the fault this step is for.
  */
 const startCompare = (page) => page.evaluate(async () => {
-  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
+  const { targetLock } = await import("/src/systems/TargetLock.ts");
   const want = () => {
-    const w = warpSystem.getState();
+    const w = targetLock.getState();
     const shown = (w.phase === "locked" || w.phase === "charging") && w.targetScreenPos;
     return { arrow: w.targetPointerAngle == null ? null : [w.targetPointerAngle], marker: shown ? [w.targetScreenPos.x, w.targetScreenPos.y] : null };
   };
@@ -153,9 +153,9 @@ const dragTurn = async (page, vw, vh, touch, ms = 5000) => {
  * same distance until the next key press. More than 2 frames in a row out of step is that fault.
  */
 const startDistanceCompare = (page) => page.evaluate(async () => {
-  const { warpSystem } = await import("/src/systems/WarpSystem.ts");
+  const { targetLock } = await import("/src/systems/TargetLock.ts");
   const { flightController: f } = await import("/src/systems/FlightController.ts");
-  const real = () => { const p = warpSystem.getState().lockedTargetPosition; return p ? p.distanceTo(f.position) : null; };
+  const real = () => { const p = targetLock.getState().lockedTargetPosition; return p ? p.distanceTo(f.position) : null; };
   const words = (d) => (d == null ? null : `${d < 1000 ? d.toFixed(1) : Math.round(d).toLocaleString()} u`); // HUD.tsx formatDistance
   const d0 = real();
   const c = (window.__dist = { frames: 0, from: d0, to: d0, speeds: [], arrow: { seen: 0, bad: 0, run: 0, first: null, last: null }, chip: { seen: 0, bad: 0, run: 0, first: null, last: null }, stop: false });

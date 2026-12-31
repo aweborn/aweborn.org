@@ -44,9 +44,9 @@ await page.evaluate(() => {
 
 // ── Space: top-right Place · Mana pill, no overlaps even with longest target name ──
 await page.evaluate(async () => {
-  const { warpSystem } = await window.__imp('/src/systems/WarpSystem.ts')
-  const moss = warpSystem.getState().candidates.find((c) => c.world.name.includes('Moss'))
-  if (moss) warpSystem.lockOnto(moss.world.id)
+  const { targetLock } = await window.__imp('/src/systems/TargetLock.ts')
+  const moss = targetLock.getState().candidates.find((c) => c.world.name.includes('Moss'))
+  if (moss) targetLock.lockOnto(moss.world.id)
 })
 await sleep(300)
 r.hudModeDisplay = await page.evaluate(() => {

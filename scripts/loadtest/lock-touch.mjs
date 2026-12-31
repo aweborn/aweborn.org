@@ -47,7 +47,7 @@ const r = { tag }
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 await sleep(6000)
 // Import the app's own module instance: after Vite hot updates the app loads
-// e.g. /src/systems/WarpSystem.ts?t=123, and a bare import would be a second copy.
+// e.g. /src/systems/TargetLock.ts?t=123, and a bare import would be a second copy.
 await page.evaluate(() => {
   window.__imp = (path) => {
     const hit = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => new URL(n).pathname === path).pop()
@@ -59,9 +59,9 @@ await shot('0-start')
 
 // World names + where they are on screen (fresh load: the test's module instances are the app's)
 const worlds = await page.evaluate(async () => {
-  const { warpSystem } = await window.__imp('/src/systems/WarpSystem.ts')
+  const { targetLock } = await window.__imp('/src/systems/TargetLock.ts')
   const { worldScreenPos } = await window.__imp('/src/systems/tapTargeting.ts')
-  return warpSystem.getState().candidates.map((c) => ({ id: c.world.id, name: c.world.name, at: worldScreenPos(c.world.id) }))
+  return targetLock.getState().candidates.map((c) => ({ id: c.world.id, name: c.world.name, at: worldScreenPos(c.world.id) }))
 })
 r.candidates = worlds.map((w) => `${w.name}@${w.at ? `${Math.round(w.at.x)},${Math.round(w.at.y)}` : 'offscreen'}`)
 

@@ -1,7 +1,7 @@
 import { useRef, useMemo, useEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { flightController } from '../systems/FlightController'
 
 /**
@@ -12,7 +12,7 @@ import { flightController } from '../systems/FlightController'
 
 const ARRIVAL_PARTICLE_COUNT = 24
 
-export function WarpEffect() {
+export function ArrivalEffect() {
   const arrivalRef = useRef<THREE.Points>(null!)
   const flashRef = useRef<THREE.Mesh>(null!)
   const arrivalTimer = useRef(0)
@@ -71,7 +71,7 @@ export function WarpEffect() {
     const playerPos = flightController.position
 
     // ── A card or link has just landed the player ──
-    if (warpSystem.consumeArrivalEffect()) {
+    if (targetLock.consumeArrivalEffect()) {
       arrivalTimer.current = 0.8 // Start arrival particle animation
       // Initialize arrival particles at player position
       const posArr = arrivalGeo.attributes.position.array as Float32Array

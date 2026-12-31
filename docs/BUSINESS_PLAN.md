@@ -80,7 +80,7 @@ Rationale (all on the public page `aweborn.org/giving.html`):
 
 - **Awe → XP and reach, never mana.** Awe also nudges the high-water line (free: it's only the Frontier's size).  
 - **Level** \= mana channeled into creations that settle and stay (concave) \+ breadth of skills; reactions and awe add XP.  
-- **The ladder ends with warp.** Move → steer → drive/neutral → enter a world → place objects → the maker tutorials → master your local space and explore enough of the universe → **warp**.  
+- **The ladder ends with Voyager** (it ended with warp until warp was removed, 2026-12-31). The village's first steps → the maker tutorials → master your local space and explore enough of the universe → **Voyager**: no leash at all, and more mana with every level.  
 - **Donors get no gameplay advantage.** The only perk is an opt-in name on the golden wave. Card taps and `/w/` links are never gated.
 
 ## 7\. Revenue & scenarios (monthly, baseline assumptions)
@@ -117,7 +117,7 @@ Reading it:
 
 **Cards are part of the mission, not merchandise** (decided 2026-10-14; Alex, 2026-12-27: *"Cards are related to the mission, make that consistent everywhere"*). Each card brings a person into a world, and into the research when they choose to take part. Whether a card is ordered at a set price or comes with a gift of a few dollars or more is being checked with the accountant; its role is the same either way.
 
-**Role (decided 2026-10-14): shortcut and souvenir, never the only door.** The cosmos is vast; a card is the fastest way to any world, and a keepsake you can hold and give. Every world stays reachable by flying or, once earned, by warp, so money never buys access.
+**Role (decided 2026-10-14): shortcut and souvenir, never the only door.** The cosmos is vast; a card is the fastest way to any world, and a keepsake you can hold and give. Every world stays reachable by flying, so money never buys access. (Until 2026-12-31 this read "by flying or, once earned, by warp"; warp was removed.)
 
 **Who wants a card:** players who want their favorite world; explorers who want a jump to far-away worlds; **creators who want cards of their own worlds to hand out**, and every card handed out is a new player arriving inside a world.
 
