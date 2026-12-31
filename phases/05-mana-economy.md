@@ -314,7 +314,7 @@ Frontier
 **Not checked.**
 - **Nothing was run against Mercury.** The field names (`amount` negative for money out, `status: sent`, `postedAt`, `categoryData.name`, `note`, `kind`) and the paging are from Mercury's API reference as read on 2026-12-31. The first real run, with the start day still unset, reads the accounts and enters nothing: look at its log line before setting the day.
 - Whether Aweborn's Mercury plan has custom categories. The line in the note works without them.
-- The template change was not applied or validated against AWS (this role has no AWS). It adds a function, a role and a schedule, so it is Alex's to apply.
+- The template change was not applied (this role has no AWS). The preview on the pull request made a change set from it against the deployed stack: four resources added (the function, its role, the schedule and its permission), nothing replaced or removed. It is Alex's to apply.
 
 **What it does not do (each is a gap to know, not a hidden behaviour).**
 1. **Money in at the bank that did not come through Stripe is not tied** (a transfer in, interest, a vendor's refund). It still has to be entered by hand as an inflow, because each needs a decision the bank cannot make: its source, and whether it is restricted. **This matters for the 2026 entries:** if the bank paid out more in 2026 than the ledger has taken in, entering the spending alone puts the pool below zero and the creative share at nothing, in the open, with a shortfall star, and players cannot create until a gift comes in. Money in that the ledger does not know has to go in **first**: the shortfall is worked out when an entry is made, not by its date.
