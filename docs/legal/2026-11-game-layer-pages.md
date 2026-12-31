@@ -399,4 +399,4 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 
 48. Is the consent text enough as an agreement to research, and does anything in it promise more than Aweborn does? In particular "what you did while it was on then leaves our research": the records themselves stay (replays, chat, the AI history), and only their use in research stops.
 49. Players who turned on 18+ content between 2026-11-24 and 2026-12-31 were told their play was studied. Nothing was published and their play is no longer used as theirs. Is anything owed to them beyond the one-time question in the game?
-50. What players taking part do in 18+ worlds is sensitive data. Leave it out of research, or keep it under a stricter rule?
+50. What players taking part do in 18+ worlds is sensitive data, and Alex decided on 2026-12-31 that it stays in research. What must the consent say and what protection is needed for that, in the US and for players in the EU (special-category data)?

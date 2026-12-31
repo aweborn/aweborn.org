@@ -91,8 +91,23 @@ What was built, and the record of the decision: [Phase 10 → Decisions, 2026-12
 **What may still not be enough:**
 
 - **The adult check is the player's word.** Boards generally accept that for low-risk studies and expect more where the data is sensitive ([one university's guidance](https://www.fau.edu/research-admin/research-integrity/human-subjects-irb/toolkit/internet-based-human-subjects-research/)). Ordinary play should pass. What players do in 18+ worlds may not.
-- **Suggested, for Alex to decide:** leave what happens in 18+ worlds out of research until a board has said how to handle it. Today it is in, for players taking part.
+- **Decided by Alex, 2026-12-31: play in 18+ worlds stays in research**, for adults who chose to take part. Asked whether to leave it out for now, he said: *"no - we only research in 18+ people who will likely be playing in 18+ worlds."* Nothing changes in the game. The cost is a harder ethics review, set out next.
 - The conferences on the shortlist ask only that the authors' own review rules were followed, so the university's answer is the one that counts.
+
+### What an ethics board is likely to ask for because 18+ worlds are in
+
+Not a board's answer: a list to prepare against, from the federal rules and the guidance read for this plan. The university's board decides.
+
+1. **A stronger adult check than the player's word.** Boards accept a self-stated age for low-risk studies and expect "reliable means" of checking age and identity where the topic is sensitive ([FAU's guidance](https://www.fau.edu/research-admin/research-integrity/human-subjects-irb/toolkit/internet-based-human-subjects-research/)). Options to offer: research on 18+ worlds only for accounts whose age Aweborn confirmed itself; a third-party age check; or a second, separate yes for 18+ worlds.
+2. **Fuller review, not the exemption.** The exemption for low-risk studies of adults ([45 CFR 46.104(d)(3)](https://www.law.cornell.edu/cfr/text/45/46.104)) needs either records that cannot be tied to a person, or no harm to the person if they leaked. Sexual content tied to an account may fail both, so expect expedited or full review.
+3. **The consent text to name it.** Today it says what is studied in general words. A board will likely want it to say plainly that play, chat and creations in 18+ worlds, sexual content included, are studied, and to name the risk if that were exposed.
+4. **A data protection plan.** Who can open the research copy, where it is kept, encryption, how research IDs are kept apart from accounts, how long it is kept, and what a breach would mean. Possibly a [Certificate of Confidentiality](https://grants.nih.gov/policy-and-compliance/policy-topics/human-subjects/coc), which shields identifiable sensitive research data from legal demands.
+5. **Publishing rules.** No quotes, pictures or replays from 18+ worlds in a paper or a demo; totals only, with small groups left out so nobody can be picked out.
+6. **Other people in the room.** How players in the same 18+ world who did not agree are kept out (today: stand-ins), and whether their chat ever reaches the research copy.
+7. **Distress and illegal content.** What happens if a researcher sees someone at risk or content that must be reported, and that the consent text says so.
+8. **Players outside the US.** Data about sex life is a special category under EU law and needs explicit consent for that purpose (lawyer question 50).
+
+None of this blocks the first target. The Creativity & Cognition demo shows the instrument and needs no player data.
 
 ## Plan to March 18
 

@@ -17,4 +17,4 @@
 
 **Checked:** unit tests; `check-research.mjs` and `check-door.mjs` in headless Chrome against the real server at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900, screenshots looked at for the phone size. Not checked on a real phone.
 
-**Open:** no ethics board has seen the text; whether a self-stated age is enough; whether to leave 18+ worlds out of research ([the conference plan](../research/2026-12-first-conference/README.md#the-research-opt-in-decided-and-built-2026-12-31)).
+**Open:** no ethics board has seen the text; whether a self-stated age is enough; what a board will ask for because 18+ worlds stay in research, which Alex decided later the same day ([the conference plan](../research/2026-12-first-conference/README.md#the-research-opt-in-decided-and-built-2026-12-31)).
