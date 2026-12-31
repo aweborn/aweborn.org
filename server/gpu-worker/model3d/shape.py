@@ -132,12 +132,22 @@ def main():
     ap.add_argument("--texture", type=int, default=1024)
     ap.add_argument("--stats")
     args = ap.parse_args()
+    t = time.time()
+    pipe = load_pipeline()
+    load = round(time.time() - t, 1)
+    stats = make(pipe, args)
+    stats["seconds"] = {"load": load, **stats["seconds"]}
+    if args.stats:
+        with open(args.stats, "w") as f:
+            json.dump(stats, f)
+    print(json.dumps(stats))
+
+
+def make(pipe, args):
+    """One model from one picture with a pipeline that is already loaded (bench_shape.py keeps one loaded between models)."""
     seconds = {}
     t = time.time()
-
-    pipe = load_pipeline()
-    seconds["load"] = round(time.time() - t, 1); t = time.time()
-
+    torch.cuda.reset_peak_memory_stats()
     image = Image.open(args.image)
     out = pipe.run(image, seed=args.seed, formats=["mesh", "gaussian"])
     # The picture with its background cut away, for finding which way the model faces (facing.py).
@@ -159,7 +169,7 @@ def main():
     spread = cloud.get_scaling.detach().float().cpu().numpy().mean(axis=1)
     peak = torch.cuda.max_memory_allocated() // (1024 * 1024)
     raw_faces = len(faces)
-    del out, mesh, cloud, pipe
+    del out, mesh, cloud
     torch.cuda.empty_cache()
     seconds["generate"] = round(time.time() - t, 1); t = time.time()
 
@@ -201,11 +211,7 @@ def main():
     result.export(args.out)
     seconds["export"] = round(time.time() - t, 1)
 
-    stats = {"seconds": seconds, "peakVramMb": int(peak), "rawFaces": int(raw_faces), "faces": int(len(faces)), "vertices": int(len(vertices)), "texture": args.texture, "facing": front}
-    if args.stats:
-        with open(args.stats, "w") as f:
-            json.dump(stats, f)
-    print(json.dumps(stats))
+    return {"seconds": seconds, "peakVramMb": int(peak), "rawFaces": int(raw_faces), "faces": int(len(faces)), "vertices": int(len(vertices)), "texture": args.texture, "facing": front}
 
 
 if __name__ == "__main__":

@@ -104,6 +104,37 @@ The job's detail says which (`facing.method`: `mirror`, `picture` or `left as ma
 
 **Seen in passing:** the box's own daily update (`apt-daily-upgrade`) restarted ComfyUI at 23:02 UTC in the middle of a job, which failed with `fetch failed`. Nothing in this repository does that; it can hit a player's picture the same way.
 
+## Kept loaded: what it would buy (measured 2026-12-31, branch `claude/3d-keep-loaded`, nothing built)
+
+Today every 3D job starts three programs and loads three models. This measures the same steps with each model loaded once and reused ([model3d/bench_shape.py](./model3d/bench_shape.py), [model3d/bench_rig.py](./model3d/bench_rig.py); `shape.py` was split so a loaded pipeline can be reused, and that split has only been run through the bench, not through a worker job). A10G, 22.1 GB usable, general-audience prompts, a test worker beside the live one. The judge was down 00:53:57 to 01:05:19 UTC.
+
+| Step | As jobs run today | Loading alone | Making, kept loaded | Holds on the card |
+|---|---|---|---|---|
+| Picture (Z-Image-Turbo in ComfyUI) | 86 to 97 s | about 80 s | **10.2 to 10.5 s** | 12.2 GB |
+| Mesh (TRELLIS) | 62 to 72 s | 25 to 33 s (78 s first after boot) | **21.6 to 23.3 s** | 5.6 GB idle; 10.0 to 11.4 GB while making |
+| Rig (SkinTokens), characters only | 55 to 70 s | 49 s (18 Python, 7 Blender helper, 24 weights) | **15.1 to 16.5 s** | 1.4 GB idle, 4.2 GB after its first rig |
+| Front-finding, idle animation | 0.8 s, 0.1 s | | 0.8 s, 0.1 s | none |
+
+Inside the mesh step, kept loaded: generating 11.0 to 12.3 s, simplifying and unwrapping 3.6 to 4.4 s, painting the texture 5.7 s, finding the front 0.8 s, writing the file 0.5 s. About 11 s of that is processor work that no card speeds up. The first model after loading took 32 to 33 s (it was also the largest, 926,000 raw triangles, so warm-up and size are not separated). Nine meshes and four rigs were made; the files checked validate.
+
+**All loaded and warm, the making adds up to about 33 s for a thing and 49 s for a character**, against 215 to 240 s today. That is the floor if memory were no limit. The earlier guess here (40 s and 80 s) was right for a thing and too slow for a character.
+
+**What fits on this card (measured):**
+
+| Loaded together | Result |
+|---|---|
+| Picture + judge (what live players use) | Fits: 19.4 to 20.0 GB |
+| Picture + mesh | Loads (17.9 GB), then every mesh ran out of memory, 5 of 5 |
+| Mesh + rig, judge stopped | Fits: 4 meshes and 3 rigs made |
+| Mesh + rig + judge | Idle 17.3 GB. A fisherman was made (10.0 GB at peak); the chest, which needs 11.4 GB, ran out of memory |
+| Picture + mesh + rig + judge | Does not fit: 29 GB idle, about 35 GB while making |
+
+So on this card the picture model and the mesh model cannot both stay: each job must put one away. Keeping mesh and rig loaded and reloading the picture model every job gives about **112 s for a thing and 128 s for a character** (sum of the measured parts, not run end to end), with the judge off the card throughout, which 18+ pictures cannot have. Not measured: whether ComfyUI can park the picture model in ordinary memory and bring it back in seconds rather than 80; if it can, this card gets close to the floor without the judge.
+
+**A fault to fix before building this:** the kept-loaded TRELLIS process keeps about 2.2 GB more after every model (5.3, 7.5, 9.7, 11.8, 14.0 GB), and a garbage collection does not release it. On an empty card the fifth model ran out of memory. Not found yet; it does not happen today because each job is a new process.
+
+**Bigger memory or a faster card (estimates from the split above, not measured):** a 48 GB card (L40S) holds everything at once, about 35 GB at peak, which is what turns 215 s into roughly 33 and 49 s; being a faster card too, perhaps 25 and 35 s. An 80 GB A100 or H100 adds nothing more from memory and would only shorten the 21 s (thing) or 37 s (character) that is card work, to perhaps 17 to 20 s and 22 to 25 s, because the 11 s of processor work stays. Memory is worth about five times; speed after that less than two. AWS's price pages could not be read from here, so no prices.
+
 ## Turning it on
 
 For the operator's page only; the game's switch is a separate, unbuilt step.
