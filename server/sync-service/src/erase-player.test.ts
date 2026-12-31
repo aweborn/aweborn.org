@@ -93,7 +93,7 @@ const LAZY_SCHEMA = `
 const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no player data" | "delete + anonymise"> = {
   user: "delete", session: "delete", account: "delete", passkey: "delete", verification: "delete",
   character: "delete", session_character: "delete", character_location: "delete", world_index: "delete",
-  progress: "delete", progress_before_village: "delete", xp_event: "delete + anonymise", age_door: "delete", age_check: "delete",
+  progress: "delete", progress_before_village: "delete", xp_event: "delete + anonymise", age_door: "delete", age_check: "delete", research_consent: "delete",
   build_requests: "delete", build_request_inbox: "delete", player_mute: "delete", report: "delete + anonymise",
   chat_messages: "detach", safety_flag: "delete", plan_sessions: "detach", plan_events: "detach", research_identity: "delete",
   world_plans: "anonymise", creations: "delete", animations: "anonymise",

@@ -93,7 +93,7 @@ function rig(gameOver: Record<string, unknown> = {}, aweCap = Infinity, real = f
   const chats: string[] = [];
   const verified: MatchRecord[] = [];
   const owners = new Set(["owner"]);
-  /** Players behind the 18+ door (research candidates, Q10b). */
+  /** Players taking part in research (research-consent.ts). */
   const adults = new Set<string>();
   const store = new MatchStore(new DatabaseSync(":memory:") as unknown as SqlDb);
   let granted = 0;
@@ -761,11 +761,11 @@ test("real referee: a match nobody is in any more ends through the referee and v
   assert.equal(verifyRecord(rec), true);
 });
 
-test("the 18+ door is read as the match starts: research copies carry only candidates' own traces (Q10b)", () => {
+test("taking part in research is read as the match starts: research copies carry only those players' own traces", () => {
   const r = rig();
   r.adults.add("ann");
   const matchId = r.play("ann", "ben");
-  // Ben opens the door mid-match: this match was already stamped
+  // Ben says yes mid-match: this match was already stamped
   r.adults.add("ben");
   const copy = r.store.researchCopy(matchId, (id) => r.adults.has(id))!;
   const humans = copy.setup.slots.filter((s) => s.kind === "human");

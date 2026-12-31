@@ -16,6 +16,7 @@ import { BuildRequests, type SqlDb } from "./build-requests.js";
 import { WorldGames } from "./game.js";
 import { MatchStore } from "./match-store.js";
 import { AgeDoor } from "./age-door.js";
+import { DOOR_MADE_CANDIDATES_UNTIL, ResearchConsent } from "./research-consent.js";
 import { AdultGate, setAdultGate } from "./adult-gate.js";
 import { AdultWorlds } from "./adult-worlds.js";
 import { MatchHost } from "./matches.js";
@@ -105,8 +106,10 @@ const worldGames = new WorldGames(getDb() as unknown as SqlDb);
 rooms.worldGame = (worldId) => worldGames.get(worldId);
 // Matches (Phase 10, slices 2 to 6): every match is recorded (match-store.ts) and run by the match host (matches.ts).
 const nameOfPlayer = (playerId: string): string => characterNames([playerId])[playerId] ?? wandererTag(playerId);
-// The 18+ door (age-door.ts): a saved player's *Show 18+* toggle. Being behind it is what makes a research candidate (Q10b).
+// The 18+ door (age-door.ts): a saved player's *Show 18+* toggle.
 const ageDoor = new AgeDoor(getDb() as unknown as SqlDb);
+// Taking part in research (research-consent.ts): a saved player's own yes, apart from the door (Alex, 2026-12-31).
+const researchConsent = new ResearchConsent(getDb() as unknown as SqlDb);
 // 18+ worlds: only behind the door (rooms.ts → mayEnter); their real names stay out of the shared universe (adult-worlds.ts)
 const adultWorlds = new AdultWorlds(getDb() as unknown as SqlDb);
 rooms.doorOpen = (accountId) => ageDoor.open(accountId);
@@ -127,7 +130,7 @@ const matchHost = new MatchHost({
   setGroup: (playerId, group) => rooms.setPresenceGroup(playerId, group),
   name: nameOfPlayer,
   researchId: (playerId) => tryResearchId(playerId),
-  researchCandidate: (playerId) => ageDoor.open(accountOfCharacter(playerId)),
+  researchCandidate: (playerId) => researchConsent.joined(accountOfCharacter(playerId)),
   // A player deleted mid-match earns nothing (it would write their progress back): erasedPlayers, below
   awe: (playerId, amount, matchId) => (erasedPlayers.has(playerId) ? 0 : rooms.progress.match(playerId, amount, matchId, AWE_MATCH_DAILY_MAX).xp),
   chat: (worldId, line) => { rooms.pushWorldChat(worldId, { sender: GAME_HOST_SENDER, text: line }); },
@@ -305,6 +308,7 @@ function readJson(req: IncomingMessage, limit = 4096): Promise<unknown> {
  * `/api/player/*`: the signed-in account (session cookie, trusted origins only).
  *   GET  /api/player/me         { playerId, characters, methods, door, buildRequests, worldIndex }
  *   POST /api/player/door       { show } → { show }  the 18+ door: a toggle, saved players only (age-door.ts)
+ *   POST /api/player/research   { join, adult, version } → { joined }  taking part in research, saved players only (research-consent.ts)
  *   GET  /api/player/adult-pass → { pass, expiresAt }  opens 18+ files for a few minutes, for a player the adult gate allows
  *        (403 age_check_needed otherwise). Used as /assets/adult/<file>?p=<pass> (adult-files.ts)
  *   POST /api/player/world/name  { worldId, name } → { worldId, name }  the creator renames their world (never Origin;
@@ -608,6 +612,12 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
       methods: waysIn(accountId),
       // `adult`: may this player make and be shown 18+ content from here (the adult gate), beyond the switch itself
       door: { show: !session.isAnonymous && ageDoor.open(accountId), adult: !session.isAnonymous && adultGate.allows(accountId, clientIp(req)) },
+      // Taking part in research. `ask`: this player was a research candidate through the 18+ switch (before 2026-12-31)
+      // and hasn't answered the new question yet; they are out of research until they say yes, and are asked once.
+      research: {
+        joined: !session.isAnonymous && researchConsent.joined(accountId),
+        ask: !session.isAnonymous && (ageDoor.openSince(accountId) ?? Infinity) < DOOR_MADE_CANDIDATES_UNTIL && !researchConsent.answered(accountId),
+      },
       buildRequests: buildInbox(accountId),
       // 18+ worlds through the door (shared/index-door.ts): with Show 18+ on, under their real names; off, not in the index at all
       worldIndex: worldIndex(accountId).flatMap((e) => {
@@ -645,6 +655,19 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
       adultPasses.revoke(accountId); // and no 18+ file opens for them from now
     }
     return json(200, { show });
+  }
+  if (path === "/api/player/research" && req.method === "POST") {
+    if (session.isAnonymous) return json(403, { error: "sign_in_required", message: "Save your player first, then try again." });
+    const body = (await readJson(req).catch(() => null)) as { join?: unknown; adult?: unknown; version?: unknown } | null;
+    if (typeof body?.join !== "boolean") return json(400, { error: "bad_request", message: "Say whether you want to take part." });
+    if (!body.join) {
+      researchConsent.leave(accountId);
+      return json(200, { joined: false });
+    }
+    const refused = researchConsent.join(accountId, { adult: body.adult, version: body.version });
+    if (refused === "adult_required") return json(400, { error: "adult_required", message: "Research is for players who are 18 or older." });
+    if (refused === "old_version") return json(409, { error: "old_version", message: "The research text has changed. Reload the page and read it again." });
+    return json(200, { joined: true });
   }
   // A pass for 18+ files (adult-files.ts): for a player the adult gate allows from here, for a few minutes.
   // Every use of it asks the gate again (handleAdultAssets below), so this only saves the cookie on file requests.

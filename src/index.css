@@ -2886,7 +2886,7 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
 .plant-tier__label { font-family: var(--font-body); font-weight: 600; font-size: 0.95rem; color: var(--color-text-primary); }
 .plant-tier__note { font-family: var(--font-body); font-size: 0.875rem; line-height: 1.45; color: var(--color-text-secondary); }
 
-/* The 18+ door (AdultDoor.tsx): a switch and the research note beside it. */
+/* The 18+ door (AdultDoor.tsx) and taking part in research (ResearchChoice.tsx): a switch each, and a note beside it. */
 .pa-door {
   display: flex;
   flex-direction: column;
@@ -2955,6 +2955,43 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   color: var(--color-text-primary);
 }
 .pa-door-note a { color: var(--color-accent-secondary); }
+/* What a player agrees to before research is turned on (ResearchChoice.tsx) */
+.pa-research-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--glass-border);
+}
+.pa-research-points { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; }
+.pa-research-points dt {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.pa-research-points dd {
+  margin: 0.1rem 0 0;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.pa-research-adult {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem; /* 44px target */
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.pa-research-adult-box { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--color-accent-secondary, #e8b94a); }
+.pa-research-actions { display: flex; flex-direction: column; gap: 0.5rem; }
+.pa-research-actions .pa-btn { min-height: 2.75rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .pa-email-status,
@@ -4199,6 +4236,41 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   -webkit-backdrop-filter: blur(10px);
   animation: steer-in 0.3s ease-out both;
 }
+/* Research has its own switch: asked once (ResearchAsk.tsx) */
+.research-ask {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 26vh);
+  transform: translateX(-50%);
+  z-index: 62;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0.85rem 0.9rem;
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  background: rgba(12, 11, 30, 0.86);
+  border: 1px solid rgba(232, 185, 74, 0.35);
+  border-radius: var(--radius-md, 0.75rem);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.research-ask-text { margin: 0; font-size: 0.875rem; line-height: 1.45; }
+.research-ask-actions { display: flex; align-items: center; gap: 0.5rem; }
+.research-ask-no {
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.research-ask-no:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .steer-banner-dot {
   flex: none;
   width: 0.5rem;

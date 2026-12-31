@@ -3,8 +3,7 @@
  *
  * A toggle and nothing else: a saved player turns on *Show 18+*, which is their own
  * statement that they are 18 or older. No date of birth, no form (Alex, 2026-11-24).
- * Being behind the door also makes the player a research candidate (Phase 10 Q10b):
- * the UI says so right at the switch.
+ * Research is a separate choice since 2026-12-31 (lib/research.ts).
  *
  * The door decides what the player sees of 18+ worlds. Without it they are veiled (no
  * name, no colour of their own) and can't be entered. With it, this module also holds

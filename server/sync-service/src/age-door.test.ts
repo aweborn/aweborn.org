@@ -37,6 +37,16 @@ test("it stores the switch and when it changed, and nothing about age", () => {
   assert.deepEqual({ ...row(db, "acct") }, { account_id: "acct", show: 0, changed_at: 6000 });
 });
 
+test("openSince says when it was turned on, while it is on", () => {
+  const { door } = fresh();
+  assert.equal(door.openSince("acct"), null);
+  door.set("acct", true, 1000);
+  assert.equal(door.openSince("acct"), 1000);
+  door.set("acct", false, 2000);
+  assert.equal(door.openSince("acct"), null);
+  assert.equal(door.openSince(null), null);
+});
+
 test("turning it off when it was never on stores nothing", () => {
   const { db, door } = fresh();
   assert.equal(door.set("acct", false, 1000), false);

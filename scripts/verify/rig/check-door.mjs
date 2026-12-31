@@ -1,6 +1,6 @@
 // The 18+ door (AdultDoor.tsx + sync-service age-door.ts) against the real server, at four
-// screen sizes: a guest can't open it; a saved player sees a toggle with the research note
-// beside it; on, off and on again with one tap each; no date of birth is asked anywhere.
+// screen sizes: a guest can't open it; a saved player sees a toggle with a note beside it
+// (which no longer mentions research: that is check-research.mjs); on, off and on again with one tap each; no date of birth is asked anywhere.
 // Screenshots in /tmp/rig<N>/.
 //   node scripts/verify/rig/check-door.mjs
 import { launch, open, savedPlayer, session, api, waitFor, sleep, VIEWPORTS, RIG_DIR } from "./browser.mjs";
@@ -45,10 +45,10 @@ try {
     const sw = await rect(page, "#player-door-switch");
     check(sw && sw.w >= 44 && sw.h >= 44, `[${size}] the switch is a 44 px target (${sw?.w}×${sw?.h})`);
     const note = await text(page, ".pa-door-note");
-    check(/Lets you enter and make 18\+ worlds\. Turning this on also makes how you play in matches part of Aweborn’s research/.test(note), `[${size}] research is said at the switch, before the tap`);
+    check(/^Lets you enter and make 18\+ worlds\. Turning it on says that you are 18 or older\./.test(note) && !/research/i.test(note), `[${size}] the note says what the switch does, and nothing about research`);
     const noteSize = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".pa-door-note")).fontSize));
     check(noteSize >= 14, `[${size}] the note is ≥ 14 px (${noteSize})`);
-    check((await page.$$(".pa-door input, .pa-door select, .pa-door form")).length === 0, `[${size}] no date of birth or any other entry: only the switch`);
+    check((await page.$$(".pa-door:not(.pa-research) input, .pa-door:not(.pa-research) select, .pa-door:not(.pa-research) form")).length === 0, `[${size}] no date of birth or any other entry: only the switch`);
     const over = await page.evaluate((vw) => [...document.querySelectorAll(".pa-door *")].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > vw + 0.5 || r.left < -0.5); }).length, vw);
     check(over === 0 && (await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), `[${size}] nothing runs off the side`);
     await page.screenshot({ path: `${RIG_DIR}/door-${size}-1-off.png` });
@@ -56,7 +56,8 @@ try {
     await click(page, "#player-door-switch");
     check(await checked(page, true), `[${size}] one tap turns it on`);
     check((await api(page, "/api/player/me")).data.door.show === true, `[${size}] the server agrees`);
-    check(/^You can enter and make 18\+ worlds\. How you play in matches is part of Aweborn’s research/.test(await text(page, ".pa-door-note")), `[${size}] the note says it is now in effect`);
+    check(/^You can enter and make 18\+ worlds\./.test(await text(page, ".pa-door-note")), `[${size}] the note says it is now in effect`);
+    check((await api(page, "/api/player/me")).data.research.joined === false, `[${size}] turning on 18+ content does not put the player in research`);
     await sleep(300);
     await page.screenshot({ path: `${RIG_DIR}/door-${size}-2-on.png` });
 

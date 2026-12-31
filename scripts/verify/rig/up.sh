@@ -22,7 +22,7 @@ sleep 1
 # "up.sh | tail" never returned (it cost a session and the engineering agent ten minutes each).
 ( cd server/sync-service && DB_PATH="$DIR/universe.db" PORT="$SYNC" DEV_FIXED_OTP=123456 DEV_NO_RATE_LIMIT=1 \
   BETTER_AUTH_SECRET=local-dev-secret-local-dev-secret-0000 MANA_ADMIN_TOKEN=dev-admin GOOGLE_ADS_CONVERSIONS_TOKEN=dev-ads MAIL_TRANSPORT=console \
-  BETTER_AUTH_URL="http://localhost:$SYNC" \
+  BETTER_AUTH_URL="http://localhost:$SYNC" DOOR_MADE_CANDIDATES_UNTIL=4102444800000 \
   exec nohup node --no-warnings --experimental-transform-types --import ../../scripts/verify/rig/hooks.mjs src/index.ts "--rig=${N}" ) > "$DIR/sync.log" 2>&1 < /dev/null &
 VITE_SYNC_URL="ws://localhost:$SYNC" nohup node scripts/verify/rig/web.mjs "$WEB" > "$DIR/web.log" 2>&1 < /dev/null &
 for _ in $(seq 1 40); do

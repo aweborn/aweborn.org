@@ -5,9 +5,8 @@
  * on is the player's own statement that they are 18 or older. A real age check comes
  * only where a state's or a country's law requires one, and isn't built yet.
  *
- * Phase 10 Q10b: turning it on also makes the player's match play research data, with
- * no separate form, so that is said right here, where it can be read before the tap
- * (Privacy promises it).
+ * It has nothing to do with research since 2026-12-31 (Alex): taking part in research
+ * is its own switch, right below this one (ResearchChoice.tsx).
  */
 
 import { useEffect, useId, useState, useSyncExternalStore } from 'react'
@@ -59,9 +58,8 @@ export function AdultDoor({ disabled }: { disabled?: boolean }) {
         </button>
       </div>
       <p id={`${uid}-note`} className="pa-door-note">
-        {on ? 'You can enter and make 18+ worlds. How you play in matches is part of Aweborn’s research' : 'Lets you enter and make 18+ worlds. Turning this on also makes how you play in matches part of Aweborn’s research'}
-        , under a random research ID, never your name.{' '}
-        <a href="/privacy.html#match-research" target="_blank" rel="noopener" id="player-door-privacy">How research works</a>
+        {on ? 'You can enter and make 18+ worlds.' : 'Lets you enter and make 18+ worlds. Turning it on says that you are 18 or older.'}{' '}
+        <a href="/privacy.html#door" target="_blank" rel="noopener" id="player-door-privacy">What we keep</a>
       </p>
       {error && <p className="pa-email-status pa-status--error" role="status" aria-live="polite">{error}</p>}
     </div>

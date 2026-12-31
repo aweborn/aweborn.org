@@ -44,6 +44,7 @@ import { canPromptNow, onMeaningfulMoment, recordPrompted, trackPlaytime } from 
 import { EmailSignIn } from './EmailSignIn'
 import { SetPassword } from './SetPassword'
 import { AdultDoor } from './AdultDoor'
+import { ResearchChoice } from './ResearchChoice'
 import { DeletePlayer, DeletePlayerEntry, PlayerDeletedNotice } from './DeletePlayer'
 import { takeDeletedNotice } from '../lib/deletePlayer'
 import { OPEN_ACCOUNT_EVENT } from './ManaSeal'
@@ -765,6 +766,7 @@ export function PlayerAccount() {
                 </>
               )}
               {!confirming && <AdultDoor disabled={busy !== null} />}
+              {!confirming && <ResearchChoice disabled={busy !== null} />}
               <button
                 type="button"
                 id="player-signout"

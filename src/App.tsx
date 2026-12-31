@@ -66,6 +66,7 @@ const CardReveal = late('CardReveal')
 const PhotoMode = late('PhotoMode')
 const WaveBanner = late('WaveBanner')
 const SteerBanner = late('SteerBanner')
+const ResearchAsk = late('ResearchAsk')
 const StarCaption = late('StarCaption')
 const Journey = late('Journey')
 const ProgressToast = late('ProgressToast')
@@ -232,6 +233,9 @@ export default function App() {
 
       {/* One screen steers (M9): another screen of this player took over */}
       {isLoaded && webglSupported && <SteerBanner />}
+
+      {/* Research has its own switch (2026-12-31): asked once of players who were in it through the 18+ switch */}
+      {isLoaded && webglSupported && <ResearchAsk />}
 
       {/* Tap a shooting star: what that mana paid for */}
       {isLoaded && webglSupported && <StarCaption />}

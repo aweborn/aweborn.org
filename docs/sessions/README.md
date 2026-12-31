@@ -6,6 +6,7 @@ Name: `YYYY-MM-DD-what-it-was.md`. Write it before the session ends (AGENTS.md â
 
 | Session | What |
 |---------|------|
+| [2026-12-31: research gets its own opt-in](./2026-12-31-research-opt-in.md) | Alex's decision replacing the 18+ switch as the research filter; the consent text, the switch, the one-time question for earlier candidates; what is still open for an ethics board |
 | [2026-11-23 to 24: the game layer's first pass](./2026-11-23-game-layer-first-pass.md) | Phase 10 slices 1 to 7 as a rough draft, the 18+ switch merged in, a match's own arena copy, position checks, delete my player |
 | [2026-12-20: the agents go live](./2026-12-20-agents-live.md) | Company imported, all five agents connected to a model, Chief of Staff on its schedule, first-run check passed, Drive read access. Drive writing still blocked |
 | [2026-12-21: the treasurer agent's access](./2026-12-21-treasurer-access.md) | Read-only bank, Stripe and AWS cost tools, edit access to the finance workbook, and what is still untested |
