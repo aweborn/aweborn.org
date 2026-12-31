@@ -10,6 +10,8 @@ import { AUTH_URL } from '../lib/player'
 import { useModelShapes, prepareModelAsset, registerModelShape, skinnedLiteMaterial, markModelFailed } from '../stores/modelShapes'
 import { useQualityTier } from '../stores/qualityStore'
 import { useWorldStore } from '../stores/worldStore'
+import { useUniverseStore } from '../stores/universeStore'
+import { useChatStore, SPACE_CHAT } from '../stores/chatStore'
 import { groundAt, isCarried, localCarry, roamOffset } from '../stores/livePosition'
 import { interiorController } from '../systems/InteriorController'
 import { getPresenceState } from '../hooks/usePresence'
@@ -300,6 +302,8 @@ function MindLayer({ obj, body, pos }: { obj: PlacedObject; body: React.MutableR
     if (Math.hypot(s.x - p.x, s.z - p.z) > 7 + Math.abs(obj.scaleX || 1) * 0.5) return
     greeted.current = true
     setGreet(mind.greeting)
+    // In the chat log too, for this player only (Alex, 2026-12-31): a bubble is easy to miss
+    useChatStore.getState().hear(useUniverseStore.getState().activeWorldId ?? SPACE_CHAT, sender, mind.greeting, serverNow())
     body.current.cue = 'emote'
     body.current.talkUntil = performance.now() + 3000
     if (mind.greetingVoice) void speak(`${AUTH_URL}/assets/${mind.greetingVoice}`, p.x, p.y, p.z, size)
