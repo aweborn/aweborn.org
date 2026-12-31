@@ -21,6 +21,9 @@ interface TutorialState {
   practice: PracticeBlock[]
   /** The required set was finished in this page, by flying: the card says goodbye once. */
   finished: boolean
+  /** The world in which "Stay here" was tapped on the card that offers Origin: it keeps quiet there for this page. */
+  stayIn: string | null
+  setStayIn: (worldId: string | null) => void
   setFinished: (finished: boolean) => void
   setStep: (step: TutorialStep | null) => void
   setPlot: (plot: Spot | null) => void
@@ -35,6 +38,8 @@ export const useTutorialStore = create<TutorialState>((set, get) => ({
   plot: null,
   practice: [],
   finished: false,
+  stayIn: null,
+  setStayIn: (stayIn) => set({ stayIn }),
   setFinished: (finished) => set({ finished }),
   setStep: (step) => { if (step !== get().step) set({ step }) },
   setPlot: (plot) => { if (plot?.x !== get().plot?.x || plot?.z !== get().plot?.z) set({ plot }) },

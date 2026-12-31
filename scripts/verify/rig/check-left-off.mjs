@@ -4,16 +4,20 @@
 //  A. opens the game for the first time, no card: Firstlight, at the first step. They walk
 //     to another spot in the village, close the tab and come back: they stand at that spot,
 //     not at the step's starting place.
-//  B. is out in space, far from Origin, with the first steps not done (a card can put a
-//     first-timer in its own world since 2026-12-31). They come back with no card: they are
-//     out there, not in Firstlight; the tutorial's card offers the way, and it works.
+//  B. taps the card of a world far beyond the Frontier (a card puts a first-timer in its own
+//     world since 2026-12-31), leaves by the door and closes the tab out there, the first
+//     steps not done. They come back with no card: they are out there, not in Firstlight; the
+//     leash holds them around that place; the tutorial's card offers the way, and it works.
+//     (Until 2026-12-31 this case moved the star to an empty point in space by hand. The
+//     server refuses such a jump and puts the star back, as it should, so the case passed or
+//     failed with the timing; now the player gets there the way a real one does.)
 //  C. closed the tab before they had been anywhere: what is saved is the point every new
 //     star is made at. That is not a place they left off: they start in Firstlight.
 // Run against the rig (`scripts/verify/rig/up.sh`) or `npm run dev` + the sync-service.
-import { launch, open, sleep, session, waitFor, walkTo, store, WEB, RIG_DIR } from "./browser.mjs";
+import { launch, open, sleep, session, savedPlayer, plantWorld, waitFor, walkTo, store, WEB, RIG_DIR } from "./browser.mjs";
 
 const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
-const FAR = { x: 300, y: 10, z: -240 };
+const FAR_WORLD = { x: 2100, y: 0, z: 1500 };
 const FRESH = { x: 0, y: 2, z: 60 }; // shared/startPlace.ts → FRESH_START
 // SLOW=<n> (browser.mjs) divides the page's CPU by n: the waits for this script's own set-up get that much longer
 const K = Math.max(1, Number(process.env.SLOW) || 1);
@@ -94,22 +98,52 @@ const browser = await launch();
   await ctx.close();
 }
 
-// ── B. left off far out in space, the first steps not done ──
+// ── B. left off in space beside the world their card opened, far from Origin, the first steps not done ──
 {
-  const ctx = await browser.createBrowserContext();
-  let page = await first(ctx);
-  await firstVisit(page); // the first visit's landing is over before they are moved
+  // Somebody's world, far beyond the Frontier (planted by a saved player in a browser of their own)
+  let ctx = await browser.createBrowserContext();
+  let page = await open(browser, WEB, "phone", ctx);
+  await waitFor(() => page.$(".touch-overlay"), 60000);
+  await session(page, 40000, 5);
+  await savedPlayer(page);
+  const theirs = await plantWorld(page, "Left Off World", FAR_WORLD);
+  await ctx.close();
+
+  // A first-timer taps its card and lands inside it (a guest has no ladder: tap again until this browser has its player)
+  ctx = await browser.createBrowserContext();
+  page = await open(browser, WEB + "w/" + theirs, "phone", ctx, { firstTimer: true });
+  for (let i = 0; i < 5; i++) {
+    await waitFor(() => page.$(".touch-overlay"), 60000);
+    await waitFor(async () => (await world(page)) === theirs, 60000, 500);
+    const me = await waitFor(() => page.evaluate(async () => { const p = (await import("/src/lib/player.ts")).getPlayerSnapshot(); return p ? { guest: p.isGuest } : null; }), 40000);
+    if (me && !me.guest) break;
+    console.log("sign-in ran past the app's 5 s on this machine; tapping the card again");
+    await page.goto(WEB + "w/" + theirs, { waitUntil: "domcontentloaded" });
+  }
+  check("B: a first-timer's card for a far world lands them inside it", (await world(page)) === theirs && (await step(page)) === "walk", `(in ${await world(page)}, step ${await step(page)})`);
+  const at = await page.evaluate(async (id) => (await import("/src/stores/universeStore.ts")).useUniverseStore.getState().worlds.get(id)?.resolvedPosition ?? null, theirs);
   await sleep(2500);
-  await intoSpace(page, FAR);
-  const kept = await waitFor(async () => { const l = await saved(page); return l && !l.world && far({ x: l.flight.p[0], y: l.flight.p[1], z: l.flight.p[2] }, FAR) < 5 ? l : null; }, 30000 * K);
-  check("B: a place far out in space is saved", !!kept);
+  // They leave by the door and close the tab out there, beside the world
+  await page.evaluate(async () => (await import("/src/stores/universeStore.ts")).useUniverseStore.getState().exitWorld(true));
+  await waitFor(async () => (await world(page)) === null, 30000);
+  await sleep(6000 * K); // the star is put beside the portal a moment after leaving, and comes to rest
+  const spot = (l) => ({ x: l.flight.p[0], y: l.flight.p[1], z: l.flight.p[2] });
+  const kept = at && await waitFor(async () => { const l = await saved(page); return l && !l.world && far(spot(l), at) < 150 && far(spot(l), await star(page)) < 5 ? l : null; }, 30000 * K);
+  const left = kept ? spot(kept) : FAR_WORLD;
+  check("B: a place in space beside that world, far from Origin, is saved", !!kept && Math.hypot(left.x, left.y, left.z) > 1000, kept ? `(${far(left, at).toFixed(1)} u from the world)` : "");
   await page.close();
   page = await first(ctx);
   await waitFor(() => page.$(".canvas-container canvas"), 60000);
-  const there = await waitFor(async () => (await world(page)) === null && far(await star(page), FAR) < 5, 60000);
+  const there = await waitFor(async () => (await world(page)) === null && far(await star(page), left) < 25, 60000);
   await sleep(12000); // past the ladder's wait: a late landing would have happened by now
   const w = await world(page), p = await star(page);
-  check("B: back with no card, they are out there, not in Firstlight", !!there && w === null && far(p, FAR) < 5, `(in ${w ?? "space"}, ${far(p, FAR).toFixed(1)} u from where they left off)`);
+  check("B: back with no card, they are out there, not in Firstlight", !!there && w === null && far(p, left) < 25, `(in ${w ?? "space"}, ${far(p, left).toFixed(1)} u from where they left off)`);
+  const held = await page.evaluate(async () => {
+    const { leashNow } = await import("/src/systems/leash.ts");
+    const p = (await import("/src/systems/FlightController.ts")).flightController.position;
+    return leashNow({ x: p.x, y: p.y, z: p.z });
+  });
+  check("B: the leash holds them around where they left off, not around Origin", !!held.center && far(held.center, left) < 1 && held.radius === 150, JSON.stringify(held));
   const offer = await waitFor(() => page.$("#tutorial-back"), 30000);
   check("B: the tutorial's card offers the way to Firstlight", !!offer);
   await page.screenshot({ path: `${RIG_DIR}/left-off-B.png` });

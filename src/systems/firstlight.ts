@@ -1,7 +1,7 @@
 /**
- * Firstlight's engine (Phase 11, slice 3): keeps the tutorial's step current, lands a player
- * who has not finished the required set in the village, and points them at their card's
- * world once they are out and flying.
+ * Firstlight's engine (Phase 11, slice 3): keeps the tutorial's step current and lands a player
+ * who has not finished the required set in the village, when they open Origin's card or the
+ * game with no card. Any other card opens its own world (Q1 taken back, Alex 2026-12-31).
  *
  * The step comes from the ladder (`progressStore` → `learned`) and from where the player
  * stands (`shared/firstlight.ts` → `tutorialStep`). With no progress to read (no session, an
@@ -13,12 +13,11 @@ import { standBefore, type Teacher } from '@aweborn/shared/teachers'
 import { useProgressStore } from '../stores/progressStore'
 import type { ProgressView } from '@aweborn/shared/progress'
 import { useTutorialStore } from '../stores/tutorialStore'
+import { useOriginStore } from '../stores/originStore'
 import { useUniverseStore } from '../stores/universeStore'
 import { getPlayerSnapshot, playerReady } from '../lib/player'
-import { useLastCard } from '../lib/lastCard'
 import { noteTutorial } from '../lib/sessionTelemetry'
 import { interiorController } from './InteriorController'
-import { targetLock } from './TargetLock'
 
 /** How often the step is looked at again (it follows the ladder and where the player stands). */
 const TICK_MS = 300
@@ -39,7 +38,6 @@ export function currentStep(): TutorialStep | null {
   return tutorialStep(view.stats.learned, where())
 }
 
-let pointed = false
 /** Has this page put the player in Firstlight (or found there was no need)? Once is enough: after that, where they go is theirs. */
 let landed = false
 let onLanded: () => void = () => {}
@@ -69,23 +67,22 @@ function tick(): void {
   const root = document.documentElement
   const inOrigin = useUniverseStore.getState().activeWorldId === ORIGIN_WORLD_ID
   root.dataset.tutorial = step ?? ''
-  root.dataset.tutorialControls = step && inOrigin ? controlsShown(step).join(' ') : ''
+  // Beside the card portal the use button is there at any step: the portal is open to a first-timer
+  // (2026-12-31) and is their way back to the world they tapped
+  const atPortal = useOriginStore.getState().near === 'cardPortal'
+  root.dataset.tutorialControls = step && inOrigin ? [...controlsShown(step), ...(atPortal ? ['use'] : [])].join(' ') : ''
   const view = useProgressStore.getState().view
   if (view) noteTutorial(stepNumber(step))
   if (view?.requiredDone && me && !me.isGuest) rememberDone(me.playerId)
-  // The ladder came too late for the start to wait for it (a slow phone, a slow network): land them now, once
-  if (!landed && step && landing(step) && useUniverseStore.getState().activeWorldId !== ORIGIN_WORLD_ID && performance.now() < LATE_LANDING_MS) {
+  // The ladder came too late for the start to wait for it (a slow phone, a slow network): land them now, once.
+  // Also when they are already inside Origin: Origin's card, opened by a browser that has been here before, had
+  // put them at the well by then, with "Walk to the light" on screen and no light near (found 2026-12-31)
+  if (!landed && step && landing(step) && performance.now() < LATE_LANDING_MS) {
     landed = true
     void returnInstead().then((returned) => { if (!returned) void landInFirstlight() })
   }
-  // Out of the door with flying left to do: the pointer leads to the world of the card they came with (Q1b)
-  if (step === 'fly' && useUniverseStore.getState().activeWorldId === null && !pointed) {
-    const card = useLastCard.getState().card
-    // (Origin's own card has nowhere to lead: the newcomer's pointer picks the nearest world, as before.)
-    // A lock with no range, as the World Index's is: the card's world may be far beyond what a nearby lock reaches
-    const world = card && card.id !== ORIGIN_WORLD_ID ? useUniverseStore.getState().worlds.get(card.id) : null
-    if (world) { targetLock.lockRemote(world); pointed = true }
-  }
+  // (Out of the door with flying left to do, the newcomer's pointer picks the nearest world they can reach.
+  // Until 2026-12-31 it was locked on the world of the card they came with; a card now opens that world itself.)
 }
 
 let started = false
@@ -97,6 +94,7 @@ export function startFirstlight(): void {
   setInterval(tick, TICK_MS)
   useProgressStore.subscribe(tick)
   useUniverseStore.subscribe((s, prev) => { if (s.activeWorldId !== prev.activeWorldId) tick() })
+  useOriginStore.subscribe((s, prev) => { if (s.near !== prev.near) tick() })
 }
 
 /**
@@ -127,8 +125,9 @@ async function ladder(): Promise<{ done: true } | { done: false; learned: Progre
 }
 
 /**
- * A player who has not finished the required set lands in Firstlight, whatever card or link
- * they came with (Q1), at the place their next step is. Returns:
+ * A player who has not finished the required set lands in Firstlight, at the place their next
+ * step is. Asked for Origin's card, a start with no card, "Go to Origin" and the tutorial
+ * card's way back; a card for any other world opens that world instead. Returns:
  *   'village'  they were put inside Origin, at the step's place
  *   'space'    flying is what is left: they stay out at the portal (the pointer leads on from there)
  *   'done'     the required set is behind them: carry on, and Origin's card lands inside

@@ -176,7 +176,7 @@ export class SimHost {
     }
     const allowed = Math.floor(((now - c.t0) * FLIGHT_HZ) / 1000) + SLACK_TICKS;
 
-    const world: SimWorld = { bodies: this.bodiesFor(c, now), leashRadius: b.leashRadius };
+    const world: SimWorld = { bodies: this.bodiesFor(c, now), leashRadius: b.leashRadius, leashCenter: b.leashCenter ?? null };
     let over = false;
     let flown = false;
     for (const f of frames) {
