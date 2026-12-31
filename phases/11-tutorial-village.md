@@ -1,6 +1,6 @@
 # Phase 11: Origin's interior and the tutorial village
 
-**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is merged and live (2026-12-29, Alex: "let's merge"); it started every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-live). Slice 3 (the required tutorial, Firstlight) is merged and live (2026-12-29, after Alex's review): [what a player meets, the readings, what was checked](#slice-3-the-required-tutorial-built-2026-12-28-live). Slice 4 (the optional tutorials: four teachers in Firstlight) is merged and live (pull request #42, merged by Alex 2026-12-30 00:27 UTC, three minutes after slice 3; the deploy ended without error): [what a player meets, the readings, what was checked](#slice-4-the-optional-tutorials-built-2026-12-29-live). All four slices are built and live. A guided first use of each making tool follows on from the teachers (built 2026-12-31, Alex: "just build it"): [what a player meets, the readings, what was checked](#a-guided-first-use-of-each-making-tool-built-2026-12-31). No walk on a real phone is recorded here yet; the readings under each slice stand until Alex corrects one.**
+**Status:** `[~]` In progress. The grill is closed (2026-12-27): every question is decided and Alex approved the build order. **Slice 1 (Origin has an inside) is built and live (2026-12-28): [what it is, what was checked and what was not](#slice-1-origin-has-an-inside-built-2026-12-28). Slice 2 (one ladder and the locks) is merged and live (2026-12-29, Alex: "let's merge"); it started every existing player's ladder at the beginning: [what it does, the copy that is kept and how to put it back](#slice-2-one-ladder-and-the-locks-built-2026-12-28-live). Slice 3 (the required tutorial, Firstlight) is merged and live (2026-12-29, after Alex's review): [what a player meets, the readings, what was checked](#slice-3-the-required-tutorial-built-2026-12-28-live). Slice 4 (the optional tutorials: four teachers in Firstlight) is merged and live (pull request #42, merged by Alex 2026-12-30 00:27 UTC, three minutes after slice 3; the deploy ended without error): [what a player meets, the readings, what was checked](#slice-4-the-optional-tutorials-built-2026-12-29-live). All four slices are built and live. A guided first use of each making tool follows on from the teachers (built 2026-12-31, Alex: "just build it"): [what a player meets, the readings, what was checked](#a-guided-first-use-of-each-making-tool-built-2026-12-31). No walk on a real phone is recorded here yet; the readings under each slice stand until Alex corrects one. Changed 2026-12-31 on Alex's decisions (Q1 taken back): [a card opens its own world, a way back to Origin that is always there, Origin counts as a world](#change-of-2026-12-31-a-card-opens-its-own-world-a-way-back-to-origin-origin-counts-as-a-world).**
 **Depends on:**
 - [Phase 07](./07-genai-creation.md): walking inside a world, placing, the planner, minds/NPCs
 - [Phase 05](./05-mana-economy.md): the universal pool, giving, chapters and the beginner leash (`shared/progress.ts`, `CHAPTER_UNLOCKS`)
@@ -22,7 +22,7 @@
 In short:
 
 - **Origin gets an interior.** It is expected to grow for years.
-- **A first-time player's card lands them in the tutorial village** inside Origin, on the ground, not in space.
+- **A first-time player's card lands them in the tutorial village** inside Origin, on the ground, not in space. *(Taken back 2026-12-31: only Origin's card and a visit with no card do; any other card opens its own world.)*
 - **The required tutorial**, as Alex listed it: move, sprint, jump, place blocks, place a world, use the blueprint planner to make terrain, then leave Origin and fly.
 - **Optional tutorials** after that. Some need sign-in (making models). Others are opt-in (the games ability, and so on).
 - **Each tutorial unlocks what it teaches.** A new player starts with everything locked.
@@ -33,7 +33,7 @@ In short:
 | Thing | Today | What this phase changes |
 | --- | --- | --- |
 | Origin | A portal in space at the centre. **No interior** (Phase 08, as it then said: "Origin has no interior, so its card arrives at the portal") | It becomes a world you stand in. **Done in slice 1** |
-| Where a card lands | *"Every card and link lands the player inside the world"* (Alex, 2026-10-13); never gated by level | A first-timer lands in the village instead. See Q1 |
+| Where a card lands | *"Every card and link lands the player inside the world"* (Alex, 2026-10-13); never gated by level | A first-timer lands in the village instead. See Q1. **Taken back 2026-12-31:** the 2026-10-13 rule holds for first-timers again; only Origin's card and no card lead to the village |
 | First-minute guide | `OnboardingHint.tsx`: three text steps in a corner, whole HUD live, closable | Replaced by the village |
 | Giving | `DonationPortal.tsx` / `DonationModal.tsx` when the player sights Origin in space; the golden wave | Moves to an NPC at a well inside. See Q8. **Done in slice 1** |
 | Chapters and levels | `shared/progress.ts`: seven chapters, chapter 5 is "one tutorial per tool", warp at chapter 7, a soft leash until then (`leash.ts`). Shown in Your journey | Tutorials and chapters must become one ladder. See Q6 |
@@ -567,6 +567,94 @@ A guide is finished by **the ladder's own step** (`shared/progress.ts` → `TOOL
 - **Another device.** Which guides are begun is in the browser (reading 5); nothing was run with two browsers.
 - **Insights.** Nothing counts a guide yet (the second pull request), so whether guides are finished cannot be read from the numbers until it is in.
 
+## Change of 2026-12-31: a card opens its own world; a way back to Origin; Origin counts as a world
+
+**Status:** built by the engineering agent (task AWE-150) on Alex's three decisions of 2026-12-31 ([Decisions](#decisions)). Where this section and a slice above differ, this section is how the game works now: slice 3's points 1, 6 and its readings 8 and 9, and slice 1's reading 4, are replaced.
+
+### What a player meets
+
+1. **A card for a world opens that world, for a first-timer too, on the first tap.** Only Origin's card, and a visit with no card by someone with nowhere to return to ([they start where they left off](#the-third-piece-with-no-card-a-player-starts-where-they-left-off-built-2026-12-31) otherwise, so a first-timer who comes back without the card is in the card's world again), lead someone who has not finished the required set to Firstlight. The tap does not wait for the ladder to be read, and nothing moves the player to Firstlight afterwards.
+2. **In that world the first three steps are prompted** (walk, sprint, jump), on the same card as in Firstlight's lane, in words that need no light to walk to ("Walk around", "Now sprint", "Jump"), with "I've played before". Every control is on screen there; the one-control-at-a-time start is Firstlight's.
+3. **Then the card says "Firstlight teaches the rest"**, with **Take me to Origin** and **Stay here**. "Stay here" puts the card away for that world until the page is loaded again. Nothing forces them out.
+4. **A locked tool says where the rest is taught.** Your journey, which a locked tool's tap opens, says "Firstlight, the village inside Origin, teaches the first steps. You can go there from anywhere." with **Take me to Origin**, above "I've played before".
+5. **The leash holds them around that world.** Out of the world's door they can fly 150 u around it. Before, Origin's leash grew to take in wherever a card landed, which left a new pilot loose in everything between.
+6. **Go to Origin is always there, for everyone**: at the top of the World Index (guests have it too), in ••• More on a phone, in Your journey until the required set is done, and on the tutorial's card. It does what Origin's card does: Firstlight at their step for someone with first steps left (out at the portal when flying is what is left), the Mana Well otherwise. It is not offered while the player is inside Origin.
+7. **The card portal inside Origin is open to everyone who has tapped a card.** The seal ("Sealed until you have flown") is gone: a card opens its world on the first tap, so it held nothing back. For a first-timer who went to Origin it is the way back to the world they tapped.
+8. **The goodbye after the first flight** says "You can fly. Follow the arrow to a world." "Take me to …" is gone, and the pointer is no longer locked onto the last card's world on the way out of Origin's door.
+9. **Going inside Origin is a visit like any other.** It pays the awe of a first visit (twice with someone else there, as everywhere), counts toward chapter 6's visits, and counts in a session's "worlds gone into".
+
+### How it is made
+
+| Piece | Where |
+| --- | --- |
+| Where a card lands; `goToOrigin()` | `src/systems/TeleportSystem.ts` → `teleportToId`; `src/systems/firstlight.ts` → `stayPut` (a card's page is not moved to Firstlight later) |
+| The card's cases: a step in a card's world, "Firstlight teaches the rest", away in space, the goodbye | `src/components/TutorialCard.tsx`; the words in `shared/firstlight.ts` → `ELSEWHERE_TITLES` |
+| Go to Origin | `WorldIndex.tsx` (`#wi-origin`), `MoreSheet.tsx` (`#more-origin`), `Journey.tsx` (`#journey-to-origin`), the card (`#tutorial-origin`) |
+| The leash has a centre | The rule: `shared/leash.ts` → `leashAt` (tests beside it). The app: `src/systems/leash.ts` → `leashNow`. The flight step: `shared/sim/flight.ts` → `applyLeash`, `SimWorld.leashCenter` |
+| The centre reaches the server | `shared/sim/wire.ts`: the input bundle may end with three numbers, the centre, sent only when it is not Origin. A bundle without them is read as before, so pages opened before the deploy keep flying. `sim-host.ts` replays with it |
+| Origin's visit | `server/sync-service/src/rooms.ts` → `joinWorld` (the special case is removed); `src/lib/sessionTelemetry.ts` (`worlds`, `t_world`) |
+| The arrow to a newcomer's first world | `progress.ts` → `view().newcomer`; `Scene.tsx` → `setNewcomer`; `shared/targetPointer.ts` → `newcomerCanGo` now measures from the leash's centre |
+| The seal removed | `OriginInterior.tsx` → `CardPortal`, `Scene.tsx` (interior loop) |
+
+### What item 4 does to the pointer and to Q13's measure (asked in the task)
+
+- **The pointer to a newcomer's first world** hung on "has visited no world" (`stats.visits === 0`). With Origin counted, everyone who starts in Firstlight has one visit before they have seen any other world, so the arrow would have locked onto Origin, the place they had just left, and "Follow the arrow to a world" would have pointed back at the door. **Kept working:** the server now answers "has been inside no world but Origin" (`newcomer`, from the log of what earned awe; one indexed lookup, and only for a character with exactly one visit), and the arrow hangs on that. This is the pointer's own question, not a rule about counting: Origin's visit is counted everywhere.
+- **Q13's "entered a world" is no longer a measure of finding a world.** Insights count an entry as the player's own when the first world comes after their first touch. Someone who starts in Firstlight is inside a world the moment they land, before or after their first touch by chance; someone with a card is inside one at once. So from this build "entered a world themselves" is near to "touched the screen before landing" for first visits, and old build against new cannot be compared on it. `tut_step` (how far through the first steps) and time stayed still compare. Alex chose this knowingly (*"we can keep it inside the 'went into a world' number"*); it is written in [the telemetry notes](../docs/telemetry/README.md) for whoever reads the numbers. **If the old measure is wanted back**, the session record would need a second count that leaves Origin out; that is one more number in the record and a line in Privacy, so it is Alex's to ask for.
+
+### Privacy
+
+Not changed. Read against this change: "how many worlds you went into" and "before you first went inside a world" (How a session went), "whether you've seen or visited each one" (Your World Index) and "which world you sighted or visited" (Your progress) all hold with Origin counted. Nothing new is kept on the device: where the leash is centred lives in the page's memory and goes with the tab.
+
+### Readings by engineering (not Alex's words; say if any is wrong)
+
+1. **The room around a card's world is 150 u** in chapters 1 to 5. It is the margin a card's arrival was already given. In chapter 6 it is as wide as Origin's own leash for that chapter, so the Explorer flight is not cut short by a card.
+2. **"Leashed to that world" is done as: the leash moves only when the world is outside Origin's.** A card for a world inside the Frontier changes nothing: the player is inside Origin's leash and stays on it. Outside Origin's leash, the player is held by whichever of the two (Origin's, the room around the place) they are in or nearest. So a slip past Origin's edge is eased back to Origin, never across the universe to a card's world.
+3. **The same holds for a saved place the game puts a player back at**, which used to widen Origin's leash the same way. Where a player who has moved on starts with no card was open when this was built and was decided the same day (where they left off; task AWE-151): the leash holds them around that place.
+4. **Go to Origin costs nothing and has no cooldown.** Alex: *"We'll figure out how to settle that when it becomes a real problem."*
+5. **With no ladder to read (a guest, an outage), Go to Origin goes inside**, to the well. A card's first visit with no ladder still stops at the portal, as before.
+6. **The steps after the first three are not prompted in a card's world** (Claude's reading in the task: Firstlight teaches the rest). They still count there, as they always did anywhere: placing something, leaving the world and flying tick the ladder wherever they are done. So a first-timer can finish the required set without ever seeing Firstlight, and then meets the four teachers' locks.
+7. **In a card's world every control is on screen from the start.** Hiding all but the move stick, as the lane does, would hide the world's own things to do from someone who tapped a card to see it.
+8. **The awe for going inside Origin is paid on the first entry after this build, to existing players too**, once each. Nobody is paid for an entry made before it.
+9. **Origin's card still comes onto a device when the portal is first seen**, with its reveal, not when the player first stands inside. A full-screen card reveal over the first step in Firstlight would be in the way. The server has the visit either way.
+10. **The newcomer's arrow needs a world inside the leash.** With none in reach it rests on Origin, as before this change.
+11. **A late ladder also moves a first-timer who is already inside Origin.** Found while checking: Origin's card, opened by a browser that has been here before while the ladder took more than six seconds, put a first-timer at the well with "Walk to the light" on screen and no light near; the late landing only fired for players outside Origin. It now fires inside Origin too, once, within the same two minutes.
+12. **Beside the card portal the use button is on screen at every step of the tutorial.** The tutorial hid it on a phone until the door step, which was right while the portal was sealed for a first-timer; the walkthrough found the portal said ENTER with no button to press.
+
+### Checked
+
+All on the operations server, in headless Chrome with software drawing, on the code as rebased onto `main` after pull requests #56, #57, #58 and #60. After #60 was merged in, these were run again: typecheck, lint, the tests, the build, and at phone size `check-firstlight`, `check-card-link`, `check-origin-inside` and `check-left-off`. The other three sizes of `check-firstlight`, `check-ladder-locks` and `check-teachers` were last run before #57, #58 and #60 were merged in.
+
+- Typecheck (site and sync-service), lint (no errors), every shared test (419; `shared/leash.test.ts` is new, 7), the sync-service tests (315; one new: Origin pays a first visit once, counts, and the newcomer answer).
+- `scripts/verify/rig/check-firstlight.mjs`, rewritten to the new behaviour, against the real server and app: **passed at 390 × 844 (113 checks), 360 × 740 (113), 844 × 390 (113) and 1440 × 900 (101).** What it walks:
+  - A first-timer with Origin's card: Firstlight as before, step by step, to the first flight; nothing says "sealed"; being inside Origin shows as one visit and the server still calls them a newcomer; the goodbye has no "Take me to …"; the session's record says step 8 and one world gone into (Origin).
+  - That player's next tap on a world's card opens it; ••• More has "Go to Origin" (44 px); the World Index has it on screen, 44 px, clear of the close button; it lands them inside Origin at the well; inside Origin it is not offered.
+  - **A first-timer with a world's card lands inside that world**; the card says "1 / 7 Walk around" with every control on screen, covers no control, takes under a quarter of the screen; walking, sprinting and jumping tick there; then "Firstlight teaches the rest" with "Take me to Origin" (44 px) and "Stay here"; nothing has moved them; the leash is centred on that world with radius 150 and a slip past Origin's edge would still be eased to Origin; "Stay here" puts the card away; a locked Create opens Your journey with what unlocks it, where it is taught and "Take me to Origin" (on screen, 44 px), which lands them inside Firstlight's gate at the block step; the card portal names their world, shows ENTER on a phone at that step, and leads back into it; their session counts three worlds gone into.
+  - A first-timer with no card still starts in Firstlight, and "I've played before" ends it for no awe.
+- `check-card-link.mjs` (updated): 10 of 10. New in it: a first-timer's card for a world far beyond the Frontier (over 1,000 u out) lands inside it on the first tap, the leash is centred on that world (radius 150), and eight seconds later nothing has moved them.
+- `check-origin-inside.mjs`: 49 of 49. `check-ladder-locks.mjs`: 26 of 26. `check-teachers.mjs`: 63 of 63. All three at phone size.
+- The production build (`vite build`) completes.
+- `check-left-off.mjs` (the walkthrough of "starts where they left off", from pull request #60), phone size: 12 of 12, after its case B was rewritten here. It used to move a first-timer's star by hand to an empty point 384 u out. The server refuses a jump like that and puts the star back (it accepts an arrival beside a world, or a distance the star could have flown), so the case depended on timing: on unchanged `main` it failed once on this machine, on the restore; on this branch it failed every time, because the leash now eased the star back to Origin's edge before the place was saved. No real player gets to a place that way. The case now does what a real first-timer does: taps the card of a world 2,500 u out, lands inside, leaves by the door, closes the tab; with no card they are back beside that world, the leash is centred there (radius 150), and the tutorial's card takes them to Firstlight.
+- What the runs found, fixed here: readings 11 and 12 above; the World Index button measured 42.7 px while the panel was still scaling open (it is laid out at 44; the check now reads the laid-out size).
+- **Runs that do not count:** the first run was lost when another engineering run restarted this rig copy under it by mistake; three more stopped on faults in the script itself (a tap before the dock was drawn; a ten-minute limit; the rig loading the page a second time without the card after a slow sign-in, which rightly starts a first-timer in Firstlight). Each was fixed in the script and the whole walkthrough run again.
+
+### Not checked
+
+- **No person has seen it, and not on a real phone.** Every size is headless Chrome on a server that draws a frame or two a second. A faster machine is the better judge of anything drawn or timed.
+- **The pull itself at the edge of a card's world's leash, flown in a browser.** That the leash is centred on the world is read from the running app; that the flight step eases a player back to a centre that is not Origin, and that the centre survives the trip to the server, are unit tests. Nobody flew to the edge, and a correction from the server at that edge was not provoked.
+- **A page opened before the deploy against the new server, and the other way round.** Servers deploy first. An old page sends bundles without a centre and is read as before (tested). A new page never meets an old server unless a deploy is rolled back; an old server would drop the bundles that carry a centre, and a player held around a card's world would then see their flight corrected back.
+- **The arrow to a first world after leaving Origin's door, on a world in reach.** The rig's Frontier is 100 u and its planted world lay further out, so the lock rested on Origin, as the rule says. That the app still calls them a newcomer after Origin's visit is checked; the pick itself is the unit test in `shared/targetPointer.test.ts`.
+- **`check-world-pointer.mjs`, `check-session-telemetry.mjs`, `check-guides.mjs`, `check-no-warp.mjs` and the other rig scripts** were not run on this branch. The first two touch what changed here (the newcomer answer, `worlds`).
+- **Awe for Origin's first visit on production's data.** Read from the code: an account that has only sighted Origin is paid once on its next entry.
+- **Chapter 6's leash around a card's world** (as wide as Origin's own): by the rule's tests only.
+- **Load.** One indexed lookup was added to reading a character's progress, and only for a character with exactly one visit; the input bundle grows by 24 bytes only while a player is held around a place that is not Origin. No load test was run.
+
+### For Alex
+
+- Readings 1, 2 and 6 first: how much room around a card's world, and that a first-timer can finish the required set without seeing Firstlight.
+- Q13: "entered a world" no longer measures finding one (above). Say if a count that leaves Origin out is wanted back.
+- Where a player with no card starts was decided and built the same day (where they left off; task AWE-151, pull request #60). This change was rebased onto it; the two were checked together with `check-left-off.mjs` (under Checked).
+
+
 ## Decisions
 
 | Date | Decision |
@@ -599,6 +687,7 @@ A guide is finished by **the ladder's own step** (`shared/progress.ts` → `TOOL
 
 | Date | What |
 | --- | --- |
+| 2026-12-31 | **A card opens its own world; a way back to Origin; Origin counts as a world** (task AWE-150, built by the engineering agent on Alex's decisions of that day). A first-timer's card for a world lands them inside it on the first tap, with the first three steps prompted there and the leash holding them around that world; only Origin's card and a visit with no card lead to Firstlight. "Go to Origin" is in the World Index, ••• More, Your journey and on the tutorial's card. The seal on the card portal and "Take me to …" are gone. Going inside Origin is a visit like any other: awe, the count of visits, the session's worlds. The arrow to a newcomer's first world was kept working by asking for a world other than Origin; Q13's "entered a world" no longer measures finding one. Privacy is unchanged. Walked in a scripted browser at four sizes; no person, no real phone. [The section](#change-of-2026-12-31-a-card-opens-its-own-world-a-way-back-to-origin-origin-counts-as-a-world). |
 | 2026-12-31 | **With no card, a player starts where they left off** (task AWE-151, third piece): also with the required set not done; Firstlight is for a first visit and for Origin's card. [What a player meets, five readings, what was checked](#the-third-piece-with-no-card-a-player-starts-where-they-left-off-built-2026-12-31). |
 | 2026-12-31 | **A guided first use of each making tool, built by the engineering agent** (task AWE-149): a teacher's "Show me" begins a guide, one step in hand on the tutorial's card (inside the tool's sheet while it is open), into a world of the player's own, ended by the ladder's own step; "I know this" puts it away and the teacher's "Guide me" begins it again. Nothing new is stored about a player; which guides are begun is kept in the browser. Nine readings to confirm. Walked in a scripted browser at four sizes; no person, no real phone. The session record's count of each guide is a second pull request, for Alex. |
 | 2026-12-31 | **The names and the older documents follow** (task AWE-151, second piece, pull request #57, merged the same day): `WarpSystem` is `TargetLock`, `WarpEffect` is `ArrivalEffect`; dated notes in phases 04, 05, 07, 08, 09, the rough draft, the README's tables and the plans; what `ROADMAP.md` still says about warp is listed for Alex. [The second piece](#the-second-piece-names-and-documents-2026-12-31). |

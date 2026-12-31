@@ -99,15 +99,16 @@ export function pointerSpot(angle: number, box: PointerBox): { x: number; y: num
 /**
  * Can a newcomer get into this world? Not when it is an 18+ world and their 18+ door is
  * shut (entering is refused), and not when its centre lies outside the beginner cradle
- * (`cradleRadius` from Origin; null = no cradle), where the pull would turn them back.
+ * (`cradleRadius` from the centre of the leash that holds them, which is Origin or the world
+ * their card opened, `shared/leash.ts`; null = no cradle), where the pull would turn them back.
  */
 export function newcomerCanGo(
-  world: { adult: boolean; distanceFromOrigin: number },
+  world: { adult: boolean; distanceFromLeash: number },
   doorOpen: boolean,
   cradleRadius: number | null,
 ): boolean {
   if (world.adult && !doorOpen) return false;
-  if (cradleRadius != null && world.distanceFromOrigin > cradleRadius) return false;
+  if (cradleRadius != null && world.distanceFromLeash > cradleRadius) return false;
   return true;
 }
 

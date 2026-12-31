@@ -440,14 +440,11 @@ export class RoomManager {
     room.clients.add(ws);
 
     // World Index: entering a world is a visit (sighted → visited, or new).
-    // Not Origin: it is where everyone starts, not a discovery. Its card is face up from the
-    // first sighting, and a visit to it must not end a newcomer's "has visited no world yet"
-    // (the pointer to their first world hangs on that). Entering it still teaches "enter".
+    // Origin too, since 2026-12-31 (Alex: going inside it "can give awe. It doesn't need those
+    // special rules"). The pointer to a newcomer's first world no longer hangs on the count of
+    // visits: it asks whether they have been inside a world other than Origin (progress.ts → view).
     const accountId = this.accountIds.get(ws);
-    if (accountId && worldId === ORIGIN_WORLD_ID) {
-      const characterId = this.playerIds.get(ws);
-      if (characterId) this.progress.useSkill(characterId, "enter");
-    } else if (accountId) {
+    if (accountId) {
       try {
         const characterId = this.playerIds.get(ws) ?? null;
         const entry = this.getWorldEntry(worldId);

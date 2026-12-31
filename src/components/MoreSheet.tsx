@@ -14,6 +14,8 @@ import { openCardCheckout, useCardableWorld } from '../hooks/useCardableWorld'
 import { CARD_PRICE_CENTS } from '@aweborn/shared/cards'
 import { formatCardPrice } from '../lib/cardCheckout'
 import { openMeshPanel, useMeshStore } from '../lib/mesh'
+import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
+import { teleportSystem } from '../systems/TeleportSystem'
 
 /**
  * ••• More (touch, 2026-10-22): everything a phone needs that isn't a thumb
@@ -31,6 +33,7 @@ import { openMeshPanel, useMeshStore } from '../lib/mesh'
 export function MoreSheet() {
   const [open, setOpen] = useSheet('more')
   const inWorld = useUniverseStore((s) => s.activeWorldId !== null)
+  const inOrigin = useUniverseStore((s) => s.activeWorldId === ORIGIN_WORLD_ID)
   const player = useSyncExternalStore(subscribePlayer, getPlayerSnapshot, getPlayerSnapshot)
   const showFps = useHudPrefsStore((s) => s.showFps)
   const setShowFps = useHudPrefsStore((s) => s.setShowFps)
@@ -91,6 +94,17 @@ export function MoreSheet() {
           <span className="more-chev" aria-hidden="true">›</span>
         </button>
         <JourneyRow />
+        {/* The way back to Origin that is always there (Alex, 2026-12-31) */}
+        {!inOrigin && (
+          <button id="more-origin" type="button" className="more-row" onClick={() => { setOpen(false); void teleportSystem.goToOrigin() }}>
+            <span className="more-icon" aria-hidden="true">✦</span>
+            <span className="more-row-text">
+              <span className="more-row-title">Go to Origin</span>
+              <span className="more-row-sub">Where everyone starts: Firstlight, the Mana Well and your last card&rsquo;s portal</span>
+            </span>
+            <span className="more-chev" aria-hidden="true">›</span>
+          </button>
+        )}
         <div className="more-mods" role="group" aria-label="Your star's look">
           {(['trail', 'aura', 'shape'] as const).map((slot) => (
             <button key={slot} id={`more-mod-${slot}`} type="button" className="more-mod" onClick={() => cycle(slot)}>
