@@ -65,12 +65,14 @@ import { matchesBinding } from '../stores/keybindingStore'
 import {
   useHeldItemStore,
   placeEquippedItem,
+  snapCarriedBlock,
   CARRY_TOGGLE_EVENT,
   PLACE_HELD_EVENT,
   HELD_ADJUST_EVENT,
   HELD_RECOLOR_EVENT,
   type HeldAdjustKind,
 } from '../stores/heldItemStore'
+import { snapQuarterTurn } from '@aweborn/shared/library'
 import { progress, useProgressStore } from '../stores/progressStore'
 import { leashRadius, noteLeashed } from '../systems/leash'
 // Slingshot impulse multiplier (scales the velocity burst on slingshot exit,
@@ -481,10 +483,12 @@ function UniverseView({ playerColor }: { playerColor: string }) {
 /** Where a carried object sits: in front of the player, at the height it was picked up from. */
 function carryPosition(
   s: { x: number; y: number; z: number; fx: number; fz: number },
-  h: { dist: number; lift: number },
+  h: { id: string; dist: number; lift: number; block?: boolean },
   o: { scaleY: number },
 ): { x: number; y: number; z: number } {
-  return { x: s.x + s.fx * h.dist, y: Math.max(s.y + h.lift, Math.abs(o.scaleY || 1) / 2), z: s.z + s.fz * h.dist }
+  const p = { x: s.x + s.fx * h.dist, y: Math.max(s.y + h.lift, Math.abs(o.scaleY || 1) / 2), z: s.z + s.fz * h.dist }
+  // A block stays on the grid in your hands, so you see the cell it will rest in (as when first placed)
+  return h.block ? snapCarriedBlock(p, h.id) : p
 }
 
 function scaleOf(h: { k: number; base: { x: number; y: number; z: number } }) {
@@ -521,7 +525,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
   const shapes = useModelShapes((s) => s.shapes)
   // Grab (G): carry the object in front of you; Z / X turn it; G again sets it down
   const [heldId, setHeldId] = useState<string | null>(null)
-  const held = useRef<{ id: string; rotY: number; dist: number; lift: number; lastWrite: number; k: number; base: { x: number; y: number; z: number }; wrote?: { x: number; z: number }; offSince?: number } | null>(null)
+  const held = useRef<{ id: string; block?: boolean; rotY: number; dist: number; lift: number; lastWrite: number; k: number; base: { x: number; y: number; z: number }; wrote?: { x: number; z: number }; offSince?: number } | null>(null)
   const turnKeys = useRef({ z: false, x: false, r: false, f: false })
   // Dig/fill edits (M5d) change the chunks' colliders
   const editsRev = useTerrainEditsRev((s) => s.rev)
@@ -589,7 +593,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         if (doc && o) {
           const p = carryPosition(s, held.current, { scaleY: scaleOf(held.current).y })
           const r = roams(o) ? roamOffset({ ...o, carry: undefined }) : { dx: 0, dz: 0 }
-          moveObject(doc, o.id, { x: p.x - r.dx, y: p.y, z: p.z - r.dz }, held.current.rotY, scaleOf(held.current), null)
+          moveObject(doc, o.id, { x: p.x - r.dx, y: p.y, z: p.z - r.dz }, held.current.block ? snapQuarterTurn(held.current.rotY) : held.current.rotY, scaleOf(held.current), null)
           progress.use('arrange')
         }
         endCarry()
@@ -606,7 +610,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       }
       const at = livePosition(target, true)
       const half = 0.5 * Math.max(Math.abs(target.scaleX || 1), Math.abs(target.scaleZ || 1))
-      held.current = { id: target.id, rotY: target.rotY ?? 0, dist: half + 1.2, lift: at.y - s.y, lastWrite: 0, k: Math.min(1, 30 / Math.max(Math.abs(target.scaleX || 1), Math.abs(target.scaleY || 1), Math.abs(target.scaleZ || 1))), base: { x: target.scaleX || 1, y: target.scaleY || 1, z: target.scaleZ || 1 } }
+      held.current = { id: target.id, block: target.type === 'block', rotY: target.rotY ?? 0, dist: half + 1.2, lift: at.y - s.y, lastWrite: 0, k: Math.min(1, 30 / Math.max(Math.abs(target.scaleX || 1), Math.abs(target.scaleY || 1), Math.abs(target.scaleZ || 1))), base: { x: target.scaleX || 1, y: target.scaleY || 1, z: target.scaleZ || 1 } }
       setHeldId(target.id)
       useHeldItemStore.getState().setCarryingId(target.id)
     }

@@ -66,3 +66,25 @@ export function stackedY(
   for (let i = 0; i < 64 && blocks.some((o) => Math.abs(o.y - cy) < 0.9); i++) cy += 1;
   return cy;
 }
+
+/**
+ * Where a block that was picked up comes to rest (Alex, 2026-12-31: set down again, it snaps to
+ * the grid as it did when first placed): the cell its center is in, not below the ground
+ * (`surfaceY`, the top of the terrain in that column, if there is terrain), stacked on any other
+ * blocks already in that column. `placed` must not include the block itself.
+ */
+export function snapBlockToGrid(
+  at: { x: number; y: number; z: number },
+  worldSize: readonly [number, number],
+  surfaceY: number | null,
+  placed: Iterable<{ type: string; x: number; y: number; z: number }>,
+): { x: number; y: number; z: number } {
+  const x = snapToCell(at.x, worldSize[0]);
+  const z = snapToCell(at.z, worldSize[1]);
+  let y = Math.round(at.y - 0.5) + 0.5;
+  if (surfaceY !== null) y = Math.max(y, surfaceY + 0.5);
+  return { x, y: stackedY(y, x, z, placed), z };
+}
+
+/** A block set down again faces a side to the grid: the nearest quarter turn. */
+export const snapQuarterTurn = (rotY: number): number => Math.round(rotY / (Math.PI / 2)) * (Math.PI / 2);

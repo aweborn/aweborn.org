@@ -11,7 +11,7 @@
  * (`carryingId`), so the touch HUD and held-item bar stay in sync.
  */
 import { create } from 'zustand'
-import { snapToCell, stackedY, type LibraryBlock } from '@aweborn/shared/library'
+import { snapBlockToGrid, snapToCell, stackedY, type LibraryBlock } from '@aweborn/shared/library'
 import { CHUNK, cellAt } from '@aweborn/shared/voxel'
 import { editKey } from '@aweborn/shared/terrain-edits'
 import { editTerrainCell, placeBlock, placeMedia, placeModel, placeShape, useWorldStore } from './worldStore'
@@ -192,6 +192,21 @@ export function computePlacementTarget(
     scale: item.size,
     rotY: item.rotY,
   }
+}
+
+/**
+ * Where a carried block sits and comes to rest: on the grid, like a block placed from the hand
+ * (shared/library.ts snapBlockToGrid). `selfId` is the carried block, which doesn't stack on itself.
+ */
+export function snapCarriedBlock(at: { x: number; y: number; z: number }, selfId: string): { x: number; y: number; z: number } {
+  const worldState = useWorldStore.getState()
+  const t = worldState.voxelTerrain
+  const wx = t?.size[0] ?? 40
+  const wz = t?.size[2] ?? 40
+  const surface = t ? placeOnTerrain(t, [Math.floor(snapToCell(at.x, wx) + wx / 2), 0, Math.floor(snapToCell(at.z, wz) + wz / 2)]).y : null
+  const others: { type: string; x: number; y: number; z: number }[] = []
+  for (const o of worldState.objects.values()) if (o.id !== selfId && o.type === 'block') others.push(o)
+  return snapBlockToGrid(at, [wx, wz], surface, others)
 }
 
 /**
