@@ -426,7 +426,7 @@ interface Blueprint {
 - `[ ]` Alex: listen to a mind on prod (voice size, groans, footfalls), tune pace/gaits
 - `[ ]` Report a mind's line / persona (reuse the report flow; evidence is already in `chat_messages`)
 - `[ ]` Planner: characters as blueprint entities (model + life + persona), so a world plan can include its NPCs (Studio)
-- `[ ]` Designed voices (ElevenLabs Voice Design, needs the direct key; 2026-12-30: on the operator's bench only, `server/genai-service/src/designed-voice.ts`, which lists what players would need first); non-humanoid rigs (Tripo `rig_type`, UniRig) if *alive* isn't enough
+- `[ ]` Designed voices (ElevenLabs Voice Design, needs the direct key; 2026-12-30: on the operator's bench only, `server/genai-service/src/designed-voice.ts`, which lists what players would need first; proposal for players and Privacy, 2026-12-31: [created voices](../docs/research/2026-12-created-voices/README.md)); non-humanoid rigs (Tripo `rig_type`, UniRig) if *alive* isn't enough
 - `[ ]` Real sound effects for creatures (groan/roar/footstep SFX per creature) once the ElevenLabs key is in
 - `[ ]` **Portable minds: needs its own `/grill-me` first** (Alex, 2026-11-02). See [Creations come back to life anywhere](#creations-come-back-to-life-anywhere-alex-2026-11-02).
 
