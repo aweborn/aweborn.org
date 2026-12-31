@@ -22,6 +22,10 @@ test("no key, no answer, an error or an unclear answer leaves it to the box's wo
   assert.equal(await askRig("a boy", { configured: () => true, chat: async () => { throw new Error("down"); } }), "auto");
   assert.equal(await askRig("a boy", says("")), "auto");
   assert.equal(await askRig("a boy", says("It depends on the pose")), "auto");
-  const slow: RigAskDeps = { configured: () => true, chat: (_req, signal) => new Promise((_res, rej) => signal?.addEventListener("abort", () => rej(new Error("late")))) };
+  // The time limit's own timer does not keep Node alive, so the pretend call holds a timer of its own until it is cut off.
+  const slow: RigAskDeps = { configured: () => true, chat: (_req, signal) => new Promise((_res, rej) => {
+    const hold = setInterval(() => {}, 5);
+    signal?.addEventListener("abort", () => { clearInterval(hold); rej(new Error("late")); });
+  }) };
   assert.equal(await askRig("a boy", slow, 30), "auto");
 });
