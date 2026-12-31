@@ -5456,6 +5456,14 @@ html.touch-ui .held-tool-btn {
   min-height: 44px;
 }
 .held-tool-btn:hover { background: rgba(255, 255, 255, 0.18); }
+/* A phone's bar holds up to nine 44 px controls while carrying: they wrap to a second row, none is cut off */
+/* max-content: the bar is centered from left: 50%, which would otherwise let it be only half the screen wide before wrapping */
+html.touch-ui .held-item-bar { border-radius: 26px; width: max-content; }
+html.touch-ui .held-item-tools { flex-wrap: wrap; justify-content: center; }
+/* The Snap switch: lit while things rest on the grid, dim and struck through while they stay where let go */
+.held-snap-btn { display: inline-grid; place-items: center; color: var(--color-text-secondary); position: relative; }
+.held-snap-btn.is-on { color: #dfffe8; border-color: rgba(110, 235, 165, 0.65); background: rgba(34, 98, 64, 0.75); }
+.held-snap-btn:not(.is-on)::after { content: ''; position: absolute; width: 22px; height: 2px; border-radius: 1px; background: currentColor; transform: rotate(-45deg); }
 .held-tool-btn:active { transform: scale(0.92); }
 .held-place-btn {
   min-height: 32px;

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { STANDARD_BLOCKS, SHAPES, cleanColor, snapBlockToGrid, snapQuarterTurn, snapToCell, stackedY } from "./library.js";
+import { STANDARD_BLOCKS, SHAPES, cleanColor, snapBlockToGrid, snapQuarterTurn, snapSpanToGrid, snapTurnStep, snapToCell, stackedY } from "./library.js";
 
 test("standard blocks and shapes are well formed and unique", () => {
   assert.equal(new Set(STANDARD_BLOCKS.map((b) => b.id)).size, STANDARD_BLOCKS.length);
@@ -45,4 +45,14 @@ test("a block set down again rests on the grid, on the ground, on top of the blo
   assert.deepEqual(snapBlockToGrid({ x: 3.5, y: 7.5, z: 1.5 }, [320, 320], 6, []), { x: 3.5, y: 7.5, z: 1.5 });
   assert.equal(snapQuarterTurn(0.3), 0);
   assert.equal(snapQuarterTurn(1.4), Math.PI / 2);
+});
+
+test("Snap on: a thing's sides meet the cell lines", () => {
+  assert.equal(snapSpanToGrid(3.2, 320, 1), 3.5); // one cell wide: centered in a cell
+  assert.equal(snapSpanToGrid(3.2, 320, 3), 3.5);
+  assert.equal(snapSpanToGrid(3.2, 320, 2), 3); // two cells wide: centered on a line
+  assert.equal(snapSpanToGrid(3.7, 320, 2), 4);
+  assert.equal(snapSpanToGrid(3.2, 320, 0.4), 3.5); // smaller than a cell: as one cell
+  assert.equal(snapSpanToGrid(3.2, 31, 1), 3); // odd worlds have their centers on whole metres
+  assert.equal(snapTurnStep(0.5), Math.PI / 8);
 });

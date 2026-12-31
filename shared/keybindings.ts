@@ -104,6 +104,7 @@ export const BINDING_DEFS: readonly BindingDef[] = [
   { id: 'heldRotateRight', group: 'build', label: 'Rotate held item right', contexts: WORLD, default: 'KeyX' },
   { id: 'heldGrow', group: 'build', label: 'Grow held item', contexts: WORLD, default: 'Equal' },
   { id: 'heldShrink', group: 'build', label: 'Shrink held item', contexts: WORLD, default: 'Minus' },
+  { id: 'snapToggle', group: 'build', label: 'Snap to grid on / off', contexts: WORLD, default: 'KeyT' },
 
   // Panels
   { id: 'worldIndex', group: 'panels', label: 'World Index', contexts: BOTH, default: 'KeyM' },

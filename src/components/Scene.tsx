@@ -66,13 +66,15 @@ import {
   useHeldItemStore,
   placeEquippedItem,
   snapCarriedBlock,
+  snapSpot,
+  useSnapStore,
   CARRY_TOGGLE_EVENT,
   PLACE_HELD_EVENT,
   HELD_ADJUST_EVENT,
   HELD_RECOLOR_EVENT,
   type HeldAdjustKind,
 } from '../stores/heldItemStore'
-import { snapQuarterTurn } from '@aweborn/shared/library'
+import { snapQuarterTurn, snapTurnStep } from '@aweborn/shared/library'
 import { progress, useProgressStore } from '../stores/progressStore'
 import { leashRadius, noteLeashed } from '../systems/leash'
 // Slingshot impulse multiplier (scales the velocity burst on slingshot exit,
@@ -468,11 +470,18 @@ function UniverseView({ playerColor }: { playerColor: string }) {
 function carryPosition(
   s: { x: number; y: number; z: number; fx: number; fz: number },
   h: { id: string; dist: number; lift: number; block?: boolean },
-  o: { scaleY: number },
+  o: { scaleY: number; scaleX?: number; scaleZ?: number },
 ): { x: number; y: number; z: number } {
   const p = { x: s.x + s.fx * h.dist, y: Math.max(s.y + h.lift, Math.abs(o.scaleY || 1) / 2), z: s.z + s.fz * h.dist }
-  // A block stays on the grid in your hands, so you see the cell it will rest in (as when first placed)
-  return h.block ? snapCarriedBlock(p, h.id) : p
+  // Snap on (the builder's switch): it stays on the grid in your hands, so you see where it will rest
+  if (!useSnapStore.getState().snap) return p
+  return h.block ? snapCarriedBlock(p, h.id) : snapSpot(p, o.scaleX ?? 1, o.scaleZ ?? 1)
+}
+
+/** The turn a carried thing is set down with: on the grid's steps with Snap on, as held with it off. */
+function restTurn(h: { rotY: number; block?: boolean }): number {
+  if (!useSnapStore.getState().snap) return h.rotY
+  return h.block ? snapQuarterTurn(h.rotY) : snapTurnStep(h.rotY)
 }
 
 function scaleOf(h: { k: number; base: { x: number; y: number; z: number } }) {
@@ -575,9 +584,9 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         // roam lands it right here, so it walks on from your hands instead of jumping away.
         const o = useWorldStore.getState().objects.get(held.current.id)
         if (doc && o) {
-          const p = carryPosition(s, held.current, { scaleY: scaleOf(held.current).y })
+          const p = carryPosition(s, held.current, { scaleX: scaleOf(held.current).x, scaleY: scaleOf(held.current).y, scaleZ: scaleOf(held.current).z })
           const r = roams(o) ? roamOffset({ ...o, carry: undefined }) : { dx: 0, dz: 0 }
-          moveObject(doc, o.id, { x: p.x - r.dx, y: p.y, z: p.z - r.dz }, held.current.block ? snapQuarterTurn(held.current.rotY) : held.current.rotY, scaleOf(held.current), null)
+          moveObject(doc, o.id, { x: p.x - r.dx, y: p.y, z: p.z - r.dz }, restTurn(held.current), scaleOf(held.current), null)
           progress.use('arrange')
         }
         endCarry()
@@ -615,7 +624,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         }
         if (kind === 'duplicate') {
           const sc = scaleOf(h)
-          const p = carryPosition(interiorController.state, h, { scaleY: sc.y })
+          const p = carryPosition(interiorController.state, h, { scaleX: sc.x, scaleY: sc.y, scaleZ: sc.z })
           duplicateObject(doc, h.id, p, h.rotY, sc, playerId ?? '')
           return
         }
@@ -628,7 +637,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
           h.dist = 0.5 * Math.max(h.base.x, h.base.z) * h.k + 1.2
         }
         const sc = scaleOf(h)
-        moveObject(doc, h.id, carryPosition(interiorController.state, h, { scaleY: sc.y }), h.rotY, sc)
+        moveObject(doc, h.id, carryPosition(interiorController.state, h, { scaleX: sc.x, scaleY: sc.y, scaleZ: sc.z }), h.rotY, sc)
         return
       }
       const store = useHeldItemStore.getState()
@@ -663,6 +672,10 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       if (matchesBinding(e, 'placeHeld') && !e.repeat) {
         e.preventDefault()
         doPlaceHeld()
+        return
+      }
+      if (matchesBinding(e, 'snapToggle') && !e.repeat) {
+        useSnapStore.getState().toggle()
         return
       }
       if (!matchesBinding(e, 'carry') || e.repeat) return
@@ -834,7 +847,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         h.k = Math.min(30 / big, Math.max(0.3 / big, h.k * Math.exp(((turnKeys.current.r ? 1 : 0) - (turnKeys.current.f ? 1 : 0)) * 1.0 * delta)))
         h.dist = 0.5 * Math.max(h.base.x, h.base.z) * h.k + 1.2
         const sc = scaleOf(h)
-        const pose = carryPosition({ x, y, z, fx: s.fx, fz: s.fz }, h, { scaleY: sc.y })
+        const pose = carryPosition({ x, y, z, fx: s.fx, fz: s.fz }, h, { scaleX: sc.x, scaleY: sc.y, scaleZ: sc.z })
         const now = performance.now()
         // The server refused our moves (it isn't ours after all): it keeps snapping back to where it
         // was. Let go instead of tugging it back and forth.

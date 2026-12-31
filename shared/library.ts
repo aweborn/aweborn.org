@@ -86,5 +86,18 @@ export function snapBlockToGrid(
   return { x, y: stackedY(y, x, z, placed), z };
 }
 
+/**
+ * Snap on (the builder's switch): where a shape, model, sound, picture or sign rests along one
+ * axis. Its sides meet the cell lines: something an odd number of cells wide is centered in a
+ * cell, something an even number wide on the line between two.
+ */
+export function snapSpanToGrid(v: number, worldSize: number, extent: number): number {
+  const cells = Math.max(1, Math.round(Math.abs(extent) || 1));
+  return cells % 2 === 1 ? snapToCell(v, worldSize) : snapToCell(v - 0.5, worldSize) + 0.5;
+}
+
+/** Snap on: anything but a block turns in the steps of the turn buttons, a sixteenth of a circle. */
+export const snapTurnStep = (rotY: number): number => Math.round(rotY / (Math.PI / 8)) * (Math.PI / 8);
+
 /** A block set down again faces a side to the grid: the nearest quarter turn. */
 export const snapQuarterTurn = (rotY: number): number => Math.round(rotY / (Math.PI / 2)) * (Math.PI / 2);

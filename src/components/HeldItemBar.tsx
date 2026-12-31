@@ -1,5 +1,6 @@
 import {
   useHeldItemStore,
+  useSnapStore,
   triggerHeldAdjust,
   triggerHeldRecolor,
   triggerPlaceHeld,
@@ -29,6 +30,23 @@ export function HeldItemBar() {
   const placeCode = useKeybindingStore((s) => s.bindings.placeHeld ?? null)
   const carryCode = useKeybindingStore((s) => s.bindings.carry ?? null)
   const layout = useKeybindingStore((s) => s.layout)
+  const snapCode = useKeybindingStore((s) => s.bindings.snapToggle ?? null)
+  const snap = useSnapStore((s) => s.snap)
+  const toggleSnap = useSnapStore((s) => s.toggle)
+  // The Snap switch: on, things rest on the grid; off, where you let go (not for dig / fill, which are cells)
+  const snapBtn = (
+    <button
+      id="held-snap-btn"
+      type="button"
+      className={`held-tool-btn held-snap-btn${snap ? ' is-on' : ''}`}
+      onClick={toggleSnap}
+      aria-pressed={snap}
+      aria-label="Snap to grid"
+      title={`Snap to grid: ${snap ? 'on' : 'off'} (${keyCapLabel(snapCode, layout)})`}
+    >
+      <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M5.5 1v14M10.5 1v14M1 5.5h14M1 10.5h14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
+    </button>
+  )
 
   if (!activeWorldId || (!item && !carryingId)) return null
 
@@ -40,6 +58,7 @@ export function HeldItemBar() {
       <div id="held-item-bar" className="held-item-bar" role="region" aria-label="Carried object controls">
         <span className="held-item-badge">✋</span>
         <div className="held-item-tools" role="group" aria-label="Adjust carried object">
+          {snapBtn}
           <button type="button" className="held-tool-btn" onClick={() => triggerHeldAdjust('rotLeft')} aria-label="Rotate left" title="Rotate left (Z)">⟲</button>
           <button type="button" className="held-tool-btn" onClick={() => triggerHeldAdjust('rotRight')} aria-label="Rotate right" title="Rotate right (X)">⟳</button>
           <button type="button" className="held-tool-btn" onClick={() => triggerHeldAdjust('shrink')} aria-label="Shrink" title="Shrink (-)">−</button>
@@ -130,8 +149,10 @@ export function HeldItemBar() {
     <div id="held-item-bar" className="held-item-bar" role="region" aria-label="Item in hand">
       <span className="held-item-swatch" style={{ background: swatchColor }} aria-hidden="true" />
       <span className="held-item-name" title={label}>{label}</span>
+      {item.kind !== 'terrain' && item.kind !== 'shape' && item.kind !== 'model' && snapBtn}
       {(item.kind === 'shape' || item.kind === 'model') && (
         <div className="held-item-tools" role="group" aria-label="Adjust held item">
+          {snapBtn}
           <button type="button" className="held-tool-btn" onClick={() => triggerHeldAdjust('rotLeft')} aria-label="Rotate left" title="Rotate left (Z)">⟲</button>
           <button type="button" className="held-tool-btn" onClick={() => triggerHeldAdjust('rotRight')} aria-label="Rotate right" title="Rotate right (X)">⟳</button>
           <button type="button" className="held-tool-btn" onClick={() => triggerHeldAdjust('shrink')} aria-label="Shrink" title="Shrink (-)">−</button>

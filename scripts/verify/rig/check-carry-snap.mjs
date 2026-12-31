@@ -2,7 +2,8 @@
 // (Alex, 2026-12-31: moved blocks were left between cells, at any angle).
 // Against the real server and app: a saved player places two blocks from the hand, grabs
 // one, carries it to a spot between cells facing a slant, turns it, and sets it down; then
-// sets it down on the other block. A shape set down the same way stays where it was let go.
+// sets it down on the other block. With Snap on a shape rests on the grid too; with the Snap
+// switch off (tapped in the held-item bar) shapes and blocks stay where they are let go.
 import { launch, open, waitFor, sleep, savedPlayer, plantWorld, enterWorld, standAt, RIG_DIR } from "./browser.mjs";
 
 let failed = 0;
@@ -107,20 +108,61 @@ check("set down on the other block, it rests on top of it, in the same column", 
 await sleep(800);
 await page.screenshot({ path: `${RIG_DIR}/carry-snap-${size}-stacked.png` });
 
-// ── A shape is not a block: it stays where it is let go ──
+// ── Snap on: a shape rests on the grid too (Alex, 2026-12-31) ──
 await equip(page, { kind: "shape", shape: { id: "sphere", name: "Sphere" }, color: "#ff8800", size: 1, rotY: 0 });
 await face(page, -10.3, g, 8.2, 0.6, 0.8);
 await sleep(600);
 const s = await place(page);
+check("Snap on: a shape placed from the hand is in a cell", !!s && s.type !== "block" && onCell(s.x) && onCell(s.z), s ? `(${s.type} at ${r2(s.x)}, ${r2(s.z)})` : "(nothing placed)");
 await page.evaluate(async () => (await import("/src/stores/heldItemStore.ts")).useHeldItemStore.getState().clear());
-check("a shape is placed", !!s && s.type !== "block", s ? `(${s.type} at ${r2(s.x)}, ${r2(s.z)})` : "(nothing placed)");
 if (s) {
+  await face(page, s.x - 0.6 * 2, g, s.z - 0.8 * 2, 0.6, 0.8);
+  await sleep(600);
   check("GRAB picks the shape up", !!(await grab(page, s.id)));
   await face(page, -12.37, g, 3.21, 0.6, 0.8);
   await sleep(1200);
   const sd = await setDown(page, s.id);
-  check("a shape set down is left where it was let go, not moved to a cell", !!sd && !(onCell(sd.x) && onCell(sd.z)), sd ? `(${r2(sd.x)}, ${r2(sd.z)})` : "");
+  check("Snap on: a shape set down is in a cell", !!sd && onCell(sd.x) && onCell(sd.z), sd ? `(${r2(sd.x)}, ${r2(sd.z)})` : "");
+
+  // ── The Snap switch, in the bar, by tapping: off, things stay where they are let go ──
+  await face(page, sd.x - 0.6 * 2, g, sd.z - 0.8 * 2, 0.6, 0.8);
+  await sleep(600);
+  check("GRAB picks the shape up again", !!(await grab(page, s.id)));
+  const btn = await waitFor(() => page.$("#held-snap-btn"), 5000);
+  const box = btn ? await btn.boundingBox() : null;
+  const vp = page.viewport();
+  check("the Snap switch is in the bar, on, and big enough to tap", !!box && (await page.$eval("#held-snap-btn", (b) => b.getAttribute("aria-pressed"))) === "true" && (!vp.hasTouch || (box.width >= 44 && box.height >= 44)), box ? `(${Math.round(box.width)} × ${Math.round(box.height)})` : "(no button)");
+  const bar = await page.$eval("#held-item-bar", (b) => { const r = b.getBoundingClientRect(); const cut = [...b.querySelectorAll("button, label")].filter((c) => { const q = c.getBoundingClientRect(); return q.width > 0 && (q.left < r.left - 0.5 || q.right > r.right + 0.5); }).length; return { l: r.left, r: r.right, w: innerWidth, cut, h: r.height }; });
+  check("the bar with the switch fits the screen, and no control in it is cut off", bar.l >= 0 && bar.r <= bar.w && bar.cut === 0, `(${Math.round(bar.l)} to ${Math.round(bar.r)} of ${bar.w}, ${Math.round(bar.h)} px tall, ${bar.cut} cut off)`);
+  await page.screenshot({ path: `${RIG_DIR}/carry-snap-${size}-switch-on.png` });
+  await page.evaluate(() => document.querySelector("#held-snap-btn").click());
+  check("a tap turns it off", (await page.$eval("#held-snap-btn", (b) => b.getAttribute("aria-pressed"))) === "false");
+  await face(page, -14.41, g, 1.33, 0.6, 0.8);
+  await sleep(1200);
+  await page.screenshot({ path: `${RIG_DIR}/carry-snap-${size}-switch-off.png` });
+  const free = await setDown(page, s.id);
+  check("Snap off: the shape stays where it was let go, between cells", !!free && !(onCell(free.x) && onCell(free.z)), free ? `(${r2(free.x)}, ${r2(free.z)})` : "");
 }
+// Snap off: a block too
+await face(page, top.x - 1.7, g, top.z, 1, 0);
+await sleep(600);
+check("GRAB picks the top block up", !!(await grab(page, a.id)));
+await face(page, 5.31, g, -7.77, 0.8, 0.6);
+await sleep(1200);
+const loose = await setDown(page, a.id);
+check("Snap off: a block set down stays between cells", !!loose && !(onCell(loose.x) && onCell(loose.z)), loose ? `(${r2(loose.x)}, ${r2(loose.y)}, ${r2(loose.z)})` : "");
+await equip(page, { kind: "block", block: { id: "stone", name: "Stone", color: "#8a8f98" } });
+await face(page, 9.27, g, 9.41, 0.6, 0.8);
+await sleep(600);
+const lb = await place(page);
+check("Snap off: a block placed from the hand stays between cells", !!lb && !(onCell(lb.x) && onCell(lb.z)), lb ? `(${r2(lb.x)}, ${r2(lb.y)}, ${r2(lb.z)})` : "(nothing placed)");
+check("the hand's bar has the switch too, off", (await page.$eval("#held-snap-btn", (b) => b.getAttribute("aria-pressed")).catch(() => null)) === "false");
+const kept = await page.evaluate(() => localStorage.getItem("aweborn.snap"));
+check("the choice is kept on this device", kept === "0");
+await page.evaluate(() => document.querySelector("#held-snap-btn").click());
+const lb2 = await place(page);
+check("on again: the next block is in a cell", !!lb2 && onCell(lb2.x) && onCell(lb2.z), lb2 ? `(${r2(lb2.x)}, ${r2(lb2.z)})` : "");
+await page.screenshot({ path: `${RIG_DIR}/carry-snap-${size}-hand.png` });
 
 const errs = page.errors.filter((e) => !/Failed to load resource|404/.test(e));
 check("no page errors", errs.length === 0, errs.slice(0, 3).join(" | "));

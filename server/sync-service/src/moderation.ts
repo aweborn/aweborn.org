@@ -12,7 +12,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { timingSafeEqual } from "node:crypto";
 import { getDb } from "./persistence.js";
-import { cleanChatText } from "../../../shared/chat.js";
+import { cleanChatText, prepareChat } from "../../../shared/chat.js";
 import { listFlags } from "./safety.js";
 
 export const MAX_MUTES = 500;
@@ -200,4 +200,20 @@ export function handleReportsAdmin(
     if (!res.headersSent) json(500, { error: "internal" });
   });
   return true;
+}
+
+/**
+ * The latest `limit` lines said in one place, oldest first, as shown to players (filtered for
+ * display), from the permanent copy. The server reads space chat back with this when it starts
+ * (Alex, 2026-12-31: "I put a chat in the universe like every week and it always goes away":
+ * the visible lines lived only in memory, so every restart and deploy emptied them).
+ */
+export function recentChat(place: string, limit: number): Array<{ sender: string; text: string; t: number }> {
+  const rows = db()
+    .prepare(`SELECT player_id, text, at FROM chat_messages WHERE world_id = ? ORDER BY seq DESC LIMIT ?`)
+    .all(place, limit) as { player_id: string; text: string; at: number }[];
+  return rows
+    .reverse()
+    .map((r) => ({ sender: r.player_id, text: prepareChat(r.text), t: r.at }))
+    .filter((l) => l.text);
 }

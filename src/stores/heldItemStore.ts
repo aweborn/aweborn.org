@@ -11,7 +11,7 @@
  * (`carryingId`), so the touch HUD and held-item bar stay in sync.
  */
 import { create } from 'zustand'
-import { snapBlockToGrid, snapToCell, stackedY, type LibraryBlock } from '@aweborn/shared/library'
+import { snapBlockToGrid, snapSpanToGrid, snapToCell, snapTurnStep, stackedY, type LibraryBlock } from '@aweborn/shared/library'
 import { CHUNK, cellAt } from '@aweborn/shared/voxel'
 import { editKey } from '@aweborn/shared/terrain-edits'
 import { editTerrainCell, placeBlock, placeMedia, placeModel, placeShape, useWorldStore } from './worldStore'
@@ -60,6 +60,23 @@ interface HeldItemState {
   /** Update the carried world object ID. */
   setCarryingId: (id: string | null) => void
 }
+
+/**
+ * The Snap switch (Alex, 2026-12-31: "we can have shapes, models, and sounds also snap", and
+ * then, of Halo 3's Forge, which had no snapping: "one of my favorite level builders of all
+ * time"; he chose a switch). On: everything placed from the hand or set down after a carry
+ * rests on the grid. Off: everything, blocks too, stays where it is let go. On to begin with,
+ * as blocks always were; the choice is kept on this device.
+ */
+const KEY_SNAP = 'aweborn.snap'
+export const useSnapStore = create<{ snap: boolean; toggle: () => void }>((set, get) => ({
+  snap: (() => { try { return localStorage.getItem(KEY_SNAP) !== '0' } catch { return true } })(),
+  toggle: () => {
+    const snap = !get().snap
+    try { localStorage.setItem(KEY_SNAP, snap ? '1' : '0') } catch { /* storage blocked */ }
+    set({ snap })
+  },
+}))
 
 export const useHeldItemStore = create<HeldItemState>((set) => ({
   item: null,
@@ -155,6 +172,11 @@ export function computePlacementTarget(
     const c = computeTerrainTarget(item, s)
     return c ? { x: c.x, y: c.y, z: c.z, scale: 1, rotY: 0 } : { x: s.x + s.fx * 1.6, y: s.y + 0.5, z: s.z + s.fz * 1.6, scale: 1, rotY: 0 }
   }
+  const snap = useSnapStore.getState().snap
+  if (item.kind === 'block' && !snap) {
+    // Snap off: the block goes two metres ahead at the height of your feet, on no cell and no stack
+    return { x: s.x + s.fx * 2, y: s.y + 0.5, z: s.z + s.fz * 2, scale: 1, rotY: 0 }
+  }
   if (item.kind === 'block') {
     const worldState = useWorldStore.getState()
     const t = worldState.voxelTerrain
@@ -172,26 +194,18 @@ export function computePlacementTarget(
   }
   if (item.kind === 'sound') {
     // A small orb: a little off to the right, or the avatar hides it from the camera (as CreatePanel spotAhead)
-    return { x: s.x + s.fx * 3 - s.fz * 1.2, y: s.y, z: s.z + s.fz * 3 + s.fx * 1.2, scale: 1, rotY: 0 }
+    const p = { x: s.x + s.fx * 3 - s.fz * 1.2, y: s.y, z: s.z + s.fz * 3 + s.fx * 1.2 }
+    return { ...(snap ? snapSpot(p, 1, 1) : p), scale: 1, rotY: 0 }
   }
-  if (item.kind === 'shape') {
-    const dist = item.size / 2 + 1.5
-    return {
-      x: s.x + s.fx * dist,
-      y: s.y + item.size / 2,
-      z: s.z + s.fz * dist,
-      scale: item.size,
-      rotY: item.rotY,
-    }
-  }
-  const dist = item.size / 2 + 2
-  return {
-    x: s.x + s.fx * dist,
-    y: s.y + item.size / 2,
-    z: s.z + s.fz * dist,
-    scale: item.size,
-    rotY: item.rotY,
-  }
+  const dist = item.size / 2 + (item.kind === 'shape' ? 1.5 : 2)
+  const p = { x: s.x + s.fx * dist, y: s.y + item.size / 2, z: s.z + s.fz * dist }
+  return { ...(snap ? snapSpot(p, item.size, item.size) : p), scale: item.size, rotY: snap ? snapTurnStep(item.rotY) : item.rotY }
+}
+
+/** Snap on, for anything but a block: its sides on the cell lines (x and z); the height is left as it is. */
+export function snapSpot(at: { x: number; y: number; z: number }, sizeX: number, sizeZ: number): { x: number; y: number; z: number } {
+  const t = useWorldStore.getState().voxelTerrain
+  return { x: snapSpanToGrid(at.x, t?.size[0] ?? 40, sizeX), y: at.y, z: snapSpanToGrid(at.z, t?.size[2] ?? 40, sizeZ) }
 }
 
 /**
