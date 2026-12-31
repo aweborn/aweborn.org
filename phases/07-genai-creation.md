@@ -818,6 +818,8 @@ Fine editing of music, sounds, voices, models, skyboxes and images; files and re
 
 **Direction (Alex, 2026-12-30, evening): the wait while something is made becomes a mini game.** *"collect the awe to fill the meter and then when the meter finishes the model completes"*; *"I really like this mini game to create idea to fill in the space"*. Wanted whether the wait is 40 seconds or 4 minutes; making the box quicker is a separate lever. Awe still never mints mana, and the meter never holds back a finished job. Not grilled, nothing built: [the mini game to create](../docs/research/2026-11-creative-studio/README.md#the-mini-game-to-create-gather-awe-while-it-is-made-alex-2026-12-30).
 
+**Direction (Alex, 2026-12-31): making a model from scratch and making an NPC each get a guided first use**, and the awe-gathering wait may be introduced there, being *"a difficult piece to understand the first time someone creates something"*. A plan note; built with the studio's pieces, not before: [a guided first use](../docs/research/2026-11-creative-studio/README.md#a-guided-first-use-for-making-a-model-and-making-an-npc-alex-2026-12-31).
+
 ## Rules, goals & constraints (design, 2026-11-01)
 
 > Alex: *"Eventually we'll implement ways for players to create rules and goals and constraints."* **Not built.** **Continued in [Phase 10: the game layer](./10-game-layer.md) (2026-11-23):** boundaries, teams, a physical lobby, NPC players, research records. Design from the [harness & rules research](../docs/research/2026-11-life-and-minds/harness-and-rules.md), so the pieces built now fit.

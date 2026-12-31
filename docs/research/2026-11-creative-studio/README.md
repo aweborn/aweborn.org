@@ -154,6 +154,26 @@ Most of the measured time is loading, not making: each 3D job clears the card, s
 6. Does every kind of creation get it (pictures take seconds), or only waits over some length?
 7. Can the player walk away and be told when it is done, as today?
 
+## A guided first use for making a model and making an NPC (Alex, 2026-12-31)
+
+**Status:** a direction from Alex for this plan. Nothing to build yet: it is built with the NPC builder and the mini game, not before them.
+
+Alex, 2026-12-31, 12:23 PM Eastern, while answering a question about the tutorial village's guided first use of the making tools:
+
+> *"I mean, we do technically need the guided first use anyway, right? I'd say just build it. Eventually the 'collect the awe' minigame might be represented as that is a difficult piece to understand the first time someone creates something. There needs to be a guided first use on creating models from scratch or NPCs for that matter."*
+
+### What it means, as understood
+
+- **Making a model from scratch gets a guided first use, and so does making an NPC.** The first time a player does either, the game leads them through it step by step. For the NPC that is the panel's own order: look, body, movement, voice, mind ([the NPC builder](#the-npc-builder-the-private-page-ported-into-the-game-alex-2026-12-30)).
+- **The awe-gathering wait may be introduced there.** It is hard to understand the first time someone creates something (why there is a meter, what to gather, that the creation arrives when it fills), so the guided first use is where [the mini game to create](#the-mini-game-to-create-gather-awe-while-it-is-made-alex-2026-12-30) is explained. "Eventually" and "might": not a requirement of the first version.
+- **"Just build it" was about the guided first use of the making tools that exist today**, which belongs to [Phase 11](../../../phases/11-tutorial-village.md) and is being built there. This section only records what the studio owes when its own pieces arrive.
+
+### Questions for the grill
+
+1. Are these two more tutorials on Phase 11's ladder (each unlocks what it teaches), or a guide inside the panel the first time it is opened?
+2. Does the first guided creation cost the player mana, or is it covered so nobody is stopped at the first step?
+3. Is the guide skippable, and can it be replayed?
+
 ## Research to do (nothing looked up yet)
 
 | Area | Tools to study | What to learn |
