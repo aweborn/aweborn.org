@@ -40,20 +40,29 @@ test("global flow: creative / τ, never below p_solo, never above creative", () 
   assert.equal(setup(30).adm.globalFlow(), MANA_CAPS.pSolo); // creative 1,500 → p_solo floor
 });
 
-test("an open-flow day: the flow is the whole creative share, personal caps still bind, and it ends by itself", () => {
+test("an open-flow day: the flow and each player's daily cap are the whole creative share; guests and chapters 1–4 stay at 0; it ends by itself", () => {
   const w = MANA_OPEN_FLOW[0];
   let clock = w.from + 60_000;
   const mana = new ManaLedger(new Database(":memory:"));
   mana.recordInflow({ source: "founding", netDollars: 1000, at: clock });
   const adm = new ManaAdmission(mana, () => clock);
   assert.equal(adm.globalFlow(), 50_000);
-  // 19 others active: a normal day would leave ≈ 83 each; today everyone has their own cap.
+  assert.equal(adm.capFor("p1", maker), 50_000);
   for (let i = 0; i < 19; i++) adm.markActive(`other${i}`);
-  assert.equal(adm.requestDraw({ playerId: "p1", ref: "r1", estimate: MANA_CAPS.explorer * 0.9, progress: explorer }).ok, true);
-  const over = adm.requestDraw({ playerId: "p1", ref: "r2", estimate: MANA_CAPS.explorer * 0.3, progress: explorer });
-  assert.equal(!over.ok && over.reason, "personal_cap");
+  // Far past the explorer cap (1,000), with 19 others active.
+  assert.equal(adm.requestDraw({ playerId: "p1", ref: "r1", estimate: 5000, progress: maker }).ok, true);
+  assert.equal(adm.requestDraw({ playerId: "p1", ref: "r2", estimate: 5000, progress: explorer }).ok, true);
+  // Never more than the creative share.
+  assert.equal(adm.requestDraw({ playerId: "p1", ref: "r3", estimate: 45_000, progress: explorer }).ok, false);
+  // Not daily caps: the tutorial gate and the sign-in gate stay.
+  const early = adm.requestDraw({ playerId: "p2", ref: "r4", estimate: 1, progress: { chapter: 2, voyager: false, levelsSinceVoyager: 0 } });
+  assert.equal(!early.ok && early.reason, "not_unlocked");
+  adm.setGuest("g1", true);
+  const guest = adm.requestDraw({ playerId: "g1", ref: "r5", estimate: 1, progress: explorer });
+  assert.equal(!guest.ok && guest.reason, "sign_in_required");
   clock = w.until;
-  assert.ok(Math.abs(adm.globalFlow() - 50_000 / 30) < 1e-9);
+  assert.ok(adm.globalFlow() < 2000);
+  assert.equal(adm.capFor("p1", explorer), MANA_CAPS.explorer);
 });
 
 test("chapters 1–4 can't draw yet", () => {

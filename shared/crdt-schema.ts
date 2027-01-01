@@ -268,9 +268,10 @@ export const MANA_CAPS = {
 
 /**
  * Open-flow days: while one is running, the universe's flow is the whole
- * creative share instead of creative / τ, so the 24 h flow stops being the
- * limit. Personal caps, the creative share itself, provider spend limits and
- * every age and content check are unchanged. Each entry ends by itself;
+ * creative share instead of creative / τ, and each player's own daily cap is
+ * lifted too (Alex, 2027-01-01 4:30 PM ET), so only the creative share bounds
+ * a player who can make at all. Guests and chapters 1–4 still make nothing.
+ * Provider spend limits and every age and content check are unchanged. Each entry ends by itself;
  * delete it to end it sooner. Afterwards the flow reads as used up until the
  * day's draws leave the 24 h window.
  */

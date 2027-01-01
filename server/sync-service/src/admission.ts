@@ -104,8 +104,11 @@ export class ManaAdmission {
   }
 
   /** A player's personal cap per 24 h (before solar). Unsaved players get MANA_CAPS.guest (0). */
-  capFor(playerId: string, progress: PlayerProgress, solar = 1): number {
+  capFor(playerId: string, progress: PlayerProgress, solar = 1, at = this.now()): number {
     const base = this.guests.has(playerId) ? Math.min(MANA_CAPS.guest, baseCap(progress)) : baseCap(progress);
+    // An open-flow day (MANA_OPEN_FLOW) lifts the daily cap of everyone who can make at all: the
+    // creative share is the only bound. Guests and chapters 1–4 stay at 0 (those aren't daily caps).
+    if (base > 0 && openFlowAt(at)) return this.ledger.state().creative;
     return base * clamp(solar, 0.9, 1.1);
   }
 
@@ -159,7 +162,7 @@ export class ManaAdmission {
    * uses, without holding anything. `available` is what they could draw now.
    */
   status(playerId: string, progress: PlayerProgress, solar = this.solarFor(playerId), at = this.now()) {
-    const cap = this.capFor(playerId, progress, solar);
+    const cap = this.capFor(playerId, progress, solar, at);
     const { total, byPlayer } = this.ledger.creationSpendSince(at - MANA_CAPS.windowMs);
     const spent = byPlayer.get(playerId) ?? 0;
     const available = cap > 0 ? this.shareFor(playerId, cap, at) : 0;
@@ -186,7 +189,7 @@ export class ManaAdmission {
       return { ok: false, reason: "sign_in_required", message: SIGN_IN_MESSAGE, remainingToday: 0 };
     }
     const solar = clamp(req.solar ?? this.solarFor(req.playerId, at), 0.9, 1.1);
-    const cap = this.capFor(req.playerId, req.progress, solar);
+    const cap = this.capFor(req.playerId, req.progress, solar, at);
     if (cap <= 0) {
       return { ok: false, reason: "not_unlocked", message: "Making with mana opens at chapter 5 (Maker). See the steps in Your journey.", remainingToday: 0 };
     }
