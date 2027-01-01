@@ -403,7 +403,7 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 
 ## Addendum 13: where findings come from, and no sale of data sets (2027-01-01)
 
-**What changed in the product:** nothing. No finding has been shared or sold. The counsel agent's review of the 2026-12-22 change found that the Privacy page did not say which records findings come from, or whether a data set could be sold. Alex, 2026-12-28, chose "Yes, add both sentences" (task AWE-99). The first sentence then ended "which uses only players who have turned on 18+ content". Before it was published, research became its own choice (Addendum 12, Alex, 2026-12-31), so the sentence now names the players who chose to take part. The limit Alex approved is the same: findings for a fee come only from the research. Alex, 2027-01-01, having read the new ending: "Merge 59, 62, and 50". Not reviewed by an attorney.
+**What changed in the product:** nothing. No finding has been shared or sold. The counsel agent's review of the 2026-12-22 change found that the Privacy page did not say which records findings come from, or whether a data set could be sold. Alex, 2026-12-28, chose "Yes, add both sentences" (task AWE-99). The first sentence then ended "which uses only players who have turned on 18+ content". Before it was published, research became its own choice (Addendum 12, Alex, 2026-12-31), so the sentence now names the players who chose to take part. The limit Alex approved is the same: findings for a fee come only from the research. Alex, 2027-01-01, told that the first sentence now ends this way: "Merge 59, 62, and 50". Not reviewed by an attorney.
 
 ### Every sentence added or changed
 
