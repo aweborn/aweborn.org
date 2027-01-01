@@ -139,22 +139,29 @@ export async function speakInVoice(voiceId: string, text: string, deps: VoiceDep
  * Delete what ElevenLabs' history holds of the lines spoken in one of our voices (limit 3 of the
  * created-voices decision: a line is deleted from our history once it is spoken). Their zero
  * retention page says logs and 30-day backups may outlast this; Privacy says so. Returns how many
- * entries went. Never throws: a failure is logged by the caller's count staying 0 and retried by the next line.
+ * entries went. Never throws: `forgetLinesReport` says why when none did, and the next line tries again.
  */
 export async function forgetLines(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<number> {
+  return (await forgetLinesReport(voiceId, deps)).gone;
+}
+
+/** forgetLines with what it saw: entries listed, entries of this voice, entries deleted, and the error if the list or a delete failed. */
+export async function forgetLinesReport(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<{ gone: number; listed: number; ours: number; error?: string }> {
+  const r: { gone: number; listed: number; ours: number; error?: string } = { gone: 0, listed: 0, ours: 0 };
   try {
     const res = await eleven(deps, "GET", `/history?page_size=100&voice_id=${voiceId}`);
     const items = ((await res.json()) as { history?: { history_item_id?: unknown; voice_id?: unknown }[] }).history ?? [];
-    let gone = 0;
+    r.listed = items.length;
     for (const it of items) {
       // The filter is theirs; check it ourselves so nothing spoken in another voice is touched
       if (it.voice_id !== voiceId || typeof it.history_item_id !== "string" || !/^[A-Za-z0-9]{8,64}$/.test(it.history_item_id)) continue;
-      await eleven(deps, "DELETE", `/history/${it.history_item_id}`).then(() => { gone++; }, () => {});
+      r.ours++;
+      await eleven(deps, "DELETE", `/history/${it.history_item_id}`).then(() => { r.gone++; }, (err: unknown) => { r.error = (err as Error).message.slice(0, 160); });
     }
-    return gone;
-  } catch {
-    return 0;
+  } catch (err) {
+    r.error = (err as Error).message.slice(0, 160);
   }
+  return r;
 }
 
 /** Keep a preview as a voice under a name of ours (the voice library). */
