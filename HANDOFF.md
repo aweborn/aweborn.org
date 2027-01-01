@@ -149,11 +149,6 @@ infra/set-stack-key.sh bank-labels                   # 6. optional: the payee ta
 ```
 Check: `aws lambda invoke --function-name aweborn-bank-ledger /dev/stdout` (prints counts, never a payee), `aws logs tail /aws/lambda/aweborn-bank-ledger --since 1d`, and `curl -H "Authorization: Bearer $MANA_ADMIN_TOKEN" https://sync.aweborn.org/api/mana/bank` (the start day, the last run, what the bank held, the last month entered, what the next entries will be, what waits for a label). A payment above $5,000, or one that belongs to two Form 990 columns, is entered by hand with `POST /api/mana/draw` and the ref `mercury:<the id from that status>` (or, split in two, `…:1` and `…:2`); the connection then leaves it out of the totals.
 
-**A month above $5,000 in all waits for you** (`BANK_MAX_MONTH_DOLLARS` in `bank.ts`; the bank function's key cannot lift it). The email and the status give the month and its total (`heldMonth`). Compare the total with Mercury for that month, then confirm exactly that figure; the next run enters the month. If a payment joins the month first, the total changes and it asks again.
-```bash
-curl -X POST -H "Authorization: Bearer $MANA_ADMIN_TOKEN" -H "Content-Type: application/json" \
-  -d '{"approveMonth":"2027-01","dollars":6123.45}' https://sync.aweborn.org/api/mana/bank
-```
 **A payment that comes back.** Reversed before its month is entered: it leaves the totals by itself. Reversed after: the entry stays (the ledger is never edited) and the status lists it under `reversedAfter` (day, amount, month, label; nothing is emailed). The money is back at the bank as money in, which this connection never posts, so a person enters it at the monthly close with `POST /api/mana/inflow`, a ref of `bank-reversal:<month>:<label>` and a note saying which month's entry it undoes. Which source that inflow carries is the treasurer agent's call, and is not decided yet.
 
 ## Deployment instructions
