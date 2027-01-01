@@ -13,6 +13,8 @@
 import { create } from 'zustand'
 import { snapBlockToGrid, snapSpanToGrid, snapToCell, snapTurnStep, stackedY, type LibraryBlock } from '@aweborn/shared/library'
 import { CHUNK, cellAt } from '@aweborn/shared/voxel'
+import { aimedCell, cellHoldsBody } from '@aweborn/shared/aim-block'
+import { PLAYER_HEIGHT, PLAYER_RADIUS } from '@aweborn/shared/sim/interior'
 import { editKey } from '@aweborn/shared/terrain-edits'
 import { editTerrainCell, placeBlock, placeMedia, placeModel, placeShape, useWorldStore } from './worldStore'
 import { getChunk, placeOnTerrain } from './worldVoxels'
@@ -156,10 +158,58 @@ export function computeTerrainTarget(
 }
 
 /**
+ * Where the player is looking inside a world: from their eye, along the camera's line (the camera
+ * looks at the eye from behind, so this is the middle of the screen). Written every frame by the
+ * interior's camera (Scene.tsx); `on` is false while the camera is somewhere else (watching a match).
+ */
+export const viewAim = { on: false, ex: 0, ey: 0, ez: 0, dx: 0, dy: 0, dz: -1 }
+
+/**
+ * The cell a block goes in when it is placed by looking (shared/aim-block.ts; playtest 2027-01-01):
+ * against the face of the ground or of the block the player looks at, within reach. Null when they
+ * look at nothing near enough, or the cell is where they stand: then the old rule places the block.
+ * "Filled" is the ground that is not water, and every placed block (and a learner's practice blocks).
+ */
+export function aimedBlockCell(
+  s: { x: number; y: number; z: number } = interiorController.state,
+  aim: typeof viewAim = viewAim,
+): { x: number; y: number; z: number } | null {
+  if (!aim.on) return null
+  const worldState = useWorldStore.getState()
+  const t = worldState.voxelTerrain
+  const wx = t?.size[0] ?? 40
+  const wz = t?.size[2] ?? 40
+  const key = (x: number, y: number, z: number) => `${Math.floor(x + wx / 2)},${Math.floor(y)},${Math.floor(z + wz / 2)}`
+  // Blocks near enough to matter, by the cell their centre is in (a block placed with Snap off fills the cell it is mostly in)
+  const blocks = new Set<string>()
+  const near = (o: { x: number; y: number; z: number }) => Math.abs(o.x - aim.ex) < 8 && Math.abs(o.y - aim.ey) < 8 && Math.abs(o.z - aim.ez) < 8
+  for (const o of worldState.objects.values()) if (o.type === 'block' && near(o)) blocks.add(key(o.x, o.y, o.z))
+  for (const o of useTutorialStore.getState().practice) if (near(o)) blocks.add(key(o.x, o.y, o.z))
+  const ground = (x: number, y: number, z: number): boolean => {
+    if (!t) return y < 0 // no shaped ground: the flat floor
+    const gi = Math.floor(x + wx / 2), j = Math.floor(y), gk = Math.floor(z + wz / 2)
+    if (gi < 0 || gk < 0 || gi >= wx || gk >= wz || j >= t.size[1]) return false
+    if (j < 0) return true
+    const cx = Math.floor(gi / CHUNK), cz = Math.floor(gk / CHUNK)
+    const c = getChunk(t, cx, cz)
+    if (!c) return false
+    const v = cellAt(c.grid, gi - cx * CHUNK, j, gk - cz * CHUNK)
+    return v !== 0 && !c.grid.liquid[v - 1]
+  }
+  const hit = aimedCell(
+    { x: aim.ex, y: aim.ey, z: aim.ez }, { x: aim.dx, y: aim.dy, z: aim.dz }, [wx, wz],
+    (x, y, z) => blocks.has(key(x, y, z)) || ground(x, y, z),
+  )
+  if (!hit || cellHoldsBody(hit, s, PLAYER_RADIUS, PLAYER_HEIGHT)) return null
+  return { x: hit.x, y: hit.y, z: hit.z }
+}
+
+/**
  * Compute the exact world position where `item` will land if placed right now
  * in front of the player (`s`), matching Library placement rules:
- *  - Blocks snap to the terrain grid cell 2 m ahead, lifted to terrain surface
- *    and stacked on top of any blocks already in that column.
+ *  - Blocks, Snap on: against the face of the ground or block the player looks at, within reach
+ *    (`aimedBlockCell`, 2027-01-01). Looking at nothing near enough: the terrain grid cell 2 m ahead,
+ *    lifted to terrain surface and stacked on top of any blocks already in that column.
  *  - Shapes and models sit in front of the player at feet height.
  *  - Sounds stand on the ground 3 m ahead and a little to the right (the orb floats above its spot).
  *  - Terrain tools: the cell from `computeTerrainTarget` (or straight ahead if none).
@@ -178,6 +228,9 @@ export function computePlacementTarget(
     return { x: s.x + s.fx * 2, y: s.y + 0.5, z: s.z + s.fz * 2, scale: 1, rotY: 0 }
   }
   if (item.kind === 'block') {
+    // What the player looks at comes first; it is theirs only (the default `s`), not a spot worked out for somewhere else
+    const aimed = s === interiorController.state ? aimedBlockCell(s) : null
+    if (aimed) return { ...aimed, scale: 1, rotY: 0 }
     const worldState = useWorldStore.getState()
     const t = worldState.voxelTerrain
     const wx = t?.size[0] ?? 40

@@ -74,6 +74,7 @@ import {
   HELD_ADJUST_EVENT,
   HELD_RECOLOR_EVENT,
   type HeldAdjustKind,
+  viewAim,
 } from '../stores/heldItemStore'
 import { snapQuarterTurn, snapTurnStep } from '@aweborn/shared/library'
 import { progress, useProgressStore } from '../stores/progressStore'
@@ -815,6 +816,11 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
     camera.position.copy(camPos.current)
     camera.up.set(0, 1, 0)
     camera.lookAt(target)
+    // Where the player looks, for placing a block against what they look at (heldItemStore → aimedBlockCell)
+    const ax = target.x - camera.position.x, ay = target.y - camera.position.y, az = target.z - camera.position.z
+    viewAim.on = !ghostCam.active && Math.hypot(ax, ay, az) > 1e-3
+    viewAim.ex = target.x; viewAim.ey = target.y; viewAim.ez = target.z
+    viewAim.dx = ax; viewAim.dy = ay; viewAim.dz = az
     if (ghostCam.active) ghostCam.apply(camera, delta) // watching a match from inside: the camera leaves the body where it stands
 
     // Presence: interior coordinates + facing, tagged with the world
