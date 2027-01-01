@@ -14,6 +14,7 @@ import { PlantWorldPanel } from './components/PlantWorldPanel'
 import { TouchDock } from './components/TouchDock'
 import { TeleportToast } from './components/TeleportToast'
 import { TutorialCard } from './components/TutorialCard'
+import { AboutStrip } from './components/AboutStrip'
 import { startFirstlight } from './systems/firstlight'
 import { teleportSystem } from './systems/TeleportSystem'
 import { MeshPanelGate } from './components/MeshPanelGate'
@@ -187,6 +188,8 @@ export default function App() {
       {isLoaded && webglSupported && <TutorialCard />}
       {/* A guided first use of a making tool, following on from its teacher (Phase 11) */}
       {isLoaded && webglSupported && <GuideCard />}
+      {/* Who Aweborn is, on a visitor's first screen */}
+      {isLoaded && webglSupported && <AboutStrip />}
 
       {/* World Index (M) + first-visit card reveal */}
       {isLoaded && webglSupported && <WorldIndex />}

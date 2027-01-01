@@ -200,6 +200,16 @@ export function MoreSheet() {
           </span>
           <span className="more-chev" aria-hidden="true">›</span>
         </button>
+
+        <h3 className="more-section">Aweborn</h3>
+        <a id="more-about" className="more-row" href="/about.html" target="_blank" rel="noopener">
+          <span className="more-icon" aria-hidden="true">ℹ️</span>
+          <span className="more-row-text">
+            <span className="more-row-title">About Aweborn</span>
+            <span className="more-row-sub">A non-profit: who we are and what we do</span>
+          </span>
+          <span className="more-chev" aria-hidden="true">›</span>
+        </a>
       </div>
     </section>
   )

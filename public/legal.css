@@ -87,6 +87,11 @@ body {
 .legal-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 1rem; font-size: 0.9rem; }
 .legal-nav a { padding: 0.6rem 0; }
 .legal-nav a[aria-current="page"] { color: var(--text); text-decoration: none; }
+/* On a phone the four links do not fit beside the name ("Contact" fell to a row of its own): the menu takes its own row under it */
+@media (max-width: 30rem) {
+  .legal-header { flex-direction: column; align-items: flex-start; gap: 0.25rem; }
+  .legal-nav { justify-content: flex-start; }
+}
 
 /* The way into the game from the pages about Aweborn */
 .cta { display: inline-block; padding: 0.7rem 1.4rem; border-radius: 9999px; background: linear-gradient(135deg, var(--accent), var(--accent-soft)); color: #1a1405; font-weight: 600; text-decoration: none; }
