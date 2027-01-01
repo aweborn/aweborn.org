@@ -393,7 +393,7 @@ const PAGE = `<!doctype html>
     if (d.talk) {
       const t = document.createElement("button");
       t.type = "button"; t.className = "quiet talk"; t.textContent = "Talk"; t.setAttribute("aria-pressed", "false");
-      t.addEventListener("click", () => { const on = t.getAttribute("aria-pressed") !== "true"; t.setAttribute("aria-pressed", String(on)); t.textContent = on ? "Stop talking" : "Talk"; talk(mv, on); });
+      t.addEventListener("click", () => { const on = t.getAttribute("aria-pressed") !== "true"; t.setAttribute("aria-pressed", String(on)); t.textContent = on ? "Stop talking" : "Talk"; bodyTalk(mv, on); });
       box.append(t);
     }
     box.append(link, note);
@@ -412,7 +412,7 @@ const PAGE = `<!doctype html>
   // so it is added to the idle (three.js additive blending) rather than swapped for it. <model-viewer> has no
   // public way to add, so this reaches the three.js mixer inside it; if that ever moves, it falls back to the
   // public appendAnimation, which can only mix the two half and half.
-  function talk(mv, on) {
+  function bodyTalk(mv, on) {
     cancelAnimationFrame(mv.talkFrame);
     const key = Object.getOwnPropertySymbols(mv).find((s) => s.description === "scene");
     const scene = key && mv[key], clip = scene && scene.animationsByName && scene.animationsByName.get("talk");
