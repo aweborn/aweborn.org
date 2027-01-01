@@ -306,6 +306,18 @@ export function PlannerPanel() {
       .catch(() => {})
   }, [open, models.length])
 
+  // The record of how the world was made (MakingOfPanel) offers "Continue planning" on this conversation
+  useEffect(() => {
+    usePlannerStore.setState({ sessionId })
+  }, [sessionId])
+  // …and an answer picked there arrives here as words in the input, for the player to send
+  const draft = usePlannerStore((s) => s.draft)
+  useEffect(() => {
+    if (!open || draft === null) return
+    setInput(draft)
+    usePlannerStore.setState({ draft: null })
+  }, [open, draft])
+
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' })
     // On a phone the log doesn't scroll by itself (the whole middle of the sheet does): bring the newest line into view
