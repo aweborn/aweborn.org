@@ -106,10 +106,10 @@ How a mind gets one: a **new** mind, while the switch is on, speaks in the voice
 
 **Open, and not blocking the build:**
 
-1. **Not run against ElevenLabs with the switch on.** The calls it shares with the operator's bench (design, keep, speak, delete a voice) ran live on 2026-12-30; listing and deleting history was added for this and is tested against a stand-in only, as is the library. First live run: the bench, then one mind with the switch on.
+1. **BLOCKS THE SWITCH: our ElevenLabs key cannot delete history.** Run on the live operator's page 2027-01-01, about 4:35 PM Eastern: a created voice was made, kept, spoke two lines and was deleted, but no line was deleted from history: *"elevenlabs 401 The API key you used is missing the permission speech_history_read to execute this operation."* The key needs the history read and write permissions (ElevenLabs, Developers, API keys). Until then limit 3 is not met. The lines of the tests of 2026-12-30 and 2027-01-01 are still in the account's history. The voice library itself has not run live (it needs the switch); it shares every ElevenLabs call with the bench.
 2. **Versions to choose from are not built.** The proposal said the player hears versions; as built the first version made for a form is the shared voice. Choosing would mean several shared voices per form.
 3. **A remade voice may not sound the same** (`seed` unverified). Keep `VOICE_LIBRARY_MAX` above the number of forms in use, or pin voices in use, before this matters.
 4. **The account's plan and slot count** are not known here; 25 assumes the Creator plan's 30.
 5. **Cost of making a voice** (credits per design) is not looked up and is not charged to the mana hold; a line is counted at the list price per character.
-6. **The Life sheet with the switch on was not looked at in a browser** (one more option in the voice list; the switch is off in production).
+6. The Life sheet with the switch on: checked 2027-01-01 on a local copy at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900 (`scripts/verify/rig/check-made-voice.mjs`, the mind route faked).
 7. While the switch is off a mind made while it was on still shows its voice in words in the history panel but speaks in its ready-made voice.

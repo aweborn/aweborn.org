@@ -396,6 +396,7 @@ function LifeDialog({ id }: { id: string }) {
                 {obj.mind.epithet && <span>, {obj.mind.epithet}</span>}
               </p>
               {obj.mind.greeting && <p className="life-mind-greeting">“{obj.mind.greeting}”</p>}
+              {obj.mind.voiceWords && <p className="life-note" id="life-mind-voice">Its voice was made for it: {obj.mind.voiceWords}.</p>}
               <p className="life-note">
                 Players who talk near it (or say its name) get an answer in chat{obj.mind.spoken ? ', spoken aloud' : ''}. Each answer is drawn from the speaker’s mana (about 1). A mind is never forgotten: what you add below grows it.
               </p>
@@ -455,7 +456,7 @@ function LifeDialog({ id }: { id: string }) {
               <label className="life-field life-field--grow">
                 <span>Voice</span>
                 <select id="life-voice" value={voice} onChange={(e) => setVoice(e.target.value as VoiceId | '' | 'created')}>
-                  <option value="">{obj?.mind ? `Keep its voice (${obj.mind.voiceWords ?? obj.mind.voice})` : madeVoices ? 'Made from your description' : 'Let it choose'}</option>
+                  <option value="">{obj?.mind ? obj.mind.voiceWords ? 'Keep its voice' : `Keep its voice (${obj.mind.voice})` : madeVoices ? 'Made from your description' : 'Let it choose'}</option>
                   {madeVoices && obj?.mind && <option value="created">Make it a new voice from your description</option>}
                   {VOICE_IDS.map((v) => (
                     <option key={v} value={v}>{v[0].toUpperCase() + v.slice(1)}: {VOICES[v]}</option>
