@@ -61,6 +61,7 @@ const LAZY_SCHEMA = `
   CREATE TABLE mind_memory (id INTEGER PRIMARY KEY AUTOINCREMENT, world_id TEXT NOT NULL, object_id TEXT NOT NULL, player_id TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL);
   CREATE TABLE mind_versions (world_id TEXT NOT NULL, object_id TEXT NOT NULL, version INTEGER NOT NULL, player_id TEXT NOT NULL, prompt TEXT NOT NULL, persona TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (world_id, object_id, version));
   CREATE TABLE animations (job_id TEXT PRIMARY KEY, world_id TEXT NOT NULL, object_id TEXT NOT NULL, gait TEXT NOT NULL, player_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running', created_at INTEGER NOT NULL);
+  CREATE TABLE animation_remakes (job_id TEXT PRIMARY KEY, world_id TEXT NOT NULL, object_id TEXT NOT NULL, gait TEXT NOT NULL, height REAL NOT NULL, player_id TEXT NOT NULL, prompt TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running', created_at INTEGER NOT NULL);
   CREATE TABLE mind_nodes (id TEXT PRIMARY KEY, parent TEXT, kind TEXT NOT NULL, player_id TEXT NOT NULL, prompt TEXT NOT NULL, request TEXT, system_sha TEXT, model TEXT, persona TEXT NOT NULL, world_id TEXT, object_id TEXT, at INTEGER NOT NULL);
   CREATE TABLE mind_texts (sha TEXT PRIMARY KEY, text TEXT NOT NULL);
   CREATE TABLE mind_library (id TEXT PRIMARY KEY, name TEXT NOT NULL, epithet TEXT NOT NULL DEFAULT '', greeting TEXT NOT NULL DEFAULT '', voice TEXT NOT NULL DEFAULT '', saved_by TEXT NOT NULL, saved_at INTEGER NOT NULL, world_id TEXT, object_id TEXT, body TEXT NOT NULL, public_mind TEXT NOT NULL, removed_at INTEGER);
@@ -96,7 +97,7 @@ const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no p
   progress: "delete", progress_before_village: "delete", xp_event: "delete + anonymise", age_door: "delete", age_check: "delete", research_consent: "delete",
   build_requests: "delete", build_request_inbox: "delete", player_mute: "delete", report: "delete + anonymise",
   chat_messages: "detach", safety_flag: "delete", plan_sessions: "detach", plan_events: "detach", research_identity: "delete",
-  world_plans: "anonymise", creations: "delete", animations: "anonymise",
+  world_plans: "anonymise", creations: "delete", animations: "anonymise", animation_remakes: "delete",
   minds: "anonymise", mind_versions: "anonymise", mind_nodes: "anonymise", mind_library: "anonymise",
   mind_memory: "delete", mind_library_memory: "delete", mind_texts: "no player data",
   world_games: "anonymise", world_game_versions: "anonymise", game_library: "anonymise", game_library_versions: "anonymise",
@@ -163,6 +164,7 @@ function seed() {
     run("INSERT INTO plan_events (session_id, kind, payload, at) VALUES (?, 'user', '{\"message\":\"a tall tower\"}', 1)", `ps-${tag(id)}`);
     run("INSERT INTO creations VALUES (?, ?, ?, 0, 1, 'model')", `job-${tag(id)}`, `ref-${tag(id)}`, id);
     run("INSERT INTO animations VALUES (?, ?, 'obj', 'calm', ?, 'done', 1)", `anim-${tag(id)}`, W, id);
+    run("INSERT INTO animation_remakes VALUES (?, ?, 'obj', 'calm', 1.8, ?, 'a tall tower keeper', 'running', 1)", `remake-${tag(id)}`, W, id);
     run("INSERT INTO mana_ledger (at, kind, amount_mm, player_id, ref) VALUES (1, 'reserve', 500, ?, ?)", id, `ref-${tag(id)}`);
     run("INSERT INTO mana_ledger (at, kind, amount_mm, fn, purpose, player_id, ref, note) VALUES (2, 'settle', 400, 'program', 'creations', ?, ?, 'model')", id, `ref-${tag(id)}`);
     run("INSERT INTO mind_memory (world_id, object_id, player_id, text, at) VALUES (?, 'obj', ?, 'likes tall towers', 1)", W, id);

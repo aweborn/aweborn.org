@@ -4,7 +4,7 @@ import * as Y from "yjs";
 import { initDb, getDb } from "./persistence.js";
 import { initIdentity } from "./identity.js";
 import { setClassifierForTests } from "./safety.js";
-import { MindHost, calledBy, applyAnimation, createMind } from "./minds.js";
+import { MindHost, calledBy, applyAnimation, applyRemake, startAnimate, createMind, REMAKE_ESTIMATE } from "./minds.js";
 import type { RoomManager } from "./rooms.js";
 
 const W = "11111111-2222-4333-8444-555555555555";
@@ -41,6 +41,9 @@ function world() {
 
 let llmReply = "";
 const calls: string[] = [];
+/** Every job asked of the maker (the stubbed genai `/jobs`), and a switch to have it refuse. */
+const jobs: Record<string, unknown>[] = [];
+let jobsDown = false;
 before(() => {
   initDb(":memory:");
   initIdentity(getDb());
@@ -51,6 +54,12 @@ before(() => {
     const body = JSON.parse(String(init?.body ?? "{}")) as { messages?: { content: string }[] };
     if (u.endsWith("/llm")) return new Response(JSON.stringify({ content: llmReply, costUsd: 0.0004, echo: body.messages }), { status: 200 });
     if (u.endsWith("/tts")) return new Response(JSON.stringify({ asset: "b".repeat(64) + ".mp3", costUsd: 0.003 }), { status: 200 });
+    // A model's thumbnail, for the look before a rig; and the maker's queue
+    if (/\/assets\/[a-f0-9]{64}\.png$/.test(u)) return new Response(new Uint8Array(200), { status: 200 });
+    if (u.endsWith("/jobs")) {
+      jobs.push(JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>);
+      return jobsDown ? new Response("{}", { status: 503 }) : new Response(JSON.stringify({ jobId: `job-${jobs.length}` }), { status: 200 });
+    }
     return new Response("{}", { status: 404 });
   }) as typeof fetch;
 });
@@ -117,6 +126,173 @@ test("a finished rig swaps the asset in, keeps the still one and switches life t
   // Applied once only
   applyAnimation(rooms, "j1", { ok: true, asset: "d".repeat(64) + ".glb" });
   assert.equal((doc.getMap("objects").get("obj-colossus") as Y.Map<unknown>).get("asset"), "c".repeat(64) + ".glb");
+});
+
+// ── Animate a model that stands in a pose (playtest 2027-01-01, item 2) ──
+
+const animateAsk = async (rooms: RoomManager, who: string, extra: Record<string, unknown> = {}) => {
+  let status = 0, out: Record<string, unknown> = {};
+  await startAnimate(rooms, who, null, { worldId: W, objectId: "obj-colossus", gait: "heavy", heightM: 6, ...extra }, (s, b) => { status = s; out = b as Record<string, unknown>; });
+  return { status, out };
+};
+const colossus = (doc: Y.Doc) => (doc.getMap("objects").get("obj-colossus") as Y.Map<unknown>).toJSON();
+const clearAnimations = () => getDb().exec("DELETE FROM animations; DELETE FROM animation_remakes;");
+
+test("a two-legged model in a pose: the player is told before any rig is paid for, with what a remake holds", async () => {
+  const { rooms, doc } = world();
+  clearAnimations();
+  jobs.length = 0;
+  llmReply = JSON.stringify({ body: "biped", pose: "posed", what: "a maid holding a tray" });
+  const r = await animateAsk(rooms, "alice");
+  assert.equal(r.status, 422, JSON.stringify(r.out));
+  assert.equal(r.out.error, "posed");
+  assert.equal(r.out.remakeEstimate, REMAKE_ESTIMATE);
+  assert.equal(REMAKE_ESTIMATE, 110, "a model (60) and its rig (50)");
+  assert.match(String(r.out.message), /made in a pose/);
+  assert.match(String(r.out.message), /Undo brings this one back/);
+  assert.equal(jobs.length, 0, "nothing was asked of the maker");
+  assert.equal(colossus(doc).asset, "a".repeat(64) + ".glb", "and the model is untouched");
+});
+
+test("a two-legged model at rest, or one the check could not see, is rigged as before", async () => {
+  for (const reply of [{ body: "biped", pose: "rest", what: "a robot" }, { body: "biped", what: "a robot" }, { nonsense: true }]) {
+    const { rooms } = world();
+    clearAnimations();
+    jobs.length = 0;
+    llmReply = JSON.stringify(reply);
+    const r = await animateAsk(rooms, "alice");
+    assert.equal(r.status, 200, JSON.stringify(r.out));
+    assert.equal(jobs.length, 1);
+    assert.equal(jobs[0].kind, "animate");
+    assert.equal((jobs[0].params as { source: string }).source, "a".repeat(64) + ".glb");
+  }
+});
+
+test("animate it as it is: the posed model is rigged when the player says so", async () => {
+  const { rooms } = world();
+  clearAnimations();
+  jobs.length = 0;
+  llmReply = JSON.stringify({ body: "biped", pose: "posed", what: "a maid holding a tray" });
+  const r = await animateAsk(rooms, "alice", { force: true });
+  assert.equal(r.status, 200);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].kind, "animate");
+});
+
+test("remake it standing, then animate: the same words are made again in an A-pose, the new model takes its place and is rigged, and the first one is kept", async () => {
+  const { rooms, doc } = world();
+  clearAnimations();
+  jobs.length = 0;
+  const first = "a".repeat(64) + ".glb", remade = "e".repeat(64) + ".glb", rigged = "f".repeat(64) + ".glb";
+
+  // Someone who may not edit it is refused before anything
+  assert.equal((await animateAsk(rooms, "bob", { remake: true })).status, 403);
+  assert.equal(jobs.length, 0);
+
+  const r = await animateAsk(rooms, "alice", { remake: true });
+  assert.equal(r.status, 200, JSON.stringify(r.out));
+  assert.equal(r.out.stage, "remake");
+  assert.equal(r.out.estimate, REMAKE_ESTIMATE);
+  assert.equal(jobs.length, 1);
+  assert.equal(jobs[0].kind, "model");
+  assert.equal(jobs[0].prompt, "a lava colossus", "the words it was made from");
+  assert.deepEqual(jobs[0].params, { pose: "a-pose" });
+  const remakeJob = String(r.out.jobId);
+
+  // A second press, or the sheet opened again, follows the one that runs and starts nothing
+  const again = await animateAsk(rooms, "alice");
+  assert.deepEqual([again.status, again.out.jobId, again.out.stage, again.out.already], [200, remakeJob, "remake", true]);
+  assert.equal(jobs.length, 1);
+  assert.equal(colossus(doc).asset, first, "nothing changes in the world while it is being remade");
+
+  // The new model lands
+  await applyRemake(rooms, remakeJob, { ok: true, asset: remade });
+  let o = colossus(doc);
+  assert.equal(o.asset, remade, "the new model takes its place");
+  assert.equal(o.stillAsset, first, "and the first one is kept");
+  assert.equal(jobs.length, 2);
+  assert.equal(jobs[1].kind, "animate");
+  assert.deepEqual(jobs[1].params, { source: remade, actions: (jobs[1].params as { actions: string[] }).actions, heightM: 6 });
+  const rigJob = "job-2";
+  const follow = await animateAsk(rooms, "alice", { follow: true });
+  assert.deepEqual([follow.status, follow.out.jobId, follow.out.stage], [200, rigJob, "rig"], "the sheet is handed the rig's job");
+  // Landing twice changes nothing
+  await applyRemake(rooms, remakeJob, { ok: true, asset: "9".repeat(64) + ".glb" });
+  assert.equal(colossus(doc).asset, remade);
+  assert.equal(jobs.length, 2);
+
+  // The rig lands: animated, and Undo still leads back to the first model, not the remade one
+  applyAnimation(rooms, rigJob, { ok: true, asset: rigged });
+  o = colossus(doc);
+  assert.equal(o.asset, rigged);
+  assert.equal(o.stillAsset, first);
+  assert.deepEqual(o.life, { mode: "animated", gait: "heavy", pace: 0.6, roam: 0 });
+});
+
+test("a remake that fails changes nothing; one whose rig can't start leaves the new model in place and says so", async () => {
+  const first = "a".repeat(64) + ".glb", remade = "e".repeat(64) + ".glb";
+  {
+    const { rooms, doc } = world();
+    clearAnimations();
+    jobs.length = 0;
+    const r = await animateAsk(rooms, "alice", { remake: true });
+    await applyRemake(rooms, String(r.out.jobId), { ok: false, error: "timed out" });
+    assert.equal(colossus(doc).asset, first);
+    assert.equal(colossus(doc).stillAsset, undefined);
+    assert.equal(jobs.length, 1, "no rig was asked for");
+    const follow = await animateAsk(rooms, "alice", { follow: true });
+    assert.equal(follow.status, 409);
+  }
+  {
+    const { rooms, doc } = world();
+    clearAnimations();
+    jobs.length = 0;
+    const r = await animateAsk(rooms, "alice", { remake: true });
+    jobsDown = true;
+    try {
+      await applyRemake(rooms, String(r.out.jobId), { ok: true, asset: remade });
+    } finally {
+      jobsDown = false;
+    }
+    assert.equal(colossus(doc).asset, remade);
+    assert.equal(colossus(doc).stillAsset, first);
+    assert.equal(colossus(doc).life, undefined, "not animated");
+    const follow = await animateAsk(rooms, "alice", { follow: true });
+    assert.equal(follow.status, 409);
+    assert.match(String(follow.out.message), /skeleton didn’t start/);
+    assert.equal(jobs.length, 2, "asking what happened starts nothing");
+  }
+});
+
+test("a model with no words can't be made again, and a maker that is down holds nothing", async () => {
+  {
+    const { rooms, doc } = world();
+    clearAnimations();
+    jobs.length = 0;
+    (doc.getMap("objects").get("obj-colossus") as Y.Map<unknown>).set("prompt", "");
+    const r = await animateAsk(rooms, "alice", { remake: true });
+    assert.deepEqual([r.status, r.out.error], [422, "no_words"]);
+    assert.equal(jobs.length, 0);
+    llmReply = JSON.stringify({ body: "biped", pose: "posed", what: "a statue" });
+    const told = await animateAsk(rooms, "alice");
+    assert.equal(told.out.error, "posed");
+    assert.equal(told.out.remakeEstimate, undefined, "no remake is offered without words");
+  }
+  {
+    const { rooms } = world();
+    clearAnimations();
+    let released = 0;
+    (rooms.mana as unknown as { release: () => boolean }).release = () => { released++; return true; };
+    jobsDown = true;
+    try {
+      const r = await animateAsk(rooms, "alice", { remake: true });
+      assert.equal(r.status, 503);
+    } finally {
+      jobsDown = false;
+    }
+    assert.equal(released, 1, "the hold for the model was let go");
+    assert.equal((getDb().prepare("SELECT COUNT(*) AS n FROM animation_remakes").get() as { n: number }).n, 0);
+  }
 });
 
 

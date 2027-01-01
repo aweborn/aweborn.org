@@ -307,6 +307,8 @@ function eraseRowsNow(db: SqlDb, target: EraseTarget): EraseCounts {
   // 4. Making things: jobs in flight, minds, games
   each("creations", "DELETE FROM creations WHERE player_id IN (:ids)");
   each("animations", "UPDATE animations SET player_id = ? WHERE player_id IN (:ids)", FORMER_PLAYER_ID);
+  // A model being made again before its rig (minds.ts → startRemake): a job in flight, gone like `creations`
+  each("animation_remakes", "DELETE FROM animation_remakes WHERE player_id IN (:ids)");
   each("mind_memory", "DELETE FROM mind_memory WHERE player_id IN (:ids)");
   each("mind_library_memory", "DELETE FROM mind_library_memory WHERE player_id IN (:ids)");
   // A mind is never erased (it belongs to the creation, in a world others visit): its writer becomes nobody
