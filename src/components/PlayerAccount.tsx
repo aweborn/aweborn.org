@@ -816,6 +816,10 @@ export function PlayerAccount() {
 
           <p id="pa-about" className="pa-about">{ABOUT_LINE}</p>
           <p className="pa-legal">
+            <a href="/about.html" target="_blank" rel="noopener" id="pa-about-link">About</a>
+            {' · '}
+            <a href="/contact.html" target="_blank" rel="noopener" id="pa-contact-link">Contact</a>
+            {' · '}
             <a href="/privacy.html" target="_blank" rel="noopener" id="pa-privacy-link">Privacy</a>
             {' · '}
             <a href="/terms.html" target="_blank" rel="noopener" id="pa-terms-link">Terms</a>

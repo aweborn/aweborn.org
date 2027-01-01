@@ -53,6 +53,14 @@ export function LoadingScreen({ progress, onComplete }: LoadingScreenProps) {
         <div className={`loading-bar${progress >= 100 ? ' is-done' : ''}`} />
       </div>
 
+      {/* The pages about Aweborn: the same links, in the same place, as the boot splash in index.html */}
+      <nav className="loading-links" aria-label="About Aweborn">
+        <a href="/about.html" id="loading-about-link">About</a>
+        <a href="/programs.html" id="loading-programs-link">What we do</a>
+        <a href="/giving.html" id="loading-giving-link">Giving</a>
+        <a href="/contact.html" id="loading-contact-link">Contact</a>
+      </nav>
+
       {/* Who Aweborn is: the same line, in the same place, as the boot splash in index.html */}
       <p id="loading-about" className="loading-about">{ABOUT_LINE}</p>
     </div>

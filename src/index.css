@@ -182,6 +182,10 @@ html, body, #root {
 @media (prefers-reduced-motion: reduce) { .loading-bar { animation: none; width: 100%; opacity: 0.6; } }
 
 /* Who Aweborn is: matches `.boot-about` in index.html */
+/* The pages about Aweborn: as `.boot-links` in index.html */
+.loading-links { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 12px; right: 12px; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.25rem; font-size: 0.875rem; z-index: 1; }
+.loading-links a { padding: 0.75rem 0.6rem; color: rgba(238, 240, 246, 0.72); text-underline-offset: 3px; }
+.loading-links a:hover, .loading-links a:focus-visible { color: #f0d78c; }
 .loading-about {
   position: absolute;
   left: 24px;
