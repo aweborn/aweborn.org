@@ -386,6 +386,19 @@ await waitFor(async () => !!(await view(page)), 60000);
 await sleep(3000);
 check("after a reload every guide is still ended and no card comes back", (await guide(page)).ended === "plant,plan,create,game" && (await guide(page)).tool === null && !(await page.$("#guide-card")), JSON.stringify(await guide(page)));
 
+// ── 11. The session's record says how far each guide got ──
+// The page that was just left sent its record on the way out: Plan, Create and Games were finished in it.
+{
+  const { DatabaseSync } = await import("node:sqlite");
+  const { RIG_DIR } = await import("./browser.mjs");
+  const top = () => {
+    const db = new DatabaseSync(process.env.DB_PATH ?? `${RIG_DIR}/universe.db`, { readOnly: true });
+    try { return db.prepare("SELECT MAX(g_plant) AS plant, MAX(g_plan) AS plan, MAX(g_create) AS \"create\", MAX(g_game) AS game FROM play_sessions").get(); } finally { db.close(); }
+  };
+  const g = await waitFor(() => { const r = top(); return r.plan === 6 && r.create === 6 && r.game === 5 ? r : null; }, 20000);
+  check("the session records hold each guide's furthest step: finished is one past the last (plant 6, plan 6, create 6, game 5)", !!g && g.plant === 6, JSON.stringify(top()));
+}
+
 const real = errors.filter((e) => !/no-such-model-guide/.test(e));
 check("no page errors and no failed requests", real.length === 0, real.slice(0, 5).join(" | "));
 await browser.close();
