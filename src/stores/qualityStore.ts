@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { gpu } from '../lib/gpu'
 
 /**
  * Display quality (render distance, resolution, glow).
@@ -75,7 +76,8 @@ function readAutoTier(): number {
     const n = Number(localStorage.getItem(KEY_AUTO))
     if (localStorage.getItem(KEY_AUTO) !== null && Number.isInteger(n) && n >= 0 && n <= MAX_TIER) return n
   } catch { /* storage blocked */ }
-  return 1 // Medium: what everyone got before settings existed
+  // Medium: what everyone got before settings existed. Low where the processor draws the scene (lib/gpu.ts)
+  return gpu.software ? 0 : 1
 }
 
 function save(key: string, value: string) {

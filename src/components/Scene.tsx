@@ -15,6 +15,7 @@ import { GravityFieldLines } from './GravityFieldLines'
 import { SlingshotArc } from './SlingshotArc'
 import { PortalBeacon } from './PortalBeacon'
 import { useUniverseStore } from '../stores/universeStore'
+import { gpu, SOFTWARE_DPR } from '../lib/gpu'
 import { RETURN_PORTAL_XZ, ORIGIN_POSITION, ORIGIN_WORLD_ID, isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { ORIGIN_FIXTURES, WELL_RADIUS, WELL_RIM_HEIGHT, originFixtureAt } from '@aweborn/shared/origin-interior'
 import { useLastCard } from '../lib/lastCard'
@@ -1115,7 +1116,8 @@ export function Scene({ onProgress }: SceneProps) {
   const [, setReady] = useState(false)
   const tier = useQualityTier()
   const composing = usePhotoStore((s) => s.composing)
-  const baseDpr = Math.min(tier.dpr, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)
+  // No graphics chip: a quarter of the pixels, whatever the tier (lib/gpu.ts)
+  const baseDpr = gpu.software ? SOFTWARE_DPR : Math.min(tier.dpr, typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1)
   // Photo mode (M6b): render sharp enough that the card frame holds ~1100 px (capped at 3×)
   const dpr = composing && typeof window !== 'undefined'
     ? Math.min(3, Math.max(baseDpr, CARD_PHOTO.width / Math.max(1, Math.min(window.innerWidth - 24, ((window.innerHeight - 200) * 11) / 9))))
@@ -1139,7 +1141,7 @@ export function Scene({ onProgress }: SceneProps) {
         camera={{ position: [0, 2, 60], fov: 60, near: 0.1, far: 500 }}
         dpr={dpr}
         gl={{
-          antialias: true,
+          antialias: !gpu.software, // smoothing edges costs a processor several times the drawing
           preserveDrawingBuffer: true,
           toneMapping: 3, // ACESFilmicToneMapping
           toneMappingExposure: 1.0,

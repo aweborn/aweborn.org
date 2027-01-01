@@ -1,6 +1,6 @@
 import { ManaTracker } from './components/ManaTracker'
 import { ChatPanel } from './components/ChatPanel'
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState, type ComponentType } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState, type ComponentType } from 'react'
 import { Scene } from './components/Scene'
 import { LoadingScreen } from './components/LoadingScreen'
 import { HUD } from './components/HUD'
@@ -27,6 +27,7 @@ import { startSky } from './stores/skyStore'
 import { CanvasErrorBoundary } from './components/CanvasErrorBoundary'
 import { FallbackScene } from './components/FallbackScene'
 import { markSession, noteGl } from './lib/sessionTelemetry'
+import { gpu } from './lib/gpu'
 
 // ── The interface that loads after the scene (components/LateUi.tsx) ──
 // One chunk, asked for when the first of these renders (the scene is up by then). Each keeps
@@ -72,23 +73,10 @@ const StarCaption = late('StarCaption')
 const Journey = late('Journey')
 const ProgressToast = late('ProgressToast')
 
-/** Proactively detect WebGL support instead of relying on error boundaries,
- *  which can't catch imperative THREE.WebGLRenderer context-creation errors. */
-function detectWebGLSupport(): boolean {
-  try {
-    const canvas = document.createElement('canvas')
-    const gl =
-      canvas.getContext('webgl2') ||
-      canvas.getContext('webgl') ||
-      canvas.getContext('experimental-webgl')
-    return gl != null
-  } catch {
-    return false
-  }
-}
-
 export default function App() {
-  const webglSupported = useMemo(() => detectWebGLSupport(), [])
+  // Asked once, before the canvas exists (lib/gpu.ts): an error boundary can't catch three.js
+  // failing to create a WebGL context.
+  const webglSupported = gpu.webgl
 
   const [loadingProgress, setLoadingProgress] = useState(0)
   const [isLoaded, setIsLoaded] = useState(false)

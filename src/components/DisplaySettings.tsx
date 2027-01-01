@@ -13,6 +13,7 @@ import { openCardCheckout, useCardableWorld } from '../hooks/useCardableWorld'
 import { CARD_PRICE_CENTS } from '@aweborn/shared/cards'
 import { formatCardPrice } from '../lib/cardCheckout'
 import { openMeshPanel } from '../lib/mesh'
+import { gpu, SOFTWARE_DPR } from '../lib/gpu'
 
 /**
  * Display settings: a gear under the FPS counter that opens a small glass
@@ -167,7 +168,7 @@ export function QualityControl() {
 
       <dl className="display-settings-stats">
         <div><dt>View distance</dt><dd>{tier.fogFar.toLocaleString()} u</dd></div>
-        <div><dt>Resolution</dt><dd>{Math.min(tier.dpr, window.devicePixelRatio || 1)}×</dd></div>
+        <div><dt>Resolution</dt><dd>{gpu.software ? SOFTWARE_DPR : Math.min(tier.dpr, window.devicePixelRatio || 1)}×</dd></div>
         <div><dt>Glow</dt><dd>{tier.bloom ? 'On' : 'Off'}</dd></div>
       </dl>
 
