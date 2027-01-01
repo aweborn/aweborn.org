@@ -68,7 +68,7 @@ Lighthouse, mobile, local, software drawing, 2 runs each (the "before" is `main`
 
 **PageSpeed Insights on the live site, after it went live (mobile, 2027-01-01 21:50 UTC): performance 64** (65 that morning). First and largest paint 0.8 s, layout shift 0.023, **total blocking time 4,530 ms (26,630 that morning)**, speed index 6.3 s (5.7). Accessibility 100, best practices 96, SEO 100. **The score did not move.** Google's machine is about three times slower than this lab: its report shows two long tasks of 3.0 s and 1.2 s while the first frame is drawn, against 0.5 s for running the game's code. Blocking time scores zero until it is under about two seconds, so drawing even one frame there costs the whole 30%.
 
-**What moves it (built on branch `claude/draw-after-touch`, 2027-01-01 evening; live only on Alex's word):** on a device with no graphics chip the scene is not started until the welcome is answered (`App.tsx` → `sceneHeld`). Such a visitor sees the welcome over the dark backdrop; the first touch or key brings the bar back while the scene starts, then the game. Devices with a graphics chip are unchanged: the welcome over the live scene.
+**What moved it (live 2027-01-01, main `4591bba`; Alex chose "Draw after first touch" on a card):** on a device with no graphics chip the scene is not started until the welcome is answered (`App.tsx` → `sceneHeld`). Such a visitor sees the welcome over the dark backdrop; the first touch or key brings the bar back while the scene starts, then the game. Devices with a graphics chip are unchanged: the welcome over the live scene.
 
 | Lighthouse, mobile, local, software drawing, 2 runs | Welcome over a still first frame | Nothing drawn until the first input |
 | --- | --- | --- |
@@ -76,7 +76,7 @@ Lighthouse, mobile, local, software drawing, 2 runs each (the "before" is `main`
 | Total blocking time | 1.9 s, 1.4 s | **0.22 s, 0.33 s** |
 | Speed index | 5.5 s, 5.2 s | 3.7 s, 3.0 s |
 
-Google's machine is slower than this lab, so its score will be lower than these; its own report put the game's code at about half a second there.
+**PageSpeed Insights on the live site after this (mobile, 2027-01-01 22:03 UTC): performance 100** (64 an hour before, 65 that morning). First and largest paint 0.8 s, total blocking time 60 ms, layout shift 0.001, speed index 1.8 s. Accessibility 100, best practices 96, SEO 100. One run; [the report](https://pagespeed.web.dev/analysis/https-aweborn-org/278y0m380omwea3rv9ncuf?form_factor=mobile).
 
 Checked: `scripts/verify/rig/check-about.mjs` at phone size, all passing (the rig's pages start past the welcome, as a tab that has answered it does; `WELCOME=1` keeps it). Screens looked at with the welcome up and after a tap, at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900: nothing clipped, no sideways scroll, Play and Give 48 px high; on a phone on its side "What's new" is left out for room. A card link goes straight in. **Not checked:** a device with a graphics chip (the welcome over a moving scene), a real phone, Safari, a returning player's visit.
 
