@@ -10,7 +10,7 @@ Alex, 2026-12-24: *"I was hoping to enter a submission to a conference and get i
 2. **Show the instrument, claim no findings.** Submit what Aweborn is and why it is built this way. Use no player data.
 3. **Second target: a poster at CSCW 2027** (Philadelphia, October 16 to 20), with a first small result, if ethics review is in hand by then. CSCW is the conference on how people work together, so it is the closest to the mission.
 
-**Why the demo first.** A demo is judged on a working system, which exists. The other entry types mostly want results, and there are none yet: no person has played the game layer ([Phase 10](../../../phases/10-game-layer.md)). Twelve weeks also leaves time to fix the first minute for people who don't play games. Being online, it costs little if it goes badly.
+**Why the demo first.** A demo is judged on a working system, which exists. The other entry types mostly want results, and there are none yet: only Alex has played the game layer, alone on his phone on 2026-12-23 ([PLAYTEST.md](../../../phases/PLAYTEST.md); this line said "no person" until 2027-01-01). Twelve weeks also leaves time to fix the first minute for people who don't play games. Being online, it costs little if it goes badly.
 
 **What counts against it.** It is a creativity conference, not one about teams or workplaces, and an online demo makes fewer contacts than a room does. The bigger stage is a CHI demo, due January 21, but that is four weeks for a system nobody has played, shown to strangers for five minutes each.
 
@@ -28,7 +28,7 @@ Whether others have already done this has to be checked before the claim of newn
 
 ## What the demo entry consists of
 
-From the [2027 call](https://cc.acm.org/2027/submit/demos/), read 2026-12-24:
+From the [2027 call](https://cc.acm.org/2027/submit/demos/), read 2026-12-24 and again 2027-01-01 (unchanged; still due March 18, through PCS, everything under 100 MB):
 
 - An abstract of up to 2,000 words, not counting references, in ACM's single-column template. Longer is rejected automatically.
 - A PDF on what the demo needs and how visitors will take part. They walk up to it in an online space (Gather), and Aweborn runs in a browser, which suits that.
@@ -37,6 +37,8 @@ From the [2027 call](https://cc.acm.org/2027/submit/demos/), read 2026-12-24:
 - Judged on overall quality, originality, how well it works as a demo, and fit with the theme.
 - Answer April 15; final version April 30.
 - If accepted, one author has to register and present. It appears in the ACM Digital Library as an extended abstract, with no publishing fee, and the material can be reused later in a full paper.
+
+**A first draft exists (2027-01-01):** abstract, requirements sheet, video shot list and the list of what only Alex can supply. It is in the Aweborn Drive folder under `conference-2027-cc-demo`, not in this public repository, because the entry has to be anonymous. Drafting it was not Alex's confirmation of the venue. Nothing is submitted.
 
 ## Shortlist
 
@@ -57,6 +59,30 @@ Checked 2026-12-24 on each conference's own page unless marked. Deadlines are "a
 Already closed for 2027: the Mid-Atlantic Alt.Ctrl Symposium at National Harbor (abstracts were due September 4). Worth a look for the next one, since it is local.
 
 **The nearest way in needs no submission.** The University of Maryland's Human-Computer Interaction Lab holds [talks each Thursday in term](https://hcil.umd.edu/events/), also on Zoom, including demos and proposed research. It is also the likeliest place to find the faculty advisor described below.
+
+## Wider search: psychology, therapy and business (2027-01-01)
+
+Alex, 2027-01-01, likes the Creativity & Cognition entry and asked to widen the search beyond computer science to psychology and business, to meet therapists, psychologists and psychiatrists as well. Checked that day on each organiser's own page unless marked. Nothing submitted or registered.
+
+**What the search found, in short:** the psychology and psychiatry meetings want finished results, and most 2027 calls closed in the autumn or close within two weeks. So for 2027 the way in is mostly to attend, and to aim entries at the calls that open later this year.
+
+| Rank | Venue | Who is there | When, where | Can Alex enter? | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [SIOP annual conference](https://www.siop.org/events/the-annual-conference/) | Work and organisational psychologists, and people from companies | Apr 14–17, National Harbor, Maryland | No: the call [closed Oct 7 and is for members only](https://www.siop.org/post/2027-siop-annual-conference-call-for-proposals-now-available/) | **Attend.** The business-and-psychology crowd closest to the mission, a short ride from DC. Early rate ends Feb 11 |
+| 2 | [TAGGS](https://geektherapy.org/taggs-2027-announcement/) (therapeutic and applied gaming summit) | Therapists, educators and designers who use games in their work | Apr 1–4; sessions run on Pacific time, which suggests online (not stated) | No: [proposals closed Oct 16](https://geektherapy.org/now-accepting-proposals-for-taggs-2027/). No publication record is needed to propose | **Attend, then propose for 2028** when the call opens (September in 2026) |
+| 3 | [INGRoup](https://ingroup.net) (group research) | Psychologists and management researchers who study groups | July; the 2027 place and call were not on its site today | Open to non-members in past years; 2026's deadline was Feb 15 | **Enter when the call appears.** Best fit for the ideas. Better with data |
+| 4 | [APS convention](https://www.psychologicalscience.org/conventions/2027-aps-annual-convention/call-for-submissions) (research psychology) | Academic psychologists and their graduate students | May 27–30, Seattle | Closed Dec 3. It has a **Pilot Project Poster** for a study planned but not yet run | **Aim for the 2028 call** (autumn 2027). The one psychology entry that does not need results, and the room where doctoral programmes are |
+| 5 | [APA convention](https://convention.apa.org/proposals) (American Psychological Association) | Practising and academic psychologists; has divisions for group psychology and for media and technology | Aug 12–14, San Francisco, with an online part | Due **Jan 13**. A 300-word poster abstract, but [a non-member needs an APA member as co-author or sponsor](https://convention.apa.org/proposals/rules-for-participation), and ["all results presented on posters should be complete"](https://convention.apa.org/proposals/division-posters) | **Skip as an entry this year** unless a member will sponsor a method-only poster. Could attend online |
+| 6 | [Psychotherapy Networker Symposium](https://psychotherapynetworker.org) | About 5,000 practising therapists | March, Washington DC in past years; 2027 dates not found on its own site | No call for posters found | **Attend for a day** if the dates suit. To meet therapists, not a research credential |
+| 7 | [Collective Intelligence 2027](https://ci.acm.org/2027/) | Psychology, business and computing together | Sep 26–29, Tokyo (from a listing; call not posted) | Not yet open | Watch |
+| – | [Society for Psychotherapy Research](https://cdn.ymaws.com/www.psychotherapyresearch.org/resource/resmgr/spr2027/spr2027_call_for_submissions.pdf) | Therapy researchers | Jun 30–Jul 3, Stockholm | Abstracts due Jan 15 | No: wants results, far away |
+| – | [American Psychiatric Association](https://www.psychiatry.org/psychiatrists/education/meeting-submission-and-guidelines/annual-meeting-submission-guidelines) | Psychiatrists | May 1–5, New York | Posters due Jan 8; data must be complete | No entry. A train ride away to attend |
+| – | [Academy of Management](https://www.aom.org/events/annual-meeting/submitting/call-for-submissions/) | Business school researchers | Jul 30–Aug 3, Vienna | Due Jan 12; full papers | No |
+| – | [AGPA Connect](https://agpa.org/continuing-education-events/agpa-connect-2027/) (group therapists) | Group psychotherapists | Feb 22–27, Denver | No open call found | No |
+
+**Without ethics review:** describing the system, its design or a planned study is fine everywhere. Anything that reports what players did needs review first, and the psychology meetings expect it as a matter of course even where their pages do not say so.
+
+**Without a psychology degree:** none of the pages read asks for one to submit a poster or abstract. APA asks for a member as co-author or sponsor; SIOP asks for membership.
 
 ## Ethics review and consent
 
