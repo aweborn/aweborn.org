@@ -226,7 +226,7 @@ app.post("/npc/voice/keep", (req, res) => {
 app.post("/npc/voice/drop", (req, res) => {
   const { voiceId } = (req.body ?? {}) as { voiceId?: unknown };
   if (!isVoiceRef(voiceId)) return void res.status(400).json({ error: "no voice to drop" });
-  void dropVoice(voiceId).then(() => res.json({ dropped: true })).catch((err) => fail(res, err));
+  void dropVoice(voiceId).then((forgot) => res.json({ dropped: true, forgot })).catch((err) => fail(res, err));
 });
 
 app.get("/made/:id/voice.mp3", (req, res) => {

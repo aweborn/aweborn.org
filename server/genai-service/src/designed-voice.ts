@@ -217,10 +217,11 @@ export async function deleteVoice(voiceId: string, deps: VoiceDeps = liveVoiceDe
 }
 
 /** Delete a voice this bench made. Refuses any other voice in the account. */
-export async function dropVoice(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<void> {
+export async function dropVoice(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<ForgetReport> {
   if (!(await isBenchVoice(voiceId, deps))) throw new Error("that is not a voice this page made");
   // Its lines first: once the voice is gone nothing here would ask for them again
-  await forgetLinesReport(voiceId, deps);
+  const forgot = await forgetLinesReport(voiceId, deps);
   await eleven(deps, "DELETE", `/voices/${voiceId}`);
   known.delete(voiceId);
+  return forgot;
 }
