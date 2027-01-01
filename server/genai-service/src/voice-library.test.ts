@@ -108,8 +108,10 @@ test("a line that reaches the history late is deleted by a later pass, and a ski
   const r = await forgetLinesReport("notOurVoice0", a.deps);
   assert.equal(r.gone, 0);
   assert.equal(r.otherVoice, 1);
-  // Listed under another id but named as ours: it goes too
-  (a.history as { history_item_id: string; voice_id: string; voice_name?: string }[]).push({ history_item_id: "namedOurs001", voice_id: "anotherId001", voice_name: "aweborn-voice abc123" });
+  // Filed as a dialogue: no voice_id of its own, our voice inside. A dialogue in someone else's voice stays.
+  const h = a.history as unknown[];
+  h.push({ history_item_id: "dialogueOurs", voice_id: null, text: "x", dialogue: [{ voice_id: voiceId, text: "x" }] });
+  h.push({ history_item_id: "dialogueElse", voice_id: null, text: voiceId, dialogue: [{ voice_id: "notOurVoice1" }] });
   assert.equal((await forgetLinesReport(voiceId, a.deps)).gone, 1);
-  assert.equal(a.history.length, 1);
+  assert.equal(a.history.length, 2);
 });

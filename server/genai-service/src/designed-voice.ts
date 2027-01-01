@@ -32,8 +32,15 @@ const SPEAK_MODELS = (process.env.DESIGNED_VOICE_MODELS || "eleven_v4_turbo,elev
 const CHECK_MODEL = process.env.REWRITE_MODEL ?? "deepseek/deepseek-v4.1-flash";
 /** Every voice this bench keeps is named like this, and only such a voice is ever deleted. */
 export const BENCH_VOICE_PREFIX = "aweborn-bench ";
-/** Names only this code gives a voice: the bench's and the voice library's (voice-library.ts). */
-const OUR_VOICE_NAME = /^aweborn-(bench|voice) /;
+/** The field of a history entry, other than its text, that holds this exact voice id; undefined when none does. */
+function namesVoice(entry: Record<string, unknown>, voiceId: string): string | undefined {
+  for (const [k, v] of Object.entries(entry)) {
+    if (k === "text" || v == null) continue;
+    const found = (JSON.stringify(v) ?? "").split(/[^A-Za-z0-9]+/).includes(voiceId);
+    if (found) return k;
+  }
+  return undefined;
+}
 export const VOICE_WORDS_MAX = 500;
 const VOICE_ID = /^[A-Za-z0-9]{8,64}$/;
 export const isVoiceRef = (v: unknown): v is string => typeof v === "string" && VOICE_ID.test(v);
@@ -148,25 +155,28 @@ export async function forgetLines(voiceId: string, deps: VoiceDeps = liveVoiceDe
 }
 
 /** What one pass over a voice's history saw. `otherVoice` and `badId` count entries left alone; `keys` names the fields of the first entry (never its text). */
-export type ForgetReport = { gone: number; listed: number; ours: number; otherVoice?: number; idKind?: string; badId?: number; keys?: string; error?: string };
+export type ForgetReport = { gone: number; listed: number; ours: number; otherVoice?: number; idKind?: string; where?: string; badId?: number; keys?: string; error?: string };
 
 /** forgetLines with what it saw: entries listed, entries of this voice, entries deleted, and the error if the list or a delete failed. */
 export async function forgetLinesReport(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<ForgetReport> {
   const r: ForgetReport = { gone: 0, listed: 0, ours: 0 };
   try {
     const res = await eleven(deps, "GET", `/history?page_size=100&voice_id=${voiceId}`);
-    const items = ((await res.json()) as { history?: { history_item_id?: unknown; voice_id?: unknown; voice_name?: unknown }[] }).history ?? [];
+    const items = ((await res.json()) as { history?: { history_item_id?: unknown; voice_id?: unknown; [k: string]: unknown }[] }).history ?? [];
     r.listed = items.length;
     if (items[0] && typeof items[0] === "object") r.keys = Object.keys(items[0]).sort().join(",").slice(0, 400);
     for (const it of items) {
       // The filter is theirs; check it ourselves so nothing spoken in another voice is touched
-      // Seen live 2027-01-01: an entry listed for a created voice carries another voice_id, so an
-      // entry also counts as ours when its voice_name is one only this code gives ("aweborn-bench …", "aweborn-voice …")
-      if (it.voice_id !== voiceId && !(typeof it.voice_name === "string" && OUR_VOICE_NAME.test(it.voice_name))) {
+      // Seen live 2027-01-01: an entry listed for a created voice has voice_id and voice_name null
+      // (the newer speech models file a line as a dialogue). So an entry is ours when its voice_id is
+      // ours, or when it has no voice_id and names our voice id somewhere outside its text.
+      const where = it.voice_id === voiceId ? "voice_id" : it.voice_id == null ? namesVoice(it, voiceId) : undefined;
+      if (!where) {
         r.otherVoice = (r.otherVoice ?? 0) + 1;
-        r.idKind ??= `${typeof it.voice_id}:${typeof it.voice_id === "string" ? it.voice_id.length : ""}, name ${typeof it.voice_name === "string" ? "a string" : typeof it.voice_name}`;
+        r.idKind ??= it.voice_id === null ? "null" : typeof it.voice_id;
         continue;
       }
+      r.where ??= where;
       if (typeof it.history_item_id !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(it.history_item_id)) { r.badId = (r.badId ?? 0) + 1; continue; }
       r.ours++;
       await eleven(deps, "DELETE", `/history/${it.history_item_id}`).then(() => { r.gone++; }, (err: unknown) => { r.error = (err as Error).message.slice(0, 160); });
