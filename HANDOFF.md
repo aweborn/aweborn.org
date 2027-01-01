@@ -130,7 +130,7 @@ Check: `aws logs tail /aws/lambda/aweborn-stripe-webhook --since 1h`, `https://s
 
 **Money out is tied to the bank (Phase 05, written 2026-12-31; **set up 2027-01-01**: both keys and the payee table are in the function, `BANK_LEDGER_START` is 2027-01-01, so January 2027 is the first month it enters, on or after Feb 3).** Every 6 hours the Lambda `aweborn-bank-ledger` reads Aweborn's Mercury accounts with a read-only token and posts, for each payment that left them, its id, the day it posted, the amount, Mercury's kind and its label to `https://sync.aweborn.org/api/mana/bank` with `MANA_BANK_TOKEN`. Three days after a month ends, sync enters **one total per label for that month** in the ledger (ref `mercury:<month>:<label>:<function>`, so once), never a payment by itself. A payment without a usable label holds its month back, and Alex gets a private email after two days. Who was paid never leaves the Lambda. Everything up to 2026-12-31 is entered by hand; the connection refuses anything earlier than 2027-01-01. What a label means, what is never counted twice, and what is not checked: [Phase 05 → Money out is tied to the bank](./phases/05-mana-economy.md#money-out-is-tied-to-the-bank-alex-2026-12-31).
 
-A payment gets its label from, in this order: a line `ledger: <label>` in its note in Mercury; its category in Mercury; the private payee table (`~/keys/AWEBORN_BANK_LABEL_RULES.txt`, one JSON list such as `[["part of a payee's name","Servers"],["another","Legal"]]`, first match wins). The labels are the names in [`shared/bank-labels.ts`](./shared/bank-labels.ts). `Compensation` needs its function: `Compensation / program`. Until a month is entered, a label can still be changed.
+A payment gets its label from, in this order: a line `ledger: <label>` in its note in Mercury; the private payee table (`~/keys/AWEBORN_BANK_LABEL_RULES.txt`, one JSON list such as `[["part of a payee's name","Servers"],["another","Legal"]]`, first match wins). **Mercury's category is never a label** (decided 2027-01-01): Mercury fills it in by itself. The labels are the names in [`shared/bank-labels.ts`](./shared/bank-labels.ts). `Compensation` needs its function: `Compensation / program`. Until a month is entered, a label can still be changed.
 
 One-time setup (Alex; adds a function, a role and a schedule to `aweborn-website`, so the workflow step holds it):
 ```bash
@@ -141,8 +141,8 @@ infra/set-stack-key.sh mercury                       # 4. token → Lambda
 infra/set-stack-key.sh mana-bank                     # 5. token → Lambda
 infra/set-stack-key.sh bank-labels                   # 6. optional: the payee table → Lambda (again whenever it changes)
 # 7. dry run, before any start day: invoke the function (below) and read its one log line. It lists how many of the
-#    last 30 days' payments carry which category, as "custom / Mercury". Only the custom one is ever a label. If a
-#    custom category shows on a payment nobody categorized, do not set a start day: say so on the task first.
+#    last 30 days' payments carry which category, as "custom / Mercury". Neither is a label (Phase 05): done on 2027-01-01, and it
+#    showed Mercury fills the custom category by itself, which is why the category stopped counting.
 # 8. when the months up to a day are entered by hand: BANK_LEDGER_START in infra/k3s/sync-service-deployment.yaml = the next day
 #    (2027-01-01 at the earliest). In the SAME push, public/giving.html, "How mana works", first item, after the list of labels, gains
 #    "What our bank pays out is entered from the bank’s own records, once a month after the month ends." and "Last updated" moves to that day.

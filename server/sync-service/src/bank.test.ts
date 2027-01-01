@@ -42,7 +42,7 @@ function fresh(opts: { start?: string | undefined; founding?: number; max?: numb
   return { db, mana, bank, sent, clock, run, settle };
 }
 const pay = (id: string, dollars: number, label: string | null, extra: Record<string, unknown> = {}) => ({
-  id, postedAt: day(3), dollars, kind: "debitCardTransaction", category: label, tag: null, ...extra,
+  id, postedAt: day(3), dollars, kind: "debitCardTransaction", category: null, tag: label, ...extra,
 });
 const bankDraws = (mana: ManaLedger) => mana.entries(100).filter((e) => e.kind === "draw" && e.ref?.startsWith("mercury:")).reverse();
 
@@ -150,20 +150,21 @@ test("nothing from the bank but an amount reaches the public ledger or the flow"
   assert.ok(!/jane|roe|invoice|4321/i.test(kept), "and the server keeps nothing but id, day, amount and label");
 });
 
-test("a line in the note decides alone; otherwise the category, then the private payee table's answer", () => {
+test("a line in the note decides alone; otherwise the private payee table's answer; the bank's category is never a label", () => {
   const { mana, run, clock, bank } = fresh();
   run([
-    pay("a", 10, "Software", { tag: "legal" }),
-    pay("b", 20, "Groceries", { rule: "Servers" }), // the bank's own category is none of ours: the table answers
-    pay("c", 30, null, { rule: "Insurance" }),
-    pay("d", 40, "Office", { rule: "Travel" }), // a label given in the bank wins over the table
-    pay("e", 50, null, { tag: "leagl", rule: "Legal" }), // a deliberate line with a slip waits; it is not guessed around
+    pay("a", 10, "legal", { category: "Software", rule: "Travel" }), // the note line wins over everything
+    pay("b", 20, null, { category: "Groceries", rule: "Servers" }), // no note line: the table answers
+    pay("c", 30, null, { category: "Insurance" }), // Mercury's own name that is also one of ours: nobody chose it, so it waits
+    pay("d", 40, null, { category: "Insurance", rule: "Office" }), // and the table, not the category, decides
+    pay("e", 50, "leagl", { rule: "Legal" }), // a deliberate line with a slip waits; it is not guessed around
+    pay("f", 60, null, { category: "Software & Subscriptions" }), // what Mercury really sent on 2027-01-01
   ]);
-  assert.deepEqual(bank.status().held.map((h) => [h.id, h.reason]), [["e", "unknown_label"]]);
-  run([pay("e", 50, null, { tag: "legal" })]);
+  assert.deepEqual(bank.status().held.map((h) => [h.id, h.reason]), [["c", "no_label"], ["e", "unknown_label"], ["f", "no_label"]]);
+  run([pay("c", 30, "insurance"), pay("e", 50, "legal"), pay("f", 60, null, { category: "Software & Subscriptions", rule: "Software" })]);
   clock.now = closes(FEB);
   run([]);
-  assert.deepEqual(bankDraws(mana).map((d) => [d.nature, d.amount]), [["insurance", 3000], ["legal", 6000], ["office", 4000], ["it", 2000]]);
+  assert.deepEqual(bankDraws(mana).map((d) => [d.nature, d.amount]), [["insurance", 3000], ["legal", 6000], ["office", 4000], ["it", 2000], ["it", 6000]]);
 });
 
 test("a payment without a usable label holds its whole month back; labeled later, the month is entered", () => {

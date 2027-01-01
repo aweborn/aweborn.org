@@ -3,7 +3,7 @@
  *
  * Every dollar that leaves Aweborn's bank account reaches the public ledger
  * under a label, as part of that label's total for the month. The label is
- * given where the money is: as the payment's category in the bank, as a line
+ * given where the money is: as a line
  * `ledger: <label>` in its note, or by a private table from payee to label
  * that only the bank function holds. This file is the whole list, and what
  * each label means in the ledger (purpose, Form 990 function and nature, and
