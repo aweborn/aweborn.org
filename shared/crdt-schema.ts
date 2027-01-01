@@ -266,6 +266,24 @@ export const MANA_CAPS = {
   pSolo: 1200,
 } as const;
 
+/**
+ * Open-flow days: while one is running, the universe's flow is the whole
+ * creative share instead of creative / τ, so the 24 h flow stops being the
+ * limit. Personal caps, the creative share itself, provider spend limits and
+ * every age and content check are unchanged. Each entry ends by itself;
+ * delete it to end it sooner. Afterwards the flow reads as used up until the
+ * day's draws leave the 24 h window.
+ */
+export const MANA_OPEN_FLOW: readonly { from: number; until: number; note: string }[] = [
+  // Alex, 2027-01-01 3:32 PM ET: friends are playing today, flow "to unlimited". Ends 4 AM ET Jan 2.
+  { from: Date.UTC(2027, 0, 1, 20, 0), until: Date.UTC(2027, 0, 2, 9, 0), note: "friends playing, New Year's Day" },
+];
+
+/** Whether an open-flow day is running at `at` (ms). */
+export function openFlowAt(at: number): boolean {
+  return MANA_OPEN_FLOW.some((w) => at >= w.from && at < w.until);
+}
+
 /** Where a player is on the ladder (chapters 1–7; 7 is Voyager, reached by finishing Explorer). */
 export interface PlayerProgress {
   chapter: number;

@@ -21,7 +21,7 @@
  * order yet; `priority()` is the hook for when requests start to wait.
  */
 
-import { MANA_CAPS, MANA_PARAMS, baseCap, type PlayerProgress } from "../../../shared/crdt-schema.js";
+import { MANA_CAPS, MANA_PARAMS, baseCap, openFlowAt, type PlayerProgress } from "../../../shared/crdt-schema.js";
 import { clampTzOffset, solarFactor } from "../../../shared/sky.js";
 import type { ManaLedger } from "./mana.js";
 
@@ -125,9 +125,10 @@ export class ManaAdmission {
     return out;
   }
 
-  /** The universe's flow per rolling 24 h. */
-  globalFlow(): number {
+  /** The universe's flow per rolling 24 h (the whole creative share on an open-flow day). */
+  globalFlow(at = this.now()): number {
     const creative = this.ledger.state().creative;
+    if (openFlowAt(at)) return creative; // an open-flow day (MANA_OPEN_FLOW): only personal caps and the creative share bind
     return Math.min(creative, Math.max(creative / MANA_PARAMS.tauDays, MANA_CAPS.pSolo));
   }
 
@@ -143,7 +144,7 @@ export class ManaAdmission {
    */
   shareFor(playerId: string, personalCap: number, at = this.now()): number {
     const { total, byPlayer } = this.ledger.creationSpendSince(at - MANA_CAPS.windowMs);
-    const remainingFlow = Math.max(0, this.globalFlow() - total);
+    const remainingFlow = Math.max(0, this.globalFlow(at) - total);
     const headroom = (id: string, cap: number) => Math.max(0, cap - (byPlayer.get(id) ?? 0));
 
     this.markActive(playerId, at);
@@ -162,7 +163,7 @@ export class ManaAdmission {
     const { total, byPlayer } = this.ledger.creationSpendSince(at - MANA_CAPS.windowMs);
     const spent = byPlayer.get(playerId) ?? 0;
     const available = cap > 0 ? this.shareFor(playerId, cap, at) : 0;
-    const flow = this.globalFlow();
+    const flow = this.globalFlow(at);
     return {
       cap: round3(cap),
       spent: round3(spent),
