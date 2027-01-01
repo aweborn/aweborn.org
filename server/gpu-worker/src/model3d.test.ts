@@ -85,7 +85,7 @@ test("a thing: picture, card taken, mesh, card given back, an ambient idle that 
   assert.equal(d.peakVramMb.shape, 9000);
   const glb = await b.file("m1");
   await valid(glb);
-  assert.deepEqual(animationsOf(glb), ["idle"]);
+  assert.deepEqual(animationsOf(glb), ["idle", "talk"]);
   assert.equal(parseGlb(glb).json.nodes.find((n: { name?: string }) => n.name === "idle_pivot").translation[1], 3, "it hangs from its top");
 
   // The picture's prompt was wrapped for a plain background; ComfyUI was cleared for the mesh model.

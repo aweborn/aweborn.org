@@ -17,6 +17,15 @@
  *  - rigLooksSane: whether a rigger's output is worth animating at all. A rig
  *    that fails it gets the ambient clip instead.
  *
+ * Every model also leaves with a second clip called "talk" (Alex, 2026-12-31): the
+ * idle with speaking laid over it. On a skeleton the head nods and turns, the chest
+ * leans in a little, arms or wings lift in small gestures, a tail swings, and feet
+ * stay planted. Without a skeleton the whole model pulses and nods about its pivot.
+ * There is no jaw or face work. "talk" contains the idle's motion and lasts as long,
+ * so a game plays both in step and cross-fades between them with the voice's
+ * loudness: at any weight between 0 and 1 the result is the idle plus that share of
+ * the talking (MODEL3D.md, "Talking").
+ *
  * "flicker" is a quick irregular change of size, not of light: glTF's core
  * format cannot animate a material, and an extension would not play everywhere.
  */
@@ -192,9 +201,17 @@ function bounds(g: Glb, w: World): { min: V3; max: V3 } | null {
   return Number.isFinite(min[0]) && Number.isFinite(max[0]) ? { min, max } : null;
 }
 
-function putIdle(g: Glb, channels: any[], samplers: any[]): void {
-  g.json.animations = [{ name: "idle", channels, samplers }, ...(g.json.animations ?? []).filter((a: any) => a?.name !== "idle")];
+/** Writes a clip under its name, replacing one of that name; "idle" stays first, so a viewer that plays the first clip plays it. */
+function putClip(g: Glb, name: string, channels: any[], samplers: any[]): void {
+  const others = (g.json.animations ?? []).filter((a: any) => a?.name !== name);
+  const clip = { name, channels, samplers };
+  g.json.animations = name === "idle" ? [clip, ...others] : [...others, clip];
 }
+
+/** The rhythm of nods while talking: uneven, and whole cycles in four seconds so the clip loops. Between -1 and 1. */
+const nods = (t: number): number => 0.6 * Math.sin(TAU * 3 * t / 4) + 0.4 * Math.sin(TAU * 5 * t / 4 + 1.1);
+/** Syllables: a quick beat that swells and fades with the phrase. Between 0 and 1. */
+const syllables = (t: number): number => (0.5 + 0.5 * Math.sin(TAU * 8 * t / 4)) * (0.6 + 0.4 * Math.sin(TAU * t / 4));
 
 // ---------- ambient: the whole model moves ----------
 
@@ -211,7 +228,16 @@ export interface AmbientPlan {
   strength?: number;
 }
 
-export interface IdleInfo { tier: "ambient" | "rigged"; clips: string[]; seconds: number; keys: number; joints?: number }
+export interface TalkInfo {
+  /** What nods: a head chain found on the skeleton, the top of the spine when none was, or the whole model when there is no skeleton. */
+  head: "chain" | "top of spine" | "whole model";
+  /** Arms, wings and the like that gesture. */
+  gestures: number;
+  tail: boolean;
+  /** Chains that reach the ground and are left planted. */
+  legs: number;
+}
+export interface IdleInfo { tier: "ambient" | "rigged"; clips: string[]; seconds: number; keys: number; joints?: number; talk?: TalkInfo }
 
 export function addAmbientIdle(g: Glb, plan: AmbientPlan): IdleInfo {
   const clips = [...new Set(plan.clips)].filter((c) => (CLIPS as readonly string[]).includes(c));
@@ -237,6 +263,7 @@ export function addAmbientIdle(g: Glb, plan: AmbientPlan): IdleInfo {
   const fps = has("rattle") || has("flicker") ? 60 : 30;
   const keys = seconds * fps + 1;
   const times: number[] = [], tr: number[] = [], rot: number[] = [], sc: number[] = [];
+  const talkRot: number[] = [], talkSc: number[] = [];
   const hanging = plan.pivot === "top";
   for (let i = 0; i < keys; i++) {
     const t = i / fps;
@@ -263,6 +290,10 @@ export function addAmbientIdle(g: Glb, plan: AmbientPlan): IdleInfo {
     }
     q = qnorm(q);
     times.push(t); tr.push(pivot[0], pivot[1] + y, pivot[2]); rot.push(...q); sc.push(sx, sy, sx);
+    // Talking, over the idle: the model swells with each syllable and nods (less when it hangs, so it does not swing).
+    const beat = syllables(t), u = t % 4;
+    talkRot.push(...qnorm(qmul(q, qaxis([1, 0, 0], (hanging ? 1.2 : 2.5) * k * DEG * nods(u)))));
+    talkSc.push(sx * (1 - 0.012 * k * beat), sy * (1 + 0.03 * k * beat), sx * (1 - 0.012 * k * beat));
   }
   const input = addFloats(g, times, "SCALAR", true);
   const channels: any[] = [], samplers: any[] = [];
@@ -273,8 +304,13 @@ export function addAmbientIdle(g: Glb, plan: AmbientPlan): IdleInfo {
   if (has("bob") || has("rattle")) add("translation", tr, "VEC3");
   if (has("spin") || has("sway") || has("wobble") || has("rattle")) add("rotation", rot, "VEC4");
   if (has("pulse") || has("breathe") || has("flicker")) add("scale", sc, "VEC3");
-  putIdle(g, channels, samplers);
-  return { tier: "ambient", clips, seconds, keys };
+  putClip(g, "idle", [...channels], [...samplers]);
+  channels.length = 0; samplers.length = 0; // "talk" is a clip of its own, sharing only the times
+  if (has("bob") || has("rattle")) add("translation", tr, "VEC3");
+  add("rotation", talkRot, "VEC4");
+  add("scale", talkSc, "VEC3");
+  putClip(g, "talk", channels, samplers);
+  return { tier: "ambient", clips, seconds, keys, talk: { head: "whole model", gestures: 0, tail: false, legs: 0 } };
 }
 
 // ---------- rigged: the skeleton moves ----------
@@ -351,7 +387,151 @@ export function rigLooksSane(g: Glb): RigVerdict {
   return { ok: true, joints: n, influencing };
 }
 
-/** A procedural idle on whatever skeleton the model has. Throws if there is none. */
+type Motion = (t: number) => Q;
+
+interface Limb { root: number; joints: number[]; chain: number[]; leg: boolean; centre: V3; top: number; length: number }
+
+/**
+ * Reads a body off a skeleton whose bones have no names (the rigger calls them bone_0, bone_1, …):
+ * which chain is the head, which are legs, a tail, and arms or wings. Everything is judged from where
+ * the bones are at rest.
+ */
+function bodyPlan(sk: Skeleton, o: { trunk: Set<number>; floor: number; height: number }): { limbs: Limb[]; head: Limb | null; tail: Limb | null; gesturing: Limb[]; side: V3; forward: V3; fourLegged: boolean; trunkTop: number } {
+  const { children, parent, pos } = sk, { trunk, floor, height } = o;
+  const limbs: Limb[] = [];
+  for (const j of sk.joints) {
+    const p = parent.get(j);
+    if (trunk.has(j) || p === undefined || !trunk.has(p)) continue;
+    const joints: number[] = [];
+    const scan = (x: number): void => { joints.push(x); children.get(x)!.forEach(scan); };
+    scan(j);
+    const sizeOf = (x: number): number => 1 + children.get(x)!.reduce((a, c) => a + sizeOf(c), 0);
+    const chain = [j];
+    for (let cs = children.get(j)!; cs.length; cs = children.get(chain[chain.length - 1])!) chain.push(cs.reduce((a, b) => (sizeOf(b) > sizeOf(a) ? b : a)));
+    const ys = joints.map((x) => pos.get(x)![1]);
+    const low = Math.min(...ys), top = Math.max(...ys);
+    const centre: V3 = [0, 0, 0];
+    joints.forEach((x) => pos.get(x)!.forEach((v, i) => { centre[i] += v / joints.length; }));
+    let length = len(sub(pos.get(j)!, pos.get(p)!));
+    for (let i = 1; i < chain.length; i++) length += len(sub(pos.get(chain[i])!, pos.get(chain[i - 1])!));
+    limbs.push({ root: j, joints, chain, leg: low - floor < height * 0.12 && pos.get(j)![1] - low > height * 0.15, centre, top, length });
+  }
+  const tr = [...trunk].map((j) => pos.get(j)!);
+  const span = (ps: V3[], c: number): number => (ps.length ? Math.max(...ps.map((q) => q[c])) - Math.min(...ps.map((q) => q[c])) : 0);
+  const fourLegged = limbs.filter((l) => l.leg).length >= 4 || Math.hypot(span(tr, 0), span(tr, 2)) > span(tr, 1) * 1.2;
+  const trunkTop = [...trunk].reduce((a, b) => (pos.get(b)![1] > pos.get(a)![1] ? b : a));
+  const mid: V3 = [0, 0, 0];
+  tr.forEach((q) => q.forEach((v, i) => { mid[i] += v / tr.length; }));
+  /** The direction along which a set of points is most spread, on the ground plane. */
+  const spread = (ps: V3[]): V3 | null => {
+    if (ps.length < 2) return null;
+    const c = [0, 0];
+    ps.forEach((q) => { c[0] += q[0] / ps.length; c[1] += q[2] / ps.length; });
+    let xx = 0, zz = 0, xz = 0;
+    for (const q of ps) { const x = q[0] - c[0], z = q[2] - c[1]; xx += x * x; zz += z * z; xz += x * z; }
+    if (xx + zz < 1e-10) return null;
+    const a = 0.5 * Math.atan2(2 * xz, xx - zz);
+    return [Math.cos(a), 0, Math.sin(a)];
+  };
+  const upv: V3 = [0, 1, 0];
+  const legTips = limbs.filter((l) => l.leg).map((l) => pos.get(l.chain[l.chain.length - 1])!);
+  let side: V3, forward: V3;
+
+  // The head: of the chains that do not reach the ground, the one that stands highest over the body's middle.
+  const free = limbs.filter((l) => !l.leg);
+  // On two legs the head sits over the top of the spine and arms do not; on four it is out in front, so only height counts.
+  const off = (l: Limb): number => (fourLegged ? 0 : Math.hypot(l.centre[0] - pos.get(trunkTop)![0], l.centre[2] - pos.get(trunkTop)![2]));
+  const score = (l: Limb): number => (l.top - floor) / height - 1.5 * off(l) / height;
+  const head = free.length ? free.reduce((a, b) => (score(b) > score(a) ? b : a)) : null;
+  // It must reach the upper half, and on two legs sit over the spine: an arm is not a head, however high it is held.
+  const headOk = head && (head.top - floor) / height > 0.55 && off(head) < height * 0.12 ? head : null;
+
+  if (fourLegged) {
+    forward = spread(tr) ?? [0, 0, 1];
+    const toward = headOk ? sub(pos.get(headOk.root)!, mid) : [0, 0, 1] as V3;
+    if (forward[0] * toward[0] + forward[2] * toward[2] < 0) forward = [-forward[0], 0, -forward[2]];
+    side = unit(cross(upv, forward), [1, 0, 0]);
+  } else {
+    side = spread(legTips) ?? spread(limbs.map((l) => l.centre)) ?? [1, 0, 0];
+    forward = unit(cross(side, upv), [0, 0, 1]);
+    if (forward[2] < 0) forward = [-forward[0], 0, -forward[2]]; // models leave the mesh step facing +Z (facing.py)
+  }
+  const sideways = (q: V3): number => Math.abs((q[0] - mid[0]) * side[0] + (q[2] - mid[2]) * side[2]);
+  // A tail: a chain of its own on the body's middle line that points backward and is not the head.
+  const tail = free.filter((l) => l !== headOk && l.chain.length >= 2 && sideways(l.centre) < height * 0.08 && sideways(pos.get(l.root)!) < height * 0.08
+    && (l.centre[0] - mid[0]) * forward[0] + (l.centre[2] - mid[2]) * forward[2] < -height * 0.05)
+    .sort((a, b) => b.length - a.length)[0] ?? null;
+  const gesturing = free.filter((l) => l !== headOk && l !== tail && l.chain.length >= 2 && l.length > height * 0.15);
+  return { limbs, head: headOk, tail, gesturing, side, forward, fourLegged, trunkTop };
+}
+
+/** What each bone adds while talking, as a turn in the world at time t. Whole cycles in four seconds. */
+function talkMoves(sk: Skeleton, o: { trunk: Set<number>; floor: number; height: number; direction: (j: number) => V3; k: number }): { moves: Map<number, Motion>; info: TalkInfo } {
+  const { k } = o, up: V3 = [0, 1, 0];
+  const body = bodyPlan(sk, o);
+  const moves = new Map<number, Motion>();
+  const nodAxis = unit(cross(up, body.forward), [1, 0, 0]); // a turn about this tips the top of the head forward
+
+  // The head: nods and quick small bobs, a slow turn and a tilt, shared out along the neck.
+  const headJoints = body.head ? body.head.chain.slice(0, 3) : sk.parent.has(body.trunkTop) ? [body.trunkTop] : [];
+  const share = 1 / Math.max(1, headJoints.length);
+  for (const j of headJoints) {
+    moves.set(j, (t) => qmul(qmul(
+      qaxis(nodAxis, share * k * DEG * (5 * nods(t) + 1.5 * Math.sin(TAU * 8 * t / 4))),
+      qaxis(up, share * k * 4 * DEG * Math.sin(TAU * 2 * t / 4 + 0.7))),
+      qaxis(body.forward, share * k * 2.5 * DEG * Math.sin(TAU * t / 4 + 2))));
+  }
+  // The chest leans in with each nod. Not on four legs, where it would rock the whole body.
+  if (!body.fourLegged) {
+    const ys = [...o.trunk].map((j) => sk.pos.get(j)![1]).sort((a, b) => a - b);
+    const upper = [...o.trunk].filter((j) => sk.parent.has(j) && !headJoints.includes(j) && sk.pos.get(j)![1] >= ys[Math.floor(ys.length / 2)]);
+    for (const j of upper) moves.set(j, (t) => qaxis(nodAxis, (1.2 / upper.length) * k * DEG * nods(t - 0.1)));
+  }
+  // Arms, wings: lifted a little while talking, and moving, each to its own beat.
+  body.gesturing.forEach((l, n) => {
+    const phase = (n * 2.399) % TAU;
+    const lift = (j: number): V3 => unit(cross(o.direction(j), up), body.forward);
+    const [a, b] = l.chain;
+    moves.set(a, (t) => qaxis(lift(a), k * DEG * (3 + 3 * Math.sin(TAU * 2 * t / 4 + phase))));
+    moves.set(b, (t) => qaxis(lift(b), k * DEG * (4 + 4 * Math.sin(TAU * 3 * t / 4 + phase + 1))));
+  });
+  // The tail swings, the swing running down it.
+  body.tail?.chain.forEach((j, along) => moves.set(j, (t) => qaxis(up, k * 3 * DEG * Math.sin(TAU * 2 * t / 4 - 0.6 * along))));
+  return { moves, info: { head: body.head ? "chain" : "top of spine", gestures: body.gesturing.length, tail: !!body.tail, legs: body.limbs.filter((l) => l.leg).length } };
+}
+
+/** How the talk clip reads a skeleton, for tests and for looking at a rig. Node indices; the head's are neck first. */
+export function talkPlanOf(g: Glb): { head: number[]; how: TalkInfo["head"]; gestures: number[][]; tail: number[] | null; legs: number; fourLegged: boolean; forward: V3 } | null {
+  const sk = skeleton(g);
+  if (!sk) return null;
+  const body = bodyPlan(sk, proportions(g, sk));
+  return {
+    head: body.head ? body.head.chain.slice(0, 3) : [body.trunkTop], how: body.head ? "chain" : "top of spine",
+    gestures: body.gesturing.map((l) => l.chain), tail: body.tail?.chain ?? null,
+    legs: body.limbs.filter((l) => l.leg).length, fourLegged: body.fourLegged, forward: body.forward,
+  };
+}
+
+/** The floor, the height and the trunk of a skeleton: what both clips measure against. */
+function proportions(g: Glb, sk: Skeleton): { floor: number; height: number; trunk: Set<number>; size: Map<number, number> } {
+  const { joints, parent, children, pos, w } = sk;
+  const ys = [...pos.values()].map((p) => p[1]);
+  const box = bounds(g, w);
+  const floor = Math.min(...ys, box?.min[1] ?? Infinity);
+  const height = Math.max(1e-4, Math.max(...ys, box?.max[1] ?? -Infinity) - floor);
+  const size = new Map<number, number>();
+  const count = (j: number): number => { const s = 1 + children.get(j)!.reduce((a, c) => a + count(c), 0); size.set(j, s); return s; };
+  sk.roots.forEach(count);
+  // The trunk: every bone that carries a large branching part of the body, and the bones above it.
+  const trunk = new Set<number>(sk.roots);
+  for (const j of joints) {
+    if (children.get(j)!.length < 2 || size.get(j)! < joints.length * 0.25) continue;
+    for (let p: number | undefined = j; p !== undefined; p = parent.get(p)) trunk.add(p);
+  }
+  return { floor, height, trunk, size };
+}
+
+/** A procedural idle on whatever skeleton the model has, and the "talk" clip beside it. Throws if there is none. */
 export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
   const sk = skeleton(g);
   if (!sk) throw new GlbError("the GLB has no skeleton");
@@ -360,21 +540,7 @@ export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
   const nodes: any[] = g.json.nodes;
   const up: V3 = [0, 1, 0];
 
-  const ys = [...pos.values()].map((p) => p[1]);
-  const box = bounds(g, w);
-  const floor = Math.min(...ys, box?.min[1] ?? Infinity);
-  const height = Math.max(1e-4, Math.max(...ys, box?.max[1] ?? -Infinity) - floor);
-
-  const size = new Map<number, number>();
-  const count = (j: number): number => { const s = 1 + children.get(j)!.reduce((a, c) => a + count(c), 0); size.set(j, s); return s; };
-  sk.roots.forEach(count);
-
-  // The trunk: every bone that carries a large branching part of the body, and the bones above it.
-  const trunk = new Set<number>(sk.roots);
-  for (const j of joints) {
-    if (children.get(j)!.length < 2 || size.get(j)! < joints.length * 0.25) continue;
-    for (let p: number | undefined = j; p !== undefined; p = parent.get(p)) trunk.add(p);
-  }
+  const { floor, height, trunk } = proportions(g, sk);
   const depth = (j: number, stop: (p: number) => boolean): number => { let d = 0; for (let p = parent.get(j); p !== undefined && !stop(p); p = parent.get(p)) d++; return d; };
   /** Which way a bone points: to its children, or onward from its parent at the end of a chain. */
   const direction = (j: number): V3 => {
@@ -386,7 +552,6 @@ export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
   const reach = (j: number): number => { const p = parent.get(j); return p === undefined ? Infinity : len(sub(pos.get(j)!, pos.get(p)!)); };
 
   // Each joint's sway, as angles about two world axes at time t.
-  type Motion = (t: number) => Q;
   const moves = new Map<number, Motion>();
   for (const j of joints) {
     if (parent.get(j) === undefined) continue; // a root only rises and falls (below)
@@ -434,8 +599,29 @@ export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
     samplers.push({ input, output: addFloats(g, out, "VEC3"), interpolation: "LINEAR" });
     channels.push({ sampler: samplers.length - 1, target: { node: r, path: "translation" } });
   }
-  putIdle(g, channels, samplers);
-  return { tier: "rigged", clips: ["skeletal-idle"], seconds, keys, joints: joints.length };
+  putClip(g, "idle", channels, samplers);
+
+  // "talk": the same clip with speaking laid over it.
+  const talk = talkMoves(sk, { trunk, floor, height, direction, k });
+  const tChannels: any[] = [], tSamplers: any[] = [];
+  for (const j of new Set([...moves.keys(), ...talk.moves.keys()])) {
+    const rest = trs(nodes[j]).q, W = w.rotation[j], Wi = qconj(W);
+    const idle = moves.get(j), say = talk.moves.get(j);
+    const out: number[] = [];
+    for (const t of times) {
+      const m = say ? (idle ? qmul(say(t), idle(t)) : say(t)) : idle!(t);
+      out.push(...qnorm(qmul(rest, qmul(Wi, qmul(m, W)))));
+    }
+    tSamplers.push({ input, output: addFloats(g, out, "VEC4"), interpolation: "LINEAR" });
+    tChannels.push({ sampler: tSamplers.length - 1, target: { node: j, path: "rotation" } });
+  }
+  for (const c of channels) {
+    if (c.target.path !== "translation") continue; // the rise and fall with the breath is the same in both
+    tSamplers.push({ ...samplers[c.sampler] });
+    tChannels.push({ sampler: tSamplers.length - 1, target: c.target });
+  }
+  putClip(g, "talk", tChannels, tSamplers);
+  return { tier: "rigged", clips: ["skeletal-idle"], seconds, keys, joints: joints.length, talk: talk.info };
 }
 
 /** How many animations a GLB carries, and their names. */

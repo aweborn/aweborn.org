@@ -56,14 +56,33 @@ export function boxGlb(): Buffer {
  * Each bone has a few vertices bound to it.
  */
 export function animalGlb(weights: "good" | "one-bone" = "good"): Buffer {
-  const b = builder();
-  //            name     parent  place in the world
-  const bones: [string, number, number[]][] = [
+  //       name     parent  place in the world
+  return skeletonGlb([
     ["hips", -1, [0, 1, 0]], ["spine", 0, [0, 1.05, 0.5]], ["chest", 1, [0, 1.1, 1]], ["neck", 2, [0, 1.4, 1.3]], ["head", 3, [0, 1.6, 1.6]],
     ["tail1", 0, [0, 1.1, -0.4]], ["tail2", 5, [0, 1.2, -0.8]], ["tail3", 6, [0, 1.25, -1.2]],
     ["legFL", 2, [0.3, 0.6, 1]], ["footFL", 8, [0.3, 0, 1]], ["legFR", 2, [-0.3, 0.6, 1]], ["footFR", 10, [-0.3, 0, 1]],
     ["legBL", 0, [0.3, 0.6, 0]], ["footBL", 12, [0.3, 0, 0]], ["legBR", 0, [-0.3, 0.6, 0]], ["footBR", 14, [-0.3, 0, 0]],
-  ];
+  ], weights);
+}
+
+/**
+ * A person standing, facing +Z: a spine to a head, two arms, two legs. With "raised" the hands are
+ * held above the head, where a careless reading would take an arm for the head.
+ */
+export function personGlb(arms: "down" | "raised" = "down"): Buffer {
+  const hand = arms === "down" ? 0.9 : 2.1, elbow = arms === "down" ? 1.15 : 1.8;
+  return skeletonGlb([
+    ["hips", -1, [0, 1, 0]], ["spine", 0, [0, 1.2, 0]], ["chest", 1, [0, 1.4, 0]], ["neck", 2, [0, 1.55, 0]], ["head", 3, [0, 1.75, 0.02]],
+    ["shoulderL", 2, [0.2, 1.45, 0]], ["elbowL", 5, [0.38, elbow, 0]], ["handL", 6, [0.45, hand, 0.05]],
+    ["shoulderR", 2, [-0.2, 1.45, 0]], ["elbowR", 8, [-0.38, elbow, 0]], ["handR", 9, [-0.45, hand, 0.05]],
+    ["thighL", 0, [0.12, 0.95, 0]], ["kneeL", 11, [0.13, 0.5, 0.02]], ["footL", 12, [0.13, 0, 0]],
+    ["thighR", 0, [-0.12, 0.95, 0]], ["kneeR", 14, [-0.13, 0.5, 0.02]], ["footR", 15, [-0.13, 0, 0]],
+  ]);
+}
+
+/** A skinned mesh on the bones given: [name, parent's place in the list or -1, place in the world]. */
+export function skeletonGlb(bones: [string, number, number[]][], weights: "good" | "one-bone" = "good"): Buffer {
+  const b = builder();
   const first = 1; // node 0 is the mesh
   b.json.nodes.push({ name: "body", mesh: 0, skin: 0 });
   bones.forEach(([name, parent, at]) => {
