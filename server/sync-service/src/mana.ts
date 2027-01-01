@@ -344,6 +344,34 @@ export class ManaLedger {
     return { days: monthly > 0 ? (reserve / monthly) * 30 : Infinity, monthlyOverhead: round3(monthly), reserve: round3(reserve) };
   }
 
+  /**
+   * Is there already a draw with this ref, or with it and a part after a colon (`<ref>:1`)?
+   * (bank.ts: a payment entered by hand, whole or split in two, is not entered again.)
+   */
+  hasDraw(ref: string): boolean {
+    return !!this.db
+      .prepare("SELECT 1 FROM mana_ledger WHERE kind = 'draw' AND (ref = ? OR substr(ref, 1, ?) = ?) LIMIT 1")
+      .get(ref, ref.length + 1, `${ref}:`);
+  }
+
+  /**
+   * Mana the ledger drew for a purpose by itself since `since`: creations as
+   * they settled; for any other purpose, its draws except those whose ref
+   * starts with `exceptRefPrefix` (bank.ts leaves its own draws out). `until` is exclusive.
+   */
+  drawnSince(purpose: ManaPurpose, since: number, exceptRefPrefix: string, until = Number.MAX_SAFE_INTEGER): number {
+    const row = (purpose === "creations"
+      ? this.db.prepare("SELECT COALESCE(SUM(amount_mm), 0) AS mm FROM mana_ledger WHERE kind = 'settle' AND at >= ? AND at < ?").get(since, until)
+      : this.db
+          .prepare(
+            `SELECT COALESCE(SUM(amount_mm), 0) AS mm FROM mana_ledger
+              WHERE kind = 'draw' AND purpose = ? AND at >= ? AND at < ?
+                AND (ref IS NULL OR substr(ref, 1, ?) != ?)`,
+          )
+          .get(purpose, since, until, exceptRefPrefix.length, exceptRefPrefix)) as { mm: number };
+    return toMana(row.mm);
+  }
+
   onChange(fn: (state: ManaState) => void): () => void {
     this.listeners.add(fn);
     return () => this.listeners.delete(fn);
@@ -550,7 +578,7 @@ export class ManaLedger {
    * cost more than the estimate, the overage still comes out (the money was
    * spent) but the creative share never goes below 0.
    */
-  settle(ref: string, actualMana: number, note?: string): LedgerEntry | null {
+  settle(ref: string, actualMana: number, note?: string, at?: number): LedgerEntry | null {
     if (!this.open.has(ref)) return null;
     if (!(actualMana >= 0) || !Number.isFinite(actualMana)) throw new Error("actual must be ≥ 0");
     const mm = toMm(actualMana);
@@ -564,6 +592,7 @@ export class ManaLedger {
       playerId: this.open.get(ref)!.playerId,
       ref,
       note,
+      at,
     });
   }
 

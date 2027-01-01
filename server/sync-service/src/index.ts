@@ -43,6 +43,7 @@ import { CLIENT_SKILLS, TAUGHT_TOOLS, type Skill, type Tool } from "../../../sha
 import type { ProgressDelta } from "./progress.js";
 import { isNature } from "../../../shared/sky.js";
 import { RunwayWatch } from "./runway.js";
+import { BankTie } from "./bank.js";
 import { sendEmail, playerDeletedEmail } from "./email.js";
 import { CardOrders, CHECKOUT_BODY_LIMIT } from "./cards.js";
 import { CardSets } from "./card-sets.js";
@@ -91,6 +92,14 @@ setupReportFacts({ send: sendEmail, to: process.env.REPORT_ALERT_TO ?? "hello@aw
 startStaffReader();
 // A filed record that has turned a year old: one mail that it is due to be destroyed (nothing is destroyed by itself)
 setInterval(() => void remindDue().catch((err) => console.error("[report-facts] reminder failed:", (err as Error).message)), 6 * 3600_000).unref();
+
+// Money out is tied to the bank (bank.ts; Alex, 2026-12-31). Enters nothing until BANK_LEDGER_START names a day.
+const bankTie = new BankTie(getDb(), rooms.mana, {
+  start: process.env.BANK_LEDGER_START,
+  send: sendEmail,
+  to: process.env.RUNWAY_ALERT_TO ?? "hello@aweborn.org",
+});
+bankTie.startWatch();
 
 // Card orders (M6): Get this card → Stripe (payment Lambda) → paid webhook → a person approves → print → mail.
 const cardOrders = new CardOrders(getDb(), {
@@ -1242,9 +1251,17 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
  * creative override and no note (an opt-in `publicName` is allowed), and
  * POST /api/mana/refund (which can't exceed the gift it names): a leaked copy
  * can't draw money freely or fake a grant.
+ * Bank function (Authorization: Bearer $MANA_BANK_TOKEN; bank.ts): the scheduled function that reads the bank.
+ *   GET  /api/mana/bank   { start }: the day the tie starts from, or null while it is off (the admin token gets the full status)
+ *   POST /api/mana/bank   { transactions: [{ id, postedAt, dollars, kind, category, tag }], balanceDollars?, last? }
+ *   Labeled payments become one draw per label for each month, once the month has ended (ref
+ *   `mercury:<month>:<label>:<function>`), never a draw of their own. The key opens nothing else, and a payment
+ *   above BANK_MAX_PAYMENT_DOLLARS waits for a person, as does a month above BANK_MAX_MONTH_DOLLARS.
+ *   POST /api/mana/bank   { approveMonth: "2027-01", dollars }: admin token only; confirms a held month at exactly that total
  */
 const MANA_ADMIN_TOKEN = process.env.MANA_ADMIN_TOKEN ?? "";
 const MANA_INFLOW_TOKEN = process.env.MANA_INFLOW_TOKEN ?? "";
+const MANA_BANK_TOKEN = process.env.MANA_BANK_TOKEN ?? "";
 
 /**
  * POST /api/telemetry/session (play-sessions.ts). Sent as text/plain, so a closing tab needs no preflight.
@@ -1336,6 +1353,27 @@ async function handleManaAdmin(req: IncomingMessage, res: ServerResponse, path: 
     res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
     res.end(JSON.stringify(body));
   };
+  if (path === "/api/mana/bank") {
+    const admin = bearerMatches(req, MANA_ADMIN_TOKEN);
+    if (!admin && !MANA_BANK_TOKEN) return json(503, { error: "bank_disabled" });
+    if (!admin && !bearerMatches(req, MANA_BANK_TOKEN)) return json(401, { error: "unauthorized" });
+    if (req.method === "GET") return json(200, admin ? bankTie.status() : { start: bankTie.start });
+    if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+    const body = await readJson(req, 256 * 1024).catch(() => null);
+    if (!body) return json(400, { error: "bad_json" });
+    const approve = (body as { approveMonth?: unknown; dollars?: unknown }).approveMonth;
+    if (approve !== undefined) {
+      // A month above the ceiling is confirmed by a person, never by the bank function's key
+      if (!admin) return json(403, { error: "forbidden" });
+      const ok = bankTie.approveMonth(approve, (body as { dollars?: unknown }).dollars);
+      if (ok) console.log(`[bank] ${String(approve)} confirmed above the monthly ceiling`);
+      return json(ok ? 200 : 409, ok ? { ok: true } : { error: "not_the_held_month_or_total", heldMonth: bankTie.status().heldMonth });
+    }
+    const r = bankTie.ingest(body);
+    console.log(`[bank] ${r.ready} newly labeled, ${r.held} waiting for a label, ${r.skipped} not spending, ${r.known} known, ${r.beforeStart} before the start, ${r.invalid} invalid` +
+      (r.months.length ? `; entered ${r.months.join(", ")}: ${r.entries} entr${r.entries === 1 ? "y" : "ies"}, $${r.entriesDollars.toFixed(2)}` : ""));
+    return json(200, r);
+  }
   if (!MANA_ADMIN_TOKEN && !MANA_INFLOW_TOKEN) return json(503, { error: "mana_admin_disabled" });
   const role = manaRole(req);
   if (!role) return json(401, { error: "unauthorized" });

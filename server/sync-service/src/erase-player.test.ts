@@ -105,6 +105,7 @@ const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no p
   flight_samples: "delete", sim_last_known: "delete", play_sessions: "delete", ad_clicks: "delete",
   documents: "anonymise", // the Yjs documents: scrubUniverseDoc / scrubWorldDoc
   adult_world_names: "no player data", adult_content: "no player data", adult_file: "no player data", card_sets: "no player data", approved_text: "no player data", alert_log: "no player data",
+  bank_txn: "no player data", bank_entry: "no player data", bank_state: "no player data", // bank.ts: a payment's id, day, amount and label; never who was paid
   erase_audit: "no player data", erase_pending: "delete", // the genai queue: gone when the genai-service answers
   // Facts records (report-facts.ts): kept as written, for the law's year of preservation (reporting runbook, Part A, step 6).
   // The person who files empties one by closing it; deleting the player does not reach it.

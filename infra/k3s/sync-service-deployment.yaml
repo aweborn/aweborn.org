@@ -130,6 +130,21 @@ spec:
                   name: aweborn-secrets
                   key: MANA_INFLOW_TOKEN
                   optional: true
+            # Narrow key for the bank function (aweborn-bank-ledger): bank payments only,
+            # /api/mana/bank (bank.ts). Missing = that route answers 503.
+            - name: MANA_BANK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: MANA_BANK_TOKEN
+                  optional: true
+            # The day from which money out of the bank is entered in the ledger by itself,
+            # as YYYY-MM-DD (UTC): the day after the last month entered by hand, 2027-01-01 at
+            # the earliest (an earlier day counts as that one). Empty = off: nothing is entered,
+            # whatever the bank function posts. Alex sets it (Phase 05). The push that sets it
+            # also adds the held-back sentence to public/giving.html (HANDOFF, Donation flow, step 8).
+            - name: BANK_LEDGER_START
+              value: ""
             # The password Google Ads uses to fetch the conversions file (GET /api/ads/conversions.csv,
             # ad-clicks.ts). Missing = that route does not exist; nothing is reported to Google.
             - name: GOOGLE_ADS_CONVERSIONS_TOKEN

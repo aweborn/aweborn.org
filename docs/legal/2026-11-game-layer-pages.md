@@ -425,3 +425,20 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 
 51. With F2 in place, does offering findings for a fee stay outside each state privacy law's definition of a "sale", and does a combined data set shared free meet those laws' tests for de-identified data?
 52. Must the research consent text say that findings may be offered to organizations for a fee, and does "nothing from it will be published until [an ethics board] has [reviewed it]" also bar sharing findings privately or for a fee before that review?
+
+## Addendum 14: what Aweborn spends is in the public ledger, by label and month (2026-12-31)
+
+**What changed in the product:** Alex decided on 2026-12-31 that spending is tied to the public ledger and that the bank is connected to it ([Phase 05 → Decisions](../../phases/05-mana-economy.md#architecture-decisions)). What the bank pays out reaches the ledger as one total per label for each month, entered after the month ends: by hand for 2026, and from 2027 by a connection to the bank ([Phase 05 → Money out is tied to the bank](../../phases/05-mana-economy.md#money-out-is-tied-to-the-bank-alex-2026-12-31)). An entry is an amount, a date and a label with a fixed note; who was paid never reaches the game's server. Pay is one combined line. The wording is the counsel agent's (2026-12-31). Not reviewed by a lawyer. The number 13 was free on the day this was written; if another change took it first, this one is renumbered when it merges.
+
+### Every sentence added or changed
+
+- **Giving** (`public/giving.html`): "How mana works", first item (the labels, "never who was paid"); the note under it ("what each was for … never the name of anyone we paid"); "The living sky", second item (one sentence on pay at its end).
+- **Privacy** (`public/privacy.html`): "Donations", two sentences at its end (what the ledger shows of spending and of refunds).
+- **Held back until it is true** (review of pull request #54, 2027-01-01): the counsel agent's sentence for "How mana works", first item, after the list of labels: "What our bank pays out is entered from the bank’s own records, once a month after the month ends." While the connection has no start day and 2026 is not entered, the page would be saying something that does not happen yet. It goes onto the giving page in the same push that sets `BANK_LEDGER_START` (HANDOFF → Donation flow, setup step 8), with "Last updated" moved to that day.
+- **Terms**: nothing.
+- **Left out on purpose:** the counsel agent also suggested dropping "our accountant will confirm them" from the note under "The living sky". The task did not ask for it, so it is not in this change; it is Alex's to take or leave.
+
+### More questions for the lawyer
+
+53. A month's total for a label can be a single payment (one legal bill, one contractor). It shows an amount and the month, never a name. Is that enough where the payee is a person, or should labels with few payees be combined further or shown per quarter?
+54. Pay is shown as one combined line per Form 990 column per month. With one paid person, that line is that person's pay. Officer pay appears on a filed Form 990 anyway; is anything owed to a paid person who is not an officer before their pay can be read this way?
