@@ -7,6 +7,13 @@ interface LoadingScreenProps {
   progress: number
   /** The scene is drawn (progress reached 100): once, whether or not the welcome then waits. */
   onSceneUp?: () => void
+  /**
+   * The scene has not been started (a device with no graphics chip: lib/welcome.ts). The welcome is
+   * up at once, over the plain backdrop; answering it calls `onStart`, and the bar sweeps until the
+   * scene is drawn.
+   */
+  held?: boolean
+  onStart?: () => void
   onComplete: () => void
 }
 
@@ -39,22 +46,30 @@ function WhatsNew() {
  * chip, it does not fade by itself. It turns see-through over the drawn scene, the bar gives way
  * to Play and Give, and the first touch, click or key anywhere goes into the game.
  */
-export function LoadingScreen({ progress, onSceneUp, onComplete }: LoadingScreenProps) {
+export function LoadingScreen({ progress, onSceneUp, onComplete, held = false, onStart }: LoadingScreenProps) {
   const [loaded, setLoaded] = useState(false)
-  const [ready, setReady] = useState(false)
+  const [ready, setReady] = useState(held)
+  const answered = useRef(false)
   const sceneUp = useRef(false)
 
   const enter = useCallback(() => {
     welcomeAnswered()
+    answered.current = true
+    if (held && !sceneUp.current) {
+      // Nothing is drawn yet: back to the bar while the scene starts, then it fades as for anyone else
+      setReady(false)
+      onStart?.()
+      return
+    }
     setLoaded(true)
     window.setTimeout(onComplete, FADE_MS)
-  }, [onComplete])
+  }, [onComplete, held, onStart])
 
   useEffect(() => {
     if (progress < 100 || sceneUp.current) return
     sceneUp.current = true
     onSceneUp?.()
-    if (welcomeWanted) setReady(true)
+    if (welcomeWanted && !answered.current) setReady(true)
     else {
       setLoaded(true)
       const timer = setTimeout(onComplete, FADE_MS)
@@ -105,7 +120,7 @@ export function LoadingScreen({ progress, onSceneUp, onComplete }: LoadingScreen
 
       {/* Logo */}
       <div className="loading-logo">aweborn</div>
-      <div className="loading-subtitle">{ready ? 'The cosmos is ready' : 'Entering the cosmos'}</div>
+      <div className="loading-subtitle">{ready ? (held ? 'Step into the cosmos' : 'The cosmos is ready') : 'Entering the cosmos'}</div>
 
       {/* Progress bar: sweeps until the scene is drawn. The welcome's two buttons take its place. */}
       {ready ? (

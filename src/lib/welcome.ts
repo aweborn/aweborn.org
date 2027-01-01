@@ -6,7 +6,7 @@
  * offers Play. Any touch, click or key is Play, so nobody takes a step they would not have taken.
  *
  * Who gets it: a first visit on this browser, and any device with no graphics chip (there the
- * scene also rests until that first input: lib/gpu.ts, Scene.tsx → `still`). Who does not: an
+ * scene is not started until that first input: lib/gpu.ts, App.tsx → `sceneHeld`). Who does not: an
  * arrival by a card or any other link into the game (/w/…, /j, /link), a returning player, and a
  * tab that has been through it once (a reload goes straight in).
  *
@@ -34,7 +34,7 @@ function decide(): boolean {
 /** Decided once, as the page loads (before the session record counts this visit). */
 export const welcomeWanted = decide()
 
-/** The scene rests on its first frame until the welcome is answered: devices with no graphics chip only. */
+/** The scene is not started until the welcome is answered: devices with no graphics chip only (App.tsx → sceneHeld). */
 export const sceneStartsStill = welcomeWanted && gpu.software
 
 export function welcomeAnswered(): void {

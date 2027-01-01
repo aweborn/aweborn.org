@@ -99,8 +99,6 @@ export let _slingshotWorldPos: THREE.Vector3 | null = null
 
 interface SceneProps {
   onProgress: (progress: number) => void
-  /** Draw only when something changes, and rest otherwise (the welcome on a device with no graphics chip: lib/welcome.ts). */
-  still?: boolean
 }
 
 /**
@@ -1120,7 +1118,7 @@ function SceneContent() {
   )
 }
 
-export function Scene({ onProgress, still = false }: SceneProps) {
+export function Scene({ onProgress }: SceneProps) {
   const [, setReady] = useState(false)
   const tier = useQualityTier()
   const composing = usePhotoStore((s) => s.composing)
@@ -1148,7 +1146,6 @@ export function Scene({ onProgress, still = false }: SceneProps) {
       <Canvas
         camera={{ position: [0, 2, 60], fov: 60, near: 0.1, far: 500 }}
         dpr={dpr}
-        frameloop={still ? 'demand' : 'always'}
         gl={{
           antialias: !gpu.software, // smoothing edges costs a processor several times the drawing
           preserveDrawingBuffer: true,

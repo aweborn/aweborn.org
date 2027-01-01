@@ -82,6 +82,10 @@ export default function App() {
 
   const [loadingProgress, setLoadingProgress] = useState(0)
   const [isLoaded, setIsLoaded] = useState(false)
+  // A device with no graphics chip does not start the scene until the welcome is answered (lib/welcome.ts):
+  // drawing even one frame there holds the page for seconds (docs/research/2027-01-load-speed)
+  const [sceneHeld, setSceneHeld] = useState(sceneStartsStill)
+  const startScene = useCallback(() => setSceneHeld(false), [])
   const [showDonationModal, setShowDonationModal] = useState(false)
 
   // The scene is drawn. With the welcome up (lib/welcome.ts) the game's interface waits for the
@@ -167,7 +171,7 @@ export default function App() {
             />
           }
         >
-          <Scene onProgress={setLoadingProgress} still={sceneStartsStill && !isLoaded} />
+          {!sceneHeld && <Scene onProgress={setLoadingProgress} />}
         </CanvasErrorBoundary>
       ) : (
         <FallbackScene
@@ -181,6 +185,8 @@ export default function App() {
         <LoadingScreen
           progress={loadingProgress}
           onSceneUp={handleSceneUp}
+          held={sceneHeld}
+          onStart={startScene}
           onComplete={handleLoadComplete}
         />
       )}
