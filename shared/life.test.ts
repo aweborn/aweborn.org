@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cleanLife, cleanPersona, cleanReply, fitLine, quotePlayer, roamPose, walkSpeed, GAITS, ANIM_ROLES, VOICE_IDS, isVoiceId,
-  publicMind, npcSender, isNpcSender, hash32, creationTitle,
+  publicMind, npcSender, isNpcSender, displayMax, REPLY_MAX, hash32, creationTitle,
 } from "./life.ts";
 
 test("life settings are cleaned and clamped", () => {
@@ -108,4 +108,12 @@ test("a creation's title drops the planner's art direction around it", () => {
   assert.equal(creationTitle("a mossy stone lantern"), "a mossy stone lantern");
   assert.equal(creationTitle("x".repeat(100), 10), "xxxxxxxxx…");
   assert.equal(creationTitle(undefined), "");
+});
+
+test("a mind's reply is shown whole: the display cut is the reply's limit, not a player line's", async () => {
+  const { prepareChat, CHAT_MAX_CHARS } = await import("./chat.js");
+  const reply = "Yo? Oooh... somebody said yo to me. ".repeat(8).trim().slice(0, REPLY_MAX);
+  assert.ok(reply.length > CHAT_MAX_CHARS);
+  assert.equal(prepareChat(reply, displayMax(npcSender("obj-1"))), reply);
+  assert.equal(prepareChat(reply, displayMax("player-1")).length, CHAT_MAX_CHARS);
 });
