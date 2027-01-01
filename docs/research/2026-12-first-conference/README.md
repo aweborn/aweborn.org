@@ -84,6 +84,25 @@ Alex, 2027-01-01, likes the Creativity & Cognition entry and asked to widen the 
 
 **Without a psychology degree:** none of the pages read asks for one to submit a poster or abstract. APA asks for a member as co-author or sponsor; SIOP asks for membership.
 
+## Business pass (2027-01-01)
+
+Alex asked the same day for business conferences too. Covered: teamwork and organisational behaviour, leadership and HR, wellbeing and burnout at work, people analytics, nonprofit and social enterprise; academic and practitioner. Checked on each organiser's own page unless marked.
+
+| Rank | Event | Who is there | When, where | What can be entered in 2027 | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [Eastern Academy of Management 2027](https://eaom.org/EAM-2027) | Business-school researchers, teachers, students and practitioners | May 18–21, George Mason University, Arlington, Virginia | **Due Jan 20.** The ["idea incubator"](https://eaom.org/EAM-2027-Submission-Guidelines) takes an extended abstract of 500 to 1,000 words and gives coaching at a roundtable; a poster takes a 1,000-word summary. No results needed for the incubator | **Enter.** Local, built for unfinished ideas, and the theme is working across business and academia. Fees and whether membership is needed were not on the pages read |
+| 2 | [SIOP](https://www.siop.org/events/the-annual-conference/) | Work psychologists and company people | Apr 14–17, National Harbor | Closed (see the table above) | **Attend** |
+| 3 | [SOCAP27](https://socapglobal.com/session-idea/) | Social enterprises, funders, nonprofits | Oct 12–14, Chicago | Community session ideas. In 2026 [the window was Mar 16 to Apr 12](https://socapglobal.com/2026/03/socap-open-lead-the-conversations-driving-solutions-at-socap26/), first-time speakers were invited, and chosen speakers got a free ticket (listed at $1,999). 2027 window not posted | **Propose when it opens.** A talk about the idea, no data needed. The room for funders |
+| 4 | [Science of Team Science 2027](https://julnet.swoogo.com/scits2027) | People who study and run teams, across universities, health and business | July 19–22, Omaha, with an online part (read 2026-12-24) | 500-word abstract, due Jan 15 | Possible if a trip or an online slot suits. Two weeks away |
+| 5 | [Work, Stress and Health 2027](https://sohp-online.org/wsh2027/) | Researchers and practitioners on burnout and wellbeing at work | June 22–24, Boston | [Late-breaking entries due Mar 1](https://sohp-online.org/wp-content/uploads/2026/07/WSH-Call-for-Proposals-2027-FINAL.pdf): 250-word abstract and an 800-word file, but empirical work must have its analysis done by the conference | **Attend, or skip.** The closest crowd to the burnout side of the mission; no honest entry without data. $175 to $250 as a student member, $600 to $700 otherwise |
+| – | [Workhuman](https://www.workhuman.com/call-for-speakers/) | HR leaders | Nashville (closed Dec 31); London forum, proposals due Feb 5 | Talk proposal; needs a video of past speaking; speakers' costs covered | Not yet: no speaking video, and London |
+| – | [SHRM events](https://www.shrm.org/events-education/events/call-presentations-shrm-events) | HR practitioners | Denver in April, Chicago in June | Both calls closed (Sep 18 and Dec 15) | Next year |
+| – | [Transform](https://www.transform.us/conference/2027-program-overview/), Wellbeing at Work summits | HR and people leaders | Apr 12–14, Las Vegas; several cities | Invited speakers; no open call found | No |
+| – | Wharton People Analytics | Analysts and researchers | No 2027 details on [its site](https://wpa.wharton.upenn.edu/competitions) | – | Watch |
+| – | [Academy of Management](https://www.aom.org/events/annual-meeting/submitting/call-for-submissions/) | Business-school researchers worldwide | Jul 30–Aug 3, Vienna | Full papers, due Jan 12 | No |
+
+**Reading across both tables:** the practitioner events that take talks without data mostly choose speakers a year ahead and want a record of past talks. The way to get that record is a small local stage first: the incubator at George Mason in May, then a community session at SOCAP in October.
+
 ## Ethics review and consent
 
 Not legal advice, and an ethics board (IRB) has the last word.
