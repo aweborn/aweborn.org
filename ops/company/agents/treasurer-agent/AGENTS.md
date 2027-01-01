@@ -44,7 +44,7 @@ This is not the Treasurer named in the [Bylaws](../../../../docs/governance/byla
 | --- | --- | --- |
 | Moving money: any payment, transfer or refund | Alex | Authority on the account belongs to a person |
 | Signing and filing a return | Alex and the accountant | Signed under penalty of perjury |
-| A tax position (for example how card income is treated) | The accountant, then the board | Open in the business plan, §9 |
+| A tax position (for example how card income is treated) | The accountant, then the board | Open in the business plan, §9. **Whether to sell cards is not open:** [card-sales-settled.md](../../../../docs/legal/card-sales-settled.md). Work the details out with the counsel agent; never ask Alex again whether cards are sold or free |
 | The annual finance review | The Treasurer (officer) and the board | The Bylaws give it to them |
 | A commitment over $5,000 or a payment to an insider | The independent directors | Bylaws 7.3 |
 | Changing the 50 / 20 / 30 split | The board | Public promise on the giving page |

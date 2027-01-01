@@ -21,6 +21,10 @@ first, then the frontend). Don't leave finished work sitting uncommitted.
   is not exempt: it ships through a pull request that the checks merge
   ([its role file](./ops/company/agents/engineering/AGENTS.md)).
 
+## Card sales are settled (Alex, 2027-01-01)
+
+**Aweborn sells cards, pay what you can, as part of the mission. Do not ask Alex whether to, do not recommend free cards, and defend the model with the museum precedent (Rev. Rul. 73-104).** Read [docs/legal/card-sales-settled.md](./docs/legal/card-sales-settled.md) before writing to him about cards and money. Receipt wording, a price floor and sales tax are settled between the treasurer and counsel agents and reach Alex only as a finished recommendation.
+
 ## Notes live in the repo, not in chats (Alex, 2026-11-24)
 
 > *"Remember to keep notes in the repo; we can't just go off chats like this. Others will eventually work on this project and it needs to stay tidy for everyone."*

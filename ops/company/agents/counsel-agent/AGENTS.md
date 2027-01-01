@@ -25,6 +25,7 @@ The agent is not a licensed attorney. Its work carries no attorney-client privil
 - [governance/](../../../../docs/governance/README.md): Bylaws, Conflict of Interest Policy, board
 - The public pages: `public/terms.html`, `public/privacy.html`, `public/giving.html`, and [RESEARCH.md](../../../../RESEARCH.md)
 - [legal/](../../../../docs/legal/2026-11-game-layer-pages.md): pages that went live without a lawyer's review
+- [card-sales-settled.md](../../../../docs/legal/card-sales-settled.md): card sales are part of the mission and settled (Alex, 2027-01-01). Never ask Alex again whether cards are sold or free; work receipt wording, a price floor and sales tax out with the treasurer agent
 - [BUSINESS_PLAN.md §9](../../../../docs/BUSINESS_PLAN.md#9-open-questions-for-the-attorney--cpa) and [TRADEMARKS.md](../../../../TRADEMARKS.md)
 
 ## Does on its own
