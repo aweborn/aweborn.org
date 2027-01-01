@@ -21,6 +21,7 @@
 
 // ── Tiers ────────────────────────────────────────────────────────────
 
+import { CHAT_MAX_CHARS } from "./chat.js";
 export const LIFE_MODES = ["still", "alive", "animated"] as const;
 export type LifeMode = (typeof LIFE_MODES)[number];
 
@@ -301,6 +302,12 @@ export interface MindReply {
 }
 
 export const REPLY_MAX = 280;
+/**
+ * How long a chat line from `sender` may be when it is cleaned again for display: a mind's
+ * reply is longer than a player's line (2027-01-01: the server kept 280 since 2026-12-30, and
+ * the chat box and the bubble still cut a mind's reply at a player's 200).
+ */
+export const displayMax = (sender: string): number => (isNpcSender(sender) ? REPLY_MAX : CHAT_MAX_CHARS);
 
 /**
  * A line that fits in `max` characters without stopping mid-word: whole if it fits, else cut after its
