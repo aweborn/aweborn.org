@@ -60,6 +60,30 @@ Already closed for 2027: the Mid-Atlantic Alt.Ctrl Symposium at National Harbor 
 
 **The nearest way in needs no submission.** The University of Maryland's Human-Computer Interaction Lab holds [talks each Thursday in term](https://hcil.umd.edu/events/), also on Zoom, including demos and proposed research. It is also the likeliest place to find the faculty advisor described below.
 
+## Wider search: psychology, therapy and business (2027-01-01)
+
+Alex, 2027-01-01, likes the Creativity & Cognition entry and asked to widen the search beyond computer science to psychology and business, to meet therapists, psychologists and psychiatrists as well. Checked that day on each organiser's own page unless marked. Nothing submitted or registered.
+
+**What the search found, in short:** the psychology and psychiatry meetings want finished results, and most 2027 calls closed in the autumn or close within two weeks. So for 2027 the way in is mostly to attend, and to aim entries at the calls that open later this year.
+
+| Rank | Venue | Who is there | When, where | Can Alex enter? | Verdict |
+| --- | --- | --- | --- | --- | --- |
+| 1 | [SIOP annual conference](https://www.siop.org/events/the-annual-conference/) | Work and organisational psychologists, and people from companies | Apr 14–17, National Harbor, Maryland | No: the call [closed Oct 7 and is for members only](https://www.siop.org/post/2027-siop-annual-conference-call-for-proposals-now-available/) | **Attend.** The business-and-psychology crowd closest to the mission, a short ride from DC. Early rate ends Feb 11 |
+| 2 | [TAGGS](https://geektherapy.org/taggs-2027-announcement/) (therapeutic and applied gaming summit) | Therapists, educators and designers who use games in their work | Apr 1–4; sessions run on Pacific time, which suggests online (not stated) | No: [proposals closed Oct 16](https://geektherapy.org/now-accepting-proposals-for-taggs-2027/). No publication record is needed to propose | **Attend, then propose for 2028** when the call opens (September in 2026) |
+| 3 | [INGRoup](https://ingroup.net) (group research) | Psychologists and management researchers who study groups | July; the 2027 place and call were not on its site today | Open to non-members in past years; 2026's deadline was Feb 15 | **Enter when the call appears.** Best fit for the ideas. Better with data |
+| 4 | [APS convention](https://www.psychologicalscience.org/conventions/2027-aps-annual-convention/call-for-submissions) (research psychology) | Academic psychologists and their graduate students | May 27–30, Seattle | Closed Dec 3. It has a **Pilot Project Poster** for a study planned but not yet run | **Aim for the 2028 call** (autumn 2027). The one psychology entry that does not need results, and the room where doctoral programmes are |
+| 5 | [APA convention](https://convention.apa.org/proposals) (American Psychological Association) | Practising and academic psychologists; has divisions for group psychology and for media and technology | Aug 12–14, San Francisco, with an online part | Due **Jan 13**. A 300-word poster abstract, but [a non-member needs an APA member as co-author or sponsor](https://convention.apa.org/proposals/rules-for-participation), and ["all results presented on posters should be complete"](https://convention.apa.org/proposals/division-posters) | **Skip as an entry this year** unless a member will sponsor a method-only poster. Could attend online |
+| 6 | [Psychotherapy Networker Symposium](https://psychotherapynetworker.org) | About 5,000 practising therapists | March, Washington DC in past years; 2027 dates not found on its own site | No call for posters found | **Attend for a day** if the dates suit. To meet therapists, not a research credential |
+| 7 | [Collective Intelligence 2027](https://ci.acm.org/2027/) | Psychology, business and computing together | Sep 26–29, Tokyo (from a listing; call not posted) | Not yet open | Watch |
+| – | [Society for Psychotherapy Research](https://cdn.ymaws.com/www.psychotherapyresearch.org/resource/resmgr/spr2027/spr2027_call_for_submissions.pdf) | Therapy researchers | Jun 30–Jul 3, Stockholm | Abstracts due Jan 15 | No: wants results, far away |
+| – | [American Psychiatric Association](https://www.psychiatry.org/psychiatrists/education/meeting-submission-and-guidelines/annual-meeting-submission-guidelines) | Psychiatrists | May 1–5, New York | Posters due Jan 8; data must be complete | No entry. A train ride away to attend |
+| – | [Academy of Management](https://www.aom.org/events/annual-meeting/submitting/call-for-submissions/) | Business school researchers | Jul 30–Aug 3, Vienna | Due Jan 12; full papers | No |
+| – | [AGPA Connect](https://agpa.org/continuing-education-events/agpa-connect-2027/) (group therapists) | Group psychotherapists | Feb 22–27, Denver | No open call found | No |
+
+**Without ethics review:** describing the system, its design or a planned study is fine everywhere. Anything that reports what players did needs review first, and the psychology meetings expect it as a matter of course even where their pages do not say so.
+
+**Without a psychology degree:** none of the pages read asks for one to submit a poster or abstract. APA asks for a member as co-author or sponsor; SIOP asks for membership.
+
 ## Ethics review and consent
 
 Not legal advice, and an ethics board (IRB) has the last word.
