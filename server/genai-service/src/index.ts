@@ -28,7 +28,7 @@ import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { adultProviderFor, providerFor, type ProviderJob } from "./providers.js";
 import { isMediaKind, MEDIA_EXT, MEDIA_USD, speakLine, store } from "./media.js";
-import { initVoiceLibrary, isMadeVoiceAsk, speakMade, voiceLibraryConfigured } from "./voice-library.js";
+import { initVoiceLibrary, startVoiceLibrarySweep, isMadeVoiceAsk, speakMade, voiceLibraryConfigured } from "./voice-library.js";
 import { gpuConfigured, wake as wakeGpu } from "./gpu.js";
 import { cleanAnimateParams } from "./rig.js";
 import { chat, llmConfigured, type ChatMessage } from "./llm.js";
@@ -106,6 +106,7 @@ export function archive(entry: Record<string, unknown>): void {
 
 initLibrary(db);
 initVoiceLibrary(db);
+startVoiceLibrarySweep(db);
 void backfill(db, ASSET_DIR, DATA_DIR).catch((err) => console.error("[library] backfill failed:", (err as Error).message));
 
 // ── Runner (bounded concurrency for event-day crowds) ────────────────

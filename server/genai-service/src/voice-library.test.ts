@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { voiceSentence, voiceSpecKey, cleanVoiceSpec, VOICE_SPEC } from "../../../shared/voice-spec.js";
 import { forgetLines, forgetLinesLater, forgetLinesReport, type VoiceDeps } from "./designed-voice.js";
-import { LIBRARY_VOICE_PREFIX, initVoiceLibrary, isMadeVoiceAsk, speakMade, voiceFor } from "./voice-library.js";
+import { LIBRARY_VOICE_PREFIX, initVoiceLibrary, isMadeVoiceAsk, speakMade, sweepVoiceLibrary, voiceFor } from "./voice-library.js";
 
 process.env.ELEVENLABS_API_KEY = "test-key";
 interface Call { method: string; path: string; body: Record<string, unknown> | null }
@@ -114,4 +114,13 @@ test("a line that reaches the history late is deleted by a later pass, and a ski
   h.push({ history_item_id: "dialogueElse", voice_id: null, text: voiceId, dialogue: [{ voice_id: "notOurVoice1" }] });
   assert.equal((await forgetLinesReport(voiceId, a.deps)).gone, 1);
   assert.equal(a.history.length, 2);
+});
+
+test("the sweep deletes a kept voice's lines that are still in the history, and nobody else's", async () => {
+  const a = account(), d = db();
+  await (await speakMade(d, ask(), "Mind the mud.", a.deps)).forgotten;
+  const voiceId = (d.prepare("SELECT voice_id FROM made_voices").get() as { voice_id: string }).voice_id;
+  a.history.push({ history_item_id: "lateLine0002", voice_id: voiceId });
+  assert.equal(await sweepVoiceLibrary(d, a.deps), 1);
+  assert.deepEqual(a.history, [{ history_item_id: "someoneElse1", voice_id: "notOurVoice1" }]);
 });

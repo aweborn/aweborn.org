@@ -38,6 +38,24 @@ export function initVoiceLibrary(db: DatabaseSync): void {
   )`);
 }
 
+/**
+ * The sweep Counsel asked for (AWE-176): every kept voice's history is gone over on a clock, so a
+ * line whose delete failed, or that reached the history after the passes that follow a line, does
+ * not wait for that voice to speak again. Returns how many entries went.
+ */
+export async function sweepVoiceLibrary(db: DatabaseSync, deps: VoiceDeps = liveVoiceDeps()): Promise<number> {
+  const rows = db.prepare("SELECT voice_id FROM made_voices").all() as { voice_id: string }[];
+  let gone = 0;
+  for (const r of rows) if (isVoiceRef(r.voice_id)) gone += await forgetLines(r.voice_id, deps);
+  return gone;
+}
+export const SWEEP_MS = 10 * 60_000;
+export function startVoiceLibrarySweep(db: DatabaseSync): void {
+  if (!designConfigured()) return;
+  const t = setInterval(() => { void sweepVoiceLibrary(db).then((n) => { if (n) console.log(`[voices] sweep deleted ${n} history entries`); }).catch(() => {}); }, SWEEP_MS);
+  t.unref?.();
+}
+
 export const voiceLibraryConfigured = designConfigured;
 
 const making = new Map<string, Promise<string>>();
@@ -52,6 +70,8 @@ export async function voiceFor(db: DatabaseSync, ask: MadeVoiceAsk, deps: VoiceD
     // Room first: the account refuses a voice past its limit
     const held = db.prepare("SELECT spec_key, voice_id FROM made_voices ORDER BY last_used ASC").all() as { spec_key: string; voice_id: string }[];
     for (const old of held.slice(0, Math.max(0, held.length - max + 1))) {
+      // Its lines first: once the voice is gone nothing here would ask for them again
+      await forgetLines(old.voice_id, deps);
       await deleteVoice(old.voice_id, deps).catch((err) => console.warn(`[voices] could not delete an old voice: ${(err as Error).message}`));
       db.prepare("DELETE FROM made_voices WHERE spec_key = ?").run(old.spec_key);
     }
