@@ -14,6 +14,9 @@ import { useUniverseStore, leaveToEveryone } from "../stores/universeStore";
 const SYNC_URL = import.meta.env.VITE_SYNC_URL ?? "ws://localhost:1234";
 
 /** Reconnect backoff after a dropped socket (doubles per failed try, with jitter). */
+/** Said when the 18+ switch is on and the adult gate still shuts a world (it holds 18+ content; sync-service index.ts → AGE_CHECK_NEEDED).
+ *  It names the player's own state: "isn't open where you are" read as a bug (playtest 2027-01-01). */
+const AGE_NOT_CONFIRMED_NOTICE = "Your 18+ switch is on, but this world holds 18+ content and your age isn’t confirmed yet.";
 const RECONNECT_MIN_MS = 500;
 const RECONNECT_MAX_MS = 5_000; // was 10 s: on a metro the signal comes back for short windows (A4, 2026-10-31)
 /** Back in view after this long hidden: assume the socket is a zombie, open a fresh one. */
@@ -313,7 +316,7 @@ export function useSyncConnection(
               void loadDoor().then((open) => {
                 leaveToEveryone();
                 if (open) void import("../systems/TeleportSystem").then((m) =>
-                  m.showNotice({ kind: "error", title: "18+ world", detail: "This world holds 18+ content, and it isn’t open where you are yet." }),
+                  m.showNotice({ kind: "error", title: "18+ world", detail: AGE_NOT_CONFIRMED_NOTICE, link: { href: "mailto:hello@aweborn.org", label: "Write to hello@aweborn.org" } }),
                 );
               });
             }

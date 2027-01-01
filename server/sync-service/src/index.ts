@@ -264,7 +264,9 @@ const worldRenamedAt = new Map<string, number>();
 
 /** What a player outside the 18+ door is told about an 18+ world, on every route. */
 const ADULT_WORLD_SHUT = { error: "adult_world", message: "This is an 18+ world. Sign in and turn on 18+ content to go there." };
-const AGE_CHECK_NEEDED = { error: "age_check_needed", message: "This 18+ world isn’t open where you are yet. It needs an age check we can’t run there for now." };
+/** The 18+ switch is not enough for a world that holds 18+ content (adult-gate.ts). Said of the player's own state, not of a place
+ *  (playtest 2027-01-01: "isn't open where you are" read as a bug), and with what they can do. The app's notice says the same (useCRDT.ts). */
+const AGE_CHECK_NEEDED = { error: "age_check_needed", message: "This world holds 18+ content, and your age isn’t confirmed yet. To ask, write to hello@aweborn.org." };
 
 /** The address a request came from (Caddy overwrites X-Forwarded-For with the real client IP). */
 function clientIp(req: IncomingMessage): string | null {
