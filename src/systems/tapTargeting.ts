@@ -20,6 +20,11 @@ export const sceneHints = {
   canEnter: false,
   /** World: what the button says while `canEnter` (a portal is ENTER; Origin's Wellkeeper and Firstlight's teachers are TALK, its door LEAVE). */
   enterLabel: 'ENTER' as 'ENTER' | 'TALK' | 'LEAVE',
+  /**
+   * What the key would do while `canEnter`, as the desktop prompt says it beside the key
+   * ("Enter Verdance", "Talk to the Wellkeeper", "Leave"). Play test 2027-01-01.
+   */
+  enterText: '',
   /** Who TALK talks to, as the button's name for a screen reader says it. */
   talkTo: 'the Wellkeeper',
   /** World: an object is in front of the player within reach of KICK (C) / GRAB (G). */

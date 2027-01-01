@@ -4,6 +4,9 @@ import { useUniverseStore } from '../stores/universeStore'
 import { inputManager } from '../systems/InputManager'
 import { flightController } from '../systems/FlightController'
 import { targetLock } from '../systems/TargetLock'
+import { sceneHints } from '../systems/tapTargeting'
+import { ghostCam } from './match/GhostCamera'
+import { useOriginStore } from '../stores/originStore'
 import { starModSlots, MOD_LABELS } from '../systems/StarModSlots'
 import { useHudPrefsStore } from '../stores/hudPrefsStore'
 import { RadarMinimap } from './RadarMinimap'
@@ -41,12 +44,12 @@ function useKeyText(action: string): string {
  * A single key cap that lights up when its action is active. It shows the
  * key the action is bound to right now, so the HUD stays truthful after a remap.
  */
-const KeyCap = memo(function KeyCap({ action, pressed, wide }: { action: ActionKey; pressed: boolean; wide?: boolean }) {
+const KeyCap = memo(function KeyCap({ action, pressed, wide, hint }: { action: ActionKey; pressed: boolean; wide?: boolean; hint?: boolean }) {
   const text = useKeyText(action)
   const def = DEF_BY_ID.get(action)
   return (
     <div
-      className={`hud-keycap${pressed ? ' hud-keycap--active' : ''}${wide ? ' hud-keycap--wide' : ''}`}
+      className={`hud-keycap${pressed ? ' hud-keycap--active' : ''}${wide ? ' hud-keycap--wide' : ''}${hint ? ' hud-keycap--hint' : ''}`}
       title={def?.label ?? (action === 'escape' ? 'Exit' : action)}
     >
       {text}
@@ -123,6 +126,12 @@ export function HUD() {
   const pointerArrowRef = useRef<HTMLDivElement>(null)
   const chipDistanceRef = useRef<HTMLSpanElement>(null)
   const pointerDistanceRef = useRef<HTMLSpanElement>(null)
+  // What the enter key would do right now ("Enter Verdance"), or '' when it would do nothing.
+  // Scene writes it every frame to no store, so it is polled below and React hears of a change only.
+  const [enterText, setEnterText] = useState('')
+  const prevEnterRef = useRef('')
+  // The Wellkeeper's or a teacher's sheet is open: the key has been pressed already
+  const talking = useOriginStore((s) => s.talking || s.talkingTo !== null)
 
   useEffect(() => {
     let rafId: number
@@ -190,6 +199,13 @@ export function HUD() {
       if (lockKey !== prevLockRef.current) {
         prevLockRef.current = lockKey
         setLockKey(lockKey)
+      }
+
+      // Ghost flying inside a world: the body goes through no portal, so the key does nothing
+      const enter = sceneHints.canEnter && !ghostCam.active ? sceneHints.enterText : ''
+      if (enter !== prevEnterRef.current) {
+        prevEnterRef.current = enter
+        setEnterText(enter)
       }
 
       rafId = requestAnimationFrame(tick)
@@ -325,7 +341,7 @@ export function HUD() {
               <KeyCap action="yawLeft" pressed={isPressed('yawLeft')} />
               <KeyCap action="reverse" pressed={isPressed('reverse')} />
               <KeyCap action="yawRight" pressed={isPressed('yawRight')} />
-              <KeyCap action="interact" pressed={isPressed('interact')} />
+              <KeyCap action="interact" pressed={isPressed('interact')} hint={enterText !== ''} />
               <KeyCap action="gravityToggle" pressed={isPressed('gravityToggle')} />
             </div>
             {/* Z X C V B row */}
@@ -373,6 +389,15 @@ export function HUD() {
               <span className="hud-key-label">Exit World</span>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* At a desk: the key that enters the world, portal or talk in reach, and what it does (play test
+          2027-01-01). Touch has the ENTER / TALK / LEAVE button instead, so CSS hides this there. */}
+      {enterText && !talking && (
+        <div id="hud-enter-prompt" className="hud-enter-prompt" role="status">
+          <Kbd action={isInWorld ? 'kick' : 'interact'} />
+          <span className="hud-enter-prompt-text">{enterText}</span>
         </div>
       )}
 

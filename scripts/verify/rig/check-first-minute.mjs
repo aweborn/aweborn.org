@@ -2,8 +2,11 @@
 // further out, Origin's card arrives far enough back to see the portal whole, THRUST is on
 // or off with no brake however the thumb drifts, and the STEER stick and a drag on open
 // space turn the star by about the same amount for the same thumb travel.
+// At a desk (play test 2027-01-01): the key that enters a world says so when a world or the
+// portal is in reach, "F  Enter Origin", and its cap in the key map lights up; a phone shows
+// nothing new (it has the ENTER button). `VP=phone|small|desktop` runs one size.
 // Run against the rig or `npm run dev` + the sync-service.
-import { launch, open, waitFor, sleep, WEB, RIG_DIR } from "./browser.mjs";
+import { launch, open, waitFor, sleep, standAt, savedPlayer, plantWorld, WEB, RIG_DIR } from "./browser.mjs";
 
 const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7";
 const state = (page) => page.evaluate(async () => {
@@ -67,12 +70,37 @@ const pendingDrag = (page) => page.evaluate(async () => {
   const t = Object.values(m).find((v) => v && typeof v === "object" && "_spaceYawPending" in v);
   return t ? Math.abs(t._spaceYawPending) + Math.abs(t._spacePitchPending) : null;
 });
+/** The desktop prompt as the player sees it: shown or not, its key, its words, where it is, and whether the key's cap is lit. */
+const enterPrompt = (page) => page.evaluate(async () => {
+  const { sceneHints } = await import("/src/systems/tapTargeting.ts");
+  const el = document.querySelector("#hud-enter-prompt");
+  const r = el?.getBoundingClientRect();
+  const box = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((b) => b.width > 0 && b.height > 0);
+  const hits = !r ? [] : [".hud-keyboard", ".hud-bottom-left", ".hud-top-left", ".hud-top-center", ".tutorial-card", ".chat-panel", "#touch-btn-enter"]
+    .filter((sel) => box(sel).some((b) => b.left < r.right && b.right > r.left && b.top < r.bottom && b.bottom > r.top));
+  return {
+    canEnter: sceneHints.canEnter,
+    shown: !!el && getComputedStyle(el).display !== "none" && r.width > 0,
+    key: el?.querySelector("kbd")?.textContent ?? null,
+    text: el?.querySelector(".hud-enter-prompt-text")?.textContent ?? null,
+    rect: r ? { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom) } : null,
+    hits,
+    litCaps: [...document.querySelectorAll(".hud-keycap--hint")].map((e) => e.textContent),
+  };
+});
+/** Put the star `dist` u from the portal, stopped (flying there is checked above; this is about what shows on arrival). */
+const starAt = (page, dist) => page.evaluate(async (dist) => {
+  const { flightController: f } = await import("/src/systems/FlightController.ts");
+  f.position.set(0, 0, dist);
+  f.velocity?.set?.(0, 0, 0);
+}, dist);
 const HOLD_TICKS = 30; // MATCH_HOLD_S (0.5 s) at 60 Hz
 let failed = 0;
 const check = (name, ok, detail = "") => { console.log(`${ok ? "ok  " : "FAIL"} ${name}${detail ? "  " + detail : ""}`); if (!ok) failed++; };
 
 const browser = await launch();
-for (const size of ["phone", "small"]) {
+const SIZES = (process.env.VP ?? "phone,small,desktop").split(",");
+for (const size of SIZES.filter((s) => s !== "desktop")) {
   const ctx = await browser.createBrowserContext();
   // The player whose first minute of flying this is: the tutorial's steps on the ground are behind them and
   // flying is left (browser.mjs → flyLeft). Origin's card puts them out at the portal, as a first visit always was.
@@ -140,6 +168,95 @@ for (const size of ["phone", "small"]) {
   check(`${size}: the drag's whole turn is paid out while the finger rests`, !!paid);
   // The exact rule is shared/touchSteer.test.ts (within MATCH_FACTOR = 1.7); here the stick's smoothing and the frame the finger lands in add a little
   check(`${size}: ${travel} px on the stick for half a second of flight ≈ ${travel} px of drag`, stickTurn !== null && ratio > 0.5 && ratio < 2, `(stick ${stickTurn?.toFixed(2)} rad, drag ${dragTurn.toFixed(2)} rad, ratio ${ratio.toFixed(2)})`);
+
+  // 5. At the portal a phone has its ENTER button and nothing new (play test 2027-01-01)
+  await starAt(page, 3);
+  await waitFor(async () => (await enterPrompt(page)).canEnter, 60000, 100);
+  await afterTicks(page, 4);
+  const p = await enterPrompt(page);
+  const enterBtn = await page.evaluate(() => { const b = document.querySelector("#touch-btn-enter"); return !!b && getComputedStyle(b).display !== "none" && b.getBoundingClientRect().width > 0; });
+  check(`${size}: at the portal the ENTER button shows`, p.canEnter && enterBtn, `(canEnter ${p.canEnter}, button ${enterBtn})`);
+  check(`${size}: no key prompt and no lit key cap on a phone`, !p.shown && (await page.evaluate(() => [...document.querySelectorAll(".hud-keycap--hint")].every((e) => e.getBoundingClientRect().width === 0))), `(${JSON.stringify(p)})`);
+  await page.screenshot({ path: `${RIG_DIR}/first-minute-portal-${size}.png` });
+
+  const errs = page.errors.filter((e) => !/Failed to load resource/.test(e));
+  check(`${size}: no page errors`, errs.length === 0, errs.slice(0, 2).join(" | "));
+  await ctx.close();
+}
+
+// At a desk: the key that enters says so when the portal is in reach (play test 2027-01-01)
+if (SIZES.includes("desktop")) {
+  const size = "desktop";
+  const ctx = await browser.createBrowserContext();
+  const page = await open(browser, WEB + "w/" + ORIGIN, size, ctx, { flyLeft: true });
+  await waitFor(() => page.$(".hud-keyboard"), 60000);
+  await waitFor(async () => (await state(page)).dist < 20, 60000);
+  await sleep(2500);
+  await ticks(page);
+  let p = await enterPrompt(page);
+  check(`${size}: out of reach of the portal there is no prompt and no lit cap`, !p.canEnter && !p.shown && p.litCaps.length === 0, `(${JSON.stringify(p)})`);
+
+  // Fly in with the thrust key, as the player would; the star arrives facing the portal
+  await page.keyboard.down("KeyW");
+  const reached = await waitFor(async () => (await enterPrompt(page)).shown, 120000, 100);
+  await page.keyboard.up("KeyW");
+  await afterTicks(page, 8);
+  p = await enterPrompt(page);
+  check(`${size}: flying up to the portal brings the prompt`, !!reached && p.canEnter && p.shown, `(${(await state(page)).dist.toFixed(1)} u from the portal)`);
+  check(`${size}: it shows the key and what it does`, p.key === "F" && p.text === "Enter Origin", `(${JSON.stringify({ key: p.key, text: p.text })})`);
+  check(`${size}: the F cap in the key map is lit, and only that one`, p.litCaps.length === 1 && p.litCaps[0] === "F", `(${JSON.stringify(p.litCaps)})`);
+  const vp = page.viewport();
+  const mid = p.rect ? (p.rect.left + p.rect.right) / 2 : 0;
+  check(`${size}: bottom centre, on screen and clear of the rest of the HUD`, !!p.rect && Math.abs(mid - vp.width / 2) < 4 && p.rect.top > vp.height / 2 && p.rect.bottom < vp.height && p.hits.length === 0, `(${JSON.stringify(p.rect)}, over ${JSON.stringify(p.hits)})`);
+  await page.screenshot({ path: `${RIG_DIR}/first-minute-enter-prompt-${size}.png` });
+
+  // The key is read from the player's bindings, not written as "F"
+  await page.evaluate(async () => (await import("/src/stores/keybindingStore.ts")).useKeybindingStore.getState().rebind("interact", "KeyJ"));
+  p = await waitFor(async () => { const q = await enterPrompt(page); return q.key === "J" ? q : null; }, 15000, 100);
+  check(`${size}: after a remap to J (a free key) the prompt and the lit cap say J`, !!p && p.litCaps.length === 1 && p.litCaps[0] === "J", `(${JSON.stringify(p && { key: p.key, lit: p.litCaps })})`);
+
+  // Pressing it goes in, and the prompt goes
+  // Held until the game has drawn a frame with it down: a tap can be shorter than one frame on a slow machine
+  await page.keyboard.down("KeyJ");
+  const inside = await waitFor(() => page.evaluate(async (id) => (await import("/src/stores/universeStore.ts")).useUniverseStore.getState().activeWorldId === id, ORIGIN), 60000, 200);
+  await page.keyboard.up("KeyJ");
+  check(`${size}: the key enters Origin`, !!inside);
+  const gone = await waitFor(async () => !(await enterPrompt(page)).shown, 60000, 200);
+  check(`${size}: inside, with nothing in reach, the prompt is gone`, !!gone);
+
+  // Inside a world the same prompt names the world's own key (C) and what it does here
+  const fx = await page.evaluate(async () => (await import("/shared/origin-interior.ts")).ORIGIN_FIXTURES);
+  await sleep(2500);
+  await standAt(page, fx.wellkeeper.x - 1.2, 0, fx.wellkeeper.z + 1.2);
+  p = await waitFor(async () => { const q = await enterPrompt(page); return q.shown ? q : null; }, 30000, 200);
+  check(`${size}: beside the Wellkeeper it says C, Talk to the Wellkeeper`, !!p && p.key === "C" && p.text === "Talk to the Wellkeeper" && p.hits.length === 0, `(${JSON.stringify(p && { key: p.key, text: p.text, rect: p.rect, hits: p.hits })})`);
+  await page.screenshot({ path: `${RIG_DIR}/first-minute-talk-prompt-${size}.png` });
+  await page.keyboard.down("KeyC");
+  const talking = await waitFor(async () => !(await enterPrompt(page)).shown, 30000, 200);
+  await page.keyboard.up("KeyC");
+  check(`${size}: with his sheet open the prompt is away`, !!talking);
+  await standAt(page, fx.door.x, 0, fx.door.z - 1.5);
+  p = await waitFor(async () => { const q = await enterPrompt(page); return q.shown && /Leave/.test(q.text) ? q : null; }, 30000, 200);
+  check(`${size}: at the door it says C, Leave for space`, !!p && p.key === "C" && p.text === "Leave for space", `(${JSON.stringify(p && { key: p.key, text: p.text })})`);
+
+  // A world someone planted: the prompt names it (the play tester's case; the portal above is Origin's door)
+  const ctx2 = await browser.createBrowserContext();
+  const page2 = await open(browser, WEB, size, ctx2);
+  await savedPlayer(page2);
+  const worldId = await plantWorld(page2, "Rig Prompt World", { x: 60, y: 0, z: 60 }); // inside a new player's leash, which pulls the star back from further out
+  await waitFor(() => page2.$(".hud-keyboard"), 60000);
+  const at = await waitFor(() => page2.evaluate(async (id) => (await import("/src/stores/universeStore.ts")).useUniverseStore.getState().worlds.get(id)?.resolvedPosition ?? null, worldId), 60000);
+  await page2.evaluate(async (at) => {
+    const { flightController: f } = await import("/src/systems/FlightController.ts");
+    f.position.set(at.x, at.y, at.z + 2.5);
+    f.velocity.set(0, 0, 0);
+  }, at);
+  p = await waitFor(async () => { const q = await enterPrompt(page2); return q.shown ? q : null; }, 60000, 200);
+  check(`${size}: beside a planted world it says F, Enter and the world's name`, !!p && p.key === "F" && p.text === "Enter Rig Prompt World" && p.litCaps.join() === "F" && p.hits.length === 0, `(${JSON.stringify(p && { key: p.key, text: p.text, lit: p.litCaps, rect: p.rect, hits: p.hits })})`);
+  await page2.screenshot({ path: `${RIG_DIR}/first-minute-enter-world-${size}.png` });
+  const errs2 = page2.errors.filter((e) => !/Failed to load resource/.test(e));
+  check(`${size}: no page errors beside the planted world`, errs2.length === 0, errs2.slice(0, 2).join(" | "));
+  await ctx2.close();
 
   const errs = page.errors.filter((e) => !/Failed to load resource/.test(e));
   check(`${size}: no page errors`, errs.length === 0, errs.slice(0, 2).join(" | "));
