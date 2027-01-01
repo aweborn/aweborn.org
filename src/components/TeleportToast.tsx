@@ -3,6 +3,8 @@ import { useTeleportStore } from '../systems/TeleportSystem'
 
 /** How long an arrival / error notice stays up (ms). */
 const NOTICE_MS = { arrived: 6000, error: 8000 } as const
+/** A notice that asks the player to do something stays long enough to read it and tap. */
+const NOTICE_WITH_LINK_MS = 20000
 
 /**
  * Teleport notice: "arrived at <world>" or a friendly error for bad links.
@@ -16,7 +18,7 @@ export function TeleportToast() {
 
   useEffect(() => {
     if (!notice) return
-    const t = setTimeout(dismiss, NOTICE_MS[notice.kind])
+    const t = setTimeout(dismiss, notice.link ? NOTICE_WITH_LINK_MS : NOTICE_MS[notice.kind])
     return () => clearTimeout(t)
   }, [notice, seq, dismiss])
 
@@ -35,7 +37,7 @@ export function TeleportToast() {
     <div
       key={seq}
       id="teleport-toast"
-      className={`teleport-toast teleport-toast--${notice.kind}`}
+      className={`teleport-toast teleport-toast--${notice.kind}${notice.link ? ' teleport-toast--card' : ''}`}
       role={notice.kind === 'error' ? 'alert' : 'status'}
       aria-live="polite"
       style={notice.color ? ({ '--teleport-color': notice.color } as CSSProperties) : undefined}
@@ -44,6 +46,11 @@ export function TeleportToast() {
       <span className="teleport-toast__text">
         <span className="teleport-toast__title">{notice.title}</span>
         <span className="teleport-toast__detail">{notice.detail}</span>
+        {notice.link && (
+          <a id="teleport-toast-link" className="teleport-toast__link" href={notice.link.href}>
+            {notice.link.label}
+          </a>
+        )}
       </span>
       <button
         id="teleport-toast-dismiss"

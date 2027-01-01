@@ -1944,6 +1944,37 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   color: var(--color-text-secondary);
 }
 
+/* A notice with something to do (a link): a card, not a pill, so its lines wrap and the link is a full-size target */
+.teleport-toast--card {
+  align-items: flex-start;
+  width: min(22rem, calc(100vw - 2 * var(--space-md)));
+  border-radius: var(--radius-lg);
+}
+.teleport-toast--card .teleport-toast__orb { margin-top: 0.25rem; }
+.teleport-toast--card .teleport-toast__text { flex: 1; }
+.teleport-toast--card .teleport-toast__detail { font-size: 0.875rem; line-height: 1.4; }
+.teleport-toast__link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 44px;
+  color: var(--color-text-primary);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  overflow-wrap: anywhere;
+}
+.teleport-toast--card .teleport-toast__close { width: 44px; height: 44px; margin: -6px -4px 0 0; }
+/* On an upright phone the radar and the speed are at the top left: a card this wide goes under them, not over */
+@media (orientation: portrait) {
+  html.touch-ui .teleport-toast--card { top: calc(13.5rem + env(safe-area-inset-top, 0px)); }
+}
+/* A phone on its side is short and wide: the card is wider, so it is fewer lines tall, and sits beside the radar's column */
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui .teleport-toast--card { top: calc(6.5rem + env(safe-area-inset-top, 0px)); width: min(30rem, calc(100vw - 340px)); }
+}
+
 .teleport-toast__close {
   flex: none;
   width: 2rem;

@@ -124,6 +124,8 @@ export interface TeleportNotice {
   title: string
   detail: string
   color?: string
+  /** Something the player can do about it, as a link under the text (a notice with one stays up longer and is laid out as a card). */
+  link?: { href: string; label: string }
 }
 
 interface TeleportState {
