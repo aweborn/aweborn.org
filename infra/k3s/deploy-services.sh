@@ -5,13 +5,23 @@
 #
 #   ~/aweborn/infra/k3s/deploy-services.sh sync-service genai-service
 #   ~/aweborn/infra/k3s/deploy-services.sh all
+#   ~/aweborn/infra/k3s/deploy-services.sh behind        # only what is behind origin/main
+#   ~/aweborn/infra/k3s/deploy-services.sh plan          # say what is behind; deploy nothing
+#   ~/aweborn/infra/k3s/deploy-services.sh verify <sha>  # fail if a service is behind <sha>
 #
 # Services: sync-service  genai-service  agent-runner  caddy
 #
 # CI (.github/workflows/deploy.yml) connects over an ephemeral Tailscale node
-# with a deploy-only SSH key whose forced command is this script; the services
-# to deploy arrive in $SSH_ORIGINAL_COMMAND and are checked against the list
-# above (anything else is rejected).
+# with a deploy-only SSH key whose forced command is this script; the request
+# arrives in $SSH_ORIGINAL_COMMAND and is checked against the forms above
+# (anything else is rejected).
+#
+# What is behind is decided HERE, from the commit each service really runs
+# (the tag of its image; for caddy an annotation written after a deploy), and
+# not from one push's diff. A deploy run that was cancelled or failed therefore
+# loses nothing: the next run finds the service behind and deploys it
+# (2027-01-01: two pushes were never deployed and the runs after them were
+# green; HANDOFF.md → CI server deploys).
 #
 # Per app service: sync repo to origin/main → build image :<sha> + :latest →
 # smoke-test /health against throwaway storage → import into k3s → roll out
@@ -35,29 +45,23 @@ log()  { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
 ok()   { printf '\033[1;32m✔ %s\033[0m\n' "$*"; }
 die()  { printf '\n\033[1;31m✖ %s\033[0m\n' "$*" >&2; exit 1; }
 
-# ── Parse + validate requested services ──────────────────────────────
+# ── The request: from the arguments, or from the deploy key's forced command ─
 SYNCED=0
 if [[ "${1:-}" == "--synced" ]]; then SYNCED=1; shift; fi
 REQ=("$@")
 if [[ ${#REQ[@]} -eq 0 && -n "${SSH_ORIGINAL_COMMAND:-}" ]]; then
   read -r -a REQ <<<"$SSH_ORIGINAL_COMMAND"
 fi
-[[ ${#REQ[@]} -gt 0 ]] || die "usage: deploy-services.sh <service...|all>  (services: ${ALL_SERVICES[*]})"
-for r in "${REQ[@]}"; do
-  [[ "$r" == "all" ]] && continue
-  printf '%s\n' "${ALL_SERVICES[@]}" | grep -qxF -- "$r" || die "unknown service: '$r'"
-done
-SERVICES=()
-for s in "${ALL_SERVICES[@]}"; do
-  for r in "${REQ[@]}"; do
-    if [[ "$r" == "all" || "$r" == "$s" ]]; then SERVICES+=("$s"); break; fi
-  done
-done
+USAGE="usage: deploy-services.sh <service...|all|behind> | plan | verify <sha>  (services: ${ALL_SERVICES[*]})"
+[[ ${#REQ[@]} -gt 0 ]] || die "$USAGE"
 
 # ── Stage 1: lock + sync repo, then re-exec the freshly pulled script ─
+# The request is checked in stage 2, by the script as it is on origin/main, so
+# a form added later is known the first time it is sent. It travels as
+# arguments and is never evaluated.
 if [[ $SYNCED -eq 0 ]]; then
   # One deploy at a time. fd 9 (and the lock) is inherited by the re-exec.
-  exec 9>/tmp/aweborn-deploy.lock
+  exec 9>"${LOCK_FILE:-/tmp/aweborn-deploy.lock}"
   flock -n 9 || die "another deploy is running"
 
   # Always deploy exactly origin/main (a leaked deploy key can't deploy
@@ -70,10 +74,117 @@ if [[ $SYNCED -eq 0 ]]; then
   fi
   git checkout -q main
   git merge -q --ff-only origin/main
-  exec bash "$REPO_DIR/infra/k3s/deploy-services.sh" --synced "${SERVICES[@]}"
+  exec bash "$REPO_DIR/infra/k3s/deploy-services.sh" --synced "${REQ[@]}"
 fi
 
 cd "$REPO_DIR"
+
+# ── Which services are behind ────────────────────────────────────────
+# The files whose change means a service must be deployed again. This is the
+# one list: the workflow asks this script and keeps no list of its own.
+# (A change to this script alone deploys nothing.)
+service_paths() {
+  case "$1" in
+    sync-service)  echo "server/sync-service shared infra/k3s/sync-service-deployment.yaml .dockerignore" ;;
+    genai-service) echo "server/genai-service infra/k3s/genai-service-deployment.yaml" ;;
+    agent-runner)  echo "server/agent-runner infra/k3s/agent-runner-deployment.yaml" ;;
+    caddy)         echo "infra/k3s/caddy-ingress.yaml infra/k3s/caddy-pvc.yaml" ;;
+  esac
+}
+
+# The commit a service runs, or nothing when it cannot be told. An app service:
+# the tag of the image its Deployment asks for (a rollback puts the old tag
+# back, so this stays true after a failed rollout). Caddy runs an upstream
+# image, so deploy_caddy writes the commit on the DaemonSet instead.
+DEPLOYED_ANNOTATION="aweborn.org/deployed-commit"
+deployed_commit() {
+  local v
+  case "$1" in
+    caddy)
+      v="$($KUBECTL -n "$NS" get daemonset/caddy -o 'jsonpath={.metadata.annotations.aweborn\.org/deployed-commit}' 2>/dev/null || true)" ;;
+    *)
+      v="$($KUBECTL -n "$NS" get "deployment/$1" -o 'jsonpath={.spec.template.spec.containers[0].image}' 2>/dev/null || true)"
+      [[ "$v" == "$REGISTRY/$1:"* ]] && v="${v##*:}" || v="" ;;
+  esac
+  [[ "$v" =~ ^[0-9a-f]{7,40}$ ]] && echo "$v" || true
+}
+
+# service_behind <service> <target commit>: sets WHY and returns 0 when the
+# service does not yet run what <target> holds for it. It is up to date when
+# the commit it runs already contains <target> (a later run deployed further),
+# or when none of its files differ between the two.
+service_behind() {
+  local svc="$1" target="$2" have
+  have="$(deployed_commit "$svc")"
+  RUNS="${have:-unknown}"
+  if [[ -z "$have" ]]; then WHY="the commit it runs cannot be told"; return 0; fi
+  if ! git cat-file -e "$have^{commit}" 2>/dev/null; then WHY="it runs $have, which is not a commit of this repository"; return 0; fi
+  if git merge-base --is-ancestor "$target" "$have"; then WHY=""; return 1; fi
+  local -a paths; read -r -a paths <<<"$(service_paths "$svc")"
+  local n; n="$(git diff --name-only "$have" "$target" -- "${paths[@]}" | wc -l | tr -d ' ')"
+  if [[ "$n" -eq 0 ]]; then WHY=""; return 1; fi
+  WHY="$n of its files differ between $have and ${target:0:12}"
+  return 0
+}
+
+# Prints one line per service and sets BEHIND to those behind <target>.
+survey() {
+  local target svc
+  target="$(git rev-parse "$1^{commit}")"
+  BEHIND=()
+  for svc in "${ALL_SERVICES[@]}"; do
+    if service_behind "$svc" "$target"; then
+      BEHIND+=("$svc")
+      printf '  %-14s BEHIND      runs %s: %s\n' "$svc" "$RUNS" "$WHY"
+    else
+      printf '  %-14s up to date  runs %s\n' "$svc" "$RUNS"
+    fi
+  done
+}
+
+# ── Check the request ────────────────────────────────────────────────
+case "${REQ[0]}" in
+  plan)
+    # For CI: what a deploy of "behind" would do now. The last line is read by
+    # the workflow ("services=" followed by nothing means nothing is behind).
+    [[ ${#REQ[@]} -eq 1 ]] || die "$USAGE"
+    echo "Services against origin/main ($(git rev-parse --short=12 HEAD)):"
+    survey HEAD
+    echo "services=${BEHIND[*]}"
+    exit 0 ;;
+  verify)
+    # For CI, after a deploy: fails when a service is still behind the commit
+    # the run was started for. A service that already runs something newer
+    # passes, so a run overtaken by a later push does not fail here.
+    [[ ${#REQ[@]} -eq 2 && "${REQ[1]}" =~ ^[0-9a-f]{7,40}$ ]] || die "$USAGE"
+    git cat-file -e "${REQ[1]}^{commit}" 2>/dev/null || die "verify: ${REQ[1]} is not a commit on this server's checkout"
+    git merge-base --is-ancestor "${REQ[1]}" HEAD || die "verify: ${REQ[1]} is not on main"
+    echo "Services against ${REQ[1]:0:12}:"
+    survey "${REQ[1]}"
+    [[ ${#BEHIND[@]} -eq 0 ]] || die "behind ${REQ[1]:0:12} after the deploy: ${BEHIND[*]}"
+    ok "every service runs what ${REQ[1]:0:12} holds for it"
+    exit 0 ;;
+esac
+
+SERVICES=()
+if [[ "${REQ[0]}" == "behind" ]]; then
+  [[ ${#REQ[@]} -eq 1 ]] || die "$USAGE"
+  echo "Services against origin/main ($(git rev-parse --short=12 HEAD)):"
+  survey HEAD
+  SERVICES=("${BEHIND[@]}")
+  if [[ ${#SERVICES[@]} -eq 0 ]]; then ok "nothing is behind; nothing to deploy"; exit 0; fi
+else
+  for r in "${REQ[@]}"; do
+    [[ "$r" == "all" ]] && continue
+    printf '%s\n' "${ALL_SERVICES[@]}" | grep -qxF -- "$r" || die "unknown service: '$r'"
+  done
+  for s in "${ALL_SERVICES[@]}"; do
+    for r in "${REQ[@]}"; do
+      if [[ "$r" == "all" || "$r" == "$s" ]]; then SERVICES+=("$s"); break; fi
+    done
+  done
+fi
+
 SHA="$(git rev-parse --short=12 HEAD)"
 echo "Deploying $SHA ($(git log -1 --format=%s)): ${SERVICES[*]}"
 $KUBECTL apply -f infra/k3s/namespace.yaml >/dev/null
@@ -235,6 +346,9 @@ PY
     fi
   fi
   rm -rf "$tmp"
+  # What "plan" and "verify" read. On the object, not its pod template, so it
+  # restarts nothing; kubectl apply leaves it alone.
+  $KUBECTL -n "$NS" annotate daemonset/caddy "$DEPLOYED_ANNOTATION=$SHA" --overwrite >/dev/null
   ok "[caddy] deployed $SHA"
 }
 

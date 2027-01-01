@@ -46,7 +46,7 @@ User → CloudFront (CDN) → S3 (static Vite/React app)
 - **Backend**: Two Lambda functions (inline in CloudFormation; Node.js 24 in the template since 2026-12-27, see [End dates](#end-dates)): one proxies to Stripe, one takes Stripe's webhook
 - **Infra (static)**: `infra/cloudformation.yml` — S3, CloudFront, ACM cert, Route53, API Gateway, Lambda
 - **Infra (VPS)**: `infra/cloudformation-vps.yml` — Lightsail instance, static IP, Route53 DNS, k3s bootstrap
-- **CI/CD**: `.github/workflows/deploy.yml`. On push to `main` it deploys any changed VPS services (sync-service, genai-service, agent-runner, caddy) over Tailscale, then the frontend via OIDC. See [CI server deploys](#ci-server-deploys). `.github/workflows/backup.yml` copies the world DB off-box, scheduled hourly but GitHub actually runs it every ~3–5 h (found 2026-10-21; see [Backups](#backups) and the README open questions).
+- **CI/CD**: `.github/workflows/deploy.yml`. On push to `main` it deploys any VPS services that are behind `main` (sync-service, genai-service, agent-runner, caddy) over Tailscale, then the frontend via OIDC. See [CI server deploys](#ci-server-deploys). `.github/workflows/backup.yml` copies the world DB off-box, scheduled hourly but GitHub actually runs it every ~3–5 h (found 2026-10-21; see [Backups](#backups) and the README open questions).
 - **Domain**: `aweborn.org` + `www.aweborn.org`, Hosted Zone ID `Z08362011L7H2GNY83C20`
 - **VPS**: `sync.aweborn.org` + `api.aweborn.org` → Lightsail (Ubuntu 22.04 + k3s + Caddy auto-TLS; 22.04 has an [end date](#end-dates))
 - **Tailscale**: VPS is `aweborn-vps` on the Tailnet (Lightsail instance `aweborn-vps-2` since the 2026-10-11 rebuild; Tailnet IP 100.86.61.100, changes on every rebuild, so never hard-code it), tagged `tag:server` (no key expiry). New servers join by themselves on first boot (see [Rebuilding the VPS](#rebuilding-the-vps--tailnet-auto-join)). agent-runner is reachable via the Tailnet only
@@ -273,20 +273,24 @@ Since 2026-12-23 `main` has a ruleset (Settings → Rules → Rulesets → `main
 
 `.github/workflows/deploy.yml` on push to `main`:
 
-1. **changes**: path filters per service decide which ones need deploying:
-   - sync-service: `server/sync-service/**`, `shared/**`, its manifest, `.dockerignore`
-   - genai-service / agent-runner: `server/<svc>/**`, plus its manifest
-   - caddy: `caddy-ingress.yaml`, `caddy-pvc.yaml`
-   - Changes to the deploy script alone don't trigger a deploy.
-   - For a manual "Run workflow", set *services*: `all`, a space-separated list, or `none`.
-2. **deploy-server** (only if any service is selected):
-   - Typechecks each selected service.
+1. **deploy-server** (every push; a manual run with *services* `none` leaves it out):
    - Joins the Tailnet as an **ephemeral** node tagged `tag:ci`, using Tailscale workload identity federation (no long-lived Tailscale secret).
-   - SSHes to `aweborn-vps` once with a deploy-only key. It sends the service list, which the VPS validates.
-   - The VPS runs `infra/k3s/deploy-services.sh` and deploys in the order sync-service → genai-service → agent-runner → caddy. It stops at the first failure.
-3. **deploy-frontend**: S3 + CloudFront. Runs after the server deploy succeeds or is skipped. **Never after a failed server deploy**, so a new client never ships against an old server.
+   - **Asks the server which services are behind `main`** (`plan`). The server brings its checkout to `origin/main` and compares each service's files there with the commit the service runs. The list of files per service lives in `infra/k3s/deploy-services.sh` (`service_paths`) and nowhere else:
+     - sync-service: `server/sync-service`, `shared`, its manifest, `.dockerignore`
+     - genai-service / agent-runner: `server/<svc>`, plus its manifest
+     - caddy: `caddy-ingress.yaml`, `caddy-pvc.yaml`
+     - Changes to the deploy script alone deploy nothing.
+   - Typechecks and tests each service that is behind.
+   - SSHes to `aweborn-vps` with a deploy-only key and sends the list, which the VPS validates. The VPS runs `infra/k3s/deploy-services.sh` and deploys in the order sync-service → genai-service → agent-runner → caddy. It stops at the first failure.
+   - **Checks that no service is behind the commit of the run** (`verify <sha>`), whether or not anything was deployed. A service that does not yet run what that commit holds for it fails the run, by name. One that already runs something newer passes, so a run that a later push overtook does not fail.
+   - For a manual "Run workflow", set *services*: `behind` (the default: what a push does), `all`, a space-separated list, or `none`.
+2. **deploy-frontend**: S3 + CloudFront. Runs after the server deploy and its check succeed, or when the server was left out by hand. **Never after a failed server deploy**, so a new client never ships against an old server.
 
-**A push that is overtaken can leave a service undeployed** (seen 2027-01-01). Each run deploys only the services its own push touched. Runs wait in one queue, and GitHub keeps only the newest waiting run: an older one that has not started is cancelled. So when several pushes land within a few minutes, a service changed by a cancelled run is rolled out only if a later push touches it too. That day the generation service was changed by ed025c7 and 6fbc47e, both runs were cancelled, and the runs after them touched only the sync service. After a burst of merges, look at `gh run list --workflow deploy.yml -L 10`: for every cancelled run, check that a later successful run deployed the same services, and if not, run the workflow by hand with *services* set to what was missed. A fix in the workflow (compare against the last commit that deployed, not the push before) is Alex's: the engineering agent cannot change workflow files.
+**The commit a service runs** is the tag of the image its Deployment asks for (the script builds `:<commit>` and a rollback puts the old tag back). Caddy runs an upstream image, so the script writes the commit on the DaemonSet after a deploy (annotation `aweborn.org/deployed-commit`). A service whose commit cannot be told counts as behind. To see it by hand, on the VPS: `~/aweborn/infra/k3s/deploy-services.sh plan` (deploys nothing) or `... behind` (deploys what is behind).
+
+**In force:** the script's part since pull request #75 (`plan`, `verify`, `behind`; the older requests are unchanged). The workflow's part, steps 1 and 2 above, **once Alex or one of his sessions has replaced `deploy.yml`** with the text in that pull request's description: the engineering agent cannot change workflow files. Until then the workflow still chooses from each push's own diff, and the paragraph below still applies. The order matters: the server's checkout must hold the new script before the new workflow first asks it (`plan` is refused by the old script and the run fails, deploying nothing), and the checkout only moves during a server deploy. So: merge the pull request, run the workflow by hand with *services* `caddy` (no restart when the config is unchanged), then replace the workflow.
+
+**What it cost when the choice came from the push's diff** (seen 2027-01-01; found and fixed in pull request #75). Each run deployed only the services its own push touched. Runs wait in one queue, and GitHub keeps only the newest waiting run: an older one that has not started is cancelled. So a service changed by a cancelled run was rolled out only if a later push touched it too, and the same held for a rollout that failed. That afternoon seven runs were cancelled (the only cancelled runs in the last 400). The generation service was changed by ed025c7 and 6fbc47e, both cancelled, and ran the old code from 20:38 to about 21:19 UTC, when a run started by hand deployed it. The sync service was changed by 77528dd (the daily cap), cancelled, and the next run (9e05981, documents only) was green with nothing deployed; a run started by hand deployed it at 21:35. Until the new workflow is in place: after a burst of merges, look at `gh run list --workflow deploy.yml -L 10`, and for every cancelled or failed run check that a later successful run deployed the same services; if not, run the workflow by hand with *services* set to what was missed.
 
 **A host port belongs to one pod** (seen the same day). The server is one node, so a second workload asking for a host port already in use is never started, its rollout times out and the script rolls back. `server/sync-service/src/infra-host-ports.test.ts` reads every manifest in `infra/k3s` and fails a pull request that asks for a number twice. It cannot see a push straight to `main` before it lands.
 
