@@ -64,7 +64,11 @@ Lighthouse, mobile, local, software drawing, 2 runs each (the "before" is `main`
 | First and largest paint | 0.6 s | 0.6 to 0.7 s |
 | Layout shift | 0 | 0 to 0.023 |
 
-**What is left in the score** is the start itself on a machine with no graphics chip: running the game's code once (about 330 ms as Lighthouse counts it) and drawing the first frame with its shaders (about 1.1 s as it counts it). A score in the green (90) would need a blocking time near 0.2 s, which a 3D game that draws at all on such a machine will not reach. **PageSpeed Insights on the live site has not been re-run**; the numbers above are this lab's.
+**What is left in the score** is the start itself on a machine with no graphics chip: running the game's code once (about 330 ms as Lighthouse counts it) and drawing the first frame with its shaders (about 1.1 s as it counts it). A score in the green (90) would need a blocking time near 0.2 s, which a 3D game that draws at all on such a machine will not reach. The numbers above are this lab's.
+
+**PageSpeed Insights on the live site, after it went live (mobile, 2027-01-01 21:50 UTC): performance 64** (65 that morning). First and largest paint 0.8 s, layout shift 0.023, **total blocking time 4,530 ms (26,630 that morning)**, speed index 6.3 s (5.7). Accessibility 100, best practices 96, SEO 100. **The score did not move.** Google's machine is about three times slower than this lab: its report shows two long tasks of 3.0 s and 1.2 s while the first frame is drawn, against 0.5 s for running the game's code. Blocking time scores zero until it is under about two seconds, so drawing even one frame there costs the whole 30%.
+
+**What would move it (not built, Alex's call):** on a device with no graphics chip, draw nothing until the first touch: the welcome over the dark backdrop, and the scene starts when the visitor does, with a few seconds of loading bar after the tap on such a machine. By the report above that leaves about half a second of blocking there.
 
 Checked: `scripts/verify/rig/check-about.mjs` at phone size, all passing (the rig's pages start past the welcome, as a tab that has answered it does; `WELCOME=1` keeps it). Screens looked at with the welcome up and after a tap, at 390 × 844, 360 × 740, 844 × 390 and 1440 × 900: nothing clipped, no sideways scroll, Play and Give 48 px high; on a phone on its side "What's new" is left out for room. A card link goes straight in. **Not checked:** a device with a graphics chip (the welcome over a moving scene), a real phone, Safari, a returning player's visit.
 
