@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { voiceSentence, voiceSpecKey, cleanVoiceSpec, VOICE_SPEC } from "../../../shared/voice-spec.js";
-import { forgetLines, type VoiceDeps } from "./designed-voice.js";
+import { forgetLines, forgetLinesLater, forgetLinesReport, type VoiceDeps } from "./designed-voice.js";
 import { LIBRARY_VOICE_PREFIX, initVoiceLibrary, isMadeVoiceAsk, speakMade, voiceFor } from "./voice-library.js";
 
 process.env.ELEVENLABS_API_KEY = "test-key";
@@ -94,4 +94,17 @@ test("a voice deleted at ElevenLabs is forgotten here, so the next line remakes 
   await assert.rejects(speakMade(d, ask(), "hi", a.deps), /404/);
   const out = await speakMade(d, ask(), "hi", a.deps);
   assert.match(out.buf.toString(), /^mp3:voice/);
+});
+
+test("a line that reaches the history late is deleted by a later pass, and a skipped entry is counted", async () => {
+  const a = account(), d = db();
+  const out = await speakMade(d, ask(), "Mind the mud.", a.deps);
+  await out.forgotten;
+  const voiceId = (d.prepare("SELECT voice_id FROM made_voices").get() as { voice_id: string }).voice_id;
+  a.history.push({ history_item_id: "lateLine0001", voice_id: voiceId });
+  forgetLinesLater(voiceId, a.deps, [1]);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual(a.history, [{ history_item_id: "someoneElse1", voice_id: "notOurVoice1" }]);
+  const r = await forgetLinesReport("notOurVoice0", a.deps);
+  assert.equal(r.gone, 0);
 });

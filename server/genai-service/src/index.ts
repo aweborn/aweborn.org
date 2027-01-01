@@ -286,7 +286,8 @@ app.post("/tts", async (req, res) => {
         // Billed in ElevenLabs credits; the figure is the list price per character, as an estimate
         out = { asset: store(spoken.buf, "mp3", ASSET_DIR), costUsd: Math.round(MEDIA_USD.voicePerChar * line.length * 1e6) / 1e6 };
         provider = "elevenlabs-made-voice";
-        void spoken.forgotten.then((n) => { if (!n) console.warn(`[genai] tts ${ref}: no history entry was deleted at ElevenLabs for this line's voice`); });
+        // The line reaches their history a little later; speakMade has set later passes to delete it
+        void spoken.forgotten;
       } catch (err) {
         console.warn(`[genai] tts ${ref}: the created voice failed, using the ready-made one:`, ((err as Error).message ?? "").slice(0, 200));
       }

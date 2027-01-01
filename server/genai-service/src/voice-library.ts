@@ -18,7 +18,7 @@
  */
 import { createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { deleteVoice, designConfigured, designVoice, forgetLines, isVoiceRef, keepNamed, liveVoiceDeps, speakInVoice, type VoiceDeps } from "./designed-voice.js";
+import { deleteVoice, designConfigured, designVoice, forgetLines, forgetLinesLater, isVoiceRef, keepNamed, liveVoiceDeps, speakInVoice, type VoiceDeps } from "./designed-voice.js";
 
 export const LIBRARY_VOICE_PREFIX = "aweborn-voice ";
 const MAX = Math.max(1, parseInt(process.env.VOICE_LIBRARY_MAX ?? "25", 10) || 25);
@@ -80,5 +80,6 @@ export async function speakMade(db: DatabaseSync, ask: MadeVoiceAsk, text: strin
     throw err;
   }
   db.prepare("UPDATE made_voices SET last_used = ?, uses = uses + 1 WHERE spec_key = ?").run(Date.now(), ask.key);
+  forgetLinesLater(voiceId, deps);
   return { buf, forgotten: forgetLines(voiceId, deps) };
 }

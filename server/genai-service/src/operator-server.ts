@@ -41,7 +41,7 @@ import {
   BENCH_DELIVERY, BENCH_RATE, BENCH_SIZES, BENCH_VOICES, BenchRefused, LINE_MAX, WORDS_MAX,
   cleanBenchPersona, cleanHistory, lineAllowed, replyAs, writePersona, type BenchSize,
 } from "./npc-studio.js";
-import { VOICE_WORDS_MAX, designConfigured, designVoice, dropVoice, forgetLinesReport, isVoiceRef, keepVoice, speakDesigned, voiceAllowed } from "./designed-voice.js";
+import { VOICE_WORDS_MAX, designConfigured, designVoice, dropVoice, forgetLinesLater, forgetLinesReport, isVoiceRef, keepVoice, speakDesigned, voiceAllowed } from "./designed-voice.js";
 import { MEDIA_USD } from "./media.js";
 
 /**
@@ -164,6 +164,7 @@ async function speak(text: string, voice: string, size: BenchSize, voiceId?: str
   const id = hold(out.buf, out.costUsd);
   // As in the game: the line leaves our ElevenLabs history once it is spoken
   const forgot = voiceId ? await forgetLinesReport(voiceId) : undefined;
+  if (voiceId) forgetLinesLater(voiceId);
   console.log(`[operator] ${id}: spoken voice=${voiceId ? "created" : voice} chars=${text.length}${forgot !== undefined ? ` history entries deleted=${forgot.gone} of ${forgot.ours}${forgot.error ? ` (${forgot.error})` : ""}` : ""}`); // never the line
   return { id, costUsd: out.costUsd, ...(forgot !== undefined ? { forgot } : {}) };
 }

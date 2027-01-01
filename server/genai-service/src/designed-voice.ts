@@ -145,16 +145,21 @@ export async function forgetLines(voiceId: string, deps: VoiceDeps = liveVoiceDe
   return (await forgetLinesReport(voiceId, deps)).gone;
 }
 
+/** What one pass over a voice's history saw. `otherVoice` and `badId` count entries left alone; `keys` names the fields of the first entry (never its text). */
+export type ForgetReport = { gone: number; listed: number; ours: number; otherVoice?: number; badId?: number; keys?: string; error?: string };
+
 /** forgetLines with what it saw: entries listed, entries of this voice, entries deleted, and the error if the list or a delete failed. */
-export async function forgetLinesReport(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<{ gone: number; listed: number; ours: number; error?: string }> {
-  const r: { gone: number; listed: number; ours: number; error?: string } = { gone: 0, listed: 0, ours: 0 };
+export async function forgetLinesReport(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<ForgetReport> {
+  const r: ForgetReport = { gone: 0, listed: 0, ours: 0 };
   try {
     const res = await eleven(deps, "GET", `/history?page_size=100&voice_id=${voiceId}`);
     const items = ((await res.json()) as { history?: { history_item_id?: unknown; voice_id?: unknown }[] }).history ?? [];
     r.listed = items.length;
+    if (items[0] && typeof items[0] === "object") r.keys = Object.keys(items[0]).sort().join(",").slice(0, 400);
     for (const it of items) {
       // The filter is theirs; check it ourselves so nothing spoken in another voice is touched
-      if (it.voice_id !== voiceId || typeof it.history_item_id !== "string" || !/^[A-Za-z0-9]{8,64}$/.test(it.history_item_id)) continue;
+      if (it.voice_id !== voiceId) { r.otherVoice = (r.otherVoice ?? 0) + 1; continue; }
+      if (typeof it.history_item_id !== "string" || !/^[A-Za-z0-9_-]{8,64}$/.test(it.history_item_id)) { r.badId = (r.badId ?? 0) + 1; continue; }
       r.ours++;
       await eleven(deps, "DELETE", `/history/${it.history_item_id}`).then(() => { r.gone++; }, (err: unknown) => { r.error = (err as Error).message.slice(0, 160); });
     }
@@ -162,6 +167,22 @@ export async function forgetLinesReport(voiceId: string, deps: VoiceDeps = liveV
     r.error = (err as Error).message.slice(0, 160);
   }
   return r;
+}
+
+/**
+ * A spoken line reaches ElevenLabs' history a little after the sound comes back (seen live
+ * 2027-01-01: nothing listed right after the first line, that line listed after the second).
+ * So the pass right after a line misses that line; these later passes catch it, and the last
+ * line of a conversation with it. Timers do not keep the process alive.
+ */
+export const FORGET_AGAIN_MS = [15_000, 90_000];
+export function forgetLinesLater(voiceId: string, deps: VoiceDeps = liveVoiceDeps(), delays: number[] = FORGET_AGAIN_MS): void {
+  for (const ms of delays) {
+    const t = setTimeout(() => {
+      void forgetLinesReport(voiceId, deps).then((r) => { if (r.error) console.warn(`[voices] later history pass failed: ${r.error}`); });
+    }, ms);
+    t.unref?.();
+  }
 }
 
 /** Keep a preview as a voice under a name of ours (the voice library). */
@@ -180,6 +201,8 @@ export async function deleteVoice(voiceId: string, deps: VoiceDeps = liveVoiceDe
 /** Delete a voice this bench made. Refuses any other voice in the account. */
 export async function dropVoice(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<void> {
   if (!(await isBenchVoice(voiceId, deps))) throw new Error("that is not a voice this page made");
+  // Its lines first: once the voice is gone nothing here would ask for them again
+  await forgetLinesReport(voiceId, deps);
   await eleven(deps, "DELETE", `/voices/${voiceId}`);
   known.delete(voiceId);
 }
