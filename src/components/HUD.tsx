@@ -205,7 +205,11 @@ export function HUD() {
       <KeybindingsPanel />
       {/* Top left — Brand + player ("Save your player") */}
       <div className="hud-top-left">
-        <div className="hud-brand">aweborn</div>
+        {/* The wordmark is the way to the About page; at a desk the word "About" stands beside it */}
+        <div className="hud-brand-row">
+          <a id="hud-about" className="hud-brand" href="/about.html" target="_blank" rel="noopener" aria-label="aweborn: about Aweborn">aweborn</a>
+          <a id="hud-about-word" className="hud-about-word" href="/about.html" target="_blank" rel="noopener">About</a>
+        </div>
         <PlayerAccount />
         <WorldIndexChip />
         <JourneyChip />
