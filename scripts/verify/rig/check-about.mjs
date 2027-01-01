@@ -23,6 +23,7 @@ import { launch, open, sleep, waitFor, store, VIEWPORTS, RIG_DIR, WEB } from "./
 
 const sizes = process.env.VP ? [process.env.VP] : Object.keys(VIEWPORTS);
 const ORIGIN = "5949dfc5-3a9b-46b7-a2c8-ad19323c5fa7"; // shared/crdt-schema.ts → ORIGIN_WORLD_ID
+const ABOUT_SHORT = /ABOUT_SHORT = '([^']+)'/.exec(readFileSync(new URL("../../../src/lib/about.ts", import.meta.url), "utf8"))[1];
 const ABOUT_LINE = /'(Aweborn is a 501[^']+)'/.exec(readFileSync(new URL("../../../src/lib/about.ts", import.meta.url), "utf8"))[1];
 const PAGES = ["about", "programs", "contact", "giving", "privacy", "terms", "404"];
 const MENU = { about: "About", programs: "What we do", giving: "Giving", contact: "Contact" };
@@ -80,7 +81,7 @@ for (const size of sizes) {
   const page = await open(browser, WEB, size, ctx, { firstTimer: true });
   const step = () => store(page, "stores/tutorialStore", "useTutorialStore", (s) => s.step);
   const world = () => store(page, "stores/universeStore", "useUniverseStore", (s) => s.activeWorldId);
-  const there = await waitFor(async () => (await world()) === ORIGIN && (await step()) === "walk" && (await box(page, "#tutorial-card")) && (await box(page, "#about-strip")), 120000);
+  const there = await waitFor(async () => (await world()) === ORIGIN && (await step()) === "walk" && (await box(page, "#tutorial-card")) && (await box(page, "#about-strip")), 300000); // this server draws slowly, more so with other work running beside it
   // The rig serves the game without its fonts, and the server's stand-in is wider than Inter.
   // Sizes are measured in the game's real font, from the site's own files.
   await page.evaluate(async () => {
@@ -90,26 +91,25 @@ for (const size of sizes) {
     }
     await new Promise((r) => setTimeout(r, 300));
   });
-  if (!there) console.log(`  (waited 120 s: world ${await world()}, step ${await step()}, card ${!!(await box(page, "#tutorial-card"))}, strip ${!!(await box(page, "#about-strip"))})`);
+  if (!there) console.log(`  (waited 300 s: world ${await world()}, step ${await step()}, card ${!!(await box(page, "#tutorial-card"))}, strip ${!!(await box(page, "#about-strip"))})`);
   await sleep(1500); // the strip's own fade-in
   const strip = await box(page, "#about-strip"), card = await box(page, "#tutorial-card");
   // The link is drawn as text at the end of the line; what a thumb hits is its ::after
   const link = await page.evaluate(() => { const a = document.querySelector("#about-strip-link"); if (!a) return null; const r = a.getBoundingClientRect(), af = getComputedStyle(a, "::after"); const dy = -parseFloat(af.top) || 0, dx = -parseFloat(af.left) || 0; return { left: r.left - dx, top: r.top - dy, right: r.right + dx, bottom: r.bottom + dy, w: r.width + 2 * dx, h: r.height + 2 * dy, vw: innerWidth, vh: innerHeight }; });
-  const text = await page.evaluate(() => document.querySelector("#about-strip")?.textContent ?? "");
-  check(`first screen @ ${size}: the mission line and a link to the About page are on screen with nothing opened`, !!there && text.startsWith(ABOUT_LINE) && onScreen(strip) && onScreen(link), `strip ${fmt(strip)}`);
+  const text = await page.evaluate(() => document.querySelector("#about-strip")?.innerText ?? ""); // what is drawn: the whole line at a desk, the short form on a phone
+  check(`first screen @ ${size}: ${touch ? "what Aweborn is, in short," : "the mission line"} and a link to the About page are on screen with nothing opened`, !!there && text.startsWith(touch ? ABOUT_SHORT : ABOUT_LINE) && !(touch && text.includes("Our mission")) && onScreen(strip) && onScreen(link), `strip ${fmt(strip)}`);
   check(`first screen @ ${size}: the link is a touch target and leads to /about.html`, !!link && link.h >= 44 && link.w >= 44 && (await page.evaluate(() => document.querySelector("#about-strip-link")?.getAttribute("href"))) === "/about.html", fmt(link));
   check(`first screen @ ${size}: the strip is clear of the tutorial's card`, !!card && !overlap(strip, card), `card ${fmt(card)}`);
   const others = touch ? ["#touch-stick-left", ".hud-brand", ".hud-top-right > *"] : [".hud-top-left", ".hud-top-right > *", ".hud-bottom-left > *", "#create-open", ".chat-toggle"];
   for (const sel of others) { const b = await box(page, sel); if (b) check(`first screen @ ${size}: the strip is clear of ${sel}`, !overlap(strip, b), fmt(b)); }
-  // AGENTS.md, rule 6 asks that what is drawn over the world stays near a quarter of the screen
-  // while playing. The card, the stick and the top row took 21 to 23% before the strip; with it,
-  // for this one step, the total is printed here and held under 35% so it cannot grow unseen.
+  // AGENTS.md, rule 6: what is drawn over the world stays within a quarter of the screen while
+  // playing. The card, the stick and the top row take most of that by themselves; the strip has to fit in the rest.
   if (touch && strip) {
     const parts = [strip, card, await box(page, "#touch-stick-left"), await box(page, ".hud-top-right > *"), await box(page, ".hud-brand")].filter(Boolean);
     const share = parts.reduce((a, b) => a + b.w * b.h, 0) / (strip.vw * strip.vh);
-    check(`first screen @ ${size}: card, strip, stick and top row together cover under 35% of the screen`, share < 0.35, `${(share * 100).toFixed(1)}%, the strip alone ${((strip.w * strip.h) / (strip.vw * strip.vh) * 100).toFixed(1)}%`);
+    check(`first screen @ ${size}: card, strip, stick and top row together cover a quarter of the screen or less`, share <= 0.25, `${(share * 100).toFixed(1)}%, the strip alone ${((strip.w * strip.h) / (strip.vw * strip.vh) * 100).toFixed(1)}%`);
   }
-  check(`first screen @ ${size}: the strip takes under 12% of the screen`, !!strip && (strip.w * strip.h) / (strip.vw * strip.vh) < 0.12, strip ? ((strip.w * strip.h) / (strip.vw * strip.vh)).toFixed(3) : "");
+  check(`first screen @ ${size}: the strip takes under 5% of the screen`, !!strip && (strip.w * strip.h) / (strip.vw * strip.vh) < 0.05, strip ? ((strip.w * strip.h) / (strip.vw * strip.vh)).toFixed(3) : "");
   const size14 = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector(".about-strip__line") ?? document.body).fontSize));
   check(`first screen @ ${size}: the line is at least 14px`, size14 >= 14, String(size14));
   await page.screenshot({ path: `${RIG_DIR}/about-first-screen-${size}.png` });

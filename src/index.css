@@ -292,14 +292,18 @@ html.touch-ui .hud-about-word { display: none; }
   font-weight: 600; color: var(--color-accent-secondary); text-underline-offset: 3px;
 }
 .about-strip__link::after { content: ''; position: absolute; inset: -15px -6px; }
+.about-strip__short { display: none; }
+/* A phone: the short form, as wide as its words, in the corner beside the stick */
 html.touch-ui .about-strip {
   top: auto;
-  left: 156px;
+  left: auto;
   right: calc(12px + env(safe-area-inset-right, 0px));
   bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   width: auto;
-  max-width: 420px;
+  max-width: calc(100vw - 168px - env(safe-area-inset-right, 0px));
 }
+html.touch-ui .about-strip__full { display: none; }
+html.touch-ui .about-strip__short { display: inline; }
 @keyframes about-strip-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .about-strip { animation: none; } }
 

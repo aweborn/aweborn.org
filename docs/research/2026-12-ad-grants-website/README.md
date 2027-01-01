@@ -53,12 +53,21 @@ Which of these Google's reviewer saw is not known.
 5. The service worker no longer keeps a plain file opened in the address bar (`robots.txt`) as
    the game's offline page.
 
-**For Alex, on the strip:** it adds to what is drawn over the world during the first step.
-Measured in the game's font, card + strip + stick + top row cover 24% of the screen at
-390 × 844, 30% at 360 × 740 and 25% at 844 × 390 (the strip alone 8%, 11% and 10%). The design
-standard asks for about a quarter while playing. Options if that is too much: the strip only
-at a desk; or a shorter line on a phone ("A 501(c)(3) non-profit · About Aweborn"); or no
-strip, keeping the wordmark link and ••• More.
+**The strip on a phone is the short form (decided 2027-01-01).** The first build showed the
+whole mission line at every size; with it, card + strip + stick + top row covered 24% of the
+screen at 390 × 844, 30% at 360 × 740 and 25% at 844 × 390, over the design standard's quarter
+on a small phone. Asked on the task (AWE-144), the answer was "Shorter on a phone", entered by
+a session of Alex's as its own reading (*"not Alex's word; he is told and can change it"*),
+with: bring every phone size to 25% or under. A phone now shows "A 501(c)(3) non-profit." and
+the link "About Aweborn"; a desk keeps the whole line. Measured in the game's font:
+
+| Size | Card + strip + stick + top row | The strip alone |
+| --- | --- | --- |
+| 390 × 844 | 20.6% | 3.8% |
+| 360 × 740 | 23.7% | 4.0% |
+| 844 × 390 | 18.8% | 3.2% |
+
+`check-about.mjs` holds each phone size to a quarter.
 
 ## PageSpeed Insights, mobile
 
@@ -95,8 +104,9 @@ on this. Three ways, smallest first:
 - `scripts/verify/rig/check-about.mjs`, all four sizes (390 × 844, 360 × 740, 844 × 390,
   1440 × 900), headless Chrome on the operations server: the menu on all seven text pages,
   links, the first screen, the strip leaving after the first step, ••• More, the loading
-  screen. On one run the first screen at phone size did not come up within two minutes and the
-  checks for it failed; the next two runs passed. The server draws the 3D scene slowly.
+  screen. Twice the first screen at a phone size did not come up within two minutes and the
+  checks for it failed (the second time three other runs were working on the server); the
+  check now waits five minutes, and the runs after passed. The server draws the 3D scene slowly.
 - `node --test infra/test/*.test.mjs`: the routing function, taken out of the template.
 - Typecheck, lint, build; `check-firstlight.mjs` at phone size as a regression check.
 - **Not checked:** a real phone or a desktop browser other than headless Chrome; Safari;

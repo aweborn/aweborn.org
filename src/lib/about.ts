@@ -7,3 +7,6 @@
  */
 export const ABOUT_LINE =
   'Aweborn is a 501(c)(3) non-profit (EIN 41-4945118). Our mission: learning how people build trust and work well together.'
+
+/** The short form, for the strip on a phone's first screen (`AboutStrip.tsx`): what Aweborn is, from the line above. */
+export const ABOUT_SHORT = 'A 501(c)(3) non-profit.'
