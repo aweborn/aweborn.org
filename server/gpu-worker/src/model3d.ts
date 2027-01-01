@@ -20,7 +20,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addAmbientIdle, addSkeletalIdle, parseGlb, rigLooksSane, writeGlb, type IdleInfo } from "./animate.ts";
+import { addAmbientIdle, addAmbientTalk, addSkeletalIdle, addSkeletalTalk, parseGlb, rigLooksSane, writeGlb, type IdleInfo, type TalkInfo } from "./animate.ts";
 import type { MotionPlan } from "./motion.ts";
 
 /** How the model's front was found and how far it was turned to face +Z (model3d/facing.py). */
@@ -44,6 +44,8 @@ export interface Model3dDetail {
   /** Most memory in use on the card during a stage, MB. */
   peakVramMb: Record<string, number>;
   idle: IdleInfo;
+  /** The speaking clip, "talk": body movement to play over idle, its weight following the voice (animate.ts). */
+  talk: TalkInfo;
   /** Which rule picked the motion (motion.ts). */
   rule: string;
   /** "ok", "not tried", or why the rig was not used. */
@@ -80,20 +82,23 @@ export async function buildModel(tools: Model3dTools, png: Buffer, seed: number,
     await tools.releaseCard().catch(() => {});
   }
   const t = now();
-  let idle: IdleInfo, out: Buffer;
+  let idle: IdleInfo, talk: TalkInfo, out: Buffer;
   try {
     if (!rigged) throw new Error("no rig");
     const g = parseGlb(rigged);
     idle = addSkeletalIdle(g);
+    // A skeleton with nothing to nod (legs under a hip) keeps its idle and speaks as a thing does.
+    try { talk = addSkeletalTalk(g); } catch { talk = addAmbientTalk(g, "base"); }
     out = writeGlb(g);
   } catch (err) {
     if (rigged) rig = `refused: ${err instanceof Error ? err.message : "the skeletal idle could not be baked"}`;
     const g = parseGlb(shaped.glb);
     idle = addAmbientIdle(g, plan.ambient);
+    talk = addAmbientTalk(g, plan.ambient.pivot);
     out = writeGlb(g);
   }
   stages.animate = Math.round((now() - t) / 100) / 10;
-  return { glb: out, detail: { stages, peakVramMb, idle, rule: plan.why, rig, faces: shaped.faces, ...(shaped.facing ? { facing: shaped.facing } : {}) } };
+  return { glb: out, detail: { stages, peakVramMb, idle, talk, rule: plan.why, rig, faces: shaped.faces, ...(shaped.facing ? { facing: shaped.facing } : {}) } };
 }
 
 // ---------- the real box ----------

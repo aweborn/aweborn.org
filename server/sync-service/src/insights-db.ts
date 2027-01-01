@@ -73,7 +73,7 @@ const DICTIONARY: Array<[string, string, string]> = [
   ["sessions", "t_scene", "ms to the 3D scene being up: the first load."],
   ["sessions", "t_input", "ms to the first touch, click or key."],
   ["sessions", "t_move", "ms to the star first being 3 units from where it was at that first touch."],
-  ["sessions", "t_world", "ms to first being inside a world. A card for a world lands inside it: count it as the player's own entry only when t_world > t_input."],
+  ["sessions", "t_world", "ms to first being inside a world. A card for a world lands inside it: count it as the player's own entry only when t_world > t_input. Origin is a world here since the 2026-12-31 build (a first-timer starts inside it), and was left out from 2026-12-28 until then."],
   ["sessions", "frames", "Frames counted while visible. Under 60, ignore the frame columns."],
   ["sessions", "frame_p50", "Median frame time, ms. 16.7 = 60 a second, 33 = 30."],
   ["sessions", "frame_p95", "95th-percentile frame time, ms. Over 34 = choppy."],

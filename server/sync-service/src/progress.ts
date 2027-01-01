@@ -21,7 +21,7 @@
  */
 
 import type Database from "better-sqlite3";
-import type { PlayerProgress } from "../../../shared/crdt-schema.js";
+import { ORIGIN_WORLD_ID, type PlayerProgress } from "../../../shared/crdt-schema.js";
 import {
   REQUIRED_CHAPTERS,
   REQUIRED_SKILLS,
@@ -184,8 +184,22 @@ export class Progress {
     this.inheritTaught(characterId);
     const r = this.load(characterId);
     const stats = parseStats(r.stats);
-    const v = progressView(r.xp, stats, r.chapter, this.worldsInFrontier());
+    const v = { ...progressView(r.xp, stats, r.chapter, this.worldsInFrontier()), newcomer: this.newcomer(characterId, stats) };
     return { ...v, levelsSinceVoyager: r.level_at_warp === null ? 0 : Math.max(0, v.level - r.level_at_warp) };
+  }
+
+  /**
+   * Has this character been inside no world but Origin? The pointer to a newcomer's first world
+   * hangs on it. Origin counts as a visit like any world (Alex, 2026-12-31), and everyone who
+   * starts in Firstlight has that one visit before they have seen any other world.
+   */
+  private newcomer(characterId: string, stats: ProgressStats): boolean {
+    if (stats.visits === 0) return true;
+    if (stats.visits > 1) return false;
+    const other = this.db
+      .prepare(`SELECT 1 FROM xp_event WHERE character_id = ? AND kind = 'visit' AND ref IS NOT ? LIMIT 1`)
+      .get(characterId, ORIGIN_WORLD_ID);
+    return !other;
   }
 
   /**

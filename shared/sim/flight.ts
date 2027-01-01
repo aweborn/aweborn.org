@@ -323,7 +323,7 @@ export function stepFlight(s: FlightSimState, input: InputFrame, world: SimWorld
   }
 
   // ── Beginner leash: bleed outward speed, ease the overshoot back ──
-  info.leashed = applyLeash(s, world.leashRadius);
+  info.leashed = applyLeash(s, world.leashRadius, world.leashCenter ?? ORIGIN_POSITION);
   return info;
 }
 
@@ -376,9 +376,9 @@ function autoOrient(s: FlightSimState, fx: number, fy: number, fz: number): void
 }
 
 /** Beginner cradle (Rough Draft M3c), now per sim step. Returns true while pulling. */
-function applyLeash(s: FlightSimState, R: number | null): boolean {
+function applyLeash(s: FlightSimState, R: number | null, c: { x: number; y: number; z: number }): boolean {
   if (R === null) return false;
-  const dx = s.px - ORIGIN_POSITION.x, dy = s.py - ORIGIN_POSITION.y, dz = s.pz - ORIGIN_POSITION.z;
+  const dx = s.px - c.x, dy = s.py - c.y, dz = s.pz - c.z;
   const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (r <= R || r === 0) return false;
   const ux = dx / r, uy = dy / r, uz = dz / r;
@@ -387,9 +387,9 @@ function applyLeash(s: FlightSimState, R: number | null): boolean {
     s.vx -= ux * out; s.vy -= uy * out; s.vz -= uz * out;
   }
   const target = R + (r - R) * LEASH_EASE_PER_STEP;
-  s.px = ORIGIN_POSITION.x + ux * target;
-  s.py = ORIGIN_POSITION.y + uy * target;
-  s.pz = ORIGIN_POSITION.z + uz * target;
+  s.px = c.x + ux * target;
+  s.py = c.y + uy * target;
+  s.pz = c.z + uz * target;
   return true;
 }
 

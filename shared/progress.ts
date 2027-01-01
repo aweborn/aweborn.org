@@ -304,6 +304,11 @@ export interface ProgressView {
   voyager: boolean;
   /** The required set (chapters 1 to 4) is done: the tutorial is behind this character. */
   requiredDone: boolean;
+  /**
+   * Has been inside no world but Origin (the server's answer; absent from an older server).
+   * The pointer to a newcomer's first world hangs on it.
+   */
+  newcomer?: boolean;
   stats: ProgressStats;
 }
 

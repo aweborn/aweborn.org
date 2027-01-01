@@ -85,7 +85,8 @@ test("a thing: picture, card taken, mesh, card given back, an ambient idle that 
   assert.equal(d.peakVramMb.shape, 9000);
   const glb = await b.file("m1");
   await valid(glb);
-  assert.deepEqual(animationsOf(glb), ["idle"]);
+  assert.deepEqual(animationsOf(glb), ["idle", "talk"]);
+  assert.equal(d.talk.tier, "ambient");
   assert.equal(parseGlb(glb).json.nodes.find((n: { name?: string }) => n.name === "idle_pivot").translation[1], 3, "it hangs from its top");
 
   // The picture's prompt was wrapped for a plain background; ComfyUI was cleared for the mesh model.
@@ -114,6 +115,10 @@ test("a creature: rigged, and the idle is on its skeleton", async () => {
   const glb = await b.file("m2");
   await valid(glb);
   assert.ok(parseGlb(glb).json.skins.length === 1);
+  // It can speak: a second clip on the same skeleton, and the job says which bone it took for the head.
+  assert.deepEqual(animationsOf(glb), ["idle", "talk"]);
+  assert.equal(j.detail!.talk.tier, "rigged");
+  assert.equal(parseGlb(glb).json.nodes[j.detail!.talk.head!].name, "neck");
   b.close();
 });
 

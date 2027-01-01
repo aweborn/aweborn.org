@@ -76,7 +76,7 @@ import {
 } from '../stores/heldItemStore'
 import { snapQuarterTurn, snapTurnStep } from '@aweborn/shared/library'
 import { progress, useProgressStore } from '../stores/progressStore'
-import { leashRadius, noteLeashed } from '../systems/leash'
+import { leashNow, noteLeashed } from '../systems/leash'
 // Slingshot impulse multiplier (scales the velocity burst on slingshot exit,
 // applied once per pass) now lives in the shared sim; imported for the log line.
 import { SLINGSHOT_IMPULSE_MULTIPLIER } from '@aweborn/shared/sim/flight'
@@ -159,23 +159,25 @@ function FlightSystem() {
   useEffect(() => {
     const sync = () => {
       const view = useProgressStore.getState().view
-      targetLock.setNewcomer(view != null && view.stats.visits === 0)
+      // Until a player has been inside a world other than Origin, the lock skips Origin (shared/targetPointer.ts).
+      // Origin itself counts as a visit since 2026-12-31, so the count alone no longer says it
+      targetLock.setNewcomer(view != null && (view.newcomer ?? view.stats.visits === 0))
     }
     sync()
     // …and only for a world they can enter (not 18+ behind a closed door) and reach (inside the cradle)
-    targetLock.newcomerCanGo = (w) =>
-      newcomerCanGo(
+    targetLock.newcomerCanGo = (w) => {
+      // From the centre of the leash that holds them: Origin, or the world their card opened (shared/leash.ts)
+      const leash = leashNow(flightController.position)
+      const from = leash.center ?? ORIGIN_POSITION
+      return newcomerCanGo(
         {
           adult: isAdultWorld(w),
-          distanceFromOrigin: Math.hypot(
-            w.resolvedPosition.x - ORIGIN_POSITION.x,
-            w.resolvedPosition.y - ORIGIN_POSITION.y,
-            w.resolvedPosition.z - ORIGIN_POSITION.z,
-          ),
+          distanceFromLeash: Math.hypot(w.resolvedPosition.x - from.x, w.resolvedPosition.y - from.y, w.resolvedPosition.z - from.z),
         },
         doorOpen(),
-        leashRadius(),
+        leash.radius,
       )
+    }
     const unsub = useProgressStore.subscribe(sync)
     return unsub
   }, [])
@@ -221,7 +223,8 @@ function FlightSystem() {
     prevPos.current.copy(flightController.position)
     const speedSqBefore = flightController.velocity.lengthSq()
     let substeps = 0
-    const simWorld = gravitySystem.simWorld(worlds, leashRadius())
+    const leash = leashNow(flightController.position)
+    const simWorld = gravitySystem.simWorld(worlds, leash.radius, leash.center)
     const input = flightController.sampleInput() // actions don't change within a frame
     let gravResult = gravitySystem.calculate(
       flightController.position,
@@ -248,7 +251,7 @@ function FlightSystem() {
     }
 
     // ── Beginner cradle (M3c): the pull ran in the sim; tell them why ──
-    if (leashed) noteLeashed()
+    if (leashed) noteLeashed(leash.center !== null)
 
     // ── Camera (per-frame for smooth visuals; snap on first frame + after teleports) ──
     const teleportSnap = teleportSystem.consumeSnapRequest()
@@ -892,14 +895,12 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         }
       }
     }
-    // Origin's own places (Phase 11): the Wellkeeper, the card portal, the door out. A sealed
-    // card portal (no card tapped yet) has nothing to enter, so the button stays KICK there.
+    // Origin's own places (Phase 11): the Wellkeeper, the card portal, the door out. A card
+    // portal with no card tapped yet has nothing to enter, so the button stays KICK there.
+    // (It is no longer sealed for a first-timer: a card opens its world on the first tap, 2026-12-31.)
     const fixture = activeWorldId === ORIGIN_WORLD_ID ? originFixtureAt(x, z) : null
     const lastCard = fixture?.id === 'cardPortal' ? useLastCard.getState().card : null
-    // …and so has one that is sealed: a first-timer reaches their card's world by leaving and flying (Q1b)
-    const view = useProgressStore.getState().view
-    const portalSealed = !!view && !view.requiredDone
-    const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || (lastCard !== null && !portalSealed))
+    const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || lastCard !== null)
     // Firstlight's teachers (slice 4): none stands within reach of a fixture, so one or the other
     const teacher = activeWorldId === ORIGIN_WORLD_ID && !useFixture ? teacherAt(x, z) : null
     sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal || useFixture || teacher !== null

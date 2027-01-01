@@ -135,7 +135,7 @@ class FlightController {
       simLink.reset(s)
     }
     stepFlight(s, input, world, this._info)
-    simLink.record(input, s, world.leashRadius)
+    simLink.record(input, s, world.leashRadius, world.leashCenter ?? null)
     this.position.set(s.px, s.py, s.pz)
     this.velocity.set(s.vx, s.vy, s.vz)
     this.quaternion.set(s.qx, s.qy, s.qz, s.qw)
@@ -153,8 +153,9 @@ class FlightController {
       return
     }
     const info = newStepInfo()
-    for (const { frame, leash } of later) {
-      stepFlight(s, frame, leash === world.leashRadius ? world : { bodies: world.bodies, leashRadius: leash }, info)
+    for (const { frame, leash, center } of later) {
+      const same = leash === world.leashRadius && center === (world.leashCenter ?? null)
+      stepFlight(s, frame, same ? world : { bodies: world.bodies, leashRadius: leash, leashCenter: center }, info)
     }
   }
 

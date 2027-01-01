@@ -78,15 +78,15 @@ class GravitySystem {
    * The sim's view of the universe right now. Bodies are rebuilt only when
    * the worlds map changes or the sim clock ticks over a minute.
    */
-  simWorld(worlds: Map<string, WorldEntry>, leashRadius: number | null): SimWorld {
+  simWorld(worlds: Map<string, WorldEntry>, leashRadius: number | null, leashCenter: SimWorld['leashCenter'] = null): SimWorld {
     const now = Math.floor(Date.now() / SIM_CLOCK_MS) * SIM_CLOCK_MS
     if (worlds !== this._bodiesFor || now !== this._bodiesAt) {
       this._bodies = buildBodies(worlds.values(), now)
       this._bodiesFor = worlds
       this._bodiesAt = now
     }
-    if (this._world.bodies !== this._bodies || this._world.leashRadius !== leashRadius) {
-      this._world = { bodies: this._bodies, leashRadius }
+    if (this._world.bodies !== this._bodies || this._world.leashRadius !== leashRadius || (this._world.leashCenter ?? null) !== leashCenter) {
+      this._world = { bodies: this._bodies, leashRadius, leashCenter }
     }
     return this._world
   }
@@ -100,7 +100,7 @@ class GravitySystem {
     playerVel: THREE.Vector3,
     worlds: Map<string, WorldEntry>,
   ): GravityResult {
-    const world = this.simWorld(worlds, this._world.leashRadius)
+    const world = this.simWorld(worlds, this._world.leashRadius, this._world.leashCenter ?? null)
     const g = computeGravity(playerPos.x, playerPos.y, playerPos.z, playerVel.x, playerVel.y, playerVel.z, world.bodies, this._out)
     return this.resultFrom(g, world, worlds)
   }

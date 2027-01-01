@@ -15,7 +15,7 @@ import { useUniverseStore } from '../stores/universeStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { inputManager } from '../systems/InputManager'
 import { targetLock } from '../systems/TargetLock'
-import { showNotice } from '../systems/TeleportSystem'
+import { showNotice, teleportSystem } from '../systems/TeleportSystem'
 import { WorldCard } from './WorldCard'
 import { matchesBinding, keyLabel } from '../stores/keybindingStore'
 import { CardPaintingControl } from './CardPaintingControl'
@@ -110,6 +110,7 @@ export function WorldIndex() {
   const setOpen = useWorldIndexStore((s) => s.setOpen)
   const entries = useIndexEntries()
   const ready = useWorldIndexStore((s) => s.ready)
+  const inOrigin = useUniverseStore((s) => s.activeWorldId === ORIGIN_WORLD_ID)
   const characters = usePlayerCharacters()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState<Filter>('all')
@@ -258,6 +259,12 @@ export function WorldIndex() {
               )}
             </p>
           </div>
+          {/* The way back to Origin that is always there, for everyone, guests too (Alex, 2026-12-31) */}
+          {!selected && !inOrigin && (
+            <button type="button" id="wi-origin" className="wi-origin" onClick={() => { setOpen(false); void teleportSystem.goToOrigin() }}>
+              <span aria-hidden="true">✦ </span>Go to Origin
+            </button>
+          )}
           {!selected && total > 0 && (
             <div className="wi-filters" role="radiogroup" aria-label="Show">
               {(['all', 'visited', 'sighted'] as const).map((f) => (
