@@ -10,6 +10,8 @@ const browser = await puppeteer.launch({ executablePath: "/usr/bin/google-chrome
 const page = await browser.newPage(); const phone = profile === "phone";
 await page.setViewport(phone ? { width: 412, height: 823, deviceScaleFactor: 1.75, isMobile: true, hasTouch: true } : { width: 1440, height: 900 });
 const cdp = await page.createCDPSession(); if (cpu > 1) await cdp.send("Emulation.setCPUThrottlingRate", { rate: cpu });
+// PLAY=1: past the welcome (src/lib/welcome.ts), to time the game itself. Without it the home page rests on the welcome and "play" stays null.
+if (process.env.PLAY) await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem("aweborn.welcome", "1"); } catch {} });
 page.on("pageerror", (e) => console.log("pageerror", String(e).slice(0, 200)));
 await page.evaluateOnNewDocument(() => { window.__lt = []; window.__frames = [];
   new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ type: "longtask", buffered: true });

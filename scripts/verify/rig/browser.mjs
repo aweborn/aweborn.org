@@ -23,6 +23,9 @@ export async function open(browser, url = WEB, viewport = "phone", context = nul
   page.on("pageerror", (e) => page.errors.push(String(e)));
   page.on("console", (m) => { if (m.type() === "error") page.errors.push(m.text()); });
   await stubCdn(page);
+  // The welcome (src/lib/welcome.ts) waits for a first touch or key on a first visit and on this rig's
+  // software drawing. A walkthrough is past it, as a tab that has answered it once is; WELCOME=1 keeps it.
+  if (!process.env.WELCOME) await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem("aweborn.welcome", "1"); } catch {} });
   // SLOW=<n> divides the page's CPU by n: how a walkthrough is checked against a machine that draws a frame or two a second
   if (Number(process.env.SLOW) > 1) await (await page.createCDPSession()).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.SLOW) });
   if (!firstTimer || flyLeft) await playedBeforeBoot(page, flyLeft);

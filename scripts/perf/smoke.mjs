@@ -40,6 +40,8 @@ const ctx = await browser.createBrowserContext();
 
 async function open(url) {
   const page = await ctx.newPage();
+  // Past the welcome (src/lib/welcome.ts), as a tab that has answered it once is: these scripts time and open the game itself
+  await page.evaluateOnNewDocument(() => { try { sessionStorage.setItem("aweborn.welcome", "1"); } catch {} });
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
   page.errors = [];
   page.on("pageerror", (e) => page.errors.push(String(e).slice(0, 240)));
