@@ -103,3 +103,13 @@ From the counsel agent's review (AWE-131). Its advice is what the pull request d
 2. **Refused requests in words, and 18+ pictures refused on our own box:** no record (its advice, and how it is built), a count mailed to Alex with no words and no record ("3 refusals on this line from one account today"), or a record.
 
 For the attorney list, added by the counsel agent to question 39: is an AI agent reading the facts of a report, before or after it is filed, a "disclosure" under § 2258A(g)(4)? She runs on an outside company's servers, so what she reads passes through them. It is the reason her reading is kept short, early, and ended when a record is closed.
+
+## After the merge (2027-01-01)
+
+Alex had pull request 50 merged on 2027-01-01 (ed025c7).
+
+- **The merge stopped the sync service from deploying, twice.** The pull request gave the reader host port 1241. The GPU operator's page, added to `main` on the day this was written, already had it, and a host port belongs to one pod: the sync service's new pod was never started, the rollout timed out and the deploy script put the last good version back (the runs that rolled out ed025c7 and 7960224). The game stayed up on the version from before the merge, and nothing merged in those minutes reached the sync service. A Claude session of Alex's moved the reader to 1242 (0c3d5e3) and that deploy succeeded. The engineering agent had looked for port numbers in the sync service's manifest and not in the others. A test now fails any pull request that asks for a host port twice (`server/sync-service/src/infra-host-ports.test.ts`).
+- **Checked after that deploy, from outside:** the game's `/health` answers; `GET /api/admin/report-facts` with no token answers 401, so the new code is the one running; port 1242 gives no answer from the internet.
+- **The generation service does not have its half yet.** Its deploy runs were cancelled in the queue ([HANDOFF.md](../../HANDOFF.md#ci-server-deploys)), so `GET /library/:sha/facts` and the job id in the sweep's list are not live. Until it is deployed, a record is still written and Alex is still mailed, but it has no size, maker or place of preservation, and a file stopped by the background sweep has no account (the sweep finds the maker through the job id). The missing file facts fill in at the next read once the service answers; the account does not. **One manual run of the deploy workflow with *services* `genai-service` closes this.** The engineering agent cannot start one.
+- **Still off:** the staff reader, until its token and the Tailnet grant for 1242 exist (above).
+- **Not checked:** a real record. None can be made without a file the check stops or the admin token.
