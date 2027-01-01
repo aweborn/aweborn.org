@@ -35,6 +35,7 @@ Provider-agnostic: the table below is keyed by **what the player makes**, so we 
 | Voice / narration | Gemini 2.5 Flash TTS ($10 / M audio tokens, ~25 tokens/s) (ElevenLabs $0.05–0.10 / min) | 1 min | ≈ $0.015 | **1.5** |
 | Voice line (2026-11-01, live) | ElevenLabs v4 Turbo via OpenRouter TTS, $0.04 / 1k chars (69 chars measured $0.00276) | 200 chars | $0.008 | **0.8** |
 | Animate a model (2026-11-01, live) | Meshy remesh 5 + rig 5 + 4 clips × 3 = 22 credits | one rig | ≈ $0.44 | **44** (hold 50) |
+| Make a posed model again, then animate it (2027-01-01) | one model in an A-pose, then the rig above | one model + one rig | ≈ $0.60 + $0.44 | **≈ 104** (holds 60, then 50; the button says 110) |
 | Give it a mind (2026-11-01, live) | persona (Sonnet 5.5) + safety ×2 + spoken greeting | once | ≈ $0.011 | **≈ 1.1** (hold 6) |
 | A mind's reply (2026-11-01, live) | Haiku 5.5 ($0.10 / $0.50 per M, reasoning off) + safety + voice line | one line | ≈ $0.0002 text, ≈ $0.007 spoken | **0.02 / ≈ 0.7** (hold 1, the speaker pays) |
 

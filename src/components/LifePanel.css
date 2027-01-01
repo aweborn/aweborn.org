@@ -203,3 +203,8 @@
   user-select: text;
   -webkit-user-select: text;
 }
+
+/* Animate asked of a model that stands in a pose (2027-01-01): what would happen, and the two ways on */
+.life-posed { display: flex; flex-direction: column; gap: var(--space-sm); }
+.life-posed .life-note { color: var(--color-text-primary); font-size: 0.875rem; }
+.life-posed .life-primary, .life-posed .life-secondary { min-height: 48px; height: auto; padding-top: 8px; padding-bottom: 8px; line-height: 1.3; white-space: normal; }

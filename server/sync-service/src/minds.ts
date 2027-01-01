@@ -27,7 +27,7 @@ import { createHash, randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RoomManager } from "./rooms.js";
 import { getDb } from "./persistence.js";
-import { checkCreation } from "./safety.js";
+import { checkCreation, chargeCheck } from "./safety.js";
 import { tryResearchId } from "./research.js";
 import { characterNames, listCharacters } from "./identity.js";
 import { startJob, onCreationDone, ADULT_TEXT_MODEL } from "./creations.js";
@@ -37,6 +37,7 @@ import {
   isVoiceId, VOICES, VOICE_SIZES, ANIMATE_ESTIMATE, type Gait, type Persona, type VoiceSize,
 } from "../../../shared/life.js";
 import type { PlayerProgress } from "../../../shared/crdt-schema.js";
+import { makeEstimate } from "../../../shared/make-costs.js";
 import { VOICE_SPEC_FORM, voiceSentence, voiceSpecKey, type VoiceSpec } from "../../../shared/voice-spec.js";
 import { MIND_LIBRARY_LIMITS, type LibraryMind, type MindHistory, type MindVersion } from "../../../shared/mind-library.js";
 
@@ -112,6 +113,11 @@ function db() {
       CREATE TABLE IF NOT EXISTS animations (
         job_id TEXT PRIMARY KEY, world_id TEXT NOT NULL, object_id TEXT NOT NULL, gait TEXT NOT NULL,
         player_id TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running', created_at INTEGER NOT NULL);
+      -- A model remade standing ready before its rig (2027-01-01): the remake's job, and what to rig it with when it lands.
+      -- status: running (being remade) -> rigging (in place, the rig is being started) -> done | rig_failed; or failed
+      CREATE TABLE IF NOT EXISTS animation_remakes (
+        job_id TEXT PRIMARY KEY, world_id TEXT NOT NULL, object_id TEXT NOT NULL, gait TEXT NOT NULL, height REAL NOT NULL,
+        player_id TEXT NOT NULL, prompt TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'running', created_at INTEGER NOT NULL);
       -- Minds you keep (2026-11-06, shared/mind-library.ts): versions as content-addressed nodes,
       -- the compiler's instructions stored once each, and the Library's saved minds
       CREATE TABLE IF NOT EXISTS mind_nodes (
@@ -181,9 +187,16 @@ function target(rooms: RoomManager, playerId: string, accountId: string | null, 
 /** Vision check before spending on a rig (Haiku 5.5 sees images; ≈ $0.0003). */
 const BODY_MODEL = process.env.BODY_MODEL ?? "anthropic/claude-haiku-5.5";
 const BODY_SYSTEM = `You look at a picture of a 3D model and say whether a humanoid skeleton fits it: a body that stands on TWO legs with TWO arms (people, robots, ogres, upright monsters, apes standing). Animals on four legs, birds, fish, snakes, blobs, vehicles, plants and objects do not fit.
-Answer JSON only: {"body": "biped" | "quadruped" | "other", "what": what it is in 2-5 words}`;
+For a biped, also say how it stands. "rest": upright on both feet, both arms hanging or held out away from the body, both hands empty (an A-pose or a T-pose). "posed": anything else, such as an arm raised, bent, or touching the body or the face, a hand holding or carrying something, sitting, kneeling, crouching, bent over, or caught mid-step. If you can't tell, say "rest".
+Answer JSON only: {"body": "biped" | "quadruped" | "other", "pose": "rest" | "posed", "what": what it is in 2-5 words}`;
 
 export type BodyKind = "biped" | "quadruped" | "other" | "unknown";
+/**
+ * How a two-legged model stands. A skeleton is fitted to the shape as it is, so a model made in a pose
+ * (one hand raised with a tray, the other at her cheek) comes out with limbs stretched and smeared and
+ * an arm through the body (playtest 2027-01-01). "rest" is an A-pose or T-pose; "unknown" when nothing was seen.
+ */
+export type BodyPose = "rest" | "posed" | "unknown";
 
 /**
  * Does a humanoid rig fit this model? Meshy's rigging is humanoid-only, but it doesn't
@@ -191,7 +204,7 @@ export type BodyKind = "biped" | "quadruped" | "other" | "unknown";
  * (Alex, 2026-11-01). So look at the model's thumbnail first; "unknown" when there's
  * no thumbnail or the check is down (the player is warned, nothing is blocked).
  */
-async function bodyCheck(ref: string, playerId: string, sourceGlb: string, clientThumb?: unknown): Promise<{ body: BodyKind; what: string; costUsd: number }> {
+async function bodyCheck(ref: string, playerId: string, sourceGlb: string, clientThumb?: unknown): Promise<{ body: BodyKind; pose: BodyPose; what: string; costUsd: number }> {
   try {
     const res = await fetch(`${GENAI_URL}/assets/${sourceGlb.replace(/\.glb$/, ".png")}`, { signal: AbortSignal.timeout(15_000) });
     let buf = res.ok ? Buffer.from(await res.arrayBuffer()) : null;
@@ -199,7 +212,7 @@ async function bodyCheck(ref: string, playerId: string, sourceGlb: string, clien
     if (!buf && typeof clientThumb === "string" && /^data:image\/png;base64,/.test(clientThumb) && clientThumb.length < 400_000) {
       buf = Buffer.from(clientThumb.slice(clientThumb.indexOf(",") + 1), "base64");
     }
-    if (!buf || buf.length < 64 || buf.length > 400_000) return { body: "unknown", what: "", costUsd: 0 };
+    if (!buf || buf.length < 64 || buf.length > 400_000) return { body: "unknown", pose: "unknown", what: "", costUsd: 0 };
     const out = await fetch(`${GENAI_URL}/llm`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -211,11 +224,12 @@ async function bodyCheck(ref: string, playerId: string, sourceGlb: string, clien
       signal: AbortSignal.timeout(30_000),
     });
     const j = (await out.json().catch(() => ({}))) as { content?: string; costUsd?: number };
-    const v = parseJson(j.content ?? "") as { body?: string; what?: string } | null;
+    const v = parseJson(j.content ?? "") as { body?: string; pose?: string; what?: string } | null;
     const body: BodyKind = v?.body === "biped" || v?.body === "quadruped" || v?.body === "other" ? v.body : "unknown";
-    return { body, what: typeof v?.what === "string" ? v.what.slice(0, 60) : "", costUsd: j.costUsd ?? 0 };
+    const pose: BodyPose = body !== "biped" ? "unknown" : v?.pose === "posed" ? "posed" : v?.pose === "rest" ? "rest" : "unknown";
+    return { body, pose, what: typeof v?.what === "string" ? v.what.slice(0, 60) : "", costUsd: j.costUsd ?? 0 };
   } catch {
-    return { body: "unknown", what: "", costUsd: 0 };
+    return { body: "unknown", pose: "unknown", what: "", costUsd: 0 };
   }
 }
 
@@ -225,9 +239,18 @@ export async function startAnimate(rooms: RoomManager, playerId: string, account
   const source = typeof t.obj.asset === "string" ? t.obj.asset : "";
   if (t.obj.type !== "model" || !/^[a-f0-9]{64}\.glb$/.test(source)) return json(400, { error: "not_a_model", message: "Only made objects can be animated." });
   const running = db().prepare("SELECT job_id FROM animations WHERE world_id = ? AND object_id = ? AND status = 'running'").get(t.worldId, t.objectId) as { job_id: string } | undefined;
-  if (running) return json(200, { jobId: running.job_id, estimate: ANIMATE_ESTIMATE, already: true });
+  if (running) return json(200, { jobId: running.job_id, stage: "rig", estimate: ANIMATE_ESTIMATE, already: true });
+  // Being remade standing ready (below): the same answer, so a second press or a reopened sheet follows the one that runs
+  const remaking = db().prepare("SELECT job_id FROM animation_remakes WHERE world_id = ? AND object_id = ? AND status IN ('running', 'rigging') ORDER BY created_at DESC LIMIT 1")
+    .get(t.worldId, t.objectId) as { job_id: string } | undefined;
+  if (remaking) return json(200, { jobId: remaking.job_id, stage: "remake", estimate: REMAKE_ESTIMATE, already: true });
+  // The sheet asking what came after a remake: nothing is started by this
+  if (body?.follow === true) {
+    return json(409, { error: "nothing_running", message: "The new model is in place, but its skeleton didn’t start. Nothing more was drawn. Press Animate to try again." });
+  }
   const gait: Gait = isGait(body?.gait) ? body.gait : "calm";
   const height = typeof body?.heightM === "number" && Number.isFinite(body.heightM) ? body.heightM : Math.abs(Number(t.obj.scaleY) || 1.8);
+  if (body?.remake === true) return startRemake(rooms, playerId, t, gait, height, json);
 
   const ref = `animate:${randomUUID()}`;
   // Look before paying for a rig: a humanoid skeleton tangles anything that isn't two-legged
@@ -246,6 +269,16 @@ export async function startAnimate(rooms: RoomManager, playerId: string, account
           : `${it}. Skeletons here are for creatures with two legs and two arms, so its moves would come out tangled. It can still breathe, turn and roam for free: choose Alive. Or animate it anyway.`,
       });
     }
+    // Two-legged, but standing in a pose: say so before a rig is paid for (playtest 2027-01-01)
+    if (check.pose === "posed") {
+      const words = typeof t.obj.prompt === "string" && t.obj.prompt.trim() !== "";
+      return json(422, {
+        error: "posed", what: check.what, ...(words ? { remakeEstimate: REMAKE_ESTIMATE } : {}),
+        message: words
+          ? `This one was made in a pose. A skeleton is fitted to the shape as it stands, so its arms and legs would stretch and fold when it moves. It can be made again from the same words, standing with its arms out, and animated from there. The new one won’t look exactly the same; Undo brings this one back.`
+          : `This one stands in a pose. A skeleton is fitted to the shape as it stands, so its arms and legs would stretch and fold when it moves. You can still animate it as it is, and undo it for free if it moves wrong.`,
+      });
+    }
   }
 
   const decision = rooms.admission.requestDraw({ playerId, ref, estimate: ANIMATE_ESTIMATE, progress: progressOf(rooms, playerId) });
@@ -260,6 +293,86 @@ export async function startAnimate(rooms: RoomManager, playerId: string, account
     rooms.mana.release(ref);
     console.error("[animate] genai unavailable:", (err as Error).message);
     return json(503, { error: "genai_unavailable", message: "Creation is resting right now. Try again soon." });
+  }
+}
+
+/** Mana held for "remake it standing, then animate": a new model, then its rig. Said before anything is spent. */
+export const REMAKE_ESTIMATE = makeEstimate("model") + ANIMATE_ESTIMATE;
+
+/**
+ * Animate asked of a model that stands in a pose, and the player chose to have it made again first
+ * (playtest 2027-01-01, item 2): the same words go to the maker with `pose: "a-pose"` (as Create does
+ * for a creature meant to come alive), and when the new model lands it takes the old one's place and
+ * is rigged (`applyRemake`). The first model stays as the object's `stillAsset`, so "Undo animation"
+ * brings back what the player had. Mana: the model is held now; the rig is asked for when it starts.
+ */
+async function startRemake(rooms: RoomManager, playerId: string, t: Target, gait: Gait, height: number, json: Json): Promise<void> {
+  const prompt = typeof t.obj.prompt === "string" ? t.obj.prompt.trim().slice(0, 600) : "";
+  if (!prompt) return json(422, { error: "no_words", message: "This one has no words to make it again from. You can still animate it as it is." });
+  const ref = `animate:${randomUUID()}:remake`;
+  const decision = rooms.admission.requestDraw({ playerId, ref, estimate: makeEstimate("model"), progress: progressOf(rooms, playerId) });
+  if (!decision.ok) return json(402, { error: decision.reason, message: decision.message, remainingToday: decision.remainingToday });
+  // The words were checked when the first model was made; they are checked again like any words sent to a maker
+  const safe = await checkCreation(playerId, "remake", [prompt], ref);
+  chargeCheck(rooms.mana, playerId, ref, safe.costUsd);
+  if (!safe.ok) {
+    rooms.mana.release(ref);
+    return json(422, { error: "unsafe", category: safe.category, message: safe.message });
+  }
+  try {
+    const jobId = await startJob(ref, playerId, prompt, "model", { pose: "a-pose" });
+    db().prepare("INSERT OR REPLACE INTO animation_remakes (job_id, world_id, object_id, gait, height, player_id, prompt, status, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'running', ?)")
+      .run(jobId, t.worldId, t.objectId, gait, height, playerId, prompt, Date.now());
+    return json(200, { jobId, stage: "remake", estimate: REMAKE_ESTIMATE, remainingToday: decision.remainingToday });
+  } catch (err) {
+    rooms.mana.release(ref);
+    console.error("[animate] remake: genai unavailable:", (err as Error).message);
+    return json(503, { error: "genai_unavailable", message: "Creation is resting right now. Try again soon." });
+  }
+}
+
+/**
+ * A finished remake: the new model takes the old one's place (the old one is kept as the still
+ * model), and its rig is started. A failed remake changes nothing. If the rig can't start (no mana
+ * left today, the maker is down), the new model stays in place and the player is told when the
+ * sheet asks (`follow`); pressing Animate again rigs it.
+ */
+export async function applyRemake(rooms: RoomManager, jobId: string, outcome: { ok: true; asset: string } | { ok: false; error: string }): Promise<void> {
+  const row = db().prepare("SELECT world_id, object_id, gait, height, player_id, prompt FROM animation_remakes WHERE job_id = ? AND status = 'running'").get(jobId) as
+    | { world_id: string; object_id: string; gait: string; height: number; player_id: string; prompt: string } | undefined;
+  if (!row) return;
+  const mark = (status: string) => db().prepare("UPDATE animation_remakes SET status = ? WHERE job_id = ?").run(status, jobId);
+  if (!outcome.ok) {
+    mark("failed");
+    return;
+  }
+  mark("rigging");
+  const placed = rooms.editWorldObject(row.world_id, row.object_id, (m) => {
+    const still = m.get("asset");
+    if (typeof still === "string" && !m.get("stillAsset")) m.set("stillAsset", still);
+    m.set("asset", outcome.asset);
+  });
+  if (!placed) {
+    mark("rig_failed");
+    console.warn(`[animate] remake: ${row.object_id} in ${row.world_id} is gone; the new model stays in the library`);
+    return;
+  }
+  const gait: Gait = isGait(row.gait) ? row.gait : "calm";
+  const ref = `animate:${randomUUID()}`;
+  const decision = rooms.admission.requestDraw({ playerId: row.player_id, ref, estimate: ANIMATE_ESTIMATE, progress: progressOf(rooms, row.player_id) });
+  if (!decision.ok) {
+    mark("rig_failed");
+    return;
+  }
+  try {
+    const rigJob = await startJob(ref, row.player_id, row.prompt, "animate", { source: outcome.asset, actions: [...GAITS[gait].actions], heightM: row.height });
+    db().prepare("INSERT OR REPLACE INTO animations (job_id, world_id, object_id, gait, player_id, status, created_at) VALUES (?, ?, ?, ?, ?, 'running', ?)")
+      .run(rigJob, row.world_id, row.object_id, gait, row.player_id, Date.now());
+    mark("done");
+  } catch (err) {
+    rooms.mana.release(ref);
+    mark("rig_failed");
+    console.error("[animate] remake: the rig didn't start:", (err as Error).message);
   }
 }
 
@@ -862,7 +975,10 @@ export class MindHost {
   private states = new Map<string, MindState>();
 
   constructor(private readonly rooms: RoomManager) {
-    onCreationDone((jobId, outcome) => applyAnimation(rooms, jobId, outcome));
+    onCreationDone((jobId, outcome) => {
+      applyAnimation(rooms, jobId, outcome);
+      void applyRemake(rooms, jobId, outcome).catch((err) => console.error("[animate] remake:", (err as Error).message));
+    });
   }
 
   private state(key: string): MindState {

@@ -58,7 +58,10 @@ function LifeDialog({ id }: { id: string }) {
   const [pace, setPace] = useState(life.pace)
   const [roam, setRoam] = useState(life.roam)
   const [gait, setGait] = useState<Gait>(life.gait ?? (Math.abs(obj?.scaleY ?? 1) >= 3 ? 'heavy' : 'calm'))
-  const [rig, setRig] = useState<{ jobId: string; progress: number } | null>(null)
+  /** A running job for this creation: its rig, or (2027-01-01) the model being made again standing ready before its rig. */
+  const [rig, setRig] = useState<{ jobId: string; progress: number; stage: 'rig' | 'remake' } | null>(null)
+  /** The look before a rig said it stands in a pose: what the server said, and what "make it again, then animate" holds (absent: it has no words to be made from). */
+  const [posed, setPosed] = useState<{ message: string; estimate?: number } | null>(null)
   const [words, setWords] = useState('')
   const [voice, setVoice] = useState<VoiceId | '' | 'created'>('')
   // Created voices (2027-01-01): on, a new mind's voice is made from the description
@@ -172,39 +175,54 @@ function LifeDialog({ id }: { id: string }) {
         const res = await fetch(`${AUTH_URL}/api/player/create/${rig.jobId}`, { credentials: 'include' })
         if (!res.ok) return setRig({ ...rig })
         const j = (await res.json()) as { status: string; progress: number; error?: string }
-        if (j.status === 'complete') {
+        if (j.status === 'complete' && rig.stage === 'remake') {
+          // The new model is in place (the server put it there) and its rig was started: follow that one
+          const r = await post('/api/player/animate', { worldId, objectId: id, follow: true })
+          if (r.ok && typeof r.json.jobId === 'string') {
+            setRig(r.json.stage === 'rig' ? { jobId: r.json.jobId, progress: 0, stage: 'rig' } : { ...rig, progress: 100 })
+          } else {
+            setRig(null)
+            setError(errorText(r.status, r.json))
+          }
+        } else if (j.status === 'complete') {
           setRig(null)
           audio.creationDone()
           void refreshProgress()
         } else if (j.status === 'failed') {
           setRig(null)
-          setError(j.error ?? 'The rig didn’t take. Nothing was drawn.')
-        } else setRig({ jobId: rig.jobId, progress: j.progress })
+          setError(j.error ?? (rig.stage === 'remake' ? 'The new model didn’t take. Nothing was drawn, and nothing changed.' : 'The rig didn’t take. Nothing was drawn.'))
+        } else setRig({ ...rig, progress: j.progress })
       } catch {
         setRig({ ...rig })
       }
     }, POLL_MS)
     return () => clearTimeout(t)
-  }, [rig])
+  }, [rig, worldId, id])
 
-  const animate = async (force = false) => {
+  const animate = async (force = false, remake = false) => {
     if (busy || !worldId) return
     setBusy(true)
     setError(null)
     setNotBiped(null)
+    setPosed(null)
     try {
       const r = await post('/api/player/animate', {
         worldId, objectId: id, gait, heightM: Math.abs(obj?.scaleY ?? 1.8),
         ...(force ? { force: true } : {}),
+        ...(remake ? { remake: true } : {}),
         ...(thumb?.startsWith('data:image/png') && thumb.length < 400_000 ? { thumb } : {}),
       })
       if (r.status === 422 && r.json.error === 'not_biped') {
         setNotBiped(r.json.body === 'quadruped' ? 'quadruped' : 'other')
         return setError(errorText(r.status, r.json))
       }
+      // It stands in a pose (playtest 2027-01-01): said before anything is spent, with the ways on
+      if (r.status === 422 && r.json.error === 'posed') {
+        return setPosed({ message: errorText(r.status, r.json), ...(typeof r.json.remakeEstimate === 'number' ? { estimate: r.json.remakeEstimate } : {}) })
+      }
       if (!r.ok || typeof r.json.jobId !== 'string') return setError(errorText(r.status, r.json))
       audio.creationStart()
-      setRig({ jobId: r.json.jobId, progress: 0 })
+      setRig({ jobId: r.json.jobId, progress: 0, stage: r.json.stage === 'remake' ? 'remake' : 'rig' })
     } catch {
       setError('Creation is resting right now. Try again soon.')
     } finally {
@@ -311,14 +329,42 @@ function LifeDialog({ id }: { id: string }) {
               </fieldset>
               {rig ? (
                 <div className="life-progress" role="status" aria-live="polite">
-                  <span>Rigging… {rig.progress}%</span>
+                  <span>{rig.stage === 'remake' ? `Making it again, standing ready… ${rig.progress}%` : `Rigging… ${rig.progress}%`}</span>
                   <span className="life-bar" style={{ width: `${Math.max(4, rig.progress)}%` }} />
+                </div>
+              ) : posed ? (
+                <div className="life-posed" id="life-posed" role="status" aria-live="polite">
+                  <p className="life-note">{posed.message}</p>
+                  {posed.estimate !== undefined && (
+                    <button type="button" id="life-remake" className="life-primary" disabled={busy} onClick={() => animate(false, true)}>
+                      Make it again, then animate · holds up to {posed.estimate} mana
+                    </button>
+                  )}
+                  <button type="button" id="life-animate-anyway" className="life-secondary" disabled={busy} onClick={() => animate(true)}>
+                    Animate it as it is · holds up to {ANIMATE_ESTIMATE} mana
+                  </button>
                 </div>
               ) : (
                 <button type="button" id="life-animate" className="life-primary" disabled={busy} onClick={() => animate(false)}>
                   {busy ? 'Looking at it…' : `Animate · holds up to ${ANIMATE_ESTIMATE} mana`}
                 </button>
               )}
+            </div>
+          )}
+          {!animated && !rig && obj?.stillAsset && (
+            <div className="life-rig">
+              <p className="life-note">This is the one made again, standing ready. The one you had is kept.</p>
+              <button
+                type="button"
+                id="life-first-model"
+                className="life-secondary"
+                onClick={() => {
+                  const doc = useUniverseStore.getState().activeWorldDoc
+                  if (doc) restoreStillAsset(doc, id)
+                }}
+              >
+                Put the first one back
+              </button>
             </div>
           )}
           {animated && (
