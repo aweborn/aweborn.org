@@ -401,14 +401,15 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 49. Players who turned on 18+ content between 2026-11-24 and 2026-12-31 were told their play was studied. Nothing was published and their play is no longer used as theirs. Is anything owed to them beyond the one-time question in the game?
 50. What players taking part do in 18+ worlds is sensitive data, and Alex decided on 2026-12-31 that it stays in research. What must the consent say and what protection is needed for that, in the US and for players in the EU (special-category data)?
 
-## Addendum 13: where findings come from, and no sale of data sets (2026-12-31)
+## Addendum 13: where findings come from, and no sale of data sets (2027-01-01)
 
-**What changed in the product:** nothing. No finding has been shared or sold. The counsel agent's review of the 2026-12-22 change found that the Privacy page did not say which records findings come from, or whether a data set could be sold. Alex, 2026-12-28, chose "Yes, add both sentences" (task AWE-99). The first sentence then ended "which uses only players who have turned on 18+ content". Before it was published, research became its own choice (Addendum 12, Alex, 2026-12-31), so the sentence now names the players who chose to take part. The limit Alex approved is the same: findings for a fee come only from the research. Not reviewed by an attorney.
+**What changed in the product:** nothing. No finding has been shared or sold. The counsel agent's review of the 2026-12-22 change found that the Privacy page did not say which records findings come from, or whether a data set could be sold. Alex, 2026-12-28, chose "Yes, add both sentences" (task AWE-99). The first sentence then ended "which uses only players who have turned on 18+ content". Before it was published, research became its own choice (Addendum 12, Alex, 2026-12-31), so the sentence now names the players who chose to take part. The limit Alex approved is the same: findings for a fee come only from the research. Alex, 2027-01-01, having read the new ending: "Merge 59, 62, and 50". Not reviewed by an attorney.
 
 ### Every sentence added or changed
 
 | # | Page | Section | Before → after |
 |---|------|---------|----------------|
+| F1 | Privacy | Date | "Last updated: December 31, 2026" → "January 1, 2027" |
 | F2 | Privacy | How we use it → the paragraph on findings | Added at the end: "Findings we share or offer for a fee come only from the research described under “Research” below, which studies only players who have chosen to take part (see “Taking part in research”). We don’t sell data sets, even ones that identify no one." |
 | F3 | Privacy | Changes | New entry: "Findings we share or offer for a fee come only from our research, which studies only players who chose to take part. We don’t sell data sets." |
 
