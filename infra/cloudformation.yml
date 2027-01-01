@@ -567,9 +567,17 @@ Resources:
   # note, or, failing both, the first match in BankLabelRules (a private table
   # from payee to label, kept only in this function's settings). Who was paid,
   # memos and account numbers stay here: they are not posted and not logged.
-  # It asks sync for the start day first and reads no payments while there is
-  # none. Reading the accounts each run also keeps the token alive (Mercury
-  # deletes one that goes 45 days unused).
+  # It asks sync for the start day first. While there is none it sends nothing,
+  # and only logs how many of the last 30 days' payments carry which category
+  # (the dry run: look at that line before a start day is set). Reading the
+  # accounts each run also keeps the token alive (Mercury deletes one that goes
+  # 45 days unused).
+  # Every run reads every payment since ten days before the start day, for
+  # good. At tens of payments a month that is a few pages a run for years; if
+  # it ever nears the 60-second timeout, read from the last entered month
+  # instead (sync knows it: GET /api/mana/bank).
+  # Only the custom category (categoryData) is a label. Mercury's own category
+  # (mercuryCategory) is a different field and is never read as one.
   # ============================================
   BankLedgerRole:
     Type: AWS::IAM::Role
@@ -626,7 +634,16 @@ Resources:
             if (!process.env.MERCURY_TOKEN || process.env.MERCURY_TOKEN === 'placeholder') return done('no bank token yet');
             const accounts = (await bank('/accounts')).accounts || [];
             const { start } = await sync('GET');
-            if (!start) return done('the tie has no start day yet; ' + accounts.length + ' account(s) read');
+            if (!start) {
+              // Dry run: what the bank's two category fields hold for the last 30 days' payments (names of categories, never payees).
+              const seen = {};
+              for (const a of accounts) for (const t of (await bank('/account/' + a.id + '/transactions?limit=500&offset=0')).transactions || []) {
+                if (!(t.amount < 0)) continue;
+                const k = ((t.categoryData && t.categoryData.name) || '-') + ' / ' + (t.mercuryCategory || '-');
+                seen[k] = (seen[k] || 0) + 1;
+              }
+              return done('no start day yet; ' + accounts.length + ' account(s) read; payments by category (custom / Mercury): ' + JSON.stringify(seen));
+            }
             // Ask a few days early (a payment made before the start day can post after it); sync keeps what posted from the start day on.
             const from = new Date(Date.parse(start) - 10 * DAY).toISOString().slice(0, 10);
             const out = [];
@@ -634,9 +651,10 @@ Resources:
               for (let offset = 0; ; offset += 500) {
                 const page = (await bank('/account/' + a.id + '/transactions?start=' + from + '&limit=500&offset=' + offset + '&order=asc')).transactions || [];
                 for (const t of page) {
-                  if (!(t.amount < 0) || t.status !== 'sent' || !t.postedAt) continue;
+                  const back = t.status === 'reversed', at = t.postedAt || (back && t.createdAt);
+                  if (!(t.amount < 0) || !(back || t.status === 'sent') || !at) continue;
                   const tag = /ledger:\s*([^\n;]{1,60})/i.exec(t.note || '');
-                  out.push({ id: t.id, postedAt: t.postedAt, dollars: -t.amount, kind: t.kind, category: (t.categoryData && t.categoryData.name) || null, tag: tag ? tag[1].trim() : null, rule: byPayee(t) });
+                  out.push({ id: t.id, postedAt: at, reversed: back, dollars: -t.amount, kind: t.kind, category: (t.categoryData && t.categoryData.name) || null, tag: tag ? tag[1].trim() : null, rule: byPayee(t) });
                 }
                 if (page.length < 500) break;
               }

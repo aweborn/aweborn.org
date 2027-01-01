@@ -94,9 +94,9 @@ test('only id, day, amount, kind and label leave the function; never a payee, a 
     balanceDollars: 700.25,
     last: true,
     transactions: [
-      { id: 't-cat', postedAt: '2027-01-05T10:00:00Z', dollars: 42.5, kind: 'debitCardTransaction', category: 'Servers', tag: null, rule: null },
-      { id: 't-note', postedAt: '2027-01-05T10:00:00Z', dollars: 300, kind: 'debitCardTransaction', category: null, tag: 'Compensation / program', rule: null },
-      { id: 't-none', postedAt: '2027-01-05T10:00:00Z', dollars: 7, kind: 'debitCardTransaction', category: null, tag: null, rule: null },
+      { id: 't-cat', postedAt: '2027-01-05T10:00:00Z', reversed: false, dollars: 42.5, kind: 'debitCardTransaction', category: 'Servers', tag: null, rule: null },
+      { id: 't-note', postedAt: '2027-01-05T10:00:00Z', reversed: false, dollars: 300, kind: 'debitCardTransaction', category: null, tag: 'Compensation / program', rule: null },
+      { id: 't-none', postedAt: '2027-01-05T10:00:00Z', reversed: false, dollars: 7, kind: 'debitCardTransaction', category: null, tag: null, rule: null },
     ],
   });
   const left = JSON.stringify(seen.posts) + seen.logs.join('\n') + result;
@@ -141,11 +141,24 @@ test('with no payment at all it still reports once, so the balance and the time 
   assert.deepEqual(seen.posts, [{ transactions: [], balanceDollars: 12, last: true }]);
 });
 
-test('while the tie has no start day, the accounts are read (the token stays alive) and no payment is', async () => {
-  const { seen, result } = await run({ accounts: [{ id: 'acc1', status: 'active', currentBalance: 1 }], start: null, transactions: { acc1: [txn({})] } });
-  assert.deepEqual(seen.mercury, ['/api/v1/accounts']);
+test('while the tie has no start day, nothing is sent; the log says what the two category fields hold, and names no payee', async () => {
+  const a = [txn({}), txn({ mercuryCategory: 'Software' }), txn({ mercuryCategory: 'Software' }), txn({ categoryData: { id: 'c', name: 'Servers' }, mercuryCategory: 'Software' }), txn({ amount: 50, mercuryCategory: 'Income' })];
+  const { seen, result } = await run({ accounts: [{ id: 'acc1', status: 'active', currentBalance: 1 }], start: null, transactions: { acc1: a } });
+  assert.deepEqual(seen.mercury, ['/api/v1/accounts', '/api/v1/account/acc1/transactions?limit=500&offset=0']);
   assert.equal(seen.posts.length, 0);
-  assert.match(result, /no start day yet/);
+  assert.equal(result, 'no start day yet; 1 account(s) read; payments by category (custom / Mercury): {"- / -":1,"- / Software":2,"Servers / Software":1}');
+  assert.ok(!/jane|roe|memo|000123456789/i.test(seen.logs.join('\n') + result));
+});
+
+test("Mercury's own category is never sent as a label; only the custom one is", async () => {
+  const { seen } = await run({ accounts: [{ id: 'acc1', status: 'active', currentBalance: 1 }], transactions: { acc1: [txn({ id: 'x', mercuryCategory: 'Software' })] } });
+  assert.deepEqual([seen.posts[0].transactions[0].category, JSON.stringify(seen.posts).includes('Software')], [null, false]);
+});
+
+test('a payment the bank reversed is sent as reversed, so sync can leave it out of a month not yet entered', async () => {
+  const a = [txn({ id: 'back', status: 'reversed' }), txn({ id: 'back-unposted', status: 'reversed', postedAt: null, createdAt: '2027-01-04T09:00:00Z' }), txn({ id: 'ok' })];
+  const { seen } = await run({ accounts: [{ id: 'acc1', status: 'active', currentBalance: 1 }], transactions: { acc1: a } });
+  assert.deepEqual(seen.posts[0].transactions.map((t) => [t.id, t.reversed, t.postedAt]), [['back', true, '2027-01-05T10:00:00Z'], ['back-unposted', true, '2027-01-04T09:00:00Z'], ['ok', false, '2027-01-05T10:00:00Z']]);
 });
 
 test('with the placeholder token it calls nobody', async () => {

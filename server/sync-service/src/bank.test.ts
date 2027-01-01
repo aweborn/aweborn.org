@@ -20,7 +20,7 @@ const FEB = 31, MAR = 59;
 /** Four days into a month: the month before it can be entered. */
 const closes = (firstDay: number) => T0 + (firstDay + 4) * DAY;
 
-function fresh(opts: { start?: string | undefined; founding?: number; max?: number } = {}) {
+function fresh(opts: { start?: string | undefined; founding?: number; max?: number; maxMonth?: number } = {}) {
   const db = new Database(":memory:");
   const mana = new ManaLedger(db);
   mana.recordInflow({ source: "founding", netDollars: opts.founding ?? 1000, ref: "founding", at: T0 - 30 * DAY });
@@ -32,6 +32,7 @@ function fresh(opts: { start?: string | undefined; founding?: number; max?: numb
     to: "alex@example.org",
     now: () => clock.now,
     maxPaymentDollars: opts.max,
+    maxMonthDollars: opts.maxMonth,
   });
   /** One whole run of the bank function. */
   const run = (transactions: unknown[], extra: Record<string, unknown> = {}) => bank.ingest({ transactions, last: true, ...extra });
@@ -405,4 +406,61 @@ test("the private email also says when the bank function has gone silent", async
   const early = fresh();
   early.clock.now = T0 - DAY; // the start day is still ahead: silence is expected
   assert.equal(await early.bank.check(), false);
+});
+
+test("many payments under the per-payment limit do not add up: a month above the ceiling waits for a person, at exactly its total", async () => {
+  const { bank, mana, run, clock, sent } = fresh({ founding: 100_000 });
+  const many = Array.from({ length: 12 }, (_, i) => pay(`m${i}`, 4_999, "Servers"));
+  run(many);
+  clock.now = closes(FEB);
+  const r = run([]);
+  assert.deepEqual([r.months, r.entries], [[], 0]);
+  assert.equal(bankDraws(mana).length, 0, "nothing of the month is entered");
+  assert.deepEqual(bank.status().heldMonth, { month: "2027-01", dollars: 59_988, ceilingDollars: 5_000 });
+  assert.equal(await bank.check(), true);
+  assert.match(sent[0].subject, /above the monthly ceiling/);
+  assert.match(sent[0].text, /\$59988\.00/);
+
+  assert.equal(bank.approveMonth("2027-01", 59_000), false, "not the total");
+  assert.equal(bank.approveMonth("2027-02", 59_988), false, "not the month");
+  assert.equal(bank.approveMonth("2027-01", "59988"), false);
+  assert.equal(run([]).entries, 0);
+
+  assert.equal(bank.approveMonth("2027-01", 59_988), true);
+  // a payment that joins the month after the confirmation changes the total: asked again
+  assert.equal(run([pay("late", 10, "Servers")]).entries, 0);
+  assert.equal(bank.status().heldMonth?.dollars, 59_998);
+  assert.equal(bank.approveMonth("2027-01", 59_998), true);
+  const done = run([]);
+  assert.deepEqual([done.months, done.entries, done.entriesDollars], [["2027-01"], 1, 59_998]);
+  assert.equal(bank.status().heldMonth, null);
+});
+
+test("a month at or under the ceiling is entered without anyone; the ceiling counts what the bank paid, before anything is taken off", () => {
+  const a = fresh({ founding: 100_000 });
+  a.run([pay("a", 3_000, "Servers"), pay("b", 2_000, "Legal")]);
+  a.clock.now = closes(FEB);
+  assert.equal(a.run([]).entries, 2);
+
+  const b = fresh({ founding: 100_000, maxMonth: 100 });
+  b.settle("c1", 9_000, T0 + 2 * DAY); // creations already drew $90 of the $120 the providers were paid
+  b.run([pay("ai", 120, "AI compute")]);
+  b.clock.now = closes(FEB);
+  assert.equal(b.run([]).entries, 0);
+  assert.equal(b.bank.status().heldMonth?.dollars, 120);
+});
+
+test("a payment the bank reversed before its month was entered leaves the totals; one reversed afterwards is listed for a person", () => {
+  const { bank, mana, run, clock } = fresh();
+  run([pay("a", 40, "Servers"), pay("b", 15, "Servers")]);
+  const r = run([pay("a", 40, "Servers"), { ...pay("b", 15, "Servers"), reversed: true }]);
+  assert.equal(r.skipped, 1);
+  clock.now = closes(FEB);
+  run([]);
+  assert.deepEqual(bankDraws(mana).map((d) => d.amount), [4_000]);
+  assert.deepEqual(bank.status().reversedAfter, []);
+
+  assert.equal(run([{ ...pay("a", 40, "Servers"), reversed: true }]).known, 1);
+  assert.deepEqual(bankDraws(mana).map((d) => d.amount), [4_000], "the ledger is not edited");
+  assert.deepEqual(bank.status().reversedAfter, [{ postedOn: "2027-01-04", dollars: 40, month: "2027-01", label: "Servers" }]);
 });

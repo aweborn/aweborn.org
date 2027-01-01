@@ -140,9 +140,21 @@ infra/cfn-preview.sh aweborn-website                 # 2. read the change, then 
 infra/set-stack-key.sh mercury                       # 4. token → Lambda
 infra/set-stack-key.sh mana-bank                     # 5. token → Lambda
 infra/set-stack-key.sh bank-labels                   # 6. optional: the payee table → Lambda (again whenever it changes)
-# 7. when the months up to a day are entered by hand: BANK_LEDGER_START in infra/k3s/sync-service-deployment.yaml = the next day (2027-01-01 at the earliest), and push
+# 7. dry run, before any start day: invoke the function (below) and read its one log line. It lists how many of the
+#    last 30 days' payments carry which category, as "custom / Mercury". Only the custom one is ever a label. If a
+#    custom category shows on a payment nobody categorized, do not set a start day: say so on the task first.
+# 8. when the months up to a day are entered by hand: BANK_LEDGER_START in infra/k3s/sync-service-deployment.yaml = the next day
+#    (2027-01-01 at the earliest). In the SAME push, public/giving.html, "How mana works", first item, after the list of labels, gains
+#    "What our bank pays out is entered from the bank’s own records, once a month after the month ends." and "Last updated" moves to that day.
 ```
 Check: `aws lambda invoke --function-name aweborn-bank-ledger /dev/stdout` (prints counts, never a payee), `aws logs tail /aws/lambda/aweborn-bank-ledger --since 1d`, and `curl -H "Authorization: Bearer $MANA_ADMIN_TOKEN" https://sync.aweborn.org/api/mana/bank` (the start day, the last run, what the bank held, the last month entered, what the next entries will be, what waits for a label). A payment above $5,000, or one that belongs to two Form 990 columns, is entered by hand with `POST /api/mana/draw` and the ref `mercury:<the id from that status>` (or, split in two, `…:1` and `…:2`); the connection then leaves it out of the totals.
+
+**A month above $5,000 in all waits for you** (`BANK_MAX_MONTH_DOLLARS` in `bank.ts`; the bank function's key cannot lift it). The email and the status give the month and its total (`heldMonth`). Compare the total with Mercury for that month, then confirm exactly that figure; the next run enters the month. If a payment joins the month first, the total changes and it asks again.
+```bash
+curl -X POST -H "Authorization: Bearer $MANA_ADMIN_TOKEN" -H "Content-Type: application/json" \
+  -d '{"approveMonth":"2027-01","dollars":6123.45}' https://sync.aweborn.org/api/mana/bank
+```
+**A payment that comes back.** Reversed before its month is entered: it leaves the totals by itself. Reversed after: the entry stays (the ledger is never edited) and the status lists it under `reversedAfter` (day, amount, month, label; nothing is emailed). The money is back at the bank as money in, which this connection never posts, so a person enters it at the monthly close with `POST /api/mana/inflow`, a ref of `bank-reversal:<month>:<label>` and a note saying which month's entry it undoes. Which source that inflow carries is the treasurer agent's call, and is not decided yet.
 
 ## Deployment instructions
 

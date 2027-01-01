@@ -35,6 +35,15 @@
  *     drawn by the end of that month, counted from the start day.
  *   - A payment entered by hand under the ref `mercury:<id>` is left out of
  *     the totals.
+ *   - A payment the bank says was reversed before its month was entered is
+ *     left out; one reversed afterwards stays in the ledger and is listed in
+ *     the private status for a person.
+ *
+ * What the bank key can do is bounded twice: a payment above
+ * `BANK_MAX_PAYMENT_DOLLARS` waits for a person, and so does a month whose
+ * total is above `BANK_MAX_MONTH_DOLLARS`, until someone with the admin token
+ * confirms that month at exactly that total. The ledger cannot be edited, so
+ * many payments just under the first limit must not add up to anything.
  */
 
 import type Database from "better-sqlite3";
@@ -51,6 +60,12 @@ export const BANK_EARLIEST_START = "2027-01-01";
 const OWN_TRANSFER_KINDS = new Set(["internalTransfer", "treasuryTransfer"]);
 /** A payment above this waits for a person, so a leaked key can't empty the pool in one call. */
 export const BANK_MAX_PAYMENT_DOLLARS = 5000;
+/**
+ * A month whose payments add up to more than this is not entered until a person confirms its total
+ * (the admin token, `approveMonth`): the limit above is per payment, and 500 payments just under it
+ * would otherwise go in at the month's close (review of pull request #54, 2027-01-01).
+ */
+export const BANK_MAX_MONTH_DOLLARS = 5000;
 export const BANK_MAX_BATCH = 500;
 
 const DAY = 86_400_000;
@@ -97,6 +112,10 @@ export interface BankStatus {
   open: { month: string; label: string; fn: ManaFunction; payments: number; dollars: number }[];
   skipped: number;
   held: { id: string; postedOn: string; dollars: number; reason: HeldReason }[];
+  /** A finished month above the ceiling, waiting for a person to confirm exactly this total. */
+  heldMonth: { month: string; dollars: number; ceilingDollars: number } | null;
+  /** Payments the bank reversed after their month was entered: still in the ledger, for a person to put right. */
+  reversedAfter: { postedOn: string; dollars: number; month: string | null; label: string | null }[];
 }
 
 interface TxnRow {
@@ -144,6 +163,7 @@ export class BankTie {
       to: string;
       now?: () => number;
       maxPaymentDollars?: number;
+      maxMonthDollars?: number;
     },
   ) {
     this.startMs = parseStart(opts.start);
@@ -210,6 +230,17 @@ export class BankTie {
         continue;
       }
       const prior = this.db.prepare("SELECT state FROM bank_txn WHERE id = ?").get(t.id) as { state: TxnRow["state"] } | undefined;
+      if (r.reversed === true) {
+        // The bank took it back. Not yet entered: it leaves the totals. Already entered: the ledger
+        // cannot be edited, so it is marked for a person (status().reversedAfter).
+        if (prior?.state === "booked") this.db.prepare("UPDATE bank_txn SET reason = 'reversed' WHERE id = ?").run(t.id);
+        if (prior?.state === "booked" || prior?.state === "skipped") out.known++;
+        else {
+          this.put(t, "skipped", { label: "reversed" });
+          out.skipped++;
+        }
+        continue;
+      }
       if (prior && (prior.state === "booked" || prior.state === "skipped")) {
         out.known++;
         continue;
@@ -282,6 +313,14 @@ export class BankTie {
       const groups = this.db
         .prepare("SELECT label, fn, SUM(cents) AS cents FROM bank_txn WHERE state = 'ready' AND posted_at < ? GROUP BY label, fn ORDER BY label, fn")
         .all(end) as { label: string; fn: ManaFunction; cents: number }[];
+      // The ceiling is on what the bank paid in the month, before anything is taken off
+      const total = groups.reduce((n, g) => n + g.cents, 0);
+      const held = `${month}:${total}`;
+      if (total > this.maxMonthCents() && this.getState("month_ok") !== held) {
+        this.setState("month_held", held);
+        break;
+      }
+      this.setState("month_held", "");
       const at = end - 1; // the month's last millisecond
       let entries = 0;
       let cents = 0;
@@ -314,6 +353,27 @@ export class BankTie {
     return done;
   }
 
+  private maxMonthCents(): number {
+    return Math.round((this.opts.maxMonthDollars ?? BANK_MAX_MONTH_DOLLARS) * 100);
+  }
+
+  private heldMonth(): { month: string; cents: number } | null {
+    const m = /^(\d{4}-\d{2}):(\d+)$/.exec(this.getState("month_held") ?? "");
+    return m ? { month: m[1], cents: Number(m[2]) } : null;
+  }
+
+  /**
+   * A person (admin token) confirms a month that is above the ceiling, at exactly the total the
+   * status shows. The next run enters it. If a payment joins the month first, the total changes
+   * and the confirmation no longer fits: it is asked for again.
+   */
+  approveMonth(month: unknown, dollars: unknown): boolean {
+    const h = this.heldMonth();
+    if (!h || typeof month !== "string" || typeof dollars !== "number" || month !== h.month || Math.round(dollars * 100) !== h.cents) return false;
+    this.setState("month_ok", `${h.month}:${h.cents}`);
+    return true;
+  }
+
   /** For Alex (admin token): where the tie stands, and what waits. No payees: this server never has them. */
   status(): BankStatus {
     const lastRun = this.getState("last_run_at");
@@ -323,6 +383,8 @@ export class BankTie {
     const entered = this.db.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(drawn_cents), 0) AS c FROM bank_entry WHERE drawn_cents > 0").get() as { n: number; c: number };
     const skipped = this.db.prepare("SELECT COUNT(*) AS n FROM bank_txn WHERE state = 'skipped'").get() as { n: number };
     const held = this.db.prepare("SELECT * FROM bank_txn WHERE state = 'held' ORDER BY posted_at").all() as TxnRow[];
+    const reversed = this.db.prepare("SELECT * FROM bank_txn WHERE state = 'booked' AND reason = 'reversed' ORDER BY posted_at").all() as TxnRow[];
+    const hm = this.heldMonth();
     const open = this.db
       .prepare("SELECT substr(datetime(posted_at / 1000, 'unixepoch'), 1, 7) AS month, label, fn, COUNT(*) AS payments, SUM(cents) AS cents FROM bank_txn WHERE state = 'ready' GROUP BY 1, label, fn ORDER BY 1, label, fn")
       .all() as { month: string; label: string; fn: ManaFunction; payments: number; cents: number }[];
@@ -337,6 +399,8 @@ export class BankTie {
       open: open.map((o) => ({ month: o.month, label: o.label, fn: o.fn, payments: o.payments, dollars: o.cents / 100 })),
       skipped: skipped.n,
       held: held.map((h) => ({ id: h.id, postedOn: new Date(h.posted_at).toISOString().slice(0, 10), dollars: h.cents / 100, reason: h.reason as HeldReason })),
+      heldMonth: hm ? { month: hm.month, dollars: hm.cents / 100, ceilingDollars: this.maxMonthCents() / 100 } : null,
+      reversedAfter: reversed.map((x) => ({ postedOn: new Date(x.posted_at).toISOString().slice(0, 10), dollars: x.cents / 100, month: x.month, label: x.label })),
     };
   }
 
@@ -357,7 +421,8 @@ export class BankTie {
     const waiting = this.db.prepare("SELECT * FROM bank_txn WHERE state = 'held' AND first_seen <= ? ORDER BY posted_at").all(now - HELD_GRACE_MS) as TxnRow[];
     // Silence only counts once the start day is behind us: before it there is nothing to post
     const silent = now >= this.startMs + SILENT_MS && (s.lastRunAt === null || now - s.lastRunAt > SILENT_MS);
-    if (!waiting.length && !silent) return false;
+    const big = s.heldMonth;
+    if (!waiting.length && !silent && !big) return false;
     const last = this.db.prepare("SELECT at FROM alert_log WHERE key = 'bank'").get() as { at: number } | undefined;
     if (last && now - last.at < RESEND_MS) return false;
     this.db.prepare("INSERT INTO alert_log (key, at) VALUES ('bank', ?) ON CONFLICT(key) DO UPDATE SET at = excluded.at").run(now);
@@ -382,6 +447,13 @@ export class BankTie {
         `The next run picks it up (every 6 hours).`,
       );
     }
+    if (big) {
+      if (lines.length) lines.push(``);
+      lines.push(
+        `${big.month}: the bank's payments add up to ${usd(Math.round(big.dollars * 100))}, above the ${usd(Math.round(big.ceilingDollars * 100))} a month may reach without a person.`,
+        `Nothing of that month is entered until you confirm the total. Compare it with the bank first; the steps are in HANDOFF.md ("Money out is tied to the bank").`,
+      );
+    }
     if (silent) {
       if (lines.length) lines.push(``);
       lines.push(
@@ -396,7 +468,11 @@ export class BankTie {
     const body = lines.join("\n");
     await this.opts.send({
       to: this.opts.to,
-      subject: waiting.length ? `Aweborn ledger: ${waiting.length} bank payment${waiting.length > 1 ? "s" : ""} waiting for a label` : `Aweborn ledger: the bank function is silent`,
+      subject: waiting.length
+        ? `Aweborn ledger: ${waiting.length} bank payment${waiting.length > 1 ? "s" : ""} waiting for a label`
+        : big
+          ? `Aweborn ledger: ${big.month} is above the monthly ceiling and waits for you`
+          : `Aweborn ledger: the bank function is silent`,
       text: body,
       html: `<pre style="font: 14px/1.5 ui-monospace, monospace">${body.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`,
     });
