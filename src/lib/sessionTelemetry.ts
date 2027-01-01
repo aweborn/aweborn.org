@@ -16,6 +16,7 @@
  * is swallowed.
  */
 import { FrameTally, FRAME_GAP_MS, SESSION_REPORT_VERSION, type OnboardingState, type SessionGl, type SessionReport } from '@aweborn/shared/session-report'
+import type { GuideTool } from '@aweborn/shared/guides'
 import { AUTH_URL } from './player'
 import { useQualityStore } from '../stores/qualityStore'
 import { useUniverseStore } from '../stores/universeStore'
@@ -63,6 +64,7 @@ let declines = 0
 let gl: SessionGl = 'ok'
 let onboardingStep = 0
 let tutorialStep = 0
+const guideSteps: Record<GuideTool, number> = { plant: 0, plan: 0, create: 0, game: 0 }
 let onboardingState: OnboardingState = 'showing'
 let started = false
 let lastSentAt = -Infinity
@@ -94,6 +96,11 @@ export function noteOnboarding(step: number, state?: OnboardingState): void {
 /** The required tutorial (Phase 11): the furthest step this session has reached (`stepNumber`, 1 to 8). */
 export function noteTutorial(step: number): void {
   tutorialStep = Math.max(tutorialStep, step)
+}
+
+/** A making tool's guide (Phase 11): the furthest step this session has had in hand (`guideNumber`). */
+export function noteGuide(tool: GuideTool, step: number): void {
+  guideSteps[tool] = Math.max(guideSteps[tool], step)
 }
 
 /** A measured round trip to the game server (serverClock.ts). */
@@ -142,6 +149,7 @@ function snapshot(): SessionReport {
     rtt: median(rtts),
     onboarding: { step: onboardingStep, state: onboardingState },
     tutorial: tutorialStep,
+    guides: { ...guideSteps },
     worlds,
     gl,
   }

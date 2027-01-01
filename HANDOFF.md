@@ -366,6 +366,8 @@ It is the only grant with `tag:ops` as a source. Checked 2026-12-23: the service
 
 **Not backed up.** The sessions in the insights database are rebuilt from the game's database every hour, so they need no backup. The history of daily reports and headline numbers exists only in that file: a rebuilt VPS starts that history again from the day it is rebuilt.
 
+**A second private port, 1241, is the facts reader** (2026-12-29): the facts of a flagged file or a reported account, for the chief of staff's report sheet. It is in the sync-service pod itself, off until `REPORT_FACTS_TOKEN` is in `aweborn-secrets`, and the Tailnet policy does not let anything reach it yet. What it is and how to switch it on: [docs/operations/report-facts.md](./docs/operations/report-facts.md). The check from outside is the same: `curl -m 5 http://sync.aweborn.org:1241/health` must time out.
+
 ## Player identity
 
 Anonymous-first player identity (Phase 08 I1), served by **Better Auth inside sync-service** at `https://sync.aweborn.org/api/auth/*`.

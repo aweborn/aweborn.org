@@ -89,6 +89,18 @@ test("a game database from before sessions were recorded still builds: a baselin
   assert.equal(JSON.parse((target.prepare("SELECT json FROM daily_report").get() as { json: string }).json).totals.sessions, 0);
 });
 
+test("a snapshot from before a column existed still builds: that column reads as not known", () => {
+  const { db } = game();
+  db.prepare("UPDATE play_sessions SET g_plant = 4 WHERE player_id = 'character-anna'").run();
+  // The hour a build that adds columns is deployed, the snapshot can be from the table as it was
+  for (const c of ["g_plan", "g_create", "g_game"]) db.exec(`ALTER TABLE play_sessions DROP COLUMN ${c}`);
+  const target = new Database(":memory:");
+  const built = buildInsightsDb(db, target, { now: T0 + 2 * DAY, snapshotAt: "2026-12-03T12:07:00Z" });
+  assert.equal(built.sessions, 5);
+  const rows = target.prepare("SELECT g_plant, g_plan FROM sessions WHERE player = 1 ORDER BY started_at").all() as Array<{ g_plant: number | null; g_plan: number | null }>;
+  assert.deepEqual(rows.map((r) => ({ ...r })), [{ g_plant: 4, g_plan: null }, { g_plant: 4, g_plan: null }]);
+});
+
 test("the insights service answers reads and refuses everything else", () => {
   const { db } = game();
   const file = new Database(":memory:");

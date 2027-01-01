@@ -38,6 +38,7 @@ import { removeOwnAsset, uploadAssetThumb, handleTrashAdmin } from "./trash.js";
 import { SIGN_IN_MESSAGE } from "./admission.js";
 import { parseWorldRequest, worldsLeftToday, cleanWorldName, WORLDS_PER_DAY, WORLD_NAME_MAX } from "./world-create.js";
 import { listMutes, setMute, fileReport, handleReportsAdmin, isPlayerId } from "./moderation.js";
+import { setupReportFacts, handleReportFactsAdmin, startStaffReader, remindDue } from "./report-facts.js";
 import { CLIENT_SKILLS, TAUGHT_TOOLS, type Skill, type Tool } from "../../../shared/progress.js";
 import type { ProgressDelta } from "./progress.js";
 import { isNature } from "../../../shared/sky.js";
@@ -86,6 +87,11 @@ rooms.onWorldChat = (worldId, playerId, text, at) => minds.heard(worldId, player
 
 // Private runway warning (M4): email when the non-creative money would last < 90 days.
 new RunwayWatch(getDb(), rooms.mana, sendEmail, process.env.RUNWAY_ALERT_TO ?? "hello@aweborn.org").start();
+// Facts records (report-facts.ts): the alert to the person who files, and the staff reader (off unless its port and token are set)
+setupReportFacts({ send: sendEmail, to: process.env.REPORT_ALERT_TO ?? "hello@aweborn.org" });
+startStaffReader();
+// A filed record that has turned a year old: one mail that it is due to be destroyed (nothing is destroyed by itself)
+setInterval(() => void remindDue().catch((err) => console.error("[report-facts] reminder failed:", (err as Error).message)), 6 * 3600_000).unref();
 
 // Money out is tied to the bank (bank.ts; Alex, 2026-12-31). Enters nothing until BANK_LEDGER_START names a day.
 const bankTie = new BankTie(getDb(), rooms.mana, {
@@ -1619,6 +1625,7 @@ function handleRequest(req: IncomingMessage, res: ServerResponse): void {
   if (handleAssets(req, res)) return;
   if (handleLibrary(req, res)) return;
   if (req.url?.startsWith("/api/admin/") && handleTrashAdmin(req, res, req.url.split("?")[0], MANA_ADMIN_TOKEN, corsHeaders(req))) return;
+  if (req.url?.startsWith("/api/admin/") && handleReportFactsAdmin(req, res, req.url.split("?")[0], MANA_ADMIN_TOKEN, corsHeaders(req), readJson)) return;
   if (req.url?.startsWith("/api/admin/") && handleReportsAdmin(req, res, req.url.split("?")[0], MANA_ADMIN_TOKEN, corsHeaders(req), readJson)) return;
   // Play sessions (play-sessions.ts): the client's report of how this opening of the game is going
   if (req.url?.split("?")[0] === "/api/telemetry/session") return void handleSessionReport(req, res).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });

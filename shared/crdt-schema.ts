@@ -275,8 +275,8 @@ export const MANA_CAPS = {
  * day's draws leave the 24 h window.
  */
 export const MANA_OPEN_FLOW: readonly { from: number; until: number; note: string }[] = [
-  // Alex, 2027-01-01 3:32 PM ET: friends are playing today, flow "to unlimited". Ends 4 AM ET Jan 2.
-  { from: Date.UTC(2027, 0, 1, 20, 0), until: Date.UTC(2027, 0, 2, 9, 0), note: "friends playing, New Year's Day" },
+  // Alex, 2027-01-01 3:32 PM ET: friends are playing, flow "to unlimited"; 3:39 PM: "for the next week". Ends 4 AM ET Jan 9.
+  { from: Date.UTC(2027, 0, 1, 20, 0), until: Date.UTC(2027, 0, 9, 9, 0), note: "friends playing through the winter break" },
 ];
 
 /** Whether an open-flow day is running at `at` (ms). */

@@ -16,6 +16,7 @@
  * written by src/lib/sessionTelemetry.ts. The fields are described for people in
  * docs/telemetry/README.md, and for players on the Privacy page.
  */
+import { GUIDES, GUIDE_TOOLS, type GuideTool } from "./guides.js";
 
 export const SESSION_REPORT_VERSION = 1;
 
@@ -105,6 +106,12 @@ export interface SessionReport {
    * 8 = finished. `shared/firstlight.ts` → `stepNumber`.
    */
   tutorial: number;
+  /**
+   * How far through each making tool's guide this session got (Phase 11; `shared/guides.ts` →
+   * `guideNumber`): 0 = not in hand this session, then the step's place in its guide from 1,
+   * and one more than the last step once the tool has been used.
+   */
+  guides: Record<GuideTool, number>;
   worlds: number;
   gl: SessionGl;
 }
@@ -135,6 +142,7 @@ export function cleanSessionReport(raw: unknown): SessionReport | null {
   const first = obj(frames.first);
   const quality = obj(r.quality);
   const onboarding = obj(r.onboarding);
+  const guides = obj(r.guides); // a page from before the guides sends none: every guide reads 0
   const milestone = (v: unknown) => num(v, 0, MAX_MILESTONE_MS);
   const setting = quality.setting === "auto" ? "auto" : (num(quality.setting, 0, 3) as 0 | 1 | 2 | 3 | null) ?? "auto";
   return {
@@ -177,6 +185,7 @@ export function cleanSessionReport(raw: unknown): SessionReport | null {
       state: oneOf<OnboardingState>(onboarding.state, ["showing", "completed", "dismissed", "before"], "showing"),
     },
     tutorial: int(r.tutorial, 0, 8),
+    guides: Object.fromEntries(GUIDE_TOOLS.map((t) => [t, int(guides[t], 0, GUIDES[t].length + 1)])) as Record<GuideTool, number>,
     worlds: int(r.worlds, 0, 10_000),
     gl: oneOf<SessionGl>(r.gl, ["ok", "none", "crashed"], "ok"),
   };

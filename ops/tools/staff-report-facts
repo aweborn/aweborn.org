@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Read a facts record: the facts of a flagged file or a reported account, for the report sheet.
+
+  staff-report-facts list                               every record by name: when, about what, open or closed
+  staff-report-facts read F-20261229-1a2b3c4d           one record, in the order of the runbook's step 5
+  staff-report-facts read F-20261229-1a2b3c4d --json    the same, as the service gives it
+  staff-report-facts account <reference> --source gmail:<message id> --role reported|affected
+                                                        write a record for an account named in a report;
+                                                        the reference is a player id, an account id or its e-mail;
+                                                        the role says whose account it is: the one the report
+                                                        is about (reported), or the person it happened to (affected)
+  staff-report-facts health                             is the reader switched on
+
+A record holds the account, its IP addresses with times, when and how a file was made and stopped,
+the file's hash and where it is preserved. It holds no picture, no chat and no description of
+content, and this tool has no way to any file. Only an open record can be read here: once Alex
+closes one, filed included, your part is over and the tool gives its state and nothing else. See docs/operations/report-facts.md and the
+reporting runbook (docs/legal/reporting-runbook.md, Part A).
+
+Private: what this prints goes in the report sheet in the private folder and nowhere else. Not a
+task, not the digest, not a mail, not the repository. Every read is logged on the server, and
+every record made with `account` is mailed to Alex by name.
+
+Environment: REPORT_FACTS_URL (default http://aweborn-vps:1241), REPORT_FACTS_TOKEN (from
+Paperclip's secrets; never typed, never printed).
+"""
+import argparse, json, os, sys, urllib.error, urllib.request
+
+URL = os.environ.get("REPORT_FACTS_URL", "http://aweborn-vps:1241").rstrip("/")
+
+
+def call(path, body=None):
+    token = os.environ.get("REPORT_FACTS_TOKEN", "")
+    if not token and path != "/health":
+        sys.exit("REPORT_FACTS_TOKEN is not set for this run. It is made by Alex and kept in Paperclip's secrets. Queue this for Alex.")
+    headers = {"Authorization": "Bearer " + token} if token else {}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(URL + path, data=json.dumps(body).encode() if body is not None else None, headers=headers)
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, json.loads(r.read().decode() or "{}")
+    except urllib.error.HTTPError as e:
+        try:
+            return e.code, json.loads(e.read().decode() or "{}")
+        except Exception:
+            return e.code, {}
+    except Exception as e:
+        sys.exit(f"Could not reach the facts reader at {URL}: {str(e)[:200]}\n"
+                 "It is on the game server, open to the Tailnet only, and off until Alex switches it on "
+                 "(docs/operations/report-facts.md). Queue this for Alex.")
+
+
+WHY = {
+    401: "the token was refused",
+    404: "there is no such record or account",
+    429: "too many records were made by account today; the cap is there on purpose. Tell Alex",
+    400: "the request was not understood: the source must be a message id such as gmail:18c2f0aa91, never words from the report, and the role must be reported or affected",
+}
+
+
+def need(status, body):
+    if status != 200:
+        sys.exit(f"The facts reader said {status}: {WHY.get(status, body.get('error', 'no reason given'))}.")
+    return body
+
+
+def line(label, value):
+    print(f"- **{label}:** {value if value not in (None, '', []) else 'NOT HELD by the service'}")
+
+
+def cmd_health(a):
+    need(*call("/health"))
+    print("The facts reader is on.")
+
+
+def cmd_list(a):
+    rows = need(*call("/facts"))["records"]
+    if not rows:
+        print("No facts records.")
+    for r in rows:
+        print(f"{r['ref']}  {r['at']}  {r['about']:<7}  {r['status']}" + ("" if r["alerted"] else "  (Alex was NOT mailed: tell him)"))
+
+
+def cmd_account(a):
+    out = need(*call("/facts/account", {"reference": a.reference, "source": a.source, "role": a.role}))
+    print(f"Written: {out['ref']}. Alex has been mailed its name. Read it with: staff-report-facts read {out['ref']}")
+
+
+def cmd_read(a):
+    out = need(*call("/facts/" + a.ref))
+    r = out.get("record")
+    if a.json:
+        print(json.dumps(out, indent=2))
+        return
+    if not r:
+        print(f"{a.ref} is closed ({out['status']}). A closed record is not given to this tool: there is nothing to copy. "
+              "If its sheet is still in the private folder, tell Alex so it can be removed.")
+        return
+    print(f"## Facts record {r['ref']} ({out['status']})\n")
+    print(f"Written by the service at {r['writtenAt']} (UTC). Copy it as it is; do not add to it.\n")
+    k = r["flagged"]
+    print("### What led to this record")
+    line("How", "the automatic check stopped a file" if k["how"] == "automatic check" else "a report named this account")
+    line("Flagged at (UTC)" if k["how"] == "automatic check" else "Record made at (UTC)", k["at"])
+    line("Reference", k["source"])
+    print("- This is not the time Aweborn knew. That is the moment Alex decides (runbook, step 4); leave it for him.")
+    if r.get("role"):
+        print("- **Whose account this is:** " + ("the account the report is about" if r["role"] == "reported"
+              else "the account of the person it happened to. NOT the person reported: do not put it in the sheet as the reported account"))
+    print("\n### The account")
+    acc = r.get("account")
+    if not acc:
+        line("Account", None)
+    else:
+        line("Account ID", acc["accountId"])
+        line("Email", acc["email"] and acc["email"] + ("" if acc["emailVerified"] else " (not verified)"))
+        line("Name on the account", acc["name"])
+        line("Saved player or guest", "saved player" if acc["saved"] else "guest (never saved a player)")
+        line("Account made (UTC)", acc["createdAt"])
+        line("Signs in with", ", ".join(s["provider"] + (f" (id {s['providerAccountId']})" if s["providerAccountId"] else "") for s in acc["signIn"])
+             + (f"{', ' if acc['signIn'] else ''}{acc['passkeys']} passkey(s)" if acc["passkeys"] else ""))
+        for c in acc["characters"]:
+            line("Character (sign-in name in the game)", f"{c['name'] or 'no name chosen'}, player ID {c['playerId']}, made {c['createdAt']}")
+    print("\n### IP addresses, with the time each was seen (UTC)")
+    if not r["ipAddresses"]:
+        line("IP addresses", None)
+    for ip in r["ipAddresses"]:
+        print(f"- {ip['ip']}: first seen {ip['firstSeen']}, last seen {ip['lastSeen']}")
+    ev, f = r.get("event"), r.get("file")
+    if ev:
+        print("\n### When and how the content was made and found")
+        line("How", ev["how"])
+        line("Asked for (UTC)", ev["askedAt"])
+        line("Made (UTC)", ev["madeAt"])
+        line("Stopped by the check (UTC)", ev["stoppedAt"])
+        line("Job", ev["jobId"])
+    if f:
+        print("\n### The file")
+        line("SHA-256", f["sha256"])
+        line("Name and kind", f"{f['name']} ({f['kind']}" + (f", {f['bytes']} bytes)" if f["bytes"] else ")"))
+        line("Made by AI", f"yes, by Aweborn's own maker ({f['maker'] or 'maker not recorded'}).")
+        line("Preserved at (by reference; nobody opens it)", ", ".join(f["preserved"]))
+        line("Off every public path", "yes" if f["movedOffPublic"] else "NOT YET CONFIRMED: tell Alex")
+    print("\n### The world and place")
+    w = r.get("world")
+    line("World", w and f"ID {w['id']} (the name is not in the record: Alex has it on the admin page)")
+    print("\n### What the service does not hold")
+    for n in r["notHeld"]:
+        print(f"- {n}")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("health").set_defaults(fn=cmd_health)
+    sub.add_parser("list").set_defaults(fn=cmd_list)
+    r = sub.add_parser("read"); r.add_argument("ref"); r.add_argument("--json", action="store_true"); r.set_defaults(fn=cmd_read)
+    c = sub.add_parser("account"); c.add_argument("reference"); c.add_argument("--source", required=True); c.add_argument("--role", required=True, choices=["reported", "affected"]); c.set_defaults(fn=cmd_account)
+    a = p.parse_args()
+    a.fn(a)
+
+
+if __name__ == "__main__":
+    main()

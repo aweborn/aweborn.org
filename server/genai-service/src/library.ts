@@ -509,11 +509,41 @@ export function ratingOf(db: DatabaseSync, file: string): Rating | null {
 }
 
 /** Rows waiting for the output check (oldest first), for sync-service's sweep. */
-export function listUnrated(db: DatabaseSync, limit: number): (Pick<LibraryAsset, "sha" | "file" | "kind" | "prompt" | "thumb"> & { private: number })[] {
-  // `private`: made as 18+, so the sweep rates it in 18+ mode and fetches it from the private home
-  return db.prepare(`SELECT sha, file, kind, prompt, thumb, private FROM library
+export function listUnrated(db: DatabaseSync, limit: number): (Pick<LibraryAsset, "sha" | "file" | "kind" | "prompt" | "thumb"> & { private: number; job_id: string | null })[] {
+  // `private`: made as 18+, so the sweep rates it in 18+ mode and fetches it from the private home.
+  // `job_id`: so the sweep can tell whose job it was if the check stops the file (report-facts.ts in sync-service)
+  return db.prepare(`SELECT sha, file, kind, prompt, thumb, private, job_id FROM library
     WHERE rating = 'unrated' AND removed_at IS NULL AND kind != 'npc-voice' ORDER BY created_at LIMIT ?`)
-    .all(limit) as unknown as (Pick<LibraryAsset, "sha" | "file" | "kind" | "prompt" | "thumb"> & { private: number })[];
+    .all(limit) as unknown as (Pick<LibraryAsset, "sha" | "file" | "kind" | "prompt" | "thumb"> & { private: number; job_id: string | null })[];
+}
+
+// ── The facts of a blocked file, without the file (2026-12-29, reporting runbook Part A, step 5) ──
+export interface BlockedFileFacts {
+  sha256: string; file: string; kind: string; provider: string; bytes: number;
+  /** When the file was made (ms) and by which job. */
+  madeAt: number; jobId: string | null;
+  /** When the output check stopped it (ms). */
+  blockedAt: number | null;
+  /** Has it left every public path yet (quarantineBlocked)? */
+  movedOffPublic: boolean;
+  /** Where it is preserved, by reference only. Empty when this service has no bucket. */
+  preserved: string[];
+}
+
+/**
+ * What this service knows about a blocked file, for the facts record sync-service writes
+ * (report-facts.ts). It reads the catalogue row and nothing else: not the file, and not the
+ * words it was made from, which never leave this function. Null unless the file is blocked.
+ */
+export function blockedFileFacts(db: DatabaseSync, sha: string): BlockedFileFacts | null {
+  const row = db.prepare("SELECT file, kind, provider, bytes, created_at, job_id, rated_at, quarantined, private FROM library WHERE sha = ? AND rating = 'blocked'").get(sha) as
+    | { file: string; kind: string; provider: string; bytes: number; created_at: number; job_id: string | null; rated_at: number | null; quarantined: number; private: number } | undefined;
+  if (!row) return null;
+  return {
+    sha256: sha, file: row.file, kind: row.kind, provider: row.provider, bytes: row.bytes,
+    madeAt: row.created_at, jobId: row.job_id, blockedAt: row.rated_at, movedOffPublic: !!row.quarantined,
+    preserved: BUCKET ? keysOf(row, sha).map((key) => `s3://${BUCKET}/archive/blocked/${key}`) : [],
+  };
 }
 
 // ── jobs.db off the box (2026-11-10) ──────────────────────────────────

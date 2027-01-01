@@ -37,7 +37,7 @@ Turn Aweborn worlds into **physical NFC trading cards**. Tap a phone to a card a
 | World Index storage | Server-side per-player record + local IndexedDB cache | Must survive tab closes and work offline; currently `playerId` is `sessionStorage` only |
 | Card permanence | IDs immutable, worlds never hard-deleted, `/w/` + `?a=` is a permanent public API | Printed cards can't be patched |
 | Card role | **Shortcut and souvenir, never the only door** (Alex, 2026-10-14). A card is the fastest way to a world (instant jump, even to the far reaches) and a keepsake you can hold and give; every world stays reachable by flying or, after the warp chapter, by warp *(by flying only, since warp was removed on 2026-12-31)* | The cosmos is vast, so cards move people across it, without money buying access |
-| Cards and the mission | **Cards are part of the mission, not merchandise** (Alex, 2026-10-14): they bring people into the game, and their play feeds the research into humane, engaging work. Pricing ~$8–10 per card vs ~$2 production (before art, packaging, shipping) | "We need the cards to move people"; the attorney confirms the substantially-related framing (business plan v0.4 §9) |
+| Cards and the mission | **Cards are part of the mission, not merchandise** (Alex, 2026-10-14): they bring people into the game, and their play feeds the research into humane, engaging work. Pricing ~$8–10 per card vs ~$2 production (before art, packaging, shipping) | "We need the cards to move people"; the attorney confirms the substantially-related framing (business plan v0.4 §9). **Settled; do not ask Alex again. The precedent (a museum's card sales, Rev. Rul. 73-104) and the rule for agents: [card-sales-settled.md](../docs/legal/card-sales-settled.md)** |
 
 ---
 
