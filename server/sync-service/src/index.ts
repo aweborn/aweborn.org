@@ -1255,7 +1255,7 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
  * can't draw money freely or fake a grant.
  * Bank function (Authorization: Bearer $MANA_BANK_TOKEN; bank.ts): the scheduled function that reads the bank.
  *   GET  /api/mana/bank   { start }: the day the tie starts from, or null while it is off (the admin token gets the full status)
- *   POST /api/mana/bank   { transactions: [{ id, postedAt, dollars, kind, category, tag }], balanceDollars?, last? }
+ *   POST /api/mana/bank   { transactions: [{ id, postedAt, dollars, kind, tag, rule }] (a `category` is accepted and ignored), balanceDollars?, last? }
  *   Labeled payments become one draw per label for each month, once the month has ended (ref
  *   `mercury:<month>:<label>:<function>`), never a draw of their own. The key opens nothing else, and a payment
  *   above BANK_MAX_PAYMENT_DOLLARS waits for a person.

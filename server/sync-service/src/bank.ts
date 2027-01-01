@@ -245,10 +245,13 @@ export class BankTie {
         out.skipped++;
         continue;
       }
-      // A line in the note is the most deliberate, so it decides alone. Otherwise the bank's category,
-      // and where that is none of our labels, the private payee table's answer (the function sends
-      // only the label it found there, never the payee).
-      let parsed = parseBankLabel(text(r.tag) ?? text(r.category));
+      // A line in the note is the most deliberate, so it decides alone. Otherwise the private payee
+      // table's answer (the function sends only the label it found there, never the payee).
+      // The bank's category is never a label: Mercury fills it by itself from its own list of names
+      // (seen on the first real run, 2027-01-01), and one of those names, "Insurance", is also one
+      // of ours, so a payment would have been labeled with nobody asked. `category` is still sent
+      // by the function and is not read here.
+      let parsed = parseBankLabel(text(r.tag));
       if (!parsed.ok && !text(r.tag) && text(r.rule)) parsed = parseBankLabel(text(r.rule));
       if (!parsed.ok) {
         this.put(t, "held", { reason: parsed.reason });
@@ -399,7 +402,8 @@ export class BankTie {
         ``,
         ...waiting.map((w) => `  ${new Date(w.posted_at).toISOString().slice(0, 10)}  ${usd(w.cents).padStart(10)}  ${why[w.reason as HeldReason] ?? w.reason}`),
         ``,
-        `Give each one a label in Mercury: set its category, or add a line "ledger: <label>" to its note.`,
+        `Give each one a label: add a line "ledger: <label>" to its note in Mercury, or add its payee to the private payee table.`,
+        `Mercury's category does not count: Mercury fills it in by itself.`,
         `The labels: https://github.com/aweborn/aweborn.org/blob/main/shared/bank-labels.ts`,
         `The next run picks it up (every 6 hours).`,
       );
