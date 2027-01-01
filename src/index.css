@@ -182,6 +182,10 @@ html, body, #root {
 @media (prefers-reduced-motion: reduce) { .loading-bar { animation: none; width: 100%; opacity: 0.6; } }
 
 /* Who Aweborn is: matches `.boot-about` in index.html */
+/* The pages about Aweborn: as `.boot-links` in index.html */
+.loading-links { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 12px; right: 12px; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.25rem; font-size: 0.875rem; z-index: 1; }
+.loading-links a { padding: 0.75rem 0.6rem; color: rgba(238, 240, 246, 0.72); text-underline-offset: 3px; }
+.loading-links a:hover, .loading-links a:focus-visible { color: #f0d78c; }
 .loading-about {
   position: absolute;
   left: 24px;
@@ -3081,6 +3085,22 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
+/* "Go to Origin": the way back that is always there (Phase 11, 2026-12-31). A full 44 px for a thumb */
+.wi-origin {
+  min-height: 44px;
+  padding: 0 1rem;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #ffe9c4;
+  background: rgba(240, 190, 90, 0.12);
+  border: 1px solid rgba(240, 190, 90, 0.4);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wi-origin:hover { background: rgba(240, 190, 90, 0.2); }
+.wi-origin:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
 .wi-sub strong {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -4286,7 +4306,8 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   transform: translate(-50%, 0);
 }
 /* The tutorial's card sits at the top: go below it */
-body:has(#tutorial-card) .wave-banner { top: calc(env(safe-area-inset-top, 0px) + 44vh); }
+body:has(#tutorial-card) .wave-banner,
+body:has(#guide-card) .wave-banner { top: calc(env(safe-area-inset-top, 0px) + 44vh); }
 
 .wave-banner__line {
   font-family: var(--font-display);
@@ -6033,7 +6054,8 @@ html.touch-ui .tutorial-card--space { top: calc(164px + env(safe-area-inset-top,
   /* …and the card is kept short: its line and its second button share a row */
   html.touch-ui .tutorial-card--space .tutorial-card__line { grid-column: 1; }
   html.touch-ui .tutorial-card--space .tutorial-card__skip { grid-column: 2; margin: 2px -6px -4px 0; }
-  html.touch-ui body:has(#tutorial-card) .hud-target-switch { display: none; }
+  html.touch-ui body:has(#tutorial-card) .hud-target-switch,
+  html.touch-ui body:has(#guide-card) .hud-target-switch { display: none; }
 }
 /* A block in hand: its chip sits where the card does on a phone, so the card goes below it */
 html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(140px + env(safe-area-inset-top, 0px)); }
@@ -6084,6 +6106,40 @@ html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(140px + env(sa
 .tutorial-card__skip:hover { color: var(--color-text-primary); }
 .tutorial-card__skip:disabled { opacity: 0.6; cursor: default; }
 
+/* ── A guided first use of a making tool (Phase 11; shared/guides.ts) ── */
+/* The card is the tutorial's own, in its place. Its line always has the card's full width, button or not */
+.guide-card .guide-card__line { grid-column: 1 / -1; }
+/* A world with a game has its game chip top centre, where the card would be (match/MatchBar.css): the card goes under it */
+body:has(.match-bar) .guide-card { top: 124px; }
+html.touch-ui body:has(.match-bar) .guide-card { top: calc(124px + env(safe-area-inset-top, 0px)); }
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui body:has(.match-bar) .guide-card { top: calc(64px + env(safe-area-inset-top, 0px)); }
+}
+/* A phone on its side: Create's "being made" rows are top centre too */
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui body:has(.create-makings) .guide-card { top: calc(64px + env(safe-area-inset-top, 0px)); }
+}
+/* A level or chapter toast shows where the card is, and on a phone it can come late (it waits for an open
+   sheet to close, Journey.tsx → ProgressToast): the card gives way for as long as the toast is drawn */
+body:has(#progress-toast > *) .guide-card { visibility: hidden; }
+/* While the tool's sheet is open the step is said inside it: one strip at the sheet's top */
+.guide-line {
+  flex: none;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(11, 13, 26, 0.88);
+  border: 1px solid rgba(232, 185, 74, 0.34);
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+  text-align: left;
+}
+.guide-line__count { font-family: var(--font-mono); font-size: 12px; color: #e8b94a; white-space: nowrap; margin-right: 8px; }
+.guide-line__title { color: var(--color-text-primary); font-weight: 600; margin-right: 6px; }
+/* The Plant sheet is centred and has its close button in the corner: the strip sits under it */
+.plant-sheet .guide-line { margin: 0 36px 12px 0; }
+
 /* One control on screen at a time (Q11): inside Firstlight the touch layer shows only what the
    steps so far have taught. `systems/firstlight.ts` writes the list; empty means no tutorial. */
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="jump"]) #touch-btn-brake,
@@ -6091,7 +6147,7 @@ html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="make"]) .touch-dock,
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="make"]) #touch-btn-place,
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]) #touch-btn-grab,
-html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]) #touch-btn-enter {
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]):not([data-tutorial-controls~="use"]) #touch-btn-enter {
   display: none !important;
 }
 

@@ -84,7 +84,13 @@ body {
 }
 .legal-brand img { width: 32px; height: 32px; }
 
-.legal-nav { display: flex; gap: 1rem; font-size: 0.9rem; }
+.legal-nav { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.25rem 1rem; font-size: 0.9rem; }
+.legal-nav a { padding: 0.6rem 0; }
+.legal-nav a[aria-current="page"] { color: var(--text); text-decoration: none; }
+
+/* The way into the game from the pages about Aweborn */
+.cta { display: inline-block; padding: 0.7rem 1.4rem; border-radius: 9999px; background: linear-gradient(135deg, var(--accent), var(--accent-soft)); color: #1a1405; font-weight: 600; text-decoration: none; }
+.cta:hover, .cta:focus-visible { color: #1a1405; filter: brightness(1.08); }
 
 a { color: var(--accent-soft); text-underline-offset: 3px; transition: color 0.2s; }
 a:hover, a:focus-visible { color: var(--accent); }

@@ -12,6 +12,7 @@ import { ManaSeal, useCanChannel } from './ManaSeal'
 import { MakeTabs } from './MakeTabs'
 import { useSheet } from '../stores/sheetStore'
 import { LockMark } from './LockMark'
+import { GuideLine } from './GuideLine'
 import { WorldBuilders } from './BuildersPanel'
 import { isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { getDoorSnapshot, refreshAdultNames, subscribeDoor } from '../lib/door'
@@ -230,6 +231,7 @@ function PlantSheet({ parentWorldId, onClose }: { parentWorldId: string | null; 
         <button id="plant-close" className="mana-seal-close" type="button" onClick={onClose} aria-label="Close">
           ×
         </button>
+        {!inWorld && <GuideLine tool="plant" />}
         <div
           className={`plant-orb${planted ? ' is-planted' : ''}`}
           style={{ '--orb': planted?.color ?? color } as React.CSSProperties}

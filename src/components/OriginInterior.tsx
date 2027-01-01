@@ -12,7 +12,6 @@
  * Origin costs a first visit nothing to load (Q9).
  */
 import { Firstlight } from './Firstlight'
-import { useProgressStore } from '../stores/progressStore'
 import { useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
@@ -32,6 +31,7 @@ import { interiorController } from '../systems/InteriorController'
 
 const GOLD = '#e8b94a'
 const STONE = '#5c5670'
+/** The card portal's colour while no card has been tapped. */
 const SEALED = '#8d88a6'
 
 /** The ground's height under a fixed place (0 until Origin's builders shape terrain there). */
@@ -180,8 +180,8 @@ function Wellkeeper() {
 function CardPortal() {
   const y = useGroundY('cardPortal')
   const card = useLastCard((s) => s.card)
-  // Lit but sealed for someone who has not yet left and flown (Q1b): the card's world is reached by flying first
-  const sealed = useProgressStore((s) => !!s.view && !s.view.requiredDone)
+  // Open to everyone who has tapped a card (until 2026-12-31 it was sealed for a first-timer until they had
+  // flown; Q1 was taken back that day: a card opens its world on the first tap, so the seal held nothing back)
   const near = useOriginStore((s) => s.near === 'cardPortal')
   const { x, z } = ORIGIN_FIXTURES.cardPortal
   const ring = useRef<THREE.Mesh>(null!)
@@ -219,7 +219,7 @@ function CardPortal() {
         <meshStandardMaterial color={STONE} roughness={0.9} />
       </mesh>
       <PlaceLabel y={3.35} name={card ? `🌀 ${card.name}` : 'The card portal'}>
-        {card ? (sealed ? 'Sealed until you have flown' : near ? <UseHint button="ENTER" /> : 'Your last card leads here') : 'Tap a card and its world opens here'}
+        {card ? (near ? <UseHint button="ENTER" /> : 'Your last card leads here') : 'Tap a card and its world opens here'}
       </PlaceLabel>
     </group>
   )

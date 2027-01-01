@@ -9,11 +9,16 @@
  * like opening a game pack; Alex, 2026-10-13) → show a notice. Older links may
  * carry `?a=in`; the query string is ignored.
  *
- * Origin's card (Phase 11, slice 1): Origin has an inside now. A returning player
- * lands inside it, at the Mana Well (Q10). Someone opening the game for the first
- * time still arrives in space facing the portal, as before: the well and the
- * Wellkeeper are not where a first visit starts (Q8), and the village they will
- * land in is slice 3.
+ * Origin's card (Phase 11): a returning player lands inside it, at the Mana Well (Q10).
+ * Someone who has not finished the required set lands in Firstlight, the village inside
+ * Origin, and so does a start with no card at all. **Every other card opens its own
+ * world, for a first-timer too** (Alex, 2026-12-31, taking back Q1: "a first-timer's card
+ * should land them in that world and they'll be leashed to that world"); the leash then
+ * holds them around that world (`leash.ts`).
+ *
+ * `goToOrigin()` is the way back to Origin that is always there (Alex, 2026-12-31: "you can
+ * always teleport back to the Origin"): the World Index, ••• More, Your journey and the
+ * tutorial's card call it.
  *
  * Tapping a card while the app is open is a normal navigation (new page
  * load), so boot handling covers it. `teleportToId()` is the in-app entry
@@ -34,7 +39,8 @@ import { recordArrival, useWorldIndexStore } from '../stores/worldIndexStore'
 import { grantLeashTo } from './leash'
 import { forgetCard, rememberCard } from '../lib/lastCard'
 import { hasPlayedBefore } from '../lib/sessionTelemetry'
-import { landInFirstlight, setLandedHook } from './firstlight'
+import { landInFirstlight, setLandedHook, setReturnHook, stayPut } from './firstlight'
+import { wentSomewhere, type SavedPlace } from '@aweborn/shared/startPlace'
 
 // ── Config ───────────────────────────────────────────────────────────
 
@@ -237,6 +243,10 @@ class TeleportSystem {
   private _enterTimer: ReturnType<typeof setTimeout> | null = null
   /** How many teleports have landed this page load. A saved spot is never restored on top of one. */
   arrivals = 0
+  /** The place this player left off at, if one is saved. Set by locationStore, which reads it (and imports this file). */
+  savedPlace: () => Promise<SavedPlace | null> = async () => null
+  /** Put the player back at that place now. Set by locationStore too (its `restore()`). */
+  restoreSavedPlace: () => Promise<void> = async () => {}
 
   /**
    * Handle a teleport link in the current URL, if any. Call once on boot.
@@ -252,7 +262,13 @@ class TeleportSystem {
         else this.waitForOnline(waiting)
         return
       }
-      // No card at all: someone who has not finished the required set still starts in Firstlight (Phase 11)
+      // No card at all. A player with a place to return to starts where they left off, also with the required
+      // set not done (Alex, 2026-12-31): locationStore puts them there. Firstlight is for someone with nowhere
+      // to return to (Phase 11); a place saved before they had been anywhere does not count (shared/startPlace.ts).
+      if (wentSomewhere(await this.savedPlace())) {
+        stayPut()
+        return
+      }
       await landInFirstlight()
       return
     }
@@ -273,8 +289,10 @@ class TeleportSystem {
    * Look up a world by ID and teleport into it. `card`: this is a card or link being
    * opened (not a jump from inside the game), so its world becomes the last card tapped,
    * which the card portal inside Origin leads to (Phase 11, Q1b).
+   * `inside`: the player asked for Origin from inside the game ("Go to Origin"), so with no
+   * ladder to read they go inside rather than stopping at the portal.
    */
-  async teleportToId(worldId: string, card = false): Promise<boolean> {
+  async teleportToId(worldId: string, card = false, inside = false): Promise<boolean> {
     useTeleportStore.setState({ pending: true })
     const result = await lookupWorld(worldId)
     useTeleportStore.setState({ pending: false })
@@ -310,16 +328,31 @@ class TeleportSystem {
 
     if (card) {
       rememberCard(result.world)
-      // Any card lands a first-timer in Firstlight (Q1); the card's world is where the pointer leads once they fly (Q1b)
+      if (!result.world.isOrigin) {
+        // A card opens its own world, for a first-timer too (Q1 taken back, Alex 2026-12-31). No waiting
+        // for the ladder: the tap stays instant, and this page does not move them to Firstlight later
+        stayPut()
+        this.teleportTo(result.world)
+        return true
+      }
+      // Origin's card: someone who has not finished the required set lands in Firstlight
       const land = await landInFirstlight()
-      // Flying is what is left and the card is Origin's own: out at the portal, facing it, as a first visit always was
-      if (land === 'space' && result.world.isOrigin) { this.teleportTo(result.world, 'outside'); return true }
-      if (land === 'village' || land === 'space') return true
-      this.teleportTo(result.world, land === 'done')
+      // Flying is what is left: out at the portal, facing it, as a first visit always was
+      if (land === 'space') { this.teleportTo(result.world, 'outside'); return true }
+      if (land === 'village') return true
+      this.teleportTo(result.world, land === 'done' || inside)
       return true
     }
     this.teleportTo(result.world)
     return true
+  }
+
+  /**
+   * The way back to Origin that is always there, for everyone (Alex, 2026-12-31). The same as
+   * opening Origin's card: Firstlight for someone with first steps left, the well otherwise.
+   */
+  goToOrigin(): Promise<boolean> {
+    return this.teleportToId(ORIGIN_WORLD_ID, true, true)
   }
 
   /** Landed in Firstlight instead of where a card or a saved place pointed: that settles the arrival. */
@@ -375,7 +408,8 @@ class TeleportSystem {
     // Arrive on a scattered halo facing the world/portal so crowds don't stack on one spot.
     const { pos: arrivalPos, quat: arrivalQuat } = computeArrivalPose(world)
     flightController.reset(arrivalPos, arrivalQuat)
-    grantLeashTo(arrivalPos) // card / link arrivals are never yanked back (M3c)
+    // Card / link arrivals are never yanked back (M3c): the leash holds them around the world they arrived at
+    grantLeashTo(world.isOrigin ? arrivalPos : world.position)
     this._snapRequested = true
     targetLock.requestArrivalEffect()
     recordArrival(world) // sighted by link (a card tap is a link)
@@ -416,3 +450,11 @@ class TeleportSystem {
 /** Singleton teleport system. */
 export const teleportSystem = new TeleportSystem()
 setLandedHook(() => teleportSystem.arrivedInFirstlight())
+// The start could not tell who this was (sign-in ran past its 5 s on a slow phone or a crowded network), and now
+// it can: with no card and a place to return to, they go back there instead of being landed in Firstlight
+setReturnHook(async () => {
+  if (teleportSystem.arrivals > 0 || useUniverseStore.getState().activeWorldId) return false
+  if (!wentSomewhere(await teleportSystem.savedPlace())) return false
+  await teleportSystem.restoreSavedPlace()
+  return true
+})

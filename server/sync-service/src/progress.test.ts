@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { Progress } from "./progress.js";
+import { ORIGIN_WORLD_ID } from "../../../shared/crdt-schema.js";
 import { REQUIRED_SKILLS, SKILLS, TAUGHT_TOOLS, XP, masteryUses, toolLock } from "../../../shared/progress.js";
 
 const fresh = (worlds = 10) => {
@@ -162,6 +163,22 @@ test("grants dedupe: the same sighting, visit or reaction never pays twice", () 
   const s = p.view("c1").stats;
   assert.equal(s.sightings, 1);
   assert.equal(s.visits, 1);
+});
+
+test("going inside Origin is a visit like any other, and the pointer still knows a newcomer", () => {
+  const { p } = fresh();
+  assert.equal(p.view("c1").newcomer, true, "nobody has been anywhere yet");
+  // Origin pays what any first visit pays, and counts
+  assert.equal(p.firstVisit("c1", ORIGIN_WORLD_ID, 0).xp, XP.firstVisit);
+  assert.equal(p.firstVisit("c1", ORIGIN_WORLD_ID, 0).xp, 0, "once");
+  assert.equal(p.view("c1").stats.visits, 1);
+  assert.equal(p.view("c1").newcomer, true, "inside Origin only: still to be pointed at a first world");
+  p.firstVisit("c1", "w1", 0);
+  assert.equal(p.view("c1").stats.visits, 2);
+  assert.equal(p.view("c1").newcomer, false);
+  // A world first, Origin never: not a newcomer either
+  p.firstVisit("c2", "w1", 0);
+  assert.equal(p.view("c2").newcomer, false);
 });
 
 test("flight is capped at max speed × elapsed; every 1,000 u pays", () => {

@@ -51,9 +51,16 @@ export interface SimBody {
 export interface SimWorld {
   /** Portal first, then every top-level world. */
   bodies: SimBody[];
-  /** Beginner leash radius around Origin, or null for none. */
+  /** Beginner leash radius, or null for none. */
   leashRadius: number | null;
+  /**
+   * Where the leash is centred. Absent or null = Origin. A card that lands a held player in a
+   * world far out moves it to that world (Phase 11, Alex 2026-12-31: "leashed to that world").
+   */
+  leashCenter?: LeashCenter | null;
 }
+
+export interface LeashCenter { x: number; y: number; z: number }
 
 /** Active worlds with more players and history pull harder (caps at 3× age after 2 days). */
 export function worldMass(playerCount: number, createdAt: number, nowMs: number): number {

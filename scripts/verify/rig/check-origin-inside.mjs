@@ -6,7 +6,7 @@
 //      of the Mana Well with nothing in reach, so nothing is asked of them.
 //   3. The Wellkeeper: in reach the button says TALK; his sheet shows his fixed lines and
 //      leads to the giving sheet. He says nothing until asked. The sheet fits the screen.
-//   4. The card portal: sealed with no card; after a card is tapped it names that world
+//   4. The card portal: dim with no card; after a card is tapped it names that world
 //      and leads into it.
 //   5. The door leads back out to space.
 //   6. A returning player's Origin card lands inside.
@@ -167,7 +167,7 @@ check("walking away from him closes the sheet", !(await page.$("#wellkeeper-shee
 // ── 4. The card portal, with no card yet ──
 await standAt(page, fx.cardPortal.x - 1.5, 0, fx.cardPortal.z + 1.5);
 await sleep(1500);
-check("no card tapped: the card portal is sealed (nothing to enter)", (await hints(page)).canEnter === false && (await origin(page, (s) => s.near)) === null);
+check("no card tapped: the card portal is dim (nothing to enter)", (await hints(page)).canEnter === false && (await origin(page, (s) => s.near)) === null);
 check("…and says how it opens", await page.evaluate(() => [...document.querySelectorAll(".origin-place-label")].some((e) => e.textContent.includes("Tap a card"))));
 
 // ── 5. The door ──

@@ -15,6 +15,7 @@ import { LockMark } from './LockMark'
 import { useHeldItemStore } from '../stores/heldItemStore'
 import { useOwnsCurrentWorld } from '../lib/worldActor'
 import { MakeTabs } from './MakeTabs'
+import { GuideLine } from './GuideLine'
 import { audio } from '../audio/engine'
 import { SOUND_COLORS, SOUND_LABELS, defaultLoop, isSoundMedia } from '../lib/soundKinds'
 import {
@@ -415,6 +416,7 @@ export function LibraryPanel() {
   return (
     <aside id="library-panel" className="planner library" aria-label="Asset library">
       <MakeTabs current="library" />
+      <GuideLine />
       <header className="planner-head">
         <h2 className="planner-title">Library</h2>
         <button className="planner-close" type="button" aria-label="Close library" onClick={() => setOpen(false)}>

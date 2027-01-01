@@ -140,6 +140,7 @@ function save(final = false): void {
 }
 
 function adopt(p: Player): void {
+  if (ownerKey(p) !== owner) firstRead = null // another player's spot was read, or a guest's
   player = p
   owner = ownerKey(p)
   // Only at boot: switching characters mid-session must not teleport you
@@ -148,10 +149,33 @@ function adopt(p: Player): void {
   void restore()
 }
 
+/** The saved spot is read once per page: the start asks whether there is one (below), then `restore()` uses it. */
+let firstRead: Promise<SavedLocation | null> | null = null
+function readOnce(): Promise<SavedLocation | null> {
+  return (firstRead ??= read())
+}
+
+/**
+ * For the start (TeleportSystem → handleBootLink, a visit with no card): the place this player left off at.
+ * Null when there is none, and when a link decides the arrival.
+ */
+teleportSystem.savedPlace = async () => {
+  if (bootedFromLink) return null
+  // Whoever the page knows now: a sign-in that ran past its 5 s makes the page a guest first and the player later
+  const p = getPlayerSnapshot() ?? (await playerReady)
+  // (`adopt()` sets the same two; the spot's key in this browser hangs on them)
+  if (ownerKey(p) !== owner) { player = p; owner = ownerKey(p); firstRead = null }
+  const loc = await readOnce()
+  return loc ? { inWorld: !!loc.world, at: { x: loc.flight.p[0], y: loc.flight.p[1], z: loc.flight.p[2] } } : null
+}
+
+/** …and for a start that could only be decided late (firstlight.ts → the late landing): go back there now. */
+teleportSystem.restoreSavedPlace = () => restore()
+
 async function restore(): Promise<void> {
   restoring = true
   // A teleport link decides where you arrive (also a card tapped offline earlier, replayed at boot)
-  const loc = bootedFromLink ? null : await read()
+  const loc = bootedFromLink ? null : await readOnce()
   if (!loc || teleportSystem.arrivals > 0) {
     restoring = false
     return
