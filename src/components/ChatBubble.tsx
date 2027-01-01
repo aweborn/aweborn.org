@@ -5,6 +5,7 @@ import { useWorldStore } from '../stores/worldStore'
 import { useChatStore } from '../stores/chatStore'
 import { useMuteStore } from '../stores/muteStore'
 import { prepareChat } from '@aweborn/shared/chat'
+import { displayMax } from '@aweborn/shared/life'
 import type { ChatMessage } from '@aweborn/shared/crdt-schema'
 
 /** How long a speech bubble stays up after the line arrives. */
@@ -52,7 +53,7 @@ export function ChatBubble({
   useEffect(() => {
     // Lines already old when we get them (history on arrival) get no bubble
     if (!line || Math.abs(serverNow() - line.t) > 15_000) return
-    const text = prepareChat(line.text)
+    const text = prepareChat(line.text, displayMax(line.sender))
     if (!text) return
     setShown(text)
     const timer = setTimeout(() => setShown(null), BUBBLE_MS)

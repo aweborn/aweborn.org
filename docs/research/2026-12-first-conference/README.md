@@ -10,7 +10,7 @@ Alex, 2026-12-24: *"I was hoping to enter a submission to a conference and get i
 2. **Show the instrument, claim no findings.** Submit what Aweborn is and why it is built this way. Use no player data.
 3. **Second target: a poster at CSCW 2027** (Philadelphia, October 16 to 20), with a first small result, if ethics review is in hand by then. CSCW is the conference on how people work together, so it is the closest to the mission.
 
-**Why the demo first.** A demo is judged on a working system, which exists. The other entry types mostly want results, and there are none yet: no person has played the game layer ([Phase 10](../../../phases/10-game-layer.md)). Twelve weeks also leaves time to fix the first minute for people who don't play games. Being online, it costs little if it goes badly.
+**Why the demo first.** A demo is judged on a working system, which exists. The other entry types mostly want results, and there are none yet: only Alex has played the game layer, alone on his phone on 2026-12-23 ([PLAYTEST.md](../../../phases/PLAYTEST.md); this line said "no person" until 2027-01-01). Twelve weeks also leaves time to fix the first minute for people who don't play games. Being online, it costs little if it goes badly.
 
 **What counts against it.** It is a creativity conference, not one about teams or workplaces, and an online demo makes fewer contacts than a room does. The bigger stage is a CHI demo, due January 21, but that is four weeks for a system nobody has played, shown to strangers for five minutes each.
 
@@ -28,7 +28,7 @@ Whether others have already done this has to be checked before the claim of newn
 
 ## What the demo entry consists of
 
-From the [2027 call](https://cc.acm.org/2027/submit/demos/), read 2026-12-24:
+From the [2027 call](https://cc.acm.org/2027/submit/demos/), read 2026-12-24 and again 2027-01-01 (unchanged; still due March 18, through PCS, everything under 100 MB):
 
 - An abstract of up to 2,000 words, not counting references, in ACM's single-column template. Longer is rejected automatically.
 - A PDF on what the demo needs and how visitors will take part. They walk up to it in an online space (Gather), and Aweborn runs in a browser, which suits that.
@@ -37,6 +37,8 @@ From the [2027 call](https://cc.acm.org/2027/submit/demos/), read 2026-12-24:
 - Judged on overall quality, originality, how well it works as a demo, and fit with the theme.
 - Answer April 15; final version April 30.
 - If accepted, one author has to register and present. It appears in the ACM Digital Library as an extended abstract, with no publishing fee, and the material can be reused later in a full paper.
+
+**A first draft exists (2027-01-01):** abstract, requirements sheet, video shot list and the list of what only Alex can supply. It is in the Aweborn Drive folder under `conference-2027-cc-demo`, not in this public repository, because the entry has to be anonymous. Drafting it was not Alex's confirmation of the venue. Nothing is submitted.
 
 ## Shortlist
 

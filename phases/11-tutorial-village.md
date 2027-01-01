@@ -457,6 +457,7 @@ Task AWE-151, from the Decisions rows of 2026-12-31 (Alex: *"Let's remove warp. 
 ### Not checked
 
 - **Production's `progress_before_village`** (item 3 of the task: that nobody had reached chapter 7). The engineering agent cannot read production's database, and the insights service does not hold the ladder. The count comes from `SELECT COUNT(*) FROM progress_before_village WHERE chapter >= 7;` and, for today, `SELECT COUNT(*) FROM progress WHERE chapter >= 7;` on the game server. If either is not 0, those characters keep chapter 7 and its rewards; they lose only the leap.
+  - **2027-01-01, answered on the task (AWE-151) by Alex's Claude session, which can read production:** both counts were 0. `progress_before_village` was read on 2026-12-29: no row at chapter 7. `progress` was read the same evening, after the reset: no row at chapter 7. Neither was read again on 2026-12-31, the day Warp was removed, so the second count was two days old that day. The first is a copy that does not change. The engineering agent did not read either itself.
 - A real phone, and a machine with a graphics card (the rig here draws about a frame a second: it shows what is on the screen, not how it feels).
 - A gamepad. Its X button in space is now unmapped; the change is two lines and was read, not played.
 - The music by ear: the swell on a charge and the bloom on a leap were removed with their inputs; nothing else in the music changed.

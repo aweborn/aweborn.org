@@ -6,7 +6,7 @@ import { usePresence } from '../hooks/usePresence'
 import { matchesBinding, keyCapLabel, useKeybindingStore } from '../stores/keybindingStore'
 import { CHAT_MAX_CHARS, prepareChat } from '@aweborn/shared/chat'
 import { useNameStore, requestNames, displayName } from '../stores/nameStore'
-import { isNpcSender, NPC_SENDER_PREFIX } from '@aweborn/shared/life'
+import { displayMax, isNpcSender, NPC_SENDER_PREFIX } from '@aweborn/shared/life'
 import { GAME_HOST_SENDER } from '@aweborn/shared/match-protocol'
 import { useMuteStore } from '../stores/muteStore'
 import { FORMER_PLAYER_ID } from '@aweborn/shared/names'
@@ -64,7 +64,7 @@ export function ChatPanel() {
   const lines = useMemo(
     () =>
       chat
-        .map((m, i) => ({ key: `${m.t}-${i}`, sender: m.sender, t: m.t, text: prepareChat(m.text) }))
+        .map((m, i) => ({ key: `${m.t}-${i}`, sender: m.sender, t: m.t, text: prepareChat(m.text, displayMax(m.sender)) }))
         .filter((m) => m.text && !muted.has(m.sender)),
     [chat, muted],
   )

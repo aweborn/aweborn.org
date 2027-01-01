@@ -17,6 +17,15 @@
  *  - rigLooksSane: whether a rigger's output is worth animating at all. A rig
  *    that fails it gets the ambient clip instead.
  *
+ * Models also carry a second clip, "talk" (Alex, 2026-12-31: "is there a way to
+ * provide speaking animation by default for humanoid and mammal like creatures?",
+ * then "we don't need lip sync for our needs"). It is body movement, not lip
+ * sync: the head nods and the arms gesture (addSkeletalTalk), or the whole
+ * thing pulses (addAmbientTalk). Its first and last frames are the rest pose
+ * and every motion in it is a swing about rest, so an engine plays it ON TOP of
+ * idle as an additive clip whose weight follows the voice's loudness: 0 in a
+ * pause, 1 on a loud syllable.
+ *
  * "flicker" is a quick irregular change of size, not of light: glTF's core
  * format cannot animate a material, and an extension would not play everywhere.
  */
@@ -192,8 +201,29 @@ function bounds(g: Glb, w: World): { min: V3; max: V3 } | null {
   return Number.isFinite(min[0]) && Number.isFinite(max[0]) ? { min, max } : null;
 }
 
-function putIdle(g: Glb, channels: any[], samplers: any[]): void {
-  g.json.animations = [{ name: "idle", channels, samplers }, ...(g.json.animations ?? []).filter((a: any) => a?.name !== "idle")];
+/** "idle" is always the first animation, so a viewer that plays the first one plays it; "talk" follows. */
+function putClip(g: Glb, name: "idle" | "talk", channels: any[], samplers: any[]): void {
+  const others = (g.json.animations ?? []).filter((a: any) => a?.name !== name);
+  const clip = { name, channels, samplers };
+  g.json.animations = name === "idle" ? [clip, ...others] : [...others.filter((a: any) => a?.name === "idle"), clip, ...others.filter((a: any) => a?.name !== "idle")];
+}
+const putIdle = (g: Glb, channels: any[], samplers: any[]): void => putClip(g, "idle", channels, samplers);
+
+/** The node the ambient clips move: it sits on the pivot, above everything. Made once, found after that. */
+function pivotNode(g: Glb, where: Pivot): { target: number; pivot: V3; height: number } {
+  const scene = g.json.scenes?.[g.json.scene ?? 0];
+  if (!scene?.nodes?.length) throw new GlbError("the GLB has no scene to animate");
+  const nodes: any[] = g.json.nodes;
+  const w = world(g);
+  const box = bounds(g, w) ?? { min: [-0.5, -0.5, -0.5] as V3, max: [0.5, 0.5, 0.5] as V3 };
+  const height = Math.max(1e-4, box.max[1] - box.min[1]);
+  if (scene.nodes.length === 1 && nodes[scene.nodes[0]]?.name === "idle_pivot") return { target: scene.nodes[0], pivot: trs(nodes[scene.nodes[0]]).t, height };
+  const pivot: V3 = [(box.min[0] + box.max[0]) / 2, where === "base" ? box.min[1] : where === "top" ? box.max[1] : (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
+  // Two new nodes above everything: the outer one sits on the pivot and is the one that moves.
+  nodes.push({ name: "idle_offset", translation: pivot.map((v) => -v), children: scene.nodes });
+  nodes.push({ name: "idle_pivot", translation: pivot, children: [nodes.length - 1] });
+  scene.nodes = [nodes.length - 1];
+  return { target: nodes.length - 1, pivot, height };
 }
 
 // ---------- ambient: the whole model moves ----------
@@ -216,22 +246,9 @@ export interface IdleInfo { tier: "ambient" | "rigged"; clips: string[]; seconds
 export function addAmbientIdle(g: Glb, plan: AmbientPlan): IdleInfo {
   const clips = [...new Set(plan.clips)].filter((c) => (CLIPS as readonly string[]).includes(c));
   if (!clips.length) throw new GlbError("no clip to bake");
-  const scene = g.json.scenes?.[g.json.scene ?? 0];
-  if (!scene?.nodes?.length) throw new GlbError("the GLB has no scene to animate");
   const has = (c: Clip): boolean => clips.includes(c);
   const k = Math.min(3, Math.max(0.25, plan.strength ?? 1));
-
-  const w = world(g);
-  const box = bounds(g, w) ?? { min: [-0.5, -0.5, -0.5] as V3, max: [0.5, 0.5, 0.5] as V3 };
-  const height = Math.max(1e-4, box.max[1] - box.min[1]);
-  const pivot: V3 = [(box.min[0] + box.max[0]) / 2, plan.pivot === "base" ? box.min[1] : plan.pivot === "top" ? box.max[1] : (box.min[1] + box.max[1]) / 2, (box.min[2] + box.max[2]) / 2];
-
-  // Two new nodes above everything: the outer one sits on the pivot and is the one that moves.
-  const nodes: any[] = g.json.nodes;
-  nodes.push({ name: "idle_offset", translation: pivot.map((v) => -v), children: scene.nodes });
-  nodes.push({ name: "idle_pivot", translation: pivot, children: [nodes.length - 1] });
-  const target = nodes.length - 1;
-  scene.nodes = [target];
+  const { target, pivot, height } = pivotNode(g, plan.pivot);
 
   const seconds = has("spin") ? 8 : 4; // every clip below repeats a whole number of times in this
   const fps = has("rattle") || has("flicker") ? 60 : 30;
@@ -351,15 +368,24 @@ export function rigLooksSane(g: Glb): RigVerdict {
   return { ok: true, joints: n, influencing };
 }
 
-/** A procedural idle on whatever skeleton the model has. Throws if there is none. */
-export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
-  const sk = skeleton(g);
-  if (!sk) throw new GlbError("the GLB has no skeleton");
-  const k = Math.min(3, Math.max(0.25, strength));
-  const { joints, parent, children, pos, w } = sk;
-  const nodes: any[] = g.json.nodes;
-  const up: V3 = [0, 1, 0];
+/** What the idle and the talk clip both need to know about a skeleton whose bones have no names. */
+interface Anatomy {
+  sk: Skeleton; up: V3; floor: number; height: number;
+  trunk: Set<number>;
+  /** For a bone off the trunk: the bone where its chain leaves the trunk. */
+  limbOf: Map<number, number>;
+  /** Limbs that reach the ground and hold the body up. */
+  legs: Set<number>;
+  /** How many bones lie between this one and the trunk (or the root, for a trunk bone). */
+  along(j: number): number;
+  depth(j: number): number;
+  direction(j: number): V3;
+  reach(j: number): number;
+}
 
+function anatomy(g: Glb, sk: Skeleton): Anatomy {
+  const { joints, parent, children, pos, w } = sk;
+  const up: V3 = [0, 1, 0];
   const ys = [...pos.values()].map((p) => p[1]);
   const box = bounds(g, w);
   const floor = Math.min(...ys, box?.min[1] ?? Infinity);
@@ -375,7 +401,7 @@ export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
     if (children.get(j)!.length < 2 || size.get(j)! < joints.length * 0.25) continue;
     for (let p: number | undefined = j; p !== undefined; p = parent.get(p)) trunk.add(p);
   }
-  const depth = (j: number, stop: (p: number) => boolean): number => { let d = 0; for (let p = parent.get(j); p !== undefined && !stop(p); p = parent.get(p)) d++; return d; };
+  const depthTo = (j: number, stop: (p: number) => boolean): number => { let d = 0; for (let p = parent.get(j); p !== undefined && !stop(p); p = parent.get(p)) d++; return d; };
   /** Which way a bone points: to its children, or onward from its parent at the end of a chain. */
   const direction = (j: number): V3 => {
     const cs = children.get(j)!;
@@ -385,26 +411,60 @@ export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
   };
   const reach = (j: number): number => { const p = parent.get(j); return p === undefined ? Infinity : len(sub(pos.get(j)!, pos.get(p)!)); };
 
-  // Each joint's sway, as angles about two world axes at time t.
-  type Motion = (t: number) => Q;
-  const moves = new Map<number, Motion>();
+  const limbOf = new Map<number, number>(), legs = new Set<number>();
   for (const j of joints) {
-    if (parent.get(j) === undefined) continue; // a root only rises and falls (below)
-    const side = unit(cross(direction(j), up), [1, 0, 0]);
-    if (trunk.has(j)) {
-      // Breathing: neighbours lean opposite ways, so the chest moves and the head stays where it was.
-      const sign = depth(j, () => false) % 2 ? 1 : -1;
-      moves.set(j, (t) => qaxis(side, sign * 1.2 * k * DEG * Math.sin(TAU * t / 4)));
-      continue;
-    }
-    let limb = j; // the bone where this chain leaves the trunk
+    if (trunk.has(j)) continue;
+    let limb = j;
     for (let p = parent.get(limb); p !== undefined && !trunk.has(p); p = parent.get(p)) limb = p;
-    const along = depth(j, (p) => trunk.has(p));
-    if (along > 0 && reach(j) < height * 0.02) continue; // fingers and the like stay as they are
+    limbOf.set(j, limb);
+  }
+  for (const limb of new Set(limbOf.values())) {
     let low = Infinity;
     const scan = (x: number): void => { low = Math.min(low, pos.get(x)![1]); children.get(x)!.forEach(scan); };
     scan(limb);
-    const leg = low - floor < height * 0.12 && pos.get(limb)![1] - low > height * 0.15;
+    if (low - floor < height * 0.12 && pos.get(limb)![1] - low > height * 0.15) legs.add(limb);
+  }
+  return { sk, up, floor, height, trunk, limbOf, legs, along: (j) => depthTo(j, (p) => trunk.has(p)), depth: (j) => depthTo(j, () => false), direction, reach };
+}
+
+/** Writes each moving bone's turn (given in the world, about rest) as that bone's own rotation keys. */
+function bakeTurns(g: Glb, sk: Skeleton, moves: Map<number, (t: number) => Q>, times: number[], input: number, channels: any[], samplers: any[]): void {
+  const nodes: any[] = g.json.nodes;
+  for (const [j, move] of moves) {
+    const rest = trs(nodes[j]).q, W = sk.w.rotation[j], Wi = qconj(W);
+    const out: number[] = [];
+    // In the world the bone turns by `move`; in its own frame that is rest · W⁻¹ · move · W.
+    for (const t of times) out.push(...qnorm(qmul(rest, qmul(Wi, qmul(move(t), W)))));
+    samplers.push({ input, output: addFloats(g, out, "VEC4"), interpolation: "LINEAR" });
+    channels.push({ sampler: samplers.length - 1, target: { node: j, path: "rotation" } });
+  }
+}
+
+/** A procedural idle on whatever skeleton the model has. Throws if there is none. */
+export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
+  const sk = skeleton(g);
+  if (!sk) throw new GlbError("the GLB has no skeleton");
+  const k = Math.min(3, Math.max(0.25, strength));
+  const { joints, parent, w } = sk;
+  const nodes: any[] = g.json.nodes;
+  const an = anatomy(g, sk);
+  const { up, height, trunk } = an;
+
+  // Each joint's sway, as angles about two world axes at time t.
+  const moves = new Map<number, (t: number) => Q>();
+  for (const j of joints) {
+    if (parent.get(j) === undefined) continue; // a root only rises and falls (below)
+    const side = unit(cross(an.direction(j), up), [1, 0, 0]);
+    if (trunk.has(j)) {
+      // Breathing: neighbours lean opposite ways, so the chest moves and the head stays where it was.
+      const sign = an.depth(j) % 2 ? 1 : -1;
+      moves.set(j, (t) => qaxis(side, sign * 1.2 * k * DEG * Math.sin(TAU * t / 4)));
+      continue;
+    }
+    const limb = an.limbOf.get(j)!; // the bone where this chain leaves the trunk
+    const along = an.along(j);
+    if (along > 0 && an.reach(j) < height * 0.02) continue; // fingers and the like stay as they are
+    const leg = an.legs.has(limb);
     const amp = (leg ? 0.25 : 2.2) * k * Math.min(1 + 0.4 * along, 2.2) * DEG;
     const order = joints.indexOf(limb);
     const phase = (order * 2.399) % TAU - 0.6 * along; // the golden angle spreads limbs apart; the lag runs down each chain
@@ -416,14 +476,7 @@ export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
   const times = Array.from({ length: keys }, (_, i) => i / fps);
   const input = addFloats(g, times, "SCALAR", true);
   const channels: any[] = [], samplers: any[] = [];
-  for (const [j, move] of moves) {
-    const rest = trs(nodes[j]).q, W = w.rotation[j], Wi = qconj(W);
-    const out: number[] = [];
-    // In the world the bone turns by `move`; in its own frame that is rest · W⁻¹ · move · W.
-    for (const t of times) out.push(...qnorm(qmul(rest, qmul(Wi, qmul(move(t), W)))));
-    samplers.push({ input, output: addFloats(g, out, "VEC4"), interpolation: "LINEAR" });
-    channels.push({ sampler: samplers.length - 1, target: { node: j, path: "rotation" } });
-  }
+  bakeTurns(g, sk, moves, times, input, channels, samplers);
   for (const r of sk.roots) {
     // The whole body rises a little with the breath, straight up in the world.
     const rest = trs(nodes[r]).t;
@@ -436,6 +489,120 @@ export function addSkeletalIdle(g: Glb, strength = 1): IdleInfo {
   }
   putIdle(g, channels, samplers);
   return { tier: "rigged", clips: ["skeletal-idle"], seconds, keys, joints: joints.length };
+}
+
+// ---------- talk: the body speaks (no lip sync) ----------
+
+export interface TalkInfo {
+  tier: "ambient" | "rigged"; seconds: number; keys: number;
+  /** Rigged only: the node taken for the head (or neck), and how it was found. */
+  head?: number; headFrom?: "limb" | "trunk top";
+  /** Rigged only: how many limbs gesture. */
+  gesturing?: number;
+}
+
+const TALK_SECONDS = 3, TALK_FPS = 30;
+/**
+ * The rhythm of speech, roughly: two and three beats in the loop, so no two nods are alike.
+ * Every term is a whole number of sine waves, so the clip starts and ends on the rest pose.
+ */
+const beat = (t: number, a = 2, b = 3): number => 0.62 * Math.sin(TAU * a * t / TALK_SECONDS) + 0.38 * Math.sin(TAU * b * t / TALK_SECONDS);
+
+/**
+ * Which bone is the head, on a skeleton with no names. Models leave the box facing +Z
+ * (facing.py), so the head is the chain off the trunk that is not a leg and sits highest
+ * and furthest forward: above the shoulders on a wizard, in front of the chest on a fox.
+ * With no such chain, the highest bone of the trunk.
+ */
+export function findHead(g: Glb): { node: number; from: "limb" | "trunk top" } | null {
+  const sk = skeleton(g);
+  if (!sk) return null;
+  const h = headOf(anatomy(g, sk));
+  return h ? { node: h.node, from: h.from } : null;
+}
+
+function headOf(an: Anatomy): { node: number; from: "limb" | "trunk top" } | null {
+  const { sk, floor, height } = an;
+  const zs = [...sk.pos.values()].map((p) => p[2]);
+  const midZ = (Math.min(...zs) + Math.max(...zs)) / 2, depthZ = Math.max(1e-4, Math.max(...zs) - Math.min(...zs), height * 0.25);
+  let best: { node: number; score: number } | null = null;
+  for (const limb of new Set(an.limbOf.values())) {
+    if (an.legs.has(limb)) continue;
+    const c: V3 = [0, 0, 0]; let n = 0;
+    const scan = (x: number): void => { const p = sk.pos.get(x)!; c[0] += p[0]; c[1] += p[1]; c[2] += p[2]; n++; sk.children.get(x)!.forEach(scan); };
+    scan(limb);
+    const score = (c[1] / n - floor) / height + 0.6 * (c[2] / n - midZ) / depthZ - 0.5 * Math.abs(c[0] / n - midX(sk)) / height; // arms sit off to the side; a head does not
+    if (!best || score > best.score) best = { node: limb, score };
+  }
+  if (best) return { node: best.node, from: "limb" };
+  let top = -1;
+  for (const j of an.trunk) if (sk.parent.has(j) && (top < 0 || sk.pos.get(j)![1] > sk.pos.get(top)![1])) top = j;
+  return top >= 0 ? { node: top, from: "trunk top" } : null;
+}
+const midX = (sk: Skeleton): number => { const xs = [...sk.pos.values()].map((p) => p[0]); return (Math.min(...xs) + Math.max(...xs)) / 2; };
+
+/**
+ * The speaking clip for a model with a skeleton: the head nods and tilts, the chest leans
+ * with it, arms (or a tail) gesture a little, legs stay planted. Throws if there is no skeleton.
+ */
+export function addSkeletalTalk(g: Glb, strength = 1): TalkInfo {
+  const sk = skeleton(g);
+  if (!sk) throw new GlbError("the GLB has no skeleton");
+  const k = Math.min(3, Math.max(0.25, strength));
+  const an = anatomy(g, sk);
+  const head = headOf(an);
+  if (!head) throw new GlbError("the skeleton has nothing to nod");
+  const X: V3 = [1, 0, 0], Y: V3 = [0, 1, 0], Z: V3 = [0, 0, 1]; // the model faces +Z: turning about +X tips the top forward
+
+  const moves = new Map<number, (t: number) => Q>();
+  // The head: a nod on the beat, a slower turn and tilt so it does not look like a metronome.
+  moves.set(head.node, (t) => qmul(qaxis(Y, 3 * k * DEG * Math.sin(TAU * t / TALK_SECONDS)), qmul(qaxis(X, 7 * k * DEG * beat(t)), qaxis(Z, 1.8 * k * DEG * Math.sin(TAU * 2 * t / TALK_SECONDS)))));
+  if (head.from === "limb") {
+    // The next bone up the neck follows, a little late and a little less.
+    for (const c of sk.children.get(head.node)!) if (an.reach(c) >= an.height * 0.02) moves.set(c, (t) => qaxis(X, 2.2 * k * DEG * beat(t, 3, 2)));
+  }
+  // The chest leans into the words.
+  for (const j of an.trunk) if (sk.parent.has(j) && j !== head.node) moves.set(j, (t) => qaxis(X, 0.7 * k * DEG * beat(t)));
+  // Arms, forelegs held off the ground, a tail: a small gesture each, out of step with one another.
+  let gesturing = 0;
+  for (const limb of new Set(an.limbOf.values())) {
+    if (limb === head.node || an.legs.has(limb)) continue;
+    gesturing++;
+    const order = sk.joints.indexOf(limb), sign = order % 2 ? 1 : -1, a = 1 + (order % 2), b = 3 - (order % 2);
+    moves.set(limb, (t) => qmul(qaxis(X, sign * 5 * k * DEG * beat(t, a, b)), qaxis(Z, sign * 1.5 * k * DEG * Math.sin(TAU * t / TALK_SECONDS))));
+    for (const c of sk.children.get(limb)!) if (an.reach(c) >= an.height * 0.02) moves.set(c, (t) => qaxis(X, sign * 7 * k * DEG * beat(t, b, a)));
+  }
+
+  const keys = TALK_SECONDS * TALK_FPS + 1;
+  const times = Array.from({ length: keys }, (_, i) => i / TALK_FPS);
+  const input = addFloats(g, times, "SCALAR", true);
+  const channels: any[] = [], samplers: any[] = [];
+  bakeTurns(g, sk, moves, times, input, channels, samplers);
+  putClip(g, "talk", channels, samplers);
+  return { tier: "rigged", seconds: TALK_SECONDS, keys, head: head.node, headFrom: head.from, gesturing };
+}
+
+/**
+ * The speaking clip for a model with no skeleton: it swells and tips a little on the beat,
+ * about the same pivot its idle uses (a hanging thing from its hook, a standing one from its foot).
+ */
+export function addAmbientTalk(g: Glb, where: Pivot, strength = 1): TalkInfo {
+  const k = Math.min(3, Math.max(0.25, strength));
+  const { target } = pivotNode(g, where);
+  const keys = TALK_SECONDS * TALK_FPS + 1;
+  const times: number[] = [], rot: number[] = [], sc: number[] = [];
+  for (let i = 0; i < keys; i++) {
+    const t = i / TALK_FPS, b = beat(t);
+    times.push(t);
+    rot.push(...qnorm(qmul(qaxis([1, 0, 0], 2.5 * k * DEG * b), qaxis([0, 0, 1], 1.5 * k * DEG * Math.sin(TAU * t / TALK_SECONDS)))));
+    const p = 0.035 * k * b;
+    sc.push(1 + p * 0.6, 1 + p, 1 + p * 0.6);
+  }
+  const input = addFloats(g, times, "SCALAR", true);
+  const samplers = [{ input, output: addFloats(g, rot, "VEC4"), interpolation: "LINEAR" }, { input, output: addFloats(g, sc, "VEC3"), interpolation: "LINEAR" }];
+  const channels = [{ sampler: 0, target: { node: target, path: "rotation" } }, { sampler: 1, target: { node: target, path: "scale" } }];
+  putClip(g, "talk", channels, samplers);
+  return { tier: "ambient", seconds: TALK_SECONDS, keys };
 }
 
 /** How many animations a GLB carries, and their names. */

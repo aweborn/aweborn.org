@@ -388,9 +388,66 @@ const PAGE = `<!doctype html>
       + (d.rig && d.rig !== "ok" && d.rig !== "not tried" ? ". Rig " + d.rig : "")
       + ". Seconds: " + Object.entries(d.stages || {}).map(([k, v]) => k + " " + v).join(", ")
       + (s.costUsd !== undefined ? ". Card time about $" + s.costUsd.toFixed(3) : "") + ".";
-    box.append(mv, link, note);
+    box.append(mv);
+    // Models made since the talk clip carry a second clip, "talk": the body speaking, no lip sync.
+    if (d.talk) {
+      const t = document.createElement("button");
+      t.type = "button"; t.className = "quiet talk"; t.textContent = "Talk"; t.setAttribute("aria-pressed", "false");
+      t.addEventListener("click", () => { const on = t.getAttribute("aria-pressed") !== "true"; t.setAttribute("aria-pressed", String(on)); t.textContent = on ? "Stop talking" : "Talk"; bodyTalk(mv, on); });
+      box.append(t);
+    }
+    box.append(link, note);
     out.prepend(box);
     loadViewer().catch(() => { note.textContent += " The viewer could not be loaded; the download still works."; });
+  }
+  // How loud a made-up voice is at time t (seconds), 0 to 1: syllables about four a second, a breath between phrases.
+  // The game will put the real voice's loudness here.
+  function loudness(t) {
+    const phrase = t % 2.6;
+    if (phrase > 1.9) return 0;
+    const syllable = 0.5 + 0.5 * Math.sin(Math.PI * 2 * 4.2 * t), stress = 0.75 + 0.25 * Math.sin(Math.PI * 2 * 0.9 * t + 1);
+    return Math.min(1, (0.35 + 0.65 * syllable) * stress);
+  }
+  // Plays "talk" on top of "idle", its strength following the loudness. The clip is a swing about the rest pose,
+  // so it is added to the idle (three.js additive blending) rather than swapped for it. <model-viewer> has no
+  // public way to add, so this reaches the three.js mixer inside it; if that ever moves, it falls back to the
+  // public appendAnimation, which can only mix the two half and half.
+  function bodyTalk(mv, on) {
+    cancelAnimationFrame(mv.talkFrame);
+    const key = Object.getOwnPropertySymbols(mv).find((s) => s.description === "scene");
+    const scene = key && mv[key], clip = scene && scene.animationsByName && scene.animationsByName.get("talk");
+    if (!clip || !scene.mixer) {
+      if (on) mv.appendAnimation("talk", { weight: 1, fade: 0.3 }); else mv.detachAnimation("talk", { fade: 0.3 });
+      return;
+    }
+    if (!clip.madeAdditive) {
+      // What three's AnimationUtils.makeClipAdditive does, for a clip whose first frame is the rest pose.
+      for (const tr of clip.tracks) {
+        const v = tr.values, n = tr.getValueSize(), ref = Array.from(v.slice(0, n));
+        for (let i = 0; i < v.length; i += n) {
+          if (n === 4) {
+            const [ax, ay, az, aw] = [-ref[0], -ref[1], -ref[2], ref[3]], [bx, by, bz, bw] = [v[i], v[i + 1], v[i + 2], v[i + 3]];
+            v[i] = aw * bx + ax * bw + ay * bz - az * by; v[i + 1] = aw * by - ax * bz + ay * bw + az * bx;
+            v[i + 2] = aw * bz + ax * by - ay * bx + az * bw; v[i + 3] = aw * bw - ax * bx - ay * by - az * bz;
+          } else for (let c = 0; c < n; c++) v[i + c] -= ref[c];
+        }
+      }
+      clip.blendMode = 2501; // THREE.AdditiveAnimationBlendMode
+      clip.madeAdditive = true;
+    }
+    const action = scene.mixer.clipAction(clip, scene);
+    action.blendMode = 2501;
+    if (!action.isRunning()) { action.setEffectiveWeight(0); action.play(); }
+    const began = performance.now();
+    let w = action.getEffectiveWeight();
+    const step = (now) => {
+      const want = on ? loudness((now - began) / 1000) : 0;
+      w += (want - w) * (want > w ? 0.25 : 0.08); // quick to rise with a syllable, slow to settle
+      action.setEffectiveWeight(w);
+      if (!on && w < 0.005) { action.stop(); return; }
+      mv.talkFrame = requestAnimationFrame(step);
+    };
+    mv.talkFrame = requestAnimationFrame(step);
   }
   // One picture or model: asked, waited for, and put at the top of \`out\`. Used by both tabs.
   async function make(prompt, recipe, out, say, buttons) {
