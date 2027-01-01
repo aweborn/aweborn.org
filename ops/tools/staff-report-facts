@@ -21,12 +21,12 @@ Private: what this prints goes in the report sheet in the private folder and now
 task, not the digest, not a mail, not the repository. Every read is logged on the server, and
 every record made with `account` is mailed to Alex by name.
 
-Environment: REPORT_FACTS_URL (default http://aweborn-vps:1241), REPORT_FACTS_TOKEN (from
+Environment: REPORT_FACTS_URL (default http://aweborn-vps:1242), REPORT_FACTS_TOKEN (from
 Paperclip's secrets; never typed, never printed).
 """
 import argparse, json, os, sys, urllib.error, urllib.request
 
-URL = os.environ.get("REPORT_FACTS_URL", "http://aweborn-vps:1241").rstrip("/")
+URL = os.environ.get("REPORT_FACTS_URL", "http://aweborn-vps:1242").rstrip("/")
 
 
 def call(path, body=None):

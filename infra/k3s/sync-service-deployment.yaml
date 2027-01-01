@@ -44,17 +44,17 @@ spec:
             - containerPort: 1234
               protocol: TCP
             # Facts records for the chief of staff's tool (report-facts.ts; docs/operations/report-facts.md).
-            # PRIVATE, like 1240 below: a hostPort the Lightsail firewall does not open and Caddy has no
+            # PRIVATE, like 1240 below (1241 is taken by gpu-operator in genai-service-deployment.yaml; a host port belongs to one pod): a hostPort the Lightsail firewall does not open and Caddy has no
             # route to, so only the Tailnet reaches it, and only once its policy lets tag:ops through.
             # Nothing listens here until REPORT_FACTS_TOKEN is in aweborn-secrets.
-            - containerPort: 1241
-              hostPort: 1241
+            - containerPort: 1242
+              hostPort: 1242
               protocol: TCP
           env:
             - name: PORT
               value: "1234"
             - name: REPORT_FACTS_PORT
-              value: "1241"
+              value: "1242"
             - name: REPORT_FACTS_TOKEN
               valueFrom:
                 secretKeyRef:

@@ -47,7 +47,7 @@ The mail to Alex, the server's log and the list of records carry a record's name
 
 - **Alex is mailed** once per record (runbook step 3): that a file was stopped or a record was made, when, and the record's name. To `REPORT_ALERT_TO`, which is `hello@aweborn.org` unless set. So every record made by account reference is seen by him.
 - **Alex reads and closes** with the admin token: `GET /api/admin/report-facts`, `GET /api/admin/report-facts/<name>`, `POST /api/admin/report-facts/<name>/close` with `{"outcome": "not_reportable" | "filed" | "destroyed"}`.
-- **The chief of staff reads** through `ops/tools/staff-report-facts` (`list`, `read`, `account`). It talks to a reader on port 1241 of the game server that only the Tailnet reaches, with a token only she holds. She cannot close or empty a record.
+- **The chief of staff reads** through `ops/tools/staff-report-facts` (`list`, `read`, `account`). It talks to a reader on port 1242 of the game server that only the Tailnet reaches, with a token only she holds. She cannot close or empty a record.
 - **She reads an open record only.** Once Alex closes one, filed included, her reader gives its state and no record: preparing the report is over, and the law limits access to preserved material to what keeping it needs (18 U.S.C. § 2258A(h)(3)). The list of names, dates and states stays open to her.
 - **Every read is written down** with the time and whether it was the admin route or the staff reader. Alex sees the list with a record.
 - No other agent has the token. Engineering does not, and wrote this without ever reading a real record.
@@ -70,8 +70,8 @@ The [Privacy page](../../public/privacy.html#report-facts) says all of this in t
 The pull request puts the port in `infra/k3s/sync-service-deployment.yaml`, and nothing listens on it until there is a token. Three steps, none of them in the repository:
 
 1. Make a long random token straight into the game server's secrets as `REPORT_FACTS_TOKEN` (`infra/k3s/set-secret.sh`, as for the others) and into Paperclip's secrets for the chief of staff only. It can be reissued: a row for the server runbook.
-2. In the Tailnet policy, let `tag:ops` reach `tag:server` on `tcp:1241`, beside the grant for 1240 ([HANDOFF.md](../../HANDOFF.md#insights-service)). Every agent's user on the operations server can then reach the port; the token is what keeps the others out.
-3. From outside the Tailnet, `curl -m 5 http://sync.aweborn.org:1241/health` must time out. From the operations server, `ops/tools/staff-report-facts health` must say it is on.
+2. In the Tailnet policy, let `tag:ops` reach `tag:server` on `tcp:1242`, beside the grant for 1240 ([HANDOFF.md](../../HANDOFF.md#insights-service)). Every agent's user on the operations server can then reach the port; the token is what keeps the others out.
+3. From outside the Tailnet, `curl -m 5 http://sync.aweborn.org:1242/health` must time out. From the operations server, `ops/tools/staff-report-facts health` must say it is on.
 
 Then two lines in the `aweborn-report-prep` skill (pull request 49): for its item 5, run `ops/tools/staff-report-facts read <name>` and copy what it prints, in place of the task to Engineering; and who removes the sheet once the matter is closed (above).
 
