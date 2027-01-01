@@ -90,7 +90,7 @@ Alex asked the same day for business conferences too. Covered: teamwork and orga
 
 | Rank | Event | Who is there | When, where | What can be entered in 2027 | Verdict |
 | --- | --- | --- | --- | --- | --- |
-| 1 | [Eastern Academy of Management 2027](https://eaom.org/EAM-2027) | Business-school researchers, teachers, students and practitioners | May 18–21, George Mason University, Arlington, Virginia | **Due Jan 20.** The ["idea incubator"](https://eaom.org/EAM-2027-Submission-Guidelines) takes an extended abstract of 500 to 1,000 words and gives coaching at a roundtable; a poster takes a 1,000-word summary. No results needed for the incubator | **Enter.** Local, built for unfinished ideas, and the theme is working across business and academia. Fees and whether membership is needed were not on the pages read |
+| 1 | [Eastern Academy of Management 2027](https://eaom.org/EAM-2027) | Business-school researchers, teachers, students and practitioners | May 18–21, George Mason University, Arlington, Virginia | **Due Jan 20.** The ["idea incubator"](https://eaom.org/EAM-2027-Submission-Guidelines) takes an extended abstract of 500 to 1,000 words and gives coaching at a roundtable; a poster takes a 1,000-word summary. No results needed for the incubator | **Enter** (Alex said yes, see Decisions below). Local, built for unfinished ideas, and the theme is working across business and academia. $250 as a student, membership included |
 | 2 | [SIOP](https://www.siop.org/events/the-annual-conference/) | Work psychologists and company people | Apr 14–17, National Harbor | Closed (see the table above) | **Attend** |
 | 3 | [SOCAP27](https://socapglobal.com/session-idea/) | Social enterprises, funders, nonprofits | Oct 12–14, Chicago | Community session ideas. In 2026 [the window was Mar 16 to Apr 12](https://socapglobal.com/2026/03/socap-open-lead-the-conversations-driving-solutions-at-socap26/), first-time speakers were invited, and chosen speakers got a free ticket (listed at $1,999). 2027 window not posted | **Propose when it opens.** A talk about the idea, no data needed. The room for funders |
 | 4 | [Science of Team Science 2027](https://julnet.swoogo.com/scits2027) | People who study and run teams, across universities, health and business | July 19–22, Omaha, with an online part (read 2026-12-24) | 500-word abstract, due Jan 15 | Possible if a trip or an online slot suits. Two weeks away |
@@ -102,6 +102,13 @@ Alex asked the same day for business conferences too. Covered: teamwork and orga
 | – | [Academy of Management](https://www.aom.org/events/annual-meeting/submitting/call-for-submissions/) | Business-school researchers worldwide | Jul 30–Aug 3, Vienna | Full papers, due Jan 12 | No |
 
 **Reading across both tables:** the practitioner events that take talks without data mostly choose speakers a year ahead and want a record of past talks. The way to get that record is a small local stage first: the incubator at George Mason in May, then a community session at SOCAP in October.
+
+## Decisions, 2027-01-01
+
+- **Creativity & Cognition demo:** Alex: *"I like the C&C 2027"*. Draft in Drive; due March 18.
+- **Eastern Academy of Management, idea incubator:** Alex: *"yes, Arlington is perfect! apply apply apply!"* A separate abstract (a study design for management readers, not the demo) and its nameless PDF are in the same Drive folder. Due January 20. Alex rewords and submits. Read in full that day: the call and guidelines have no rule against work also sent elsewhere and none on AI use; accepted authors are expected to register and take part; registration is $250 for a student by April 16 and includes membership.
+- **SIOP, April 14 to 17, National Harbor:** Alex wants to attend. [Rates](https://www.siop.org/events/the-annual-conference/annual-conference-registration-rates/): $199 as a student member by February 11 (student dues $59), $809 as a non-member. No single-day pass listed. Not registered yet; paying waits for Alex's yes on the total.
+- **Cards:** Alex asked about a booth. Eastern Academy's [2027 call for sponsors](https://eaom.org/Sponsorship-Exhibition) lists a sponsor-provided item in the registration bag at $25 (subject to approval) and an exhibitor table at $1,000 including one registration. SIOP lists a standard booth at $2,920. No rule was found at either on attendees handing out items. Inquiries to both organisers are drafted, not sent.
 
 ## Ethics review and consent
 
