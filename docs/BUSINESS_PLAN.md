@@ -71,7 +71,7 @@ No plan can guarantee the mission gets funded. This one guarantees that **the ga
 
 Rationale (all on the public page `aweborn.org/giving.html`):
 
-- Programs (mana \+ research) \= 70% ≥ the BBB Wise Giving Alliance's 65% program standard; fundraising stays within its 35% cap. [https\://give.org/charity-reviews/bbb-standards-for-charity-accountability](https://give.org/charity-reviews/bbb-standards-for-charity-accountability)  
+- Programs (mana \+ research) \= 70% ≥ the BBB Wise Giving Alliance's 65% program standard; fundraising stays within its 35% cap. [https\://give.org/bbb-standards-for-charity-accountability](https://give.org/bbb-standards-for-charity-accountability)  
 - Don't starve overhead: Gregory & Howard, "The Nonprofit Starvation Cycle", SSIR 2009\. [https\://ssir.org/articles/entry/the\_nonprofit\_starvation\_cycle](https://ssir.org/articles/entry/the_nonprofit_starvation_cycle)  
 - Overhead aversion: Gneezy, Keenan & Gneezy, Science 2014\. [https\://doi.org/10.1126/science.1253932](https://doi.org/10.1126/science.1253932) → if a founding grant ever covers operations, raise α for everyone else.  
 - Evaluability bias: Caviola et al., JDM 2014\. [https\://www\.ncbi.nlm.nih.gov/pmc/articles/PMC4179876/](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4179876/) → show impact in-game, not just a ratio.
