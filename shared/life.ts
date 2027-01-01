@@ -22,6 +22,7 @@
 // ── Tiers ────────────────────────────────────────────────────────────
 
 import { CHAT_MAX_CHARS } from "./chat.js";
+import { cleanVoiceSpec, voiceSpecWords, type VoiceSpec } from "./voice-spec.js";
 export const LIFE_MODES = ["still", "alive", "animated"] as const;
 export type LifeMode = (typeof LIFE_MODES)[number];
 
@@ -231,6 +232,11 @@ export interface Persona {
   size: VoiceSize;
   /** Speak replies aloud (voice lines cost a little more), or text only. */
   spoken: boolean;
+  /**
+   * Its created voice, as picks from our own lists (voice-spec.ts). Present: it speaks in the shared
+   * voice made from these picks, and `voice` is only the stand-in if that fails. Absent: it speaks in `voice`.
+   */
+  voiceSpec?: VoiceSpec;
 }
 
 /** The public part of a mind, written into the object by the server only (`mind` key). */
@@ -240,6 +246,8 @@ export interface ObjectMind {
   voice: VoiceId;
   size: VoiceSize;
   spoken: boolean;
+  /** Its created voice in a few words (voiceSpecWords), when it has one. */
+  voiceWords?: string;
 }
 
 export const PERSONA_LIMITS = {
@@ -276,11 +284,13 @@ export function cleanPersona(raw: unknown): Persona | null {
     voice: isVoiceId(r.voice) ? r.voice : DEFAULT_VOICE,
     size: (VOICE_SIZES as readonly string[]).includes(r.size as string) ? (r.size as VoiceSize) : "human",
     spoken: r.spoken !== false,
+    ...(cleanVoiceSpec(r.voiceSpec) ? { voiceSpec: cleanVoiceSpec(r.voiceSpec)! } : {}),
   };
 }
 
 export const publicMind = (p: Persona): ObjectMind => ({
   name: p.name, ...(p.epithet ? { epithet: p.epithet } : {}), voice: p.voice, size: p.size, spoken: p.spoken,
+  ...(p.voiceSpec ? { voiceWords: voiceSpecWords(p.voiceSpec) } : {}),
 });
 
 /** Chat sender id for a mind's lines (`npc:<objectId>`); never a player id. */

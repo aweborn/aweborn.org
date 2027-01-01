@@ -64,7 +64,7 @@ export interface MediaParams {
 
 export const MEDIA_EXT: Record<string, string> = { webp: "image/webp", mp3: "audio/mpeg", wav: "audio/wav", png: "image/png" };
 
-function store(buf: Buffer, ext: string, assetDir: string): string {
+export function store(buf: Buffer, ext: string, assetDir: string): string {
   const name = createHash("sha256").update(buf).digest("hex") + "." + ext;
   const path = join(assetDir, name);
   if (!existsSync(path)) writeFileSync(path, buf);

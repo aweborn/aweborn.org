@@ -3,6 +3,7 @@ import type { LibraryMind, MindHistory, MindVersion } from '@aweborn/shared/mind
 import { libraryThumb } from '../lib/libraryThumbs'
 import { fetchMindShelf, removeSavedMind } from '../lib/minds'
 import { AUTH_URL } from '../lib/player'
+import { voiceSpecWords } from '@aweborn/shared/voice-spec'
 import './MindPanels.css'
 
 /**
@@ -200,7 +201,7 @@ function VersionItem({ v, n, systems }: { v: MindVersion; n: number; systems: Re
           {p.boundaries.length > 0 && (<><dt>Limits</dt><dd>{p.boundaries.join('; ')}</dd></>)}
           {p.greeting && (<><dt>Greeting</dt><dd>“{p.greeting}”</dd></>)}
           <dt>Voice</dt>
-          <dd>{p.voice} · {p.size}{p.spoken ? '' : ' · silent'}</dd>
+          <dd>{p.voiceSpec ? `${voiceSpecWords(p.voiceSpec)} (made for it)` : p.voice} · {p.size}{p.spoken ? '' : ' · silent'}</dd>
         </dl>
       </details>
     </li>

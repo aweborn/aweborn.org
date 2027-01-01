@@ -31,7 +31,7 @@ import { timingSafeEqual, randomInt } from "node:crypto";
 import { MANA_FUNCTIONS, MANA_PURPOSES, INFLOW_SOURCES } from "./mana.js";
 import { startCreation, creationStatus, handleAssets, handleAdultAssets, handleLibrary, manaStatus, writeLore, sweepCreations, type CreateRequest, wakeGpuForArrival } from "./creations.js";
 import { AdultPasses } from "./adult-files.js";
-import { MindHost, startAnimate, createMind, mindHistory, saveMind, adoptMind, removeSavedMind, mindShelf, handleMindLibrary } from "./minds.js";
+import { MindHost, createdVoices, startAnimate, createMind, mindHistory, saveMind, adoptMind, removeSavedMind, mindShelf, handleMindLibrary } from "./minds.js";
 import { planTurn, plannerModels, planResume, planManifest, planRedo, planEdit, planVersions, planRestore, hookWorldMusic, forgetPlannerPlayers } from "./planner.js";
 import { sweepUnrated } from "./output-gate.js";
 import { removeOwnAsset, uploadAssetThumb, handleTrashAdmin } from "./trash.js";
@@ -616,6 +616,8 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
       playerId: session.playerId,
       characters: listCharacters(accountId),
       methods: waysIn(accountId),
+      // Created voices are on (minds.ts createdVoices): the Life sheet offers a voice made from the description
+      madeVoices: createdVoices(),
       // `adult`: may this player make and be shown 18+ content from here (the adult gate), beyond the switch itself
       door: { show: !session.isAnonymous && ageDoor.open(accountId), adult: !session.isAnonymous && adultGate.allows(accountId, clientIp(req)) },
       // Taking part in research. `ask`: this player was a research candidate through the 18+ switch (before 2026-12-31)

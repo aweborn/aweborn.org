@@ -247,3 +247,75 @@ test("in an 18+ world an adult character is rated, written by the adult model, n
     setClassifierForTests(async () => ({ verdict: { allowed: true }, costUsd: 0.00007 }));
   }
 });
+
+test("created voices: off by default; on, a new mind speaks in the voice made from our picks, and an old mind keeps its voice", async () => {
+  const { rooms, doc, add } = world();
+  add("obj-bog", { prompt: "a bog keeper" });
+  add("obj-old", { prompt: "an old keeper" });
+  setClassifierForTests(async () => ({ verdict: { allowed: true }, costUsd: 0 }));
+  const tts: { text: string; voice: string; made?: { key: string; sentence: string } }[] = [];
+  const systems: string[] = [];
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
+    const u = String(url);
+    const body = JSON.parse(String(init?.body ?? "{}"));
+    if (u.endsWith("/llm")) { systems.push(body.messages?.[0]?.content ?? ""); return new Response(JSON.stringify({ content: llmReply, costUsd: 0 }), { status: 200 }); }
+    if (u.endsWith("/tts")) { tts.push({ text: body.text, voice: body.voice, made: body.made }); return new Response(JSON.stringify({ asset: "d".repeat(64) + ".mp3", costUsd: 0.001 }), { status: 200 }); }
+    return new Response("{}", { status: 404 });
+  }) as typeof fetch;
+  const spec = { kind: "human", age: "elderly", gender: "woman", pitch: "low", pace: "slow", texture: ["dry"], accent: "rural English", manner: ["weary"] };
+  const persona = {
+    name: "Mossa", epithet: "the Bog Keeper", description: "A stooped keeper of the bog.", personality: ["dry"], speech: "slowly", verbosity: "terse",
+    goals: ["count frogs"], knowledge: [], boundaries: [], greeting: "Mind the mud.", voice: "bill", size: "human", spoken: true,
+    // What a model might add on its own: free text must never get through
+    voiceSpec: { ...spec, note: "sounds like my neighbour Ann Smith of 4 Elm St" },
+  };
+  const make = async (objectId: string, extra: Record<string, unknown> = {}) => {
+    let status = 0, out: Record<string, unknown> = {};
+    await createMind(rooms, "alice", null, { worldId: W, objectId, prompt: "a keeper of the bog who talks slowly", ...extra }, (s, b) => { status = s; out = b as Record<string, unknown>; });
+    assert.equal(status, 200, JSON.stringify(out));
+  };
+  const mindOf = (id: string) => (doc.getMap("objects").get(id) as Y.Map<unknown>).get("mind") as Record<string, unknown>;
+  try {
+    // Off: nothing about voices changes, and the compiler is not asked for the form
+    llmReply = JSON.stringify(persona);
+    await make("obj-old");
+    assert.ok(tts.length > 0);
+    assert.ok(tts.every((t) => t.made === undefined && t.voice === "bill"));
+    assert.ok(!systems.some((s) => s.includes("voiceSpec")));
+    assert.equal(mindOf("obj-old").voiceWords, undefined);
+
+    process.env.CREATED_VOICES = "1";
+    tts.length = 0;
+    await make("obj-bog");
+    assert.match(systems.at(-1)!, /"voiceSpec"/);
+    assert.match(systems.at(-1)!, /always an adult's/);
+    assert.ok(tts.length > 0);
+    for (const t of tts) {
+      assert.equal(t.voice, "bill"); // the stand-in if the created voice fails
+      assert.equal(t.made?.sentence, "An elderly woman with a low-pitched, dry voice, speaking at a slow pace with a rural English accent. The manner is weary.");
+      assert.doesNotMatch(JSON.stringify(t.made), /Ann|Elm|neighbour|keeper of the bog/);
+    }
+    assert.equal(mindOf("obj-bog").voiceWords, "elderly woman · low, dry · slow · rural English");
+
+    // A mind from before keeps its voice when it is added to…
+    tts.length = 0;
+    llmReply = JSON.stringify({ ...persona, greeting: "Mind the deep mud." });
+    await make("obj-old");
+    assert.ok(tts.length > 0 && tts.every((t) => t.made === undefined));
+    // …unless its player asks for a created voice
+    tts.length = 0;
+    llmReply = JSON.stringify({ ...persona, greeting: "Mind the deepest mud." });
+    await make("obj-old", { voice: "created" });
+    assert.ok(tts.length > 0 && tts.every((t) => t.made !== undefined));
+    // A ready-made voice picked by name wins over a created one
+    tts.length = 0;
+    llmReply = JSON.stringify({ ...persona, greeting: "Mind the mud, again." });
+    await make("obj-bog", { voice: "george" });
+    assert.ok(tts.length > 0 && tts.every((t) => t.made === undefined && t.voice === "george"));
+    assert.equal(mindOf("obj-bog").voiceWords, undefined);
+  } finally {
+    delete process.env.CREATED_VOICES;
+    globalThis.fetch = realFetch;
+  }
+});

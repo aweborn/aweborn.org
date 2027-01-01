@@ -1,6 +1,10 @@
 # Created voices for players, and "no retention"
 
-**Status:** a proposal for Alex, 2026-12-31. Nothing here is decided or built. Created voices stay on the operator's page only ([server/gpu-worker/README.md → The operator's page](../../../server/gpu-worker/README.md#the-operators-page), `server/genai-service/src/designed-voice.ts`).
+**Status: decided 2027-01-01, built, and OFF.** Alex, asked whether players should get created voices with the three limits below (the form, shared voices, characters' lines only and deleted from our history afterwards):
+
+> *"Yes, players should get created voices. with the suggested limits"*
+
+It is on `main` behind `CREATED_VOICES=1` on the sync service, which is **not set**. Before it is set: Counsel reads the Privacy wording (asked 2027-01-01, request `2027-01-01-counsel-agent-created-voices-privacy.md` in the agents' inbox), Privacy and RESEARCH.md change in the same push as the switch, and the open points under [As built](#as-built-2027-01-01) are looked at. The text from "Short answer" down is the proposal as Alex read it.
 
 Alex, 2026-12-31, on what ElevenLabs keeps for a created voice:
 
@@ -88,3 +92,24 @@ The last sentence changes with the option chosen in 3. RESEARCH.md gets the voic
 2. Counsel reads the Privacy draft and ElevenLabs' terms for a shared voice catalogue made for end users.
 3. The unverified points: slots and designed voices, `seed`, our plan, and what Zero Retention Mode would cost.
 4. Cost per voice made (credits per design; not looked up).
+
+## As built (2027-01-01)
+
+| Limit | Where |
+|---|---|
+| The form: picks from our lists, the sentence written by our code | `shared/voice-spec.ts` (the lists are the ones in section 1). The persona compiler fills it (`minds.ts`, `VOICE_FORM_ASK`); `cleanVoiceSpec` drops anything not on a list, and a form with a missing pick makes no voice |
+| Shared voices, within the slot limit | `server/genai-service/src/voice-library.ts`: one voice per key in table `made_voices` (no player id in it), named `aweborn-voice …` in the account; `VOICE_LIBRARY_MAX` (default 25) kept, the one unused longest deleted and remade on demand |
+| Characters' lines only | `tts()` in `minds.ts` is the only caller that asks for a created voice (greeting, wordless sounds, replies). Create ▸ voice, a player's own line, is untouched |
+| Deleted from our history | `forgetLines` in `designed-voice.ts`, after every line, checked per entry to be that voice's |
+
+How a mind gets one: a **new** mind, while the switch is on, speaks in the voice made from its picks; its ready-made voice (still chosen by the compiler) is the stand-in whenever the created voice fails, so it never falls silent. A mind that **already exists** keeps its voice unless its player picks "Make it a new voice from your description" on the Life sheet. Picking a ready-made voice by name always wins. 18+ minds use it like any other (the voice is an adult's by construction; their lines are rated by the game's rater as before).
+
+**Open, and not blocking the build:**
+
+1. **Not run against ElevenLabs with the switch on.** The calls it shares with the operator's bench (design, keep, speak, delete a voice) ran live on 2026-12-30; listing and deleting history was added for this and is tested against a stand-in only, as is the library. First live run: the bench, then one mind with the switch on.
+2. **Versions to choose from are not built.** The proposal said the player hears versions; as built the first version made for a form is the shared voice. Choosing would mean several shared voices per form.
+3. **A remade voice may not sound the same** (`seed` unverified). Keep `VOICE_LIBRARY_MAX` above the number of forms in use, or pin voices in use, before this matters.
+4. **The account's plan and slot count** are not known here; 25 assumes the Creator plan's 30.
+5. **Cost of making a voice** (credits per design) is not looked up and is not charged to the mana hold; a line is counted at the list price per character.
+6. **The Life sheet with the switch on was not looked at in a browser** (one more option in the voice list; the switch is off in production).
+7. While the switch is off a mind made while it was on still shows its voice in words in the history panel but speaks in its ready-made voice.

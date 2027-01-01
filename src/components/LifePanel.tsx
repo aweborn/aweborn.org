@@ -4,6 +4,7 @@ import { cleanLife, creationTitle, GAITS, VOICES, VOICE_IDS, ANIMATE_ESTIMATE, L
 import { useWorldStore, setObjectLife, restoreStillAsset } from '../stores/worldStore'
 import { useUniverseStore } from '../stores/universeStore'
 import { AUTH_URL } from '../lib/player'
+import { madeVoicesOn } from '../lib/madeVoices'
 import { inputManager } from '../systems/InputManager'
 import { audio } from '../audio/engine'
 import { refreshProgress } from '../stores/progressStore'
@@ -59,7 +60,10 @@ function LifeDialog({ id }: { id: string }) {
   const [gait, setGait] = useState<Gait>(life.gait ?? (Math.abs(obj?.scaleY ?? 1) >= 3 ? 'heavy' : 'calm'))
   const [rig, setRig] = useState<{ jobId: string; progress: number } | null>(null)
   const [words, setWords] = useState('')
-  const [voice, setVoice] = useState<VoiceId | ''>('')
+  const [voice, setVoice] = useState<VoiceId | '' | 'created'>('')
+  // Created voices (2027-01-01): on, a new mind's voice is made from the description
+  const [madeVoices, setMadeVoices] = useState(false)
+  useEffect(() => { void madeVoicesOn().then(setMadeVoices) }, [])
   const [spoken, setSpoken] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -404,8 +408,9 @@ function LifeDialog({ id }: { id: string }) {
             <div className="life-row">
               <label className="life-field life-field--grow">
                 <span>Voice</span>
-                <select id="life-voice" value={voice} onChange={(e) => setVoice(e.target.value as VoiceId | '')}>
-                  <option value="">{obj?.mind ? `Keep its voice (${obj.mind.voice})` : 'Let it choose'}</option>
+                <select id="life-voice" value={voice} onChange={(e) => setVoice(e.target.value as VoiceId | '' | 'created')}>
+                  <option value="">{obj?.mind ? `Keep its voice (${obj.mind.voiceWords ?? obj.mind.voice})` : madeVoices ? 'Made from your description' : 'Let it choose'}</option>
+                  {madeVoices && obj?.mind && <option value="created">Make it a new voice from your description</option>}
                   {VOICE_IDS.map((v) => (
                     <option key={v} value={v}>{v[0].toUpperCase() + v.slice(1)}: {VOICES[v]}</option>
                   ))}

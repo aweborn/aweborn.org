@@ -7,6 +7,7 @@
  *   keep    POST /v1/text-to-voice          a preview → a voice in the account (voice_id)
  *   speak   POST /v1/text-to-speech/:id     a line in that voice
  *   drop    DELETE /v1/voices/:id           only a voice this bench made (checked by its name)
+ *   forget  GET /v1/history?voice_id=, DELETE /v1/history/:id   the lines spoken in a voice of ours
  * Read from elevenlabs.io/docs/api-reference on 2026-12-30 and run once on the live page that
  * evening: design, keep, speak and drop all answered 200.
  *
@@ -37,7 +38,7 @@ export const isVoiceRef = (v: unknown): v is string => typeof v === "string" && 
 
 type Fetch = typeof fetch;
 export interface VoiceDeps { fetch: Fetch; chat: (req: LlmRequest, signal?: AbortSignal) => Promise<LlmResult>; configured: () => boolean }
-const live = (): VoiceDeps => ({ fetch, chat, configured: llmConfigured });
+export const liveVoiceDeps = (): VoiceDeps => ({ fetch, chat, configured: llmConfigured });
 
 /** ElevenLabs error body → a short reason ({ detail: { message } } or { detail: string }). */
 function reason(status: number, text: string): string {
@@ -65,7 +66,7 @@ Answer BLOCKED if the voice is a child's or a teenager's, or is meant to sound c
 Otherwise answer OK. One word.`;
 
 /** May this description become a voice? Fails closed. */
-export async function voiceAllowed(description: string, deps: VoiceDeps = live()): Promise<boolean> {
+export async function voiceAllowed(description: string, deps: VoiceDeps = liveVoiceDeps()): Promise<boolean> {
   if (!deps.configured()) return false;
   try {
     const out = await deps.chat({ model: CHECK_MODEL, adult: true, noReasoning: true, maxTokens: 8, temperature: 0, messages: [{ role: "system", content: VOICE_CHECK_SYSTEM }, { role: "user", content: description }] }, AbortSignal.timeout(15_000));
@@ -78,7 +79,7 @@ export async function voiceAllowed(description: string, deps: VoiceDeps = live()
 export interface VoicePreview { generatedVoiceId: string; mp3: Buffer }
 
 /** Words → previews. `line` is what they say when it is long enough (the API wants 100 to 1000 characters); otherwise ElevenLabs writes a fitting text. */
-export async function designVoice(description: string, line: string, deps: VoiceDeps = live()): Promise<VoicePreview[]> {
+export async function designVoice(description: string, line: string, deps: VoiceDeps = liveVoiceDeps()): Promise<VoicePreview[]> {
   const own = line.length >= 100 && line.length <= 1000;
   const res = await eleven(deps, "POST", "/text-to-voice/design?output_format=mp3_44100_128", {
     voice_description: description, model_id: DESIGN_MODEL, ...(own ? { text: line } : { auto_generate_text: true }),
@@ -91,7 +92,7 @@ export async function designVoice(description: string, line: string, deps: Voice
 }
 
 /** A preview → a voice kept in the account. Returns its voice_id. */
-export async function keepVoice(generatedVoiceId: string, name: string, description: string, deps: VoiceDeps = live()): Promise<string> {
+export async function keepVoice(generatedVoiceId: string, name: string, description: string, deps: VoiceDeps = liveVoiceDeps()): Promise<string> {
   const res = await eleven(deps, "POST", "/text-to-voice", {
     voice_name: (BENCH_VOICE_PREFIX + name).slice(0, 80), voice_description: description, generated_voice_id: generatedVoiceId, labels: { aweborn: "bench" },
   });
@@ -108,11 +109,16 @@ async function isBenchVoice(voiceId: string, deps: VoiceDeps): Promise<boolean> 
 
 /** A line in a kept voice. Only a voice this bench made is spoken, so the page cannot be pointed at any other voice in the account. */
 const known = new Set<string>();
-export async function speakDesigned(voiceId: string, text: string, deps: VoiceDeps = live()): Promise<Buffer> {
+export async function speakDesigned(voiceId: string, text: string, deps: VoiceDeps = liveVoiceDeps()): Promise<Buffer> {
   if (!known.has(voiceId)) {
     if (!(await isBenchVoice(voiceId, deps))) throw new Error("that is not a voice this page made");
     known.add(voiceId);
   }
+  return speakInVoice(voiceId, text, deps);
+}
+
+/** A line in a voice of ours, whoever checked that it is ours (the bench above, or the voice library's own record). */
+export async function speakInVoice(voiceId: string, text: string, deps: VoiceDeps = liveVoiceDeps()): Promise<Buffer> {
   let last: unknown;
   for (const model of SPEAK_MODELS) {
     try {
@@ -129,8 +135,43 @@ export async function speakDesigned(voiceId: string, text: string, deps: VoiceDe
   throw last instanceof Error ? last : new Error("no speech model took the voice");
 }
 
+/**
+ * Delete what ElevenLabs' history holds of the lines spoken in one of our voices (limit 3 of the
+ * created-voices decision: a line is deleted from our history once it is spoken). Their zero
+ * retention page says logs and 30-day backups may outlast this; Privacy says so. Returns how many
+ * entries went. Never throws: a failure is logged by the caller's count staying 0 and retried by the next line.
+ */
+export async function forgetLines(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<number> {
+  try {
+    const res = await eleven(deps, "GET", `/history?page_size=100&voice_id=${voiceId}`);
+    const items = ((await res.json()) as { history?: { history_item_id?: unknown; voice_id?: unknown }[] }).history ?? [];
+    let gone = 0;
+    for (const it of items) {
+      // The filter is theirs; check it ourselves so nothing spoken in another voice is touched
+      if (it.voice_id !== voiceId || typeof it.history_item_id !== "string" || !/^[A-Za-z0-9]{8,64}$/.test(it.history_item_id)) continue;
+      await eleven(deps, "DELETE", `/history/${it.history_item_id}`).then(() => { gone++; }, () => {});
+    }
+    return gone;
+  } catch {
+    return 0;
+  }
+}
+
+/** Keep a preview as a voice under a name of ours (the voice library). */
+export async function keepNamed(generatedVoiceId: string, voiceName: string, description: string, labels: Record<string, string>, deps: VoiceDeps = liveVoiceDeps()): Promise<string> {
+  const res = await eleven(deps, "POST", "/text-to-voice", { voice_name: voiceName.slice(0, 80), voice_description: description, generated_voice_id: generatedVoiceId, labels });
+  const id = ((await res.json()) as { voice_id?: unknown }).voice_id;
+  if (!isVoiceRef(id)) throw new Error("elevenlabs kept the voice but gave no id");
+  return id;
+}
+
+/** Delete a voice by id. The caller must know it is ours (the voice library deletes only ids from its own table). */
+export async function deleteVoice(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<void> {
+  await eleven(deps, "DELETE", `/voices/${voiceId}`);
+}
+
 /** Delete a voice this bench made. Refuses any other voice in the account. */
-export async function dropVoice(voiceId: string, deps: VoiceDeps = live()): Promise<void> {
+export async function dropVoice(voiceId: string, deps: VoiceDeps = liveVoiceDeps()): Promise<void> {
   if (!(await isBenchVoice(voiceId, deps))) throw new Error("that is not a voice this page made");
   await eleven(deps, "DELETE", `/voices/${voiceId}`);
   known.delete(voiceId);

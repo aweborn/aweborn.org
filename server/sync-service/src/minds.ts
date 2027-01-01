@@ -37,6 +37,7 @@ import {
   isVoiceId, VOICES, VOICE_SIZES, ANIMATE_ESTIMATE, type Gait, type Persona, type VoiceSize,
 } from "../../../shared/life.js";
 import type { PlayerProgress } from "../../../shared/crdt-schema.js";
+import { VOICE_SPEC_FORM, voiceSentence, voiceSpecKey, type VoiceSpec } from "../../../shared/voice-spec.js";
 import { MIND_LIBRARY_LIMITS, type LibraryMind, type MindHistory, type MindVersion } from "../../../shared/mind-library.js";
 
 const GENAI_URL = process.env.GENAI_URL ?? "http://genai-service:3001";
@@ -51,6 +52,27 @@ const MIND_MODEL = process.env.MIND_MODEL ?? "anthropic/claude-haiku-5.5";
  * call time so a test can flip it.
  */
 const adultVoice = (): boolean => process.env.ADULT_VOICE === "1";
+
+/**
+ * Created voices for players (Alex, 2027-01-01: "Yes, players should get created voices. with the suggested
+ * limits"; docs/research/2026-12-created-voices). Off unless CREATED_VOICES=1, and it stays off until Counsel
+ * has read the Privacy wording and Privacy says it. On: the persona compiler also fills the voice form
+ * (shared/voice-spec.ts: picks from our lists, no free text), a new mind speaks in the shared voice made
+ * from those picks, and its lines go to ElevenLabs directly and are deleted from our history there
+ * (genai voice-library.ts). A mind that already has a voice keeps it unless its player asks for a created
+ * one. A player's own typed voice line (Create, kind voice) never uses a created voice. Read at call time
+ * so a test can flip it.
+ */
+export const createdVoices = (): boolean => process.env.CREATED_VOICES === "1";
+/** What a created voice is asked for with: the picks' key and the sentence our code wrote from them. */
+const madeAsk = (spec: VoiceSpec | undefined): { key: string; sentence: string } | undefined =>
+  createdVoices() && spec ? { key: voiceSpecKey(spec), sentence: voiceSentence(spec) } : undefined;
+/** Added to the persona compiler's instructions while the switch is on. */
+const VOICE_FORM_ASK = `
+
+Add one more field, "voiceSpec": how the character's voice sounds, as picks from these lists only (exact strings, nothing else):
+ {${VOICE_SPEC_FORM}}
+Pick what fits the character. The age is the voice's age and is always an adult's, whatever the character is.`;
 
 /** Holds: a persona compile (+ safety + greeting voice) and one reply (+ safety + voice line). */
 export const MIND_ESTIMATE = 6;
@@ -349,12 +371,12 @@ const VOCALS: Record<VoiceSize, string[]> = {
 /** Size → how the voice line is delivered (v4 audio tags; the client lowers giants further). */
 const DELIVERY: Record<VoiceSize, string> = { small: "", human: "", large: "[slowly] ", giant: "[slowly, deep and rumbling] " };
 
-async function tts(ref: string, playerId: string, text: string, voice: string): Promise<{ asset: string; costUsd: number } | null> {
+async function tts(ref: string, playerId: string, text: string, voice: string, made?: { key: string; sentence: string }): Promise<{ asset: string; costUsd: number } | null> {
   try {
     const res = await fetch(`${GENAI_URL}/tts`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ ref, text, voice, researchId: tryResearchId(playerId) }),
+      body: JSON.stringify({ ref, text, voice, ...(made ? { made } : {}), researchId: tryResearchId(playerId) }),
       signal: AbortSignal.timeout(45_000),
     });
     const out = (await res.json().catch(() => ({}))) as { asset?: string; costUsd?: number };
@@ -396,21 +418,28 @@ export async function createMind(
     const wasAdult = !!adult && !!existing && mindTier(t.worldId, t.objectId) === "adult";
     const adultAsk = !!adult && (inSafe.rating === "adult" || wasAdult);
     const personaModel = adultAsk ? ADULT_TEXT_MODEL : PERSONA_MODEL;
-    const personaSystem = adultAsk ? PERSONA_SYSTEM_ADULT : PERSONA_SYSTEM;
+    const personaSystem = (adultAsk ? PERSONA_SYSTEM_ADULT : PERSONA_SYSTEM) + (createdVoices() ? VOICE_FORM_ASK : "");
     for (let attempt = 0; attempt < 2 && !persona; attempt++) {
       const out = await llm(`${ref}:${attempt}`, playerId, personaModel, personaSystem, request, 1400, false, adultAsk);
       costUsd += out.costUsd;
       persona = cleanPersona(parseJson(out.content));
     }
     if (!persona) throw new Error("persona didn't parse");
+    // The picks the compiler made for a created voice (only asked for while the switch is on)
+    const compiledSpec = createdVoices() ? persona.voiceSpec : undefined;
+    delete persona.voiceSpec;
     if (existing) {
       // Growing, not replacing: it keeps its name and voice unless the player picked a new voice
       persona.name = existing.name;
       persona.voice = existing.voice;
       persona.size = existing.size;
       persona.spoken = existing.spoken;
+      if (existing.voiceSpec) persona.voiceSpec = existing.voiceSpec;
     }
-    if (isVoiceId(body?.voice)) persona.voice = body.voice;
+    // A new mind gets a created voice; one that exists gets it only when its player asks ("created")
+    if (compiledSpec && (!existing || body?.voice === "created")) persona.voiceSpec = compiledSpec;
+    // A ready-made voice picked by name is that voice, not a created one
+    if (isVoiceId(body?.voice)) { persona.voice = body.voice; delete persona.voiceSpec; }
     if ((VOICE_SIZES as readonly string[]).includes(body?.size as string)) persona.size = body!.size as VoiceSize;
     if (typeof body?.spoken === "boolean") persona.spoken = body.spoken;
 
@@ -426,13 +455,14 @@ export async function createMind(
 
     // The greeting is spoken once and kept (most meetings cost nothing after this)
     let greetingVoice: string | undefined;
-    const sameVoice = existing && existing.voice === persona.voice && existing.size === persona.size;
+    const specKey = (p: Persona) => (madeAsk(p.voiceSpec)?.key ?? "");
+    const sameVoice = existing && existing.voice === persona.voice && existing.size === persona.size && specKey(existing) === specKey(persona);
     // One mind, one tier (2026-11-10): adult once the ask, the persona or an earlier version was rated adult
     const tierAdult = adultAsk || outSafe.rating === "adult";
     if (sameVoice && prevMind?.greetingVoice && prevMind.greeting === persona.greeting) greetingVoice = prevMind.greetingVoice;
     // An adult mind is voiced only when ADULT_VOICE=1 (adultVoice above)
     else if (persona.spoken && persona.greeting && (!tierAdult || adultVoice())) {
-      const v = await tts(`${ref}:greeting`, playerId, DELIVERY[persona.size] + persona.greeting, persona.voice);
+      const v = await tts(`${ref}:greeting`, playerId, DELIVERY[persona.size] + persona.greeting, persona.voice, madeAsk(persona.voiceSpec));
       if (v) {
         costUsd += v.costUsd;
         greetingVoice = v.asset;
@@ -443,7 +473,7 @@ export async function createMind(
     // OpenRouter, so creatures sound like themselves with no sound-effects provider (2026-11-01)
     const sounds: string[] = sameVoice && prevMind?.sounds?.length ? [...prevMind.sounds] : [];
     if (!sounds.length) for (const [k, line] of VOCALS[persona.size].entries()) {
-      const v = await tts(`${ref}:vocal${k}`, playerId, line, persona.voice);
+      const v = await tts(`${ref}:vocal${k}`, playerId, line, persona.voice, madeAsk(persona.voiceSpec));
       if (v) {
         costUsd += v.costUsd;
         sounds.push(v.asset);
@@ -947,7 +977,7 @@ export class MindHost {
       let voice: string | undefined;
       // Adult minds are voiced only when ADULT_VOICE=1 (adultVoice above)
       if (persona.spoken && (!adult || adultVoice())) {
-        const v = await tts(`${ref}:voice`, speaker, DELIVERY[persona.size] + say, persona.voice);
+        const v = await tts(`${ref}:voice`, speaker, DELIVERY[persona.size] + say, persona.voice, madeAsk(persona.voiceSpec));
         if (v) {
           costUsd += v.costUsd;
           voice = v.asset;

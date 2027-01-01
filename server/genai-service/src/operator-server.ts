@@ -41,7 +41,7 @@ import {
   BENCH_DELIVERY, BENCH_RATE, BENCH_SIZES, BENCH_VOICES, BenchRefused, LINE_MAX, WORDS_MAX,
   cleanBenchPersona, cleanHistory, lineAllowed, replyAs, writePersona, type BenchSize,
 } from "./npc-studio.js";
-import { VOICE_WORDS_MAX, designConfigured, designVoice, dropVoice, isVoiceRef, keepVoice, speakDesigned, voiceAllowed } from "./designed-voice.js";
+import { VOICE_WORDS_MAX, designConfigured, designVoice, dropVoice, forgetLines, isVoiceRef, keepVoice, speakDesigned, voiceAllowed } from "./designed-voice.js";
 import { MEDIA_USD } from "./media.js";
 
 /**
@@ -154,7 +154,7 @@ function hold(mp3: Buffer, costUsd?: number): string {
   return id;
 }
 /** `voiceId` is a voice created on this page; without one the ready-made `voice` speaks. */
-async function speak(text: string, voice: string, size: BenchSize, voiceId?: string): Promise<{ id: string; costUsd: number }> {
+async function speak(text: string, voice: string, size: BenchSize, voiceId?: string): Promise<{ id: string; costUsd: number; forgot?: number }> {
   if (!(await lineAllowed(text))) throw new BenchRefused("that line will not be spoken (it crosses a hard line, or the check did not answer)");
   const said = BENCH_DELIVERY[size] + text;
   // A created voice is billed in ElevenLabs credits; the figure is the same list price per character, as an estimate
@@ -162,8 +162,10 @@ async function speak(text: string, voice: string, size: BenchSize, voiceId?: str
     ? { buf: await speakDesigned(voiceId, said), costUsd: Math.round(MEDIA_USD.voicePerChar * said.length * 1e6) / 1e6 }
     : await openrouterSpeech(said, voice, () => {});
   const id = hold(out.buf, out.costUsd);
-  console.log(`[operator] ${id}: spoken voice=${voiceId ? "created" : voice} chars=${text.length}`); // never the line
-  return { id, costUsd: out.costUsd };
+  // As in the game: the line leaves our ElevenLabs history once it is spoken
+  const forgot = voiceId ? await forgetLines(voiceId) : undefined;
+  console.log(`[operator] ${id}: spoken voice=${voiceId ? "created" : voice} chars=${text.length}${forgot !== undefined ? ` history entries deleted=${forgot}` : ""}`); // never the line
+  return { id, costUsd: out.costUsd, ...(forgot !== undefined ? { forgot } : {}) };
 }
 const voiceOf = (v: unknown): string => (typeof v === "string" && Object.hasOwn(BENCH_VOICES, v) ? v : "george");
 const sizeOf = (v: unknown): BenchSize => ((BENCH_SIZES as readonly string[]).includes(v as string) ? (v as BenchSize) : "human");

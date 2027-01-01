@@ -27,7 +27,8 @@ import { mkdirSync, createReadStream, existsSync, appendFileSync, writeFileSync,
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { adultProviderFor, providerFor, type ProviderJob } from "./providers.js";
-import { isMediaKind, MEDIA_EXT, speakLine } from "./media.js";
+import { isMediaKind, MEDIA_EXT, MEDIA_USD, speakLine, store } from "./media.js";
+import { initVoiceLibrary, isMadeVoiceAsk, speakMade, voiceLibraryConfigured } from "./voice-library.js";
 import { gpuConfigured, wake as wakeGpu } from "./gpu.js";
 import { cleanAnimateParams } from "./rig.js";
 import { chat, llmConfigured, type ChatMessage } from "./llm.js";
@@ -104,6 +105,7 @@ export function archive(entry: Record<string, unknown>): void {
 }
 
 initLibrary(db);
+initVoiceLibrary(db);
 void backfill(db, ASSET_DIR, DATA_DIR).catch((err) => console.error("[library] backfill failed:", (err as Error).message));
 
 // ── Runner (bounded concurrency for event-day crowds) ────────────────
@@ -258,9 +260,12 @@ app.post("/llm", async (req, res) => {
 });
 
 /**
- * POST /tts { ref, text, voice, researchId? } → { asset, costUsd }
+ * POST /tts { ref, text, voice, made?, researchId? } → { asset, costUsd, made? }
  * A mind's spoken line (NPC replies): synchronous, short, content-addressed (the same line in
  * the same voice is one file). Catalogued as `npc-voice` so it never fills the Library shelves.
+ * `made` ({ key, sentence } from shared/voice-spec.ts) asks for the mind's created voice
+ * (voice-library.ts). If that fails for any reason the line is spoken in `voice`, the ready-made
+ * one, so a mind never falls silent over it; the answer's `made` says which spoke.
  */
 app.post("/tts", async (req, res) => {
   const { ref, text, voice } = req.body ?? {};
@@ -269,9 +274,26 @@ app.post("/tts", async (req, res) => {
     return res.status(400).json({ error: "bad_request" });
   }
   try {
-    const out = await speakLine(text.trim(), voice, ASSET_DIR, (e) => archive({ kind: "tts", ref, researchId, ...e }));
-    await addMedia(db, ASSET_DIR, { file: out.asset, kind: "npc-voice", prompt: text.trim().slice(0, 300), provider: "openrouter-voice", jobId: ref, ref, creator: null });
-    res.json({ asset: out.asset, costUsd: out.costUsd });
+    const log = (e: Record<string, unknown>) => archive({ kind: "tts", ref, researchId, ...e });
+    const line = text.trim();
+    let out: { asset: string; costUsd: number } | null = null;
+    let provider = "openrouter-voice";
+    const made = req.body?.made;
+    if (isMadeVoiceAsk(made) && voiceLibraryConfigured()) {
+      try {
+        log({ call: "made-voice.speak", request: { text: line, voice: made.key } });
+        const spoken = await speakMade(db, made, line);
+        // Billed in ElevenLabs credits; the figure is the list price per character, as an estimate
+        out = { asset: store(spoken.buf, "mp3", ASSET_DIR), costUsd: Math.round(MEDIA_USD.voicePerChar * line.length * 1e6) / 1e6 };
+        provider = "elevenlabs-made-voice";
+        void spoken.forgotten.then((n) => { if (!n) console.warn(`[genai] tts ${ref}: no history entry was deleted at ElevenLabs for this line's voice`); });
+      } catch (err) {
+        console.warn(`[genai] tts ${ref}: the created voice failed, using the ready-made one:`, ((err as Error).message ?? "").slice(0, 200));
+      }
+    }
+    out ??= await speakLine(line, voice, ASSET_DIR, log);
+    await addMedia(db, ASSET_DIR, { file: out.asset, kind: "npc-voice", prompt: line.slice(0, 300), provider, jobId: ref, ref, creator: null });
+    res.json({ asset: out.asset, costUsd: out.costUsd, made: provider === "elevenlabs-made-voice" });
   } catch (err) {
     const msg = (err as Error).message ?? String(err);
     console.error(`[genai] tts ${ref} failed:`, msg);
