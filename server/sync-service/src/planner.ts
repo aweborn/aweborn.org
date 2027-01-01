@@ -76,7 +76,7 @@ THE BLUEPRINT
 - sky: how the world is lit and what the horizon looks like, matching timeOfDay and mood. zenith (color overhead) and horizon (color at the edge of the world; distance fog fades to it, so make it a soft, fairly light color even at night, never near-black); fog = meters until the distance has fully faded, 80-300 (a misty world 80-120, a clear one 200-300); sun {color, intensity 0-3, dir [x,y,z] = the direction the light comes FROM, y positive; low y = long dusk shadows}; ambient {color, intensity 0-1.5} fills the shadows (nights and moonlight: cool color, ambient 0.4-0.7, sun intensity 0.4-0.8 as moonlight). Daylight is about sun 1.3 / ambient 0.6. Players must always be able to see the ground.
 - terrain: voxel grid, size [x, y, z] (y is up). The world is BIG: x and z are 4-${LIMITS.world} cells (1 cell = 1 meter) and default to ${LIMITS.world}; y is 4-${LIMITS.grid} (default 16). Keep the default unless the player asks for a small or intimate world, and spread features and assets across the whole footprint (centered on ${LIMITS.world / 2}, ${LIMITS.world / 2}); a hill is radius 8-30, a pond 6-20, a village sits within about 40 cells. The player starts near the center. blocks: 2-6 materials with ids like "grass", "stone". Each block's surface: "smooth" for natural ground (grass, sand, dirt, snow, moss: rolling, soft shapes), "blocks" for built or hard things (bricks, cut stone, ice cubes, a blocky or retro look); if unsure, natural ground is smooth. The ground is a few cells thick everywhere. features place shapes on it: type one of plateau | hill | pond | path | cliff | floating-island; at = [x, y, z] where x, z are grid cells and y is the lift above the ground (usually 0; for floating-island y is the altitude, e.g. 8-14); radius in cells; height in cells (for pond: depth, 1-3); block = a block id. Name a liquid block "water" so it reads as water. Asset at = [x, 0, z]: they sit on the surface there.
 - assets: key (kebab-case, stable), kind one of model | terrain-piece | texture | music | ambience | voice | sfx, prompt (a self-contained generator prompt that already includes the art direction; for models describe ONE object), quality "quick" (default) or "full" (only for hero pieces), at = [x, y, z] in grid cells, optional size [x, y, z] in meters, rotationY in radians.
-- MUSIC: every world has exactly ONE music asset (kind "music", key "world-music"): its background music, one long instrumental piece (about 3 minutes) that loops for everyone inside and is heard from space as players fly past. Write its prompt like a composer's brief that matches the world: mood, tempo, instruments, texture (e.g. "slow, misty ambient: soft felt piano, distant cello swells, wind chimes, lots of space"). Instrumental only: never vocals or lyrics. Keep it across turns; change it only when the world's mood changes or the player asks.
+- MUSIC: every world has exactly ONE music asset (kind "music", key "world-music"): its background music, one long instrumental piece (about 3 minutes) that loops for everyone inside and is heard from space as players fly past. Write its prompt like a composer's brief that matches the world: mood, tempo, instruments, texture (e.g. "slow, misty ambient: soft felt piano, distant cello swells, wind chimes, lots of space"). Instrumental only: never vocals or lyrics. Describe the sound only: never name an artist, band, composer, song, album, soundtrack or record label in it, and never quote lyrics, even when the player does (turn "like <artist>" into the style itself: genre, mood, instruments). Keep it across turns; change it only when the world's mood changes or the player asks.
 - Approximate mana: model 60, terrain-piece 60, music 46, ambience 20, sfx 5.
 - Safety: nothing sexual, hateful, or gory; no real people, brands, or copyrighted characters. If asked, gently offer an original alternative.
 
@@ -375,12 +375,17 @@ export async function planTurn(rooms: RoomManager, playerId: string, body: unkno
     let blocked: Extract<SafetyVerdict, { ok: false }> | null = null;
     if (parsed.ok) {
       const bpd = parsed.value.blueprint;
-      const safe = await checkCreation(playerId, "plan", [
-        bpd.name, bpd.style.artDirection, bpd.lore?.name ?? "", bpd.lore?.text ?? "",
-        ...bpd.assets.map((a) => a.prompt),
-      ], ref);
-      costUsd += safe.costUsd;
+      const [safe, music] = await Promise.all([
+        checkCreation(playerId, "plan", [
+          bpd.name, bpd.style.artDirection, bpd.lore?.name ?? "", bpd.lore?.text ?? "",
+          ...bpd.assets.map((a) => a.prompt),
+        ], ref),
+        // The music idea is also held to the music maker's rule (no artist, song, album or label named, no lyrics)
+        checkWorldMusic(playerId, "plan:music", bpd, `${ref}:music`),
+      ]);
+      costUsd += safe.costUsd + music.costUsd;
       if (!safe.ok) blocked = safe;
+      else if (!music.ok) blocked = music;
     }
     const mana = Math.round(costUsd * 100 * 1000) / 1000;
     rooms.mana.settle(ref, mana, `planner ${usedModel}`);
@@ -394,6 +399,8 @@ export async function planTurn(rooms: RoomManager, playerId: string, body: unkno
       s.history.pop();
       const reply = blocked.category === "unavailable"
         ? "I couldn't check that just now. Say it again in a moment?"
+        : blocked.category === "music_ref"
+          ? `I can't name an artist, a song or an album in a world's music, or quote lyrics. Tell me the style instead: the mood, the tempo, the instruments.${blocked.suggestion ? ` How about ${blocked.suggestion.replace(/[.!]+$/, "")}?` : ""}`
         : blocked.suggestion
           ? `I can't make that one here. How about ${blocked.suggestion.replace(/[.!]+$/, "")}?`
           : "I can't make that one here. What else could live in this world?";
@@ -478,6 +485,11 @@ export async function planManifest(rooms: RoomManager, playerId: string, body: u
     const safe = await checkCreation(playerId, "manifest", [bp.style.artDirection, ...toMake.map((a) => a.prompt)], checkRef);
     chargeCheck(rooms.mana, playerId, `${checkRef}:${randomUUID().slice(0, 6)}`, safe.costUsd);
     if (!safe.ok) return json(422, { error: "unsafe", category: safe.category, message: safe.message });
+    if (toMake.some((a) => a.kind === "music")) {
+      const tune = await checkWorldMusic(playerId, "manifest:music", bp, `${checkRef}:music`);
+      chargeCheck(rooms.mana, playerId, `${checkRef}:music:${randomUUID().slice(0, 6)}`, tune.costUsd);
+      if (!tune.ok) return json(422, { error: "unsafe", category: tune.category, message: tune.message });
+    }
   }
   for (const a of bp.assets) {
     if (skip(a) || (only && !only.has(a.key))) continue;
@@ -509,6 +521,20 @@ export async function planManifest(rooms: RoomManager, playerId: string, body: u
 
 /** Models and terrain pieces: placed by the client where the blueprint puts them. */
 const isMade = (a: BlueprintAsset) => a.kind === "model" || a.kind === "terrain-piece";
+
+/**
+ * The words the music maker is sent for a world's music (startAssetJob): the brief and the art direction.
+ * Checked as a music prompt (safety.ts): no artist, song, album or label named, no lyrics. Every road
+ * to a world-music job passes here: the planner's turn, a hand edit, Manifest and Redo.
+ */
+export function checkWorldMusic(
+  playerId: string, surface: string, bp: { style: { artDirection: string }; assets: { kind: string; prompt: string }[] }, ref: string,
+  /** The brief to check in place of the plan's own (a hand edit or a redo note, before it is saved). */
+  brief?: string,
+): Promise<SafetyVerdict> {
+  const words = brief ?? bp.assets.find((a) => a.kind === "music")?.prompt ?? "";
+  return checkCreation(playerId, surface, words ? [words, bp.style.artDirection] : [], ref, { music: true });
+}
 
 /** One generation for a blueprint asset: a model, or the world's music (~3 min, instrumental). */
 function startAssetJob(ref: string, playerId: string, a: BlueprintAsset, prompt: string, artDirection: string): Promise<string> {
@@ -569,11 +595,18 @@ export async function planRedo(rooms: RoomManager, playerId: string, body: unkno
   const note = typeof b.note === "string" ? b.note.trim().slice(0, 200) : "";
 
   let prompt = asset.prompt;
-  if (note) {
-    const checkRef = `redo:${s.id}:${asset.key}:${randomUUID().slice(0, 6)}`;
+  const checkRef = `redo:${s.id}:${asset.key}:${randomUUID().slice(0, 6)}`;
+  if (asset.kind === "music") {
+    // The world's music is checked as a music prompt, note or no note (a plan from before that rule was never asked)
+    const safe = await checkWorldMusic(playerId, "redo:music", s.blueprint, checkRef, note ? `${asset.prompt}. ${note}` : asset.prompt);
+    chargeCheck(rooms.mana, playerId, checkRef, safe.costUsd);
+    if (!safe.ok) return json(422, { error: "unsafe", category: safe.category, message: safe.message });
+  } else if (note) {
     const safe = await checkCreation(playerId, "redo", [`${asset.prompt}. ${note}`], checkRef);
     chargeCheck(rooms.mana, playerId, checkRef, safe.costUsd);
     if (!safe.ok) return json(422, { error: "unsafe", category: safe.category, message: safe.message });
+  }
+  if (note) {
     prompt = `${asset.prompt.replace(/\.?\s*$/, "")}. ${note}`.slice(0, LIMITS.prompt);
     const next = applyEdit(s.blueprint, { op: "prompt", key: asset.key, prompt });
     if (!next.ok) return json(400, { error: "bad_item" });
@@ -689,7 +722,10 @@ export async function planEdit(rooms: RoomManager, playerId: string, body: unkno
   const words = edit.value.op === "prompt" ? edit.value.prompt : edit.value.op === "rename" ? edit.value.name : "";
   if (words) {
     const checkRef = `edit:${s.id}:${randomUUID().slice(0, 8)}`;
-    const safe = await checkCreation(playerId, "edit", [words], checkRef);
+    const tune = edit.value.op === "prompt" && s.blueprint.assets.find((a) => a.key === (edit.value as { key: string }).key)?.kind === "music";
+    const safe = tune
+      ? await checkWorldMusic(playerId, "edit:music", s.blueprint, checkRef, words)
+      : await checkCreation(playerId, "edit", [words], checkRef);
     chargeCheck(rooms.mana, playerId, checkRef, safe.costUsd);
     if (!safe.ok) return json(422, { error: "unsafe", category: safe.category, message: safe.message });
     // The check awaited: someone else's edit may have landed meanwhile

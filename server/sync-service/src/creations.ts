@@ -153,7 +153,10 @@ export async function startCreation(
   // Safety before any provider ever sees it (M1). The all-ages check decides first, in every world:
   // whatever it passes is made the way it always was, by the makers for everyone.
   const surface = kind === "model" ? "make" : `make:${kind}`;
-  const safe = await checkCreation(playerId, surface, [text], ref);
+  // A music prompt is also refused when it names an artist, a song, an album or a label, or quotes lyrics
+  // (the music maker's own rule for what we send it; safety.ts), in every world and by both checks.
+  const music = kind === "music";
+  const safe = await checkCreation(playerId, surface, [text], ref, { music });
   chargeCheck(rooms.mana, playerId, ref, safe.costUsd);
   let asAdult = false;
   if (!safe.ok) {
@@ -165,7 +168,7 @@ export async function startCreation(
     // In an 18+ world, for a player the adult gate allows (18+ step 2 for files, 2026-12-23): the rater
     // decides instead. Only the hard lines are refused; everything else it reads is made as an 18+ file,
     // by the 18+ maker, on the private path. It is never sent to a maker for everyone.
-    const rated = await checkCreation(playerId, `${surface}:18`, [text], `${ref}:18`, { adult: true });
+    const rated = await checkCreation(playerId, `${surface}:18`, [text], `${ref}:18`, { adult: true, music });
     chargeCheck(rooms.mana, playerId, `${ref}:18`, rated.costUsd);
     if (!rated.ok) {
       rooms.mana.release(ref);

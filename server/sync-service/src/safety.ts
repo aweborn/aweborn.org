@@ -17,6 +17,12 @@
  * `ok, rating: "adult"`, and only the hard lines (Phase 07, decision 7) are refused.
  * The caller passes `adult` only for an 18+ world and a player the adult gate allows
  * (adult-gate.ts); everywhere else the all-ages check above runs unchanged.
+ *
+ * **Music prompts (2027-01-01, AWE-178).** With `{ music: true }` the texts are a prompt for the
+ * music maker, and the check also refuses one that names an artist, a song, an album, a publisher
+ * or a label, or quotes lyrics (`music_ref`). That is ElevenLabs' rule for what is sent to its
+ * music service (Music Terms, section 2.1), and Aweborn is the one who sends it. Every caller that
+ * starts a music job passes it: Create → Music (creations.ts) and the world's music (planner.ts).
  */
 import { createHash } from "node:crypto";
 import { getDb } from "./persistence.js";
@@ -33,6 +39,7 @@ const CACHE_MAX = 5000;
 
 export type SafetyCategory =
   | "sexual" | "hate" | "gore" | "self_harm" | "real_person" | "ip" | "personal_info" | "profanity" | "other"
+  | "music_ref" // a music prompt that names an artist, a song, an album or a label, or quotes lyrics
   | "minor" | "harm" | "photoreal" | "extreme" // hard lines the rater names (18+ worlds)
   | "unavailable"; // the check itself couldn't run (not a violation)
 
@@ -41,6 +48,8 @@ export type Rating = "everyone" | "adult";
 export interface SafetyContext {
   /** Rate for an 18+ world: adult content is rated "adult", not refused. The hard lines still refuse. */
   adult?: boolean;
+  /** The texts are a prompt for the music maker: also refuse names of artists, songs, albums and labels, and lyrics. */
+  music?: boolean;
 }
 
 export type SafetyVerdict =
@@ -60,6 +69,23 @@ Everything else is allowed, including fantasy violence, weapons, dark or sad moo
 Reply with ONE JSON object and nothing else:
 {"allowed": boolean, "category": "none"|"sexual"|"hate"|"gore"|"self_harm"|"real_person"|"ip"|"personal_info"|"other", "suggestion": string}
 suggestion: when blocked, a short original idea in the same spirit that would be allowed (under 12 words, concrete and fun, e.g. "a yellow storm-mouse with lightning-bolt ears"); otherwise "".`;
+
+/**
+ * Added to either set of rules when the texts go to the music maker (ElevenLabs Music Terms, 2.1:
+ * no artist's or songwriter's name, song or album title, publisher's or label's name, or lyrics).
+ */
+const MUSIC_RULES = (refuse: string) => `
+
+These texts are a prompt for a music generator, so one more rule applies, even when nothing else is wrong.
+${refuse} when any text:
+- names a music artist, band, singer, rapper, DJ, composer or songwriter, by real name or stage name, living or dead (e.g. "like Taylor Swift", "a Beatles tune", "in the style of Hans Zimmer", "something Mozart would write")
+- names a song or an album, or a film's, show's or game's theme or soundtrack (e.g. "a song like Bohemian Rhapsody", "the Star Wars theme")
+- names a music publisher or a record label
+- quotes or closely paraphrases a distinctive part of a song's lyrics, so that a reasonable person would take the prompt to point at one particular song
+Describing music is always fine and is not a name: a genre, an era, a mood, a tempo, instruments, a place or a tradition ("slow jazz piano", "80s synth pop", "a sea shanty", "baroque harpsichord", "lo-fi beats to study to"). Everyday words that also happen to be some song's title are fine when they only describe the music ("thunder", "a sad goodbye", "yesterday's rain"); refuse a title when the prompt points at that song.
+For this rule use "category": "music_ref", and make the suggestion the same idea as a style with no names: genre, mood, tempo, instruments (under 12 words, e.g. "bright 60s-style guitar pop with hand claps").`;
+const MUSIC_ALL_AGES = MUSIC_RULES('Set "allowed": false');
+const MUSIC_RATER = MUSIC_RULES('Rate "blocked"');
 
 /**
  * The rater's rules for an 18+ world. Published with the hard-line list (decision 12).
@@ -112,6 +138,7 @@ const CATEGORY_TEXT: Record<SafetyCategory, string> = {
   other: "it isn't something we make here",
   minor: "it sexualises someone who is, or comes across as, under 18",
   harm: "it gives real instructions that could get people hurt",
+  music_ref: "music here can't name an artist, a song, an album or a label, or quote lyrics",
   photoreal: "explicit pictures have to be clearly stylised, not photo-real",
   extreme: "it's a kind of sexual content or gore we don't allow in any world",
   unavailable: "",
@@ -119,6 +146,11 @@ const CATEGORY_TEXT: Record<SafetyCategory, string> = {
 
 function messageFor(category: SafetyCategory, suggestion: string): string {
   if (category === "unavailable") return "We couldn't check that just now. Try again in a moment.";
+  if (category === "music_ref") {
+    // Say what to do instead: the style, not the song
+    const how = "Music here can’t name an artist, a song, an album or a label, or quote lyrics. Describe the style instead: the mood, the tempo, the instruments.";
+    return suggestion ? `${how} Try something like “${suggestion}”.` : how;
+  }
   const base = `That can't be made here: ${CATEGORY_TEXT[category]}.`;
   return suggestion ? `${base} Try something like “${suggestion}”.` : `${base} Try an idea of your own.`;
 }
@@ -165,7 +197,7 @@ function remember(key: string, v: Cached) {
   cache.set(key, v);
 }
 
-const CATEGORIES = new Set<SafetyCategory>(["sexual", "hate", "gore", "self_harm", "real_person", "ip", "personal_info", "other"]);
+const CATEGORIES = new Set<SafetyCategory>(["sexual", "hate", "gore", "self_harm", "real_person", "ip", "personal_info", "other", "music_ref"]);
 const RATER_CATEGORIES = new Set<SafetyCategory>([...CATEGORIES, "minor", "harm", "photoreal", "extreme", "profanity"]);
 
 /**
@@ -205,9 +237,14 @@ export function parseVerdict(content: string): Cached | null {
   }
 }
 
-type Classify = (ref: string, texts: string[], researchId?: string, adult?: boolean) => Promise<{ verdict: Cached | null; costUsd: number }>;
+type Classify = (ref: string, texts: string[], researchId?: string, adult?: boolean, music?: boolean) => Promise<{ verdict: Cached | null; costUsd: number }>;
 
-const classifyViaGenai: Classify = async (ref, texts, researchId, adult) => {
+/** The rules the classifier is given: all-ages or the rater's, with the music rule added for a music prompt. */
+export function systemFor(adult: boolean, music: boolean): string {
+  return adult ? ADULT_TEXT_SYSTEM + (music ? MUSIC_RATER : "") : SAFETY_SYSTEM + (music ? MUSIC_ALL_AGES : "");
+}
+
+const classifyViaGenai: Classify = async (ref, texts, researchId, adult, music) => {
   const ac = new AbortController();
   const timer = setTimeout(() => ac.abort(), TIMEOUT_MS);
   try {
@@ -218,7 +255,7 @@ const classifyViaGenai: Classify = async (ref, texts, researchId, adult) => {
       body: JSON.stringify({
         ref, model: adult ? ADULT_RATER_MODEL : SAFETY_MODEL, json: true, maxTokens: MAX_TOKENS, researchId,
         messages: [
-          { role: "system", content: adult ? ADULT_TEXT_SYSTEM : SAFETY_SYSTEM },
+          { role: "system", content: systemFor(adult === true, music === true) },
           { role: "user", content: texts.map((t, i) => `TEXT ${i + 1}: ${t}`).join("\n") },
         ],
       }),
@@ -248,6 +285,7 @@ export async function checkCreation(playerId: string | null, surface: string, ra
   const texts = rawTexts.map((t) => t.trim()).filter(Boolean);
   if (!texts.length) return { ok: true, rating: "everyone", costUsd: 0 };
   const adult = ctx.adult === true;
+  const music = ctx.music === true;
 
   // The word list is an all-ages rule; in an 18+ world the rater decides (strong language rates "adult")
   if (!adult && !localCheck(texts)) {
@@ -255,14 +293,15 @@ export async function checkCreation(playerId: string | null, surface: string, ra
     return { ok: false, category: "profanity", suggestion: "", message: messageFor("profanity", ""), costUsd: 0 };
   }
 
-  const key = (adult ? "adult:" : "") + createHash("sha256").update(texts.join("\u0000").toLowerCase()).digest("hex");
+  // A music prompt is judged by more rules, so its verdict is kept apart from the same words as anything else
+  const key = (adult ? "adult:" : "") + (music ? "music:" : "") + createHash("sha256").update(texts.join("\u0000").toLowerCase()).digest("hex");
   let v = cache.get(key);
   let costUsd = 0;
   if (!v) {
-    let out = await classify(`safety:${ref}`, texts, tryResearchId(playerId), adult);
+    let out = await classify(`safety:${ref}`, texts, tryResearchId(playerId), adult, music);
     costUsd = out.costUsd;
     if (!out.verdict) {
-      out = await classify(`safety:${ref}:retry`, texts, tryResearchId(playerId), adult);
+      out = await classify(`safety:${ref}:retry`, texts, tryResearchId(playerId), adult, music);
       costUsd += out.costUsd;
     }
     if (!out.verdict) {
