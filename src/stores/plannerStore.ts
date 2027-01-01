@@ -13,6 +13,11 @@ interface PlannerState {
   blueprint: Blueprint | null
   /** Hide the ghost without losing the plan */
   visible: boolean
+  /** The player's own conversation in this world, if they have one (PlannerPanel keeps it current). The record
+   *  of how the world was made (MakingOfPanel) uses it to tell which conversation can be gone on with. */
+  sessionId: string | null
+  /** Words to put in the planner's input the next time it opens (an answer picked in the record). Not sent: a turn costs mana. */
+  draft: string | null
   setBlueprint(worldId: string, bp: Blueprint | null): void
   setVisible(v: boolean): void
   clear(): void
@@ -22,6 +27,8 @@ export const usePlannerStore = create<PlannerState>((set) => ({
   worldId: null,
   blueprint: null,
   visible: true,
+  sessionId: null,
+  draft: null,
   setBlueprint(worldId, bp) {
     set({ worldId, blueprint: bp })
   },

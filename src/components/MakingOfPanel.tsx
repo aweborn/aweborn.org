@@ -3,6 +3,9 @@ import { useUniverseStore } from '../stores/universeStore'
 import { useWorldStore } from '../stores/worldStore'
 import { inputManager } from '../systems/InputManager'
 import { useMakingOf, loadMakingOf, closeMakingOf } from '../stores/makingOfStore'
+import { usePlannerStore } from '../stores/plannerStore'
+import { useSheetStore } from '../stores/sheetStore'
+import { useOwnsCurrentWorld } from '../lib/worldActor'
 import type { MakingOfEntry, MakingOfSession } from '@aweborn/shared/making-of'
 import './MakingOfPanel.css'
 
@@ -11,6 +14,12 @@ import './MakingOfPanel.css'
  * shaped the world, oldest first, for everyone who visits. Opened from the story stone
  * (MakingOfStone). Read-only: what was written here stays as it was.
  * Phone: a bottom sheet. Desktop: a panel on the right, the world still in view.
+ *
+ * It is a record, not the planner (playtest 2027-01-01: a maker reopened it, found no input and
+ * suggestions that did nothing). So the world's creator and builders get "Continue planning" at
+ * the bottom, which opens Make ▸ Plan on their conversation; the planner's latest suggestions in
+ * that conversation are buttons that open it with the answer in the input (not sent: a turn costs
+ * mana); every other suggestion is plain text that doesn't look like a button.
  */
 
 const REFRESH_MS = 15_000
@@ -56,6 +65,15 @@ function MakingOfDialog({ worldId }: { worldId: string }) {
   const sessions = data?.sessions ?? []
   const authors = [...new Set(sessions.map((s) => s.by))]
 
+  const canPlan = useOwnsCurrentWorld()
+  const mySession = usePlannerStore((s) => s.sessionId)
+  const toPlanner = useCallback((answer?: string) => {
+    if (answer) usePlannerStore.setState({ draft: answer })
+    ref.current?.close()
+    // A locked or sealed planner says so itself (Your journey, the mana seal)
+    useSheetStore.getState().setSheet('plan', true)
+  }, [])
+
   return (
     <dialog ref={ref} id="making-of-panel" className="making-of" aria-labelledby="making-of-title" onClose={onClosed}>
       <header className="making-of-head">
@@ -70,10 +88,18 @@ function MakingOfDialog({ worldId }: { worldId: string }) {
       </header>
       <div className="making-of-log" role="log" aria-live="polite">
         {sessions.map((s, i) => (
-          <Conversation key={s.id} s={s} n={i + 1} total={sessions.length} />
+          <Conversation key={s.id} s={s} n={i + 1} total={sessions.length} onAnswer={canPlan && s.id === mySession ? toPlanner : undefined} />
         ))}
         {data && !sessions.length && <p className="making-of-empty">No one has planned this world yet.</p>}
       </div>
+      {canPlan && data && (
+        <footer className="making-of-foot">
+          <p className="making-of-foot-note">This is the record. To add to it, go on in the planner.</p>
+          <button type="button" id="making-of-continue" className="making-of-continue" onClick={() => toPlanner()}>
+            ✧ {sessions.length ? 'Continue planning' : 'Plan this world'}
+          </button>
+        </footer>
+      )}
     </dialog>
   )
 }
@@ -102,7 +128,10 @@ function blocks(entries: MakingOfEntry[]): Block[] {
   return out
 }
 
-function Conversation({ s, n, total }: { s: MakingOfSession; n: number; total: number }) {
+function Conversation({ s, n, total, onAnswer }: { s: MakingOfSession; n: number; total: number; onAnswer?: (answer: string) => void }) {
+  // The suggestions that are still open: the planner's last reply, when nothing was said after it (hand edits don't count)
+  const last = s.entries.findLast((e) => e.kind !== 'note')
+  const live = (e: MakingOfEntry) => (e === last && e.kind === 'planner' ? onAnswer : undefined)
   return (
     <section className="making-of-session" aria-label={`Conversation ${n} of ${total}`}>
       <h3 className="making-of-session-head">
@@ -111,7 +140,7 @@ function Conversation({ s, n, total }: { s: MakingOfSession; n: number; total: n
       </h3>
       {blocks(s.entries).map((b, i) =>
         b.kind === 'line' ? (
-          <Line key={i} e={b.e} by={s.by} />
+          <Line key={i} e={b.e} by={s.by} onAnswer={live(b.e)} />
         ) : (
           <details key={i} className="making-of-fold">
             <summary>{s.by} made {b.notes.length} changes by hand</summary>
@@ -123,7 +152,7 @@ function Conversation({ s, n, total }: { s: MakingOfSession; n: number; total: n
   )
 }
 
-function Line({ e, by }: { e: MakingOfEntry; by: string }) {
+function Line({ e, by, onAnswer }: { e: MakingOfEntry; by: string; onAnswer?: (answer: string) => void }) {
   if (e.kind === 'note') return <p className="making-of-note">{by} {e.text}</p>
   if (e.kind === 'player') {
     return (
@@ -137,11 +166,19 @@ function Line({ e, by }: { e: MakingOfEntry; by: string }) {
     <div className="making-of-turn making-of-turn--planner">
       <span className="making-of-who">Planner{e.model ? ` · ${e.model}` : ''}</span>
       <p className="making-of-bubble">{e.text}</p>
-      {e.chips.length > 0 && (
-        <ul className="making-of-chips" aria-label="Suggestions it offered">
-          {e.chips.map((c, i) => <li key={i}>{c}</li>)}
-        </ul>
-      )}
+      {e.chips.length > 0 && (onAnswer ? (
+        <div className="making-of-answers" role="group" aria-label="Answer in the planner">
+          <span className="making-of-answers-label">Answer in the planner:</span>
+          {e.chips.map((c, i) => (
+            <button key={i} type="button" className="making-of-answer" onClick={() => onAnswer(c)}>{c}</button>
+          ))}
+        </div>
+      ) : (
+        <p className="making-of-chips">
+          <span className="making-of-chips-label">It suggested: </span>
+          {e.chips.map((c, i) => <span key={i}>{i > 0 && ' · '}“{c}”</span>)}
+        </p>
+      ))}
     </div>
   )
 }
