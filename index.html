@@ -68,6 +68,14 @@
       .boot-links a { padding: 0.75rem 0.6rem; color: rgba(238, 240, 246, 0.72); text-underline-offset: 3px; }
       .boot-links a:hover, .boot-links a:focus-visible { color: #f0d78c; }
       .boot-about { position: absolute; left: 24px; right: 24px; bottom: max(16px, env(safe-area-inset-bottom)); margin: 0 auto; max-width: 34rem; text-align: center; font-size: 0.875rem; line-height: 1.4; color: rgba(238, 240, 246, 0.65); }
+      /* What's new (2027-01-01): the newest lines of src/lib/updates.json. The same classes dress the
+         same block on React's loading screen (LoadingScreen.tsx), so it does not move when React takes over. */
+      .whats-new { width: min(30rem, 100vw - 48px); margin: 2rem 0 0; padding: 0; text-align: left; font-family: system-ui, sans-serif; font-size: 0.875rem; line-height: 1.4; color: rgba(238, 240, 246, 0.72); }
+      .whats-new h2 { margin: 0 0 0.4rem; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: rgba(240, 215, 140, 0.85); }
+      .whats-new ul { margin: 0; padding: 0; list-style: none; }
+      .whats-new li { display: flex; gap: 0.75rem; padding: 0.2rem 0; }
+      .whats-new time { flex: none; width: 3.4rem; color: rgba(238, 240, 246, 0.5); font-variant-numeric: tabular-nums; }
+      @media (max-height: 560px) { .whats-new { display: none; } }
       @keyframes boot-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
       @keyframes boot-sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
       @keyframes boot-in { to { opacity: 1; } }
@@ -83,6 +91,8 @@
         <div class="boot-logo">aweborn</div>
         <div class="boot-sub">Entering the cosmos</div>
         <div class="boot-track" role="progressbar" aria-label="Loading"><div class="boot-bar"></div></div>
+        <!-- What's new: written in by vite.config.ts (whatsNewInSplash) from src/lib/updates.json -->
+        <!--whats-new-->
         <p class="boot-slow">Still loading. This takes longer on a slow connection.</p>
         <p class="boot-slow">Still not here. Check your connection, then reload the page.</p>
         <nav class="boot-links" aria-label="About Aweborn">

@@ -29,6 +29,7 @@ import { CanvasErrorBoundary } from './components/CanvasErrorBoundary'
 import { FallbackScene } from './components/FallbackScene'
 import { markSession, noteGl } from './lib/sessionTelemetry'
 import { gpu } from './lib/gpu'
+import { sceneStartsStill } from './lib/welcome'
 
 // ── The interface that loads after the scene (components/LateUi.tsx) ──
 // One chunk, asked for when the first of these renders (the scene is up by then). Each keeps
@@ -83,8 +84,14 @@ export default function App() {
   const [isLoaded, setIsLoaded] = useState(false)
   const [showDonationModal, setShowDonationModal] = useState(false)
 
-  const handleLoadComplete = useCallback(() => {
+  // The scene is drawn. With the welcome up (lib/welcome.ts) the game's interface waits for the
+  // first touch or key; the session record's "scene up" is this moment either way.
+  const handleSceneUp = useCallback(() => {
     if (webglSupported) markSession('scene')
+  }, [webglSupported])
+
+  const handleLoadComplete = useCallback(() => {
+    if (webglSupported) markSession('scene') // kept the first time only: a no-op after handleSceneUp
     stripeSceneUp() // from here on, sighting Origin may load Stripe's script (lib/stripe.ts)
     setIsLoaded(true)
   }, [webglSupported])
@@ -160,7 +167,7 @@ export default function App() {
             />
           }
         >
-          <Scene onProgress={setLoadingProgress} />
+          <Scene onProgress={setLoadingProgress} still={sceneStartsStill && !isLoaded} />
         </CanvasErrorBoundary>
       ) : (
         <FallbackScene
@@ -173,6 +180,7 @@ export default function App() {
       {webglSupported && !isLoaded && (
         <LoadingScreen
           progress={loadingProgress}
+          onSceneUp={handleSceneUp}
           onComplete={handleLoadComplete}
         />
       )}
