@@ -144,7 +144,7 @@ spec:
             # whatever the bank function posts. Alex sets it (Phase 05). The push that sets it
             # also adds the held-back sentence to public/giving.html (HANDOFF, Donation flow, step 8).
             - name: BANK_LEDGER_START
-              value: ""
+              value: "2027-01-01"
             # The password Google Ads uses to fetch the conversions file (GET /api/ads/conversions.csv,
             # ad-clicks.ts). Missing = that route does not exist; nothing is reported to Google.
             - name: GOOGLE_ADS_CONVERSIONS_TOKEN
