@@ -702,7 +702,10 @@ Resources:
       Action: lambda:InvokeFunction
       FunctionName: !Ref BankLedgerFunction
       Principal: events.amazonaws.com
-      SourceArn: !GetAtt BankLedgerSchedule.Arn
+      # Written out, not !GetAtt BankLedgerSchedule.Arn: the rule's target points at the function, so any change
+      # to the function (a new key in its settings) made CloudFormation call this permission "may be replaced",
+      # and infra/set-stack-key.sh refuses that (2027-01-01). The rule's name is fixed below, so the ARN is too.
+      SourceArn: !Sub 'arn:aws:events:${AWS::Region}:${AWS::AccountId}:rule/aweborn-bank-ledger-every-6h'
 
   # ============================================
   # API Gateway — HTTP API for Stripe
