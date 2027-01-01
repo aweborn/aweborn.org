@@ -16,7 +16,7 @@ import { SlingshotArc } from './SlingshotArc'
 import { PortalBeacon } from './PortalBeacon'
 import { useUniverseStore } from '../stores/universeStore'
 import { gpu, SOFTWARE_DPR } from '../lib/gpu'
-import { RETURN_PORTAL_XZ, ORIGIN_POSITION, ORIGIN_WORLD_ID, isAdultWorld } from '@aweborn/shared/crdt-schema'
+import { RETURN_PORTAL_XZ, ORIGIN_POSITION, ORIGIN_WORLD_ID, ORIGIN_WORLD_ENTRY, isAdultWorld } from '@aweborn/shared/crdt-schema'
 import { ORIGIN_FIXTURES, WELL_RADIUS, WELL_RIM_HEIGHT, originFixtureAt } from '@aweborn/shared/origin-interior'
 import { useLastCard } from '../lib/lastCard'
 import { companyShown } from '@aweborn/shared/firstlight'
@@ -370,6 +370,7 @@ function FlightSystem() {
     const canEnter = atWorld || atPortal
     sceneHints.canEnter = canEnter // touch: ENTER only shows when it would work
     sceneHints.enterLabel = 'ENTER'
+    if (canEnter) sceneHints.enterText = `Enter ${atWorld && gravResult.nearestWorld ? gravResult.nearestWorld.name : ORIGIN_WORLD_ENTRY.name}`
     // Flown in, not spawned beside it. The portal doesn't count: everyone starts next to it.
     if (atWorld && !skillHold.current.canEnter && speedSqBefore > 1) progress.use('approach')
     skillHold.current.canEnter = atWorld
@@ -913,6 +914,15 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
     sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal || useFixture || teacher !== null
     sceneHints.enterLabel = teacher ? 'TALK' : !useFixture ? 'ENTER' : fixture?.id === 'wellkeeper' ? 'TALK' : fixture?.id === 'door' ? 'LEAVE' : 'ENTER'
     sceneHints.talkTo = teacher ? teacher.name.replace(/^The/, 'the') : 'the Wellkeeper'
+    if (sceneHints.canEnter) {
+      // The desktop prompt, in the order the key is answered below
+      const world = (id: string | null | undefined) => (id ? useUniverseStore.getState().worlds.get(id)?.name ?? (id === ORIGIN_WORLD_ID ? ORIGIN_WORLD_ENTRY.name : null) : null)
+      sceneHints.enterText = sceneHints.enterLabel === 'TALK' ? `Talk to ${sceneHints.talkTo}`
+        : sceneHints.enterLabel === 'LEAVE' ? 'Leave for space'
+        : useFixture ? `Enter ${lastCard?.name ?? 'the card portal'}`
+        : nearReturnPortal ? `Return to ${world(useUniverseStore.getState().worlds.get(activeWorldId ?? '')?.parentWorldId ?? useWorldStore.getState().meta?.parentWorldId) ?? 'the world outside'}`
+        : `Enter ${world(nearestChildWorldId) ?? 'this world'}`
+    }
     useOriginStore.getState().setNear(fixture && useFixture ? fixture.id : null)
     useOriginStore.getState().setNearTeacher(teacher ? teacher.id : null)
 

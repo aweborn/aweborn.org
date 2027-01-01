@@ -501,6 +501,61 @@ html.touch-ui .about-strip__short { display: inline; }
   user-select: none;
 }
 
+/* The key that would do something right now (enter the world in reach): lit, with a slow pulse */
+.hud-keycap--hint {
+  color: #fff;
+  background: rgba(120, 170, 255, 0.28);
+  border-color: rgba(150, 190, 255, 0.8);
+  border-bottom-color: rgba(150, 190, 255, 0.6);
+  box-shadow: 0 0 10px rgba(120, 170, 255, 0.55);
+  animation: hud-keycap-hint 1.4s ease-in-out infinite;
+}
+@keyframes hud-keycap-hint { 50% { box-shadow: 0 0 3px rgba(120, 170, 255, 0.25); } }
+
+/* "F  Enter Verdance": what the enter key does while a world, a portal or someone to talk to is
+   in reach. Desktop only (touch has its own button). Above the chat bar, below the crosshair. */
+.hud-enter-prompt {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(520px, 100vw - 32px);
+  padding: 8px 16px 8px 10px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 500;
+  color: #fff;
+  background: rgba(10, 14, 28, 0.72);
+  border: 1px solid rgba(150, 190, 255, 0.45);
+  border-radius: 999px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45), 0 0 14px rgba(120, 170, 255, 0.25);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  pointer-events: none;
+  animation: hud-enter-prompt-in 160ms ease-out;
+}
+.hud-enter-prompt kbd {
+  flex: none;
+  min-width: 28px;
+  padding: 4px 8px;
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  color: #0a0e1c;
+  background: #cfe0ff;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 rgba(120, 150, 210, 0.9);
+}
+.hud-enter-prompt-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes hud-enter-prompt-in { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
+html.touch-ui .hud-enter-prompt { display: none; }
+@media (prefers-reduced-motion: reduce) { .hud-keycap--hint, .hud-enter-prompt { animation: none; } }
+
 /* Wide key (Space bar) */
 .hud-keycap--wide {
   min-width: 80px;
