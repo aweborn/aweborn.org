@@ -1256,8 +1256,7 @@ async function handlePlayerApi(req: IncomingMessage, res: ServerResponse): Promi
  *   POST /api/mana/bank   { transactions: [{ id, postedAt, dollars, kind, category, tag }], balanceDollars?, last? }
  *   Labeled payments become one draw per label for each month, once the month has ended (ref
  *   `mercury:<month>:<label>:<function>`), never a draw of their own. The key opens nothing else, and a payment
- *   above BANK_MAX_PAYMENT_DOLLARS waits for a person, as does a month above BANK_MAX_MONTH_DOLLARS.
- *   POST /api/mana/bank   { approveMonth: "2027-01", dollars }: admin token only; confirms a held month at exactly that total
+ *   above BANK_MAX_PAYMENT_DOLLARS waits for a person.
  */
 const MANA_ADMIN_TOKEN = process.env.MANA_ADMIN_TOKEN ?? "";
 const MANA_INFLOW_TOKEN = process.env.MANA_INFLOW_TOKEN ?? "";
@@ -1361,14 +1360,6 @@ async function handleManaAdmin(req: IncomingMessage, res: ServerResponse, path: 
     if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
     const body = await readJson(req, 256 * 1024).catch(() => null);
     if (!body) return json(400, { error: "bad_json" });
-    const approve = (body as { approveMonth?: unknown; dollars?: unknown }).approveMonth;
-    if (approve !== undefined) {
-      // A month above the ceiling is confirmed by a person, never by the bank function's key
-      if (!admin) return json(403, { error: "forbidden" });
-      const ok = bankTie.approveMonth(approve, (body as { dollars?: unknown }).dollars);
-      if (ok) console.log(`[bank] ${String(approve)} confirmed above the monthly ceiling`);
-      return json(ok ? 200 : 409, ok ? { ok: true } : { error: "not_the_held_month_or_total", heldMonth: bankTie.status().heldMonth });
-    }
     const r = bankTie.ingest(body);
     console.log(`[bank] ${r.ready} newly labeled, ${r.held} waiting for a label, ${r.skipped} not spending, ${r.known} known, ${r.beforeStart} before the start, ${r.invalid} invalid` +
       (r.months.length ? `; entered ${r.months.join(", ")}: ${r.entries} entr${r.entries === 1 ? "y" : "ies"}, $${r.entriesDollars.toFixed(2)}` : ""));
