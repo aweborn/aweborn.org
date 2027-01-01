@@ -72,11 +72,42 @@ Not legal advice, and an ethics board (IRB) has the last word.
 **What this means for Aweborn:**
 
 1. **Player data can't be in the first submission.** The [Privacy page](../../../public/privacy.html) promises that a lawyer and a university partner's ethics board review the approach before any research using match records is published. Neither has happened.
-2. **"Disclosed, no consent form" is the weak point for the second one.** [Federal rules](https://www.law.cornell.edu/cfr/text/45/46.104) exempt low-risk studies of adults, and name playing an online game as an example, but only if the person agrees beforehand to take part and to the data collection. A switch for 18+ content that also enters someone into research is hard to present as that agreement.
+2. **"Disclosed, no consent form" was the weak point for the second one** (changed 2026-12-31, see below). [Federal rules](https://www.law.cornell.edu/cfr/text/45/46.104) exempt low-risk studies of adults, and name playing an online game as an example, but only if the person agrees beforehand to take part and to the data collection. A switch for 18+ content that also enters someone into research is hard to present as that agreement.
 3. **It also skews the sample.** Only people who wanted 18+ content would be studied, and a reviewer will ask about it.
 4. **A demo can collect data by accident.** Every match is recorded. Play at a demo must not be studied, and notes on how testers behaved must not be reported as findings without asking the university first.
 
-**Suggested, for Alex to decide:** keep the 18+ switch as the age filter and add one separate, plain "take part in research" choice. This would reopen the 2026-11-23 decision (Phase 10, Q10b). It is not needed for the first submission.
+## The research opt-in (decided and built 2026-12-31)
+
+Alex confirmed it: *"If research thinks it needs to be a separate 'take part in research' toggle, then that makes sense. We need to tune it the way academia will expect it so we can publish. Please do that, but it can only be open for people 18+ because we only want to research on adults."*
+
+What was built, and the record of the decision: [Phase 10 → Decisions, 2026-12-31](../../../phases/10-game-layer.md#decisions) and [RESEARCH.md](../../../RESEARCH.md), data principle 5. In short: a "Take part in research" switch, off by default, for any adult player with or without 18+ content; a consent text covering what US research rules ask for; the player's own "I am 18 or older"; a dated record of each yes.
+
+**What it does for publishing:**
+
+- It answers point 2 above: there is now an agreement to the research itself, made beforehand, which the exemption for low-risk studies of adults asks for.
+- It removes the skew of point 3.
+- It does not replace ethics review. A board still has to see the text and the study before anything is published, and may ask for changes. The text says no board has reviewed it yet.
+
+**What may still not be enough:**
+
+- **The adult check is the player's word.** Boards generally accept that for low-risk studies and expect more where the data is sensitive ([one university's guidance](https://www.fau.edu/research-admin/research-integrity/human-subjects-irb/toolkit/internet-based-human-subjects-research/)). Ordinary play should pass. What players do in 18+ worlds may not.
+- **Decided by Alex, 2026-12-31: play in 18+ worlds stays in research**, for adults who chose to take part. Asked whether to leave it out for now, he said: *"no - we only research in 18+ people who will likely be playing in 18+ worlds."* Nothing changes in the game. The cost is a harder ethics review, set out next.
+- The conferences on the shortlist ask only that the authors' own review rules were followed, so the university's answer is the one that counts.
+
+### What an ethics board is likely to ask for because 18+ worlds are in
+
+Not a board's answer: a list to prepare against, from the federal rules and the guidance read for this plan. The university's board decides.
+
+1. **A stronger adult check than the player's word.** Boards accept a self-stated age for low-risk studies and expect "reliable means" of checking age and identity where the topic is sensitive ([FAU's guidance](https://www.fau.edu/research-admin/research-integrity/human-subjects-irb/toolkit/internet-based-human-subjects-research/)). Options to offer: research on 18+ worlds only for accounts whose age Aweborn confirmed itself; a third-party age check; or a second, separate yes for 18+ worlds.
+2. **Fuller review, not the exemption.** The exemption for low-risk studies of adults ([45 CFR 46.104(d)(3)](https://www.law.cornell.edu/cfr/text/45/46.104)) needs either records that cannot be tied to a person, or no harm to the person if they leaked. Sexual content tied to an account may fail both, so expect expedited or full review.
+3. **The consent text to name it.** Today it says what is studied in general words. A board will likely want it to say plainly that play, chat and creations in 18+ worlds, sexual content included, are studied, and to name the risk if that were exposed.
+4. **A data protection plan.** Who can open the research copy, where it is kept, encryption, how research IDs are kept apart from accounts, how long it is kept, and what a breach would mean. Possibly a [Certificate of Confidentiality](https://grants.nih.gov/policy-and-compliance/policy-topics/human-subjects/coc), which shields identifiable sensitive research data from legal demands.
+5. **Publishing rules.** No quotes, pictures or replays from 18+ worlds in a paper or a demo; totals only, with small groups left out so nobody can be picked out.
+6. **Other people in the room.** How players in the same 18+ world who did not agree are kept out (today: stand-ins), and whether their chat ever reaches the research copy.
+7. **Distress and illegal content.** What happens if a researcher sees someone at risk or content that must be reported, and that the consent text says so.
+8. **Players outside the US.** Data about sex life is a special category under EU law and needs explicit consent for that purpose (lawyer question 50).
+
+None of this blocks the first target. The Creativity & Cognition demo shows the instrument and needs no player data.
 
 ## Plan to March 18
 

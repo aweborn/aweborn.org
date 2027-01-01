@@ -32,11 +32,9 @@ export interface PieceParams {
   home: number
   /** Players nearby (0 … 4): each adds a faint voice. */
   company: number
-  /** Warp charge, 0 … 1. */
-  charge: number
 }
 
-const DEFAULTS: PieceParams = { band: 'medium', sun: 0, speed: 0, unresolved: 0, home: 0, company: 0, charge: 0 }
+const DEFAULTS: PieceParams = { band: 'medium', sun: 0, speed: 0, unresolved: 0, home: 0, company: 0 }
 
 interface Layers {
   padVoices: number
@@ -168,16 +166,6 @@ export class GenerativePiece {
     this.level.gain.setValueAtTime(this.level.gain.value, t)
     this.level.gain.setTargetAtTime(0, t, fade / 4)
     this.disposeTimer = window.setTimeout(() => this.dispose(), (fade + 0.5) * 1000)
-  }
-
-  /** A warp landed: everything blooms onto a new chord, now. */
-  leap(): void {
-    if (this.stopped) return
-    const t = this.ctx.currentTime + 0.05
-    const options = Object.values(CHORDS).filter((c) => c.root !== this.chord.root && c.bitter < 0.7)
-    this.changeTo(options[Math.floor(this.rand() * options.length)], t, 0.7)
-    this.nextChange = t + this.seed.chordSeconds
-    shimmerNotes(this.seed.root, this.chord, this.rand, 6).sort((a, b) => a - b).forEach((m, i) => this.bell(m, t + 0.1 + i * 0.09, 0.05))
   }
 
   /** What's playing (console: `awebornMusic.status()`). */
@@ -482,16 +470,16 @@ export class GenerativePiece {
     this.applyBrightness()
   }
 
-  /** Brighter by day, with the pool, with speed and the warp charge; darker at the edge. */
+  /** Brighter by day, with the pool and with speed; darker at the edge. */
   private applyBrightness(): void {
     const t = this.ctx.currentTime
     const layers = LAYERS[this.p.band]
     const day = (this.p.sun + 1) / 2
     let cut = (380 + 1700 * layers.bright * (0.7 + 0.3 * day)) * (1 - 0.3 * this.p.unresolved)
-    cut += 900 * this.p.speed + 3200 * this.p.charge * this.p.charge
+    cut += 900 * this.p.speed
     if (Math.abs(cut - this.lastCutoff) < 15) return
     this.lastCutoff = cut
-    this.padFilter.frequency.setTargetAtTime(cut, t, this.p.charge > 0 ? 0.05 : 0.8)
+    this.padFilter.frequency.setTargetAtTime(cut, t, 0.8)
     this.lfoDepth.gain.setTargetAtTime(cut * 0.38, t, 0.8)
     const night = Math.max(0, -this.p.sun)
     this.lfo.frequency.setTargetAtTime((1 / this.seed.swell) * (1 + 1.5 * this.p.speed) * (1 - 0.3 * night), t, 1)

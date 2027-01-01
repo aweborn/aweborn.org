@@ -50,3 +50,13 @@ test("resume point: failed task restarts, everything else keeps polling", () => 
   // The provider's own hint wins (a failed texture pass resumes from its preview)
   assert.equal(resumeTaskAfter(Object.assign(new Error("meshy failed: x"), { resumeTask: "prev" }), "refine:r:prev"), "prev");
 });
+
+test("a picture our box's output check refused is never tried again", () => {
+  assert.equal(isRetryable("the GPU box could not make it: refused by the output check: minor"), false);
+  assert.equal(retryDelay("the GPU box could not make it: refused by the output check: minor", 1), null);
+});
+
+test("a judge that did not answer is tried again: nothing was judged", () => {
+  assert.equal(isRetryable("the GPU box could not make it: refused by the output check: the check did not answer"), true);
+  assert.equal(isRetryable("the GPU box could not make it: refused by the output check: the check's answer could not be read"), false);
+});

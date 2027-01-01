@@ -9,10 +9,12 @@
  *  sim-input   (client → server, ~20 Hz)
  *    u32 firstSeq · u16 epoch · u8 count · f64 leashRadius (NaN = none)
  *    · 11 × f64 client state after the last frame · count × (u16 bits, i8 yaw, i8 pitch)
+ *    · optionally 3 × f64: the leash's centre, when it is not Origin (Phase 11, 2026-12-31).
+ *      A bundle without the tail is read as before, so older pages keep flying.
  *  sim-correct (server → client)
  *    u32 ackSeq · u16 epoch · 11 × f64 server state after ackSeq
  *  sim-reset   (client → server: the game moved the player outside the sim:
- *               warp leap, card/link teleport, leaving a world, spawn, resume)
+ *               card/link teleport, leaving a world, spawn, resume)
  *    u32 nextSeq · 11 × f64 new state
  *  sim-resume  (client → server, 0x10, 9C: back online with an offline flight log;
  *               the log's sim-input / sim-reset messages follow straight after)
@@ -25,6 +27,7 @@ export const MAX_FRAMES_PER_BUNDLE = 60;
 const FRAME_BYTES = 4;
 const INPUT_HEADER = 4 + 2 + 1 + 8 + SIM_STATE_DOUBLES * 8;
 const CORRECT_BYTES = 4 + 2 + SIM_STATE_DOUBLES * 8;
+const LEASH_CENTER_BYTES = 3 * 8;
 const RESET_BYTES = 4 + SIM_STATE_DOUBLES * 8;
 const RESUME_BYTES = 4 + 4 + SIM_STATE_DOUBLES * 8;
 
@@ -32,6 +35,8 @@ export interface InputBundle {
   firstSeq: number;
   epoch: number;
   leashRadius: number | null;
+  /** The leash's centre when it is not Origin. */
+  leashCenter?: { x: number; y: number; z: number } | null;
   /** Client's predicted state after the last frame (dampen included; slingId is not sent). */
   state: FlightSimState;
   frames: InputFrame[];
@@ -65,7 +70,8 @@ function readState(v: DataView, o: number): FlightSimState | null {
 
 export function encodeInputBundle(b: InputBundle): Uint8Array {
   const n = Math.min(b.frames.length, MAX_FRAMES_PER_BUNDLE);
-  const buf = new Uint8Array(INPUT_HEADER + n * FRAME_BYTES);
+  const c = b.leashRadius !== null ? b.leashCenter : null;
+  const buf = new Uint8Array(INPUT_HEADER + n * FRAME_BYTES + (c ? LEASH_CENTER_BYTES : 0));
   const v = new DataView(buf.buffer);
   v.setUint32(0, b.firstSeq >>> 0, true);
   v.setUint16(4, b.epoch & 0xffff, true);
@@ -80,6 +86,11 @@ export function encodeInputBundle(b: InputBundle): Uint8Array {
     v.setInt8(o + 3, f.pitch);
     o += FRAME_BYTES;
   }
+  if (c) {
+    v.setFloat64(o, c.x, true);
+    v.setFloat64(o + 8, c.y, true);
+    v.setFloat64(o + 16, c.z, true);
+  }
   return buf;
 }
 
@@ -88,7 +99,8 @@ export function decodeInputBundle(data: Uint8Array): InputBundle | null {
   if (data.length < INPUT_HEADER) return null;
   const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
   const n = v.getUint8(6);
-  if (n === 0 || n > MAX_FRAMES_PER_BUNDLE || data.length !== INPUT_HEADER + n * FRAME_BYTES) return null;
+  const plain = INPUT_HEADER + n * FRAME_BYTES;
+  if (n === 0 || n > MAX_FRAMES_PER_BUNDLE || (data.length !== plain && data.length !== plain + LEASH_CENTER_BYTES)) return null;
   const leash = v.getFloat64(7, true);
   const state = readState(v, 15);
   if (!state) return null;
@@ -99,10 +111,17 @@ export function decodeInputBundle(data: Uint8Array): InputBundle | null {
     frames.push({ bits: v.getUint16(o, true), yaw: Math.max(-127, yaw), pitch: Math.max(-127, pitch) });
     o += FRAME_BYTES;
   }
+  let leashCenter: InputBundle["leashCenter"] = null;
+  if (data.length > plain) {
+    const x = v.getFloat64(plain, true), y = v.getFloat64(plain + 8, true), z = v.getFloat64(plain + 16, true);
+    if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+    leashCenter = { x, y, z };
+  }
   return {
     firstSeq: v.getUint32(0, true),
     epoch: v.getUint16(4, true),
     leashRadius: Number.isFinite(leash) && leash > 0 ? leash : null,
+    leashCenter,
     state,
     frames,
   };

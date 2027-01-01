@@ -6,6 +6,7 @@ Name: `YYYY-MM-DD-what-it-was.md`. Write it before the session ends (AGENTS.md â
 
 | Session | What |
 |---------|------|
+| [2026-12-31: research gets its own opt-in](./2026-12-31-research-opt-in.md) | Alex's decision replacing the 18+ switch as the research filter; the consent text, the switch, the one-time question for earlier candidates; what is still open for an ethics board |
 | [2026-11-23 to 24: the game layer's first pass](./2026-11-23-game-layer-first-pass.md) | Phase 10 slices 1 to 7 as a rough draft, the 18+ switch merged in, a match's own arena copy, position checks, delete my player |
 | [2026-12-20: the agents go live](./2026-12-20-agents-live.md) | Company imported, all five agents connected to a model, Chief of Staff on its schedule, first-run check passed, Drive read access. Drive writing still blocked |
 | [2026-12-21: the treasurer agent's access](./2026-12-21-treasurer-access.md) | Read-only bank, Stripe and AWS cost tools, edit access to the finance workbook, and what is still untested |
@@ -17,3 +18,4 @@ Name: `YYYY-MM-DD-what-it-was.md`. Write it before the session ends (AGENTS.md â
 | [2026-12-23: `main` is locked](./2026-12-23-main-locked.md) | The App narrowed to this repository, the ruleset on `main`, auto-merge, the merged branches deleted, the placement fix as pull request #3, and the lock tried with Engineering's own GitHub identity. In the afternoon the engineering agent's first run: pull requests #9 and #10 merged themselves, #11 reviewed in three rounds and merged |
 | [2026-12-23: adult content, first pass](./2026-12-23-adult-content-first-pass.md) | Aweborn is for everyone (Terms and Privacy); the rater, the adult gate, adult lore and adult minds on verified hosts; who can make adult pictures and 3D models; nothing run against a real model |
 | [2026-12-23: our own models and the private path](./2026-12-23-own-models-and-private-path.md) | Alex chose to run Aweborn's own models; the plan and its corrected cost comparison (AWS, Vast.ai, managed GPU services); the private path for 18+ pictures and sounds, built and proven with a stand-in that is off in production; the request to counsel for the NCMEC registration and runbook |
+| [2026-12-31: snapping, a server restart, and what it showed](./2026-12-31-snap-and-restart.md) | The Snap switch for building; the sync server's CPU limit raised after its health check restarted it; the player panel says when it can't open; space chat comes back after a restart |

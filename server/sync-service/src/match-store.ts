@@ -14,8 +14,9 @@
  * stand-in in it (Q10b): the id becomes `stand-in:<slot>`, the name "Player", the
  * research id is cleared.
  *
- * Research (Q10b): each human slot is stamped `research_ok` at the start of the match
- * (was the player behind the 18+ door then? see age-door.ts). `researchCopy` is the only
+ * Research: each human slot is stamped `research_ok` at the start of the match (was the
+ * player taking part in research then? see research-consent.ts; until 2026-12-31 this was
+ * the 18+ door, Q10b). `researchCopy` is the only
  * form a record leaves in for research: research ids instead of player ids, no character
  * names, and anyone who isn't a research candidate as a stand-in.
  *
@@ -70,7 +71,7 @@ export class MatchStore {
       );
       CREATE INDEX IF NOT EXISTS match_players_player ON match_players (player_id);
     `);
-    // Added with the 18+ door: was this player a research candidate when the match began? (rows from before: 0)
+    // Was this player taking part in research when the match began? (rows from before the column: 0)
     const cols = new Set((db.prepare("PRAGMA table_info(match_players)").all() as { name: string }[]).map((c) => c.name));
     if (!cols.has("research_ok")) db.exec("ALTER TABLE match_players ADD COLUMN research_ok INTEGER NOT NULL DEFAULT 0");
     // The server stopped while these ran: close them (result null), keep what was recorded
@@ -79,7 +80,7 @@ export class MatchStore {
 
   /**
    * A match starts: its setup is stored whole before the first tick. `researchIds` is by
-   * player id; `candidates` are the player ids behind the 18+ door right now (Q10b).
+   * player id; `candidates` are the player ids taking part in research right now.
    */
   begin(setup: MatchSetup, startedAt: number, researchIds: Readonly<Record<string, string | undefined>> = {}, candidates: ReadonlySet<string> = new Set()): void {
     this.db.prepare(`INSERT INTO matches (id, world_id, game_version, template, seed, sim_version, started_at, setup)
@@ -161,15 +162,18 @@ export class MatchStore {
   }
 
   /**
-   * The record as research may see it (Q10b), or null if there is no such match.
-   *   - A human who was behind the 18+ door when the match began, and still is
-   *     (`stillCandidate`, by player id), appears under their research id.
+   * The record as research may see it, or null if there is no such match.
+   *   - A human who was taking part in research when the match began, and whose yes
+   *     still covers it (`covers`, by player id and the match's start: a yes covers
+   *     play from the moment it was given, so a match stamped under the 18+ door before
+   *     2026-12-31, or before a yes that was taken back, is never covered), appears
+   *     under their research id.
    *   - Every other human is an anonymous stand-in (`stand-in:<slot>`): the match stays
    *     usable, their trace is nobody's.
    *   - No character names and no player ids, for anyone. NPC slots are unchanged.
    * Frames, events and the result speak in slots, so they are the record's own.
    */
-  researchCopy(matchId: string, stillCandidate: (playerId: string) => boolean): MatchRecord | null {
+  researchCopy(matchId: string, covers: (playerId: string, startedAt: number) => boolean): MatchRecord | null {
     const record = this.record(matchId);
     if (!record) return null;
     const seats = this.db.prepare("SELECT slot, player_id, research_id, research_ok FROM match_players WHERE match_id = ?")
@@ -179,7 +183,7 @@ export class MatchStore {
     const slots = record.setup.slots.map((s) => {
       if (s.kind !== "human") return s;
       const seat = bySlot.get(s.slot);
-      const ok = Boolean(seat?.research_ok && seat.research_id && seat.player_id && stillCandidate(seat.player_id));
+      const ok = Boolean(seat?.research_ok && seat.research_id && seat.player_id && covers(seat.player_id, record.startedAt));
       const id = ok ? seat!.research_id! : `stand-in:${s.slot}`;
       alias.set(s.id, id);
       return { ...s, id, name: "Player" };

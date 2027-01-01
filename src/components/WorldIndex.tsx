@@ -14,11 +14,10 @@ import {
 import { useUniverseStore } from '../stores/universeStore'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { inputManager } from '../systems/InputManager'
-import { warpSystem } from '../systems/WarpSystem'
-import { showNotice } from '../systems/TeleportSystem'
+import { targetLock } from '../systems/TargetLock'
+import { showNotice, teleportSystem } from '../systems/TeleportSystem'
 import { WorldCard } from './WorldCard'
-import { matchesBinding, keyLabel, useKeyLabel } from '../stores/keybindingStore'
-import { useProgressStore } from '../stores/progressStore'
+import { matchesBinding, keyLabel } from '../stores/keybindingStore'
 import { CardPaintingControl } from './CardPaintingControl'
 import { CardCheckout } from './CardCheckout'
 import { CARD_CHECKOUT_ON } from '../lib/cardCheckout'
@@ -30,7 +29,8 @@ import { AskRow, WorldBuilders } from './BuildersPanel'
 /**
  * World Index (Phase 08B): every world you've found, as cards. Press M (or
  * the HUD chip). Sighted worlds are face-down; visited ones show their art.
- * Pick one to see details and warp there (free: lock on, then hold the warp key).
+ * Pick one to see details and have the HUD show the way to it (a lock: an arrow and the
+ * distance). There is no warp since 2026-12-31: you fly there, or a card or link takes you.
  */
 
 type Filter = 'all' | 'visited' | 'sighted'
@@ -110,6 +110,7 @@ export function WorldIndex() {
   const setOpen = useWorldIndexStore((s) => s.setOpen)
   const entries = useIndexEntries()
   const ready = useWorldIndexStore((s) => s.ready)
+  const inOrigin = useUniverseStore((s) => s.activeWorldId === ORIGIN_WORLD_ID)
   const characters = usePlayerCharacters()
   const dialogRef = useRef<HTMLDialogElement>(null)
   const [filter, setFilter] = useState<Filter>('all')
@@ -258,6 +259,12 @@ export function WorldIndex() {
               )}
             </p>
           </div>
+          {/* The way back to Origin that is always there, for everyone, guests too (Alex, 2026-12-31) */}
+          {!selected && !inOrigin && (
+            <button type="button" id="wi-origin" className="wi-origin" onClick={() => { setOpen(false); void teleportSystem.goToOrigin() }}>
+              <span aria-hidden="true">✦ </span>Go to Origin
+            </button>
+          )}
           {!selected && total > 0 && (
             <div className="wi-filters" role="radiogroup" aria-label="Show">
               {(['all', 'visited', 'sighted'] as const).map((f) => (
@@ -301,7 +308,7 @@ export function WorldIndex() {
             setLabel={labels.get(selected.worldId)}
             startBuying={buyFirst}
             onBack={() => { setSelectedId(null); setBuyFirst(false) }}
-            onWarp={() => setOpen(false)}
+            onShowWay={() => setOpen(false)}
           />
         ) : total === 0 ? (
           <div className="wi-empty">
@@ -375,18 +382,16 @@ function WorldDetail({
   setLabel,
   startBuying = false,
   onBack,
-  onWarp,
+  onShowWay,
 }: {
   entry: WorldIndexEntry
   characters: readonly string[]
   setLabel?: CardSetLabel
   startBuying?: boolean
   onBack: () => void
-  onWarp: () => void
+  onShowWay: () => void
 }) {
   const inWorld = useUniverseStore((s) => s.activeWorldId !== null)
-  // Warp opens at chapter 7 (M3c). No progress (guest, outage) → open.
-  const warpUnlocked = useProgressStore((s) => s.view?.warpUnlocked ?? true)
   const pos = useUniverseStore.getState().playerPosition // a snapshot is enough (updates every frame)
   const [copied, setCopied] = useState(false)
   const [buying, setBuying] = useState(startBuying)
@@ -398,15 +403,18 @@ function WorldDetail({
     : null
   const here = distance !== null && distance < 8
 
-  const warpKey = useKeyLabel('warp')
-  const warp = () => {
-    if (!target || !warpUnlocked) return
-    warpSystem.lockRemote(target)
-    onWarp()
+  // What is left of "Warp here": the lock, with no leap. The HUD names the world, says how far
+  // it is and points to it when it is out of view; the player flies there.
+  const showWay = () => {
+    if (!target) return
+    targetLock.lockRemote(target)
+    onShowWay()
     showNotice({
       kind: 'arrived',
-      title: `Locked on: ${target.name}`,
-      detail: `Hold ${keyLabel('warp')} to warp there. Press ${keyLabel('lockOn')} or Esc to cancel.`,
+      title: `Showing the way: ${target.name}`,
+      detail: document.documentElement.classList.contains('touch-ui')
+        ? 'Follow the arrow and fly there.'
+        : `Follow the arrow and fly there. Press ${keyLabel('lockOn')} or Esc to drop it.`,
       color: target.color,
     })
   }
@@ -514,20 +522,19 @@ function WorldDetail({
           <div className="wi-actions">
             <button
               type="button"
-              id="wi-warp"
+              id="wi-show-way"
               className="pa-btn pa-btn--primary"
-              onClick={warp}
-              disabled={!target || inWorld || here || !warpUnlocked}
+              onClick={showWay}
+              disabled={!target || inWorld || here}
             >
-              {here ? 'You\u2019re here' : 'Warp here'}
+              {here ? 'You\u2019re here' : 'Show the way'}
             </button>
             <button type="button" id="wi-copy-link" className="pa-btn pa-btn--ghost" onClick={copyLink}>
               {copied ? 'Link copied' : 'Copy link'}
             </button>
           </div>
-          {!warpUnlocked && !here && <p className="wi-hint">Warp opens at chapter 7. Your journey shows what&rsquo;s left.</p>}
-          {warpUnlocked && inWorld && <p className="wi-hint">Exit this world first (Esc), then warp.</p>}
-          {warpUnlocked && !inWorld && !here && target && <p className="wi-hint">Free. Locks on, then hold {warpKey} to leap.</p>}
+          {inWorld && !here && target && <p className="wi-hint">Leave this world first, then it can show you the way.</p>}
+          {!inWorld && !here && target && <p className="wi-hint">An arrow points to it and says how far it is. You fly there.</p>}
           {w && (
             <WorldBuilders
               worldId={entry.worldId}

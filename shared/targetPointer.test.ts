@@ -81,7 +81,7 @@ test("a newcomer is not pointed at an 18+ world behind a closed door", () => {
   const origin = { world: { id: "origin" }, adult: false, far: 0 };
   const veiled = { world: { id: "veiled" }, adult: true, far: 29 };
   const open = { world: { id: "open" }, adult: false, far: 61 };
-  const canGo = (door: boolean) => (c: typeof origin) => newcomerCanGo({ adult: c.adult, distanceFromOrigin: c.far }, door, 100);
+  const canGo = (door: boolean) => (c: typeof origin) => newcomerCanGo({ adult: c.adult, distanceFromLeash: c.far }, door, 100);
   assert.equal(autoLockPick([origin, veiled, open], "origin", true, canGo(false)), open, "door shut: the nearer 18+ world is passed over");
   assert.equal(autoLockPick([origin, veiled, open], "origin", true, canGo(true)), veiled, "door open: it is a world like any other");
   assert.equal(autoLockPick([origin, veiled], "origin", true, canGo(false)), origin, "nothing they can enter: Origin, as before");
@@ -92,9 +92,9 @@ test("a newcomer is not pointed at a world outside the beginner cradle", () => {
   const origin = { world: { id: "origin" }, far: 0 };
   const outside = { world: { id: "outside" }, far: 140 };
   const inside = { world: { id: "inside" }, far: 90 };
-  const canGo = (cradle: number | null) => (c: typeof origin) => newcomerCanGo({ adult: false, distanceFromOrigin: c.far }, false, cradle);
+  const canGo = (cradle: number | null) => (c: typeof origin) => newcomerCanGo({ adult: false, distanceFromLeash: c.far }, false, cradle);
   assert.equal(autoLockPick([origin, outside, inside], "origin", true, canGo(100)), inside, "the nearer world past the edge is passed over");
   assert.equal(autoLockPick([origin, outside], "origin", true, canGo(100)), origin, "nothing in reach: Origin, as before");
-  assert.equal(autoLockPick([origin, outside, inside], "origin", true, canGo(null)), outside, "no cradle (no progress yet, or warp): any world");
-  assert.equal(newcomerCanGo({ adult: false, distanceFromOrigin: 100 }, false, 100), true, "on the edge counts as inside");
+  assert.equal(autoLockPick([origin, outside, inside], "origin", true, canGo(null)), outside, "no cradle (no progress yet, or chapter 7): any world");
+  assert.equal(newcomerCanGo({ adult: false, distanceFromLeash: 100 }, false, 100), true, "on the edge counts as inside");
 });

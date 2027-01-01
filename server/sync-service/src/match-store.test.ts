@@ -132,9 +132,9 @@ test("records are kept forever: the store has no way to delete one", () => {
   assert.ok(!names.some((n) => /delete|remove|purge|drop/i.test(n)));
 });
 
-test("research copies: candidates under their research id, everyone else a stand-in, no names or player ids (Q10b)", () => {
+test("research copies: those taking part under their research id, everyone else a stand-in, no names or player ids", () => {
   const { db, store } = fresh();
-  // Ann is behind the 18+ door when the match begins; Ben is not
+  // Ann is taking part in research when the match begins; Ben is not
   store.begin(setup("m1"), 1000, { ann: "r-ann", ben: "r-ben" }, new Set(["ann"]));
   store.appendFrames("m1", frames(0, 5));
   store.finish("m1", events, result, 2000);
@@ -155,11 +155,14 @@ test("research copies: candidates under their research id, everyone else a stand
 
   // The stored record is untouched
   assert.equal(store.record("m1")!.setup.slots[0].id, "ann");
-  // Ann has since turned 18+ off: she is a stand-in too
+  // Ann has since stopped taking part: she is a stand-in too
   const later = store.researchCopy("m1", () => false)!;
   assert.deepEqual(later.setup.slots.map((s) => s.id), ["stand-in:0", "stand-in:1", "npc:bolt:1"]);
   assert.ok(!JSON.stringify(later).includes("r-ann"));
-  // Opening the door after a match doesn't reach back into it
+  // A yes covers play from the moment it was given: a match that began before it is not covered
+  assert.equal(store.researchCopy("m1", (_id, startedAt) => startedAt >= 1500)!.setup.slots[0].id, "stand-in:0");
+  assert.equal(store.researchCopy("m1", (_id, startedAt) => startedAt >= 1000)!.setup.slots[0].id, "r-ann");
+  // Saying yes after a match doesn't reach back into it
   assert.equal(store.researchCopy("m1", (id) => id === "ben")!.setup.slots[1].id, "stand-in:1");
   assert.equal(store.researchCopy("nope", () => true), null);
 });
@@ -175,7 +178,7 @@ test("research copies: no candidates by default, none without a research id, non
   assert.deepEqual(store.researchCopy("m2", () => true)!.setup.slots.map((s) => s.id), ["stand-in:0", "stand-in:1", "npc:bolt:1"]);
 });
 
-test("a match_players table from before the 18+ door gains the column, with nobody a candidate", () => {
+test("a match_players table from before the research stamp gains the column, with nobody a candidate", () => {
   const db = new DatabaseSync(":memory:") as unknown as SqlDb;
   db.exec(`CREATE TABLE match_players (match_id TEXT NOT NULL, slot INTEGER NOT NULL, player_id TEXT, research_id TEXT,
     team INTEGER NOT NULL, kind TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (match_id, slot));

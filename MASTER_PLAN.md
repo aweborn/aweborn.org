@@ -24,7 +24,7 @@ Useful code from `tokbot` (e.g., Meshy AI integration) will be migrated into awe
 
 ## Physical Artifacts: NFC Trading Cards
 
-Aweborn worlds become **physical NFC trading cards**. Tap a phone to a card → `https://aweborn.org/w/<uuidv4>` opens → the player teleports to that world and it joins their **World Index** (personal index of discovered worlds, warpable from anywhere). Cards are a fundraising product (sales → mana pool), an outreach tool (free at events), and a print-on-demand service for players, companies, and events. This is where Aweborn reaches into the physical world.
+Aweborn worlds become **physical NFC trading cards**. Tap a phone to a card → `https://aweborn.org/w/<uuidv4>` opens → the player teleports to that world and it joins their **World Index** (personal index of discovered worlds; until 2026-12-31 a player could warp to any of them, now the index shows the way and the player flies). Cards are a fundraising product (sales → mana pool), an outreach tool (free at events), and a print-on-demand service for players, companies, and events. This is where Aweborn reaches into the physical world.
 
 - Design: [ROADMAP.md → Physical Portals](./ROADMAP.md#physical-portals-nfc-trading-cards--the-world-index)
 - Execution: [Phase 08](./phases/08-nfc-trading-cards.md)

@@ -63,6 +63,10 @@
       .boot-slow { position: absolute; left: 24px; right: 24px; bottom: max(15%, 120px); text-align: center; font-size: 0.875rem; line-height: 1.5; color: rgba(238, 240, 246, 0.65); opacity: 0; animation: boot-in 600ms ease 8s forwards; }
       .boot-slow + .boot-slow { bottom: max(15%, 120px); animation: boot-in 600ms ease 40s forwards; background: #050510; }
       /* Who Aweborn is: under everything, clear of the home bar and of the two lines above */
+      /* The pages about Aweborn (2026-12-31): in the page itself, so a visitor or a reviewer who never gets past the loading screen can still reach them */
+      .boot-links { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 12px; right: 12px; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.25rem; font-size: 0.875rem; }
+      .boot-links a { padding: 0.75rem 0.6rem; color: rgba(238, 240, 246, 0.72); text-underline-offset: 3px; }
+      .boot-links a:hover, .boot-links a:focus-visible { color: #f0d78c; }
       .boot-about { position: absolute; left: 24px; right: 24px; bottom: max(16px, env(safe-area-inset-bottom)); margin: 0 auto; max-width: 34rem; text-align: center; font-size: 0.875rem; line-height: 1.4; color: rgba(238, 240, 246, 0.65); }
       @keyframes boot-shift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
       @keyframes boot-sweep { from { transform: translateX(-100%); } to { transform: translateX(290%); } }
@@ -81,6 +85,13 @@
         <div class="boot-track" role="progressbar" aria-label="Loading"><div class="boot-bar"></div></div>
         <p class="boot-slow">Still loading. This takes longer on a slow connection.</p>
         <p class="boot-slow">Still not here. Check your connection, then reload the page.</p>
+        <nav class="boot-links" aria-label="About Aweborn">
+          <a href="/about.html" id="boot-about-link">About</a>
+          <a href="/programs.html" id="boot-programs-link">What we do</a>
+          <a href="/giving.html" id="boot-giving-link">Giving</a>
+          <a href="/contact.html" id="boot-contact-link">Contact</a>
+        </nav>
+        <noscript><p class="boot-slow" style="opacity:1;animation:none">Aweborn is a 3D universe and needs JavaScript to run. You can still read <a href="/about.html" style="color:#f0d78c">about Aweborn</a>.</p></noscript>
         <p class="boot-about">Aweborn is a 501(c)(3) non-profit (EIN 41-4945118). Our mission: learning how people build trust and work well together.</p>
       </div>
     </div>

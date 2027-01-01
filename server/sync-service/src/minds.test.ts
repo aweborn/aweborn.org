@@ -229,7 +229,20 @@ test("in an 18+ world an adult character is rated, written by the adult model, n
     assert.equal(status, 200, JSON.stringify(out));
     assert.equal(sent[0].model, ADULT_TEXT_MODEL);
     assert.equal(out.rating, "adult");
+
+    // With Alex's switch on (ADULT_VOICE=1) the same mind's reply is spoken
+    process.env.ADULT_VOICE = "1";
+    tts.length = 0;
+    lines.length = 0;
+    const host2 = new MindHost(rooms);
+    llmReply = JSON.stringify({ say: "Stay a while, and let me undress that armour.", anim: "talk", face: true, remember: "" });
+    host2.heard(W, "carol", "hello Vessa", { x: 1, y: 0, z: 1 });
+    for (let i = 0; i < 50 && !lines.length; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].voice, "c".repeat(64) + ".mp3");
+    assert.equal(tts.length, 1);
   } finally {
+    delete process.env.ADULT_VOICE;
     globalThis.fetch = realFetch;
     setClassifierForTests(async () => ({ verdict: { allowed: true }, costUsd: 0.00007 }));
   }

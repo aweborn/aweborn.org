@@ -1,7 +1,7 @@
-// Tap-to-lock + contextual ENTER / WARP check (2026-10-22).
+// Tap-to-lock + contextual ENTER check (2026-10-22; the WARP button went with warp, 2026-12-31).
 // usage: W=390 H=844 OUT=<dir> node scripts/loadtest/lock-touch.mjs [url]   (needs the Vite dev server; Chrome installed)
 // Space: no LOCK button; tapping a planet locks it; tapping the target chip switches; tapping a radar
-// blip locks it; WARP shows only while locked (gone with nothing in range); ENTER shows only when
+// blip locks it; no WARP button exists; ENTER shows only when
 // close to a world, and tapping it goes in.
 import puppeteer from 'puppeteer-core'
 
@@ -36,7 +36,7 @@ const state = () => page.evaluate(() => {
   const vis = (s) => { const el = document.querySelector(s); return el ? (el.classList.contains('touch-btn--off') ? 'off' : getComputedStyle(el).visibility) : 'absent' }
   return {
     target: document.querySelector('#hud-target-chip .hud-target-name')?.textContent?.replace('◇', '').trim() ?? null,
-    warp: vis('#touch-btn-warp'),
+    warp: vis('#touch-btn-warp'), // 'absent' since 2026-12-31
     enter: vis('#touch-btn-enter'),
     lock: vis('#touch-btn-lock'),
   }
@@ -47,7 +47,7 @@ const r = { tag }
 await page.goto(url, { waitUntil: 'domcontentloaded' })
 await sleep(6000)
 // Import the app's own module instance: after Vite hot updates the app loads
-// e.g. /src/systems/WarpSystem.ts?t=123, and a bare import would be a second copy.
+// e.g. /src/systems/TargetLock.ts?t=123, and a bare import would be a second copy.
 await page.evaluate(() => {
   window.__imp = (path) => {
     const hit = performance.getEntriesByType('resource').map((e) => e.name).filter((n) => new URL(n).pathname === path).pop()
@@ -59,9 +59,9 @@ await shot('0-start')
 
 // World names + where they are on screen (fresh load: the test's module instances are the app's)
 const worlds = await page.evaluate(async () => {
-  const { warpSystem } = await window.__imp('/src/systems/WarpSystem.ts')
+  const { targetLock } = await window.__imp('/src/systems/TargetLock.ts')
   const { worldScreenPos } = await window.__imp('/src/systems/tapTargeting.ts')
-  return warpSystem.getState().candidates.map((c) => ({ id: c.world.id, name: c.world.name, at: worldScreenPos(c.world.id) }))
+  return targetLock.getState().candidates.map((c) => ({ id: c.world.id, name: c.world.name, at: worldScreenPos(c.world.id) }))
 })
 r.candidates = worlds.map((w) => `${w.name}@${w.at ? `${Math.round(w.at.x)},${Math.round(w.at.y)}` : 'offscreen'}`)
 
@@ -97,7 +97,7 @@ if (radar && blip) {
   await shot('3-radar')
 }
 
-// Nothing in range → no lock, no WARP
+// Nothing in range → no lock
 await page.evaluate(async () => {
   const { flightController } = await window.__imp('/src/systems/FlightController.ts')
   flightController.position.set(4000, 900, 4000)

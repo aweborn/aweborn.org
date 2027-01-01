@@ -14,6 +14,8 @@ import { ManaSeal, useCanChannel } from './ManaSeal'
 import { useSheet } from '../stores/sheetStore'
 import { LockMark } from './LockMark'
 import { MakeTabs } from './MakeTabs'
+import { GuideLine } from './GuideLine'
+import { useGuideStore } from '../stores/guideStore'
 import { audio } from '../audio/engine'
 import { refreshProgress } from '../stores/progressStore'
 import { makeEstimate, MUSIC_SECONDS, VOICE_MAX_CHARS, type MakeKind } from '@aweborn/shared/make-costs'
@@ -132,6 +134,13 @@ export function CreatePanel() {
 
   // Bumped after every poll round (even failed ones) so the loop always re-arms
   const [pollTick, setPollTick] = useState(0)
+
+  // The guide's "it is being made" step reads this (shared/guides.ts)
+  const inFlight = makings.some((m) => m.status === 'queued' || m.status === 'processing')
+  useEffect(() => {
+    useGuideStore.getState().setMaking(inFlight)
+    return () => useGuideStore.getState().setMaking(false)
+  }, [inFlight])
 
   // Poll open makings; place each one when it completes
   useEffect(() => {
@@ -291,6 +300,7 @@ export function CreatePanel() {
       )}
 
       {open && canChannel && <MakeTabs current="create" />}
+      {open && canChannel && <GuideLine tool="create" />}
       {open && !canChannel ? (
         <ManaSeal kind="create" onClose={() => setOpen(false)} />
       ) : open ? (

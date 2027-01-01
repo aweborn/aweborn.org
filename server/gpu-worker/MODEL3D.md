@@ -6,7 +6,7 @@ Alex, 2026-12-29: *"wanna start the 3d model generation? and we need to add anim
 
 ## What a job does
 
-`POST /jobs { recipe: "model3d", inputs: { prompt, seed?, motion?, rig? } }` returns a GLB with one animation clip called `idle`.
+`POST /jobs { recipe: "model3d", inputs: { prompt, seed?, motion?, rig? } }` returns a GLB with two animation clips: `idle`, and `talk` (see "Speaking" below).
 
 | Step | What | Where |
 |---|---|---|
@@ -20,6 +20,9 @@ Alex, 2026-12-29: *"wanna start the 3d model generation? and we need to add anim
 - **Which one:** `src/motion.ts`, plain rules on the prompt's words, first match wins (a "wizard's lantern" is a lantern; a "fox statue" is a statue). A caller can say `motion: "sway+flicker@top"` and `rig: "on" | "off"`. No model call is made for this.
 - **The fallback.** A rig is used only if `rigLooksSane` passes it: 4 to 256 bones, weights that add up, at least three bones that move something, no single bone holding nearly everything, a skeleton about the size of the mesh. Otherwise, or if the rigger fails, the model gets the ambient clip and the job's `detail.rig` says why.
 - **The card.** ComfyUI lets go of its weights and the judge is stopped for steps 2 and 3, then started again (the worker's user may run exactly those two `systemctl` commands). An 18+ picture asked for during a 3D job is refused by the box, which is the safe failure.
+- **Speaking: the `talk` clip (Alex, 2026-12-31: "is there a way to provide speaking animation by default for humanoid and mammal like creatures?", then "we don't need lip sync for our needs").** Every model carries a second clip, `talk`, 3 seconds, looping. It is body movement, not lip sync. On a skeleton: the head nods, turns and tilts, the chest leans a little, arms or a tail gesture out of step with one another, and chains that reach the ground stay out of the clip, so feet stay planted. The bones have no names, so the head is found by shape: the chain off the trunk that is not a leg and sits highest, furthest forward (models face +Z) and nearest the middle. With no skeleton the whole thing swells and tips about the same pivot its idle uses.
+  - **How to play it.** The clip starts and ends on the rest pose and is only a swing about rest, so it goes **on top of** `idle`, not instead of it, with its weight following the voice: take the loudness of the speech audio (RMS over about 50 ms), scale it to 0..1, smooth it (quick to rise, slow to fall) and use that as the clip's weight; in a pause it falls to 0 and only `idle` is left. In three.js, which the game uses: `AnimationUtils.makeClipAdditive(talk)`, then `mixer.clipAction(talk)` with `blendMode = AdditiveAnimationBlendMode`, `play()` once, and `setEffectiveWeight(loudness)` each frame. The operator page's "Talk" button does exactly this with a made-up loudness (about four syllables a second, a breath between phrases). **The game is not wired to it.**
+  - **Checked, bluntly (2027-01-01, in a cloud container, no GPU box):** the head finder and the clip were run on four public rigged models (Khronos's Fox, CesiumMan, RiggedFigure, BrainStem) and filmed in headless Chrome through the page's own talk code. The neck was found on all four. The fox reads well: the head nods with the rhythm and the tail answers. The person reads as someone speaking with small emphasis: head and forearms move, but it is subtle, closer to "listening and nodding" than to acting. **Not done:** our own fox and wizard were not re-baked (their files could not be brought to the container), no job was run on the box, and the deployed page was not opened at phone sizes. `npx tsx src/rebake.ts in.glb out.glb` re-bakes a saved model.
 - **Nothing is kept.** The picture and the meshes live in a temporary folder that is removed when the job ends. The log line carries the id, seconds, sizes and which idle, never the prompt.
 
 ## What was installed, and each licence
@@ -84,6 +87,26 @@ Looked at in Google's model-viewer, rendered from the GLBs. Four models, one see
 - **The skeletal idle is subtle.** It reads as "alive", not as a character acting. Text-to-motion for arbitrary skeletons has no released open weights yet (UniMate is announced, not released); HY-Motion and Puppeteer are the ones to look at later.
 - **Not checked:** the models inside the game itself (its loader, its decimation, its collider); a failed rig on a real model (the fallback is tested with pretend ones only); two-legged creatures other than the wizard; anything with wings; seeds other than 7; the operator's page against the real box.
 
+## Facing forward, and who gets a skeleton (2026-12-30, branch `claude/3d-fixes`)
+
+**Facing.** TRELLIS puts a model's front anywhere: of the first seven models two stood sideways and one (a dragon, on the operator page) had its back to the viewer. The mesh step now turns the model so its front faces +Z, where glTF and the page's viewer expect it ([model3d/facing.py](./model3d/facing.py), numpy and PIL only, under a second):
+
+1. The model's coloured points are drawn small from 24 sides, and the side most like the reference picture is where the picture's camera stood.
+2. If the model has a clear upright mirror plane (shape and colour both count, so a face is not taken for the back of a head), the front lies in it, at the end nearer that camera.
+3. Otherwise the model is turned to face the way its picture did. With no usable picture it is left as made.
+
+The job's detail says which (`facing.method`: `mirror`, `picture` or `left as made`) and by how much it was turned.
+
+**Rigging.** A fisherman, a blacksmith and a boy came back without a skeleton: the word list in `src/motion.ts` did not know them. Two changes. The operator page now asks the text model "does this have a body that should be rigged" and tells the box `rig: on` or `off` (`genai-service/src/rig-ask.ts`; same verified hosts and zero retention as the page's rewriter, nothing logged); with no key, no answer or an unclear one it sends `auto`. And the word list, which decides on `auto`, now knows ordinary people and trades. A rig that looks broken still falls back to the ambient idle.
+
+**Tests without a GPU:** `python3 model3d/test_facing.py` (5 tests on made-up figures: turned to five directions and brought back within 12 degrees; a figure holding a rod; a lopsided thing; no picture), `src/animate.test.ts` for the words, `genai-service/src/rig-ask.test.ts` for the question.
+
+**On the box, 2026-12-30, five ordinary jobs with the branch's code** (a test worker beside the live one): fisherman and dragon twice each with different seeds, blacksmith once. All five were rigged (the word list; the text model's question runs in the genai service and was not exercised on the box), all five face the viewer in `<model-viewer>` with its default camera, and all validate with no errors. 214 to 225 s each.
+
+**Not shown:** none of the five needed more than a 15 degree turn (0, 0, 5, 10 and -15), so a real model that starts sideways or backwards being turned round has only been shown on made-up figures. The models that stood wrong earlier were made through the unrigged wording of the picture prompt, or with other seeds.
+
+**Seen in passing:** the box's own daily update (`apt-daily-upgrade`) restarted ComfyUI at 23:02 UTC in the middle of a job, which failed with `fetch failed`. Nothing in this repository does that; it can hit a player's picture the same way.
+
 ## Turning it on
 
 For the operator's page only; the game's switch is a separate, unbuilt step.
@@ -98,7 +121,8 @@ For the operator's page only; the game's switch is a separate, unbuilt step.
 
 | Path | What |
 |---|---|
-| `src/animate.ts`, `src/motion.ts` | The idle clips, the rig check, and the rules that pick a motion |
+| `src/animate.ts`, `src/motion.ts` | The idle and talk clips, the rig check, and the rules that pick a motion |
+| `src/rebake.ts` | Bakes idle and talk into a GLB on disk, no GPU |
 | `src/model3d.ts` | The steps of a job, and the two processes it starts |
 | `model3d/shape.py`, `model3d/trellis/pipeline.json` | Picture to textured GLB |
 | `recipes/model3d.json` | The recipe: inputs, and the words put around the prompt for the picture |

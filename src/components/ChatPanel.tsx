@@ -51,7 +51,13 @@ export function ChatPanel() {
   const logRef = useRef<HTMLDivElement>(null)
   const target = activeWorldId ?? SPACE_CHAT
   const visible = activeWorldId ? loaded : true
-  const chat = activeWorldId ? worldChat : spaceChat
+  const said = activeWorldId ? worldChat : spaceChat
+  // Greetings only this player heard, in among what everyone was told, by time
+  const heard = useChatStore((s) => s.heard)
+  const chat = useMemo(() => {
+    const here = heard.filter((m) => m.where === target)
+    return here.length ? [...said, ...here].sort((a, b) => a.t - b.t) : said
+  }, [said, heard, target])
 
   // Cleaned once per change (the server already did; this covers older lines)
   const muted = useMuteStore((s) => s.muted)

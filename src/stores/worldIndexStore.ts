@@ -3,7 +3,7 @@
  *
  * Every world this account has found, as cards:
  *   - sighted: came within SIGHT_DISTANCE (flying), or landed next to it by
- *     link / card tap. Face-down card; you can warp there.
+ *     link / card tap. Face-down card.
  *   - visited: went inside. Face-up card with full art.
  *
  * Offline-first: the client detects sightings itself, shows them at once
@@ -308,6 +308,11 @@ export async function refresh(force = false): Promise<void> {
   const merged = new Map<string, WorldIndexEntry>()
   for (const s of body.worldIndex) {
     const l = local.get(s.worldId)
+    // Origin's card comes onto this device when the portal is first seen (or its card is tapped), with its
+    // reveal: "everyone's first card". The server counts going inside Origin as a visit like any other since
+    // 2026-12-31, and someone who starts in Firstlight is inside before they have seen the portal; taking the
+    // server's entry now would put the card in the index unseen and the reveal would never play.
+    if (s.worldId === ORIGIN_WORLD_ID && !l) continue
     // A visit we saw before the server did stays visited (and pending) until it catches up.
     const aheadOfServer = l?.state === 'visited' && s.state === 'sighted'
     merged.set(s.worldId, {
@@ -426,7 +431,11 @@ function scan(): void {
   else audio.sighting()
 }
 
-/** Entered a world: the server records the visit; mirror it (and reveal a first visit). */
+/**
+ * Entered a world: the server records the visit; mirror it (and reveal a first visit).
+ * Origin's visit is the server's alone to count (it does, since 2026-12-31): its card is face up
+ * from the first sighting and gets its reveal there, not over a first-timer's first step in Firstlight.
+ */
 function onEnterWorld(worldId: string): void {
   if (!owner || worldId === ORIGIN_WORLD_ID) return
   const now = Date.now()
@@ -457,7 +466,7 @@ function onEnterWorld(worldId: string): void {
 /**
  * Teleported to a world by link or card tap (TeleportSystem): sighted,
  * method "link". The teleport then enters it, which makes it visited
- * (Origin stays sighted: going inside it is not counted as a visit, here or on the server).
+ * (Origin too, on the server, since 2026-12-31; this device takes that from the next refresh).
  */
 export function recordArrival(world: WorldLookup): void {
   if (!owner) {

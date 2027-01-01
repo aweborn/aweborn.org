@@ -1,9 +1,11 @@
 /**
  * Firstlight, the tutorial village inside Origin (Phase 11, slice 3).
  *
- * A first-timer on any card lands here, on the ground: alone for the first steps (walk,
- * sprint, jump), then along a path into the shared village, where they place a block on
- * their own plot, go out through Origin's door and fly (Q1, Q3, Q4, Q11).
+ * A first-timer who opens Origin's card, or the game with no card, lands here, on the ground:
+ * alone for the first steps (walk, sprint, jump), then along a path into the shared village,
+ * where they place a block on their own plot, go out through Origin's door and fly (Q3, Q4, Q11).
+ * Any other card opens its own world (Q1 taken back, Alex 2026-12-31); the first three steps
+ * are prompted there too (`promptedElsewhere`), and Firstlight teaches the rest.
  *
  * "Tutorial steps are data pinned to places" (Q9): this file is that data. The places use
  * the same coordinates as `origin-interior.ts` (the Mana Well at 0, 0; a returning player
@@ -174,6 +176,21 @@ export const STEP_WORDS: Record<TutorialStep, { title: string; touch: string; ke
   leave: { title: "Go out through the door", touch: "Walk to the door and tap LEAVE.", keys: "Walk to the door and press {use}." },
   fly: { title: "Fly", touch: "Hold THRUST. Drag to steer.", keys: "Hold {forward}. Move the mouse to steer." },
 };
+
+/**
+ * In a world a card opened (Alex, 2026-12-31: the card lands a first-timer in its world) the
+ * first chapter's steps are prompted as lightly as in the lane, in words that need no light to
+ * walk to. The later steps are Firstlight's: the card there offers the way to Origin and can be
+ * put away ("nothing forces them out of the world they tapped").
+ */
+export const ELSEWHERE_TITLES: Partial<Record<TutorialStep, string>> = {
+  walk: "Walk around",
+  sprint: "Now sprint",
+  jump: "Jump",
+};
+export function promptedElsewhere(step: TutorialStep): boolean {
+  return ELSEWHERE_TITLES[step] !== undefined;
+}
 
 /** How far through the tutorial a session got, as one small number for the session report (Q13): 0 = not begun … 8 = all done. */
 export function stepNumber(step: TutorialStep | null): number {

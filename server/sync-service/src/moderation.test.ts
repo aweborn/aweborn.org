@@ -6,7 +6,7 @@ import { join } from "node:path";
 
 process.env.DB_PATH = join(mkdtempSync(join(tmpdir(), "aw-mod-")), "t.db");
 const { initDb, getDb } = await import("./persistence.js");
-const { setMute, listMutes, fileReport, listReports, resolveReport, MAX_MUTES } = await import("./moderation.js");
+const { recentChat, setMute, listMutes, fileReport, listReports, resolveReport, MAX_MUTES } = await import("./moderation.js");
 
 before(() => {
   initDb();
@@ -50,4 +50,18 @@ test("reports: validation and per-account rate limit", () => {
   const r = fileReport("a3", "me", { targetId: "t11", place: "space", reason: "spam" });
   assert.equal(r.ok, false);
   assert.equal(!r.ok && r.status, 429);
+});
+
+test("space chat is read back from the permanent copy: the latest lines, oldest first, filtered for display", () => {
+  const d = getDb();
+  const ins = d.prepare("INSERT INTO chat_messages (world_id, player_id, text, at) VALUES (?, ?, ?, ?)");
+  for (let i = 1; i <= 5; i++) ins.run("space", `p${i}`, `line ${i}`, 1000 + i);
+  ins.run("some-world", "p9", "said in a world", 2000);
+  ins.run("space", "p6", "well shit", 3000);
+  const lines = recentChat("space", 3);
+  assert.deepEqual(lines.map((l) => l.sender), ["p4", "p5", "p6"]);
+  assert.deepEqual(lines.slice(0, 2), [{ sender: "p4", text: "line 4", t: 1004 }, { sender: "p5", text: "line 5", t: 1005 }]);
+  assert.notEqual(lines[2].text, "well shit"); // masked for readers, as when it was said
+  assert.equal(lines[2].text.length, "well shit".length);
+  assert.deepEqual(recentChat("nowhere", 200), []);
 });

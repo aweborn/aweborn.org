@@ -71,7 +71,7 @@ No plan can guarantee the mission gets funded. This one guarantees that **the ga
 
 Rationale (all on the public page `aweborn.org/giving.html`):
 
-- Programs (mana \+ research) \= 70% ≥ the BBB Wise Giving Alliance's 65% program standard; fundraising stays within its 35% cap. [https\://give.org/charity-reviews/bbb-standards-for-charity-accountability](https://give.org/charity-reviews/bbb-standards-for-charity-accountability)  
+- Programs (mana \+ research) \= 70% ≥ the BBB Wise Giving Alliance's 65% program standard; fundraising stays within its 35% cap. [https\://give.org/bbb-standards-for-charity-accountability](https://give.org/bbb-standards-for-charity-accountability)  
 - Don't starve overhead: Gregory & Howard, "The Nonprofit Starvation Cycle", SSIR 2009\. [https\://ssir.org/articles/entry/the\_nonprofit\_starvation\_cycle](https://ssir.org/articles/entry/the_nonprofit_starvation_cycle)  
 - Overhead aversion: Gneezy, Keenan & Gneezy, Science 2014\. [https\://doi.org/10.1126/science.1253932](https://doi.org/10.1126/science.1253932) → if a founding grant ever covers operations, raise α for everyone else.  
 - Evaluability bias: Caviola et al., JDM 2014\. [https\://www\.ncbi.nlm.nih.gov/pmc/articles/PMC4179876/](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC4179876/) → show impact in-game, not just a ratio.
@@ -80,7 +80,7 @@ Rationale (all on the public page `aweborn.org/giving.html`):
 
 - **Awe → XP and reach, never mana.** Awe also nudges the high-water line (free: it's only the Frontier's size).  
 - **Level** \= mana channeled into creations that settle and stay (concave) \+ breadth of skills; reactions and awe add XP.  
-- **The ladder ends with warp.** Move → steer → drive/neutral → enter a world → place objects → the maker tutorials → master your local space and explore enough of the universe → **warp**.  
+- **The ladder ends with Voyager** (it ended with warp until warp was removed, 2026-12-31). The village's first steps → the maker tutorials → master your local space and explore enough of the universe → **Voyager**: no leash at all, and more mana with every level.  
 - **Donors get no gameplay advantage.** The only perk is an opt-in name on the golden wave. Card taps and `/w/` links are never gated.
 
 ## 7\. Revenue & scenarios (monthly, baseline assumptions)
@@ -93,7 +93,7 @@ Rationale (all on the public page `aweborn.org/giving.html`):
 | **Organizations** | Events, schools and companies sponsor worlds \+ card runs | Qualified sponsorship (§9) |
 | **Grants** | Arts, education, workplace/organizational research | Main path to paying people |
 
-> **Decided (Alex, 2026-11-24, 2026-12-23 and 2026-12-27; replaces the open note of 2026-11-07, which said "Aweborn is 18+"):** Aweborn is for everyone, with no minimum age and no age entry. Content made for adults is kept in veiled 18+ worlds, behind a switch that only people 18 or older may turn on, and research uses only what players behind that switch do ([minors and the age check](research/2026-12-minors-and-age-check/README.md)). **To schools, sponsors and education funders this is described openly, in the [Privacy page](https://aweborn.org/privacy.html)'s own words.** Still open: what a sponsor's own worlds may hold, and whether an organization can run with 18+ hidden (Alex, 2026-12-27: *"I could imagine sponsors who would want mature worlds to research and study"*). [Phase 07 → 18+ worlds](../phases/07-genai-creation.md#18-worlds-the-reddit-way-age-grill-alex-2026-11-07-no-code)
+> **Decided (Alex, 2026-11-24, 2026-12-23, 2026-12-27 and 2026-12-31; replaces the open note of 2026-11-07, which said "Aweborn is 18+"):** Aweborn is for everyone, with no minimum age and no age entry. Content made for adults is kept in veiled 18+ worlds, behind a switch that only people 18 or older may turn on ([minors and the age check](research/2026-12-minors-and-age-check/README.md)). Research uses only what players who chose to take part do, say and make, and taking part is for people 18 or older ([RESEARCH.md](../RESEARCH.md), data principle 5). *(Research sentence changed 2026-12-31: until that day this note said research used only what players behind the 18+ switch did. The 18+ switch has nothing to do with research any more.)* **To schools, sponsors and education funders this is described openly, in the [Privacy page](https://aweborn.org/privacy.html)'s own words.** Still open: what a sponsor's own worlds may hold, and whether an organization can run with 18+ hidden (Alex, 2026-12-27: *"I could imagine sponsors who would want mature worlds to research and study"*). [Phase 07 → 18+ worlds](../phases/07-genai-creation.md#18-worlds-the-reddit-way-age-grill-alex-2026-11-07-no-code)
 | **Impact funding** | Program-related investments, recoverable grants, research partnerships | The non-profit version of "investors": no equity |
 | **Research (later)** | Team matching from opt-in personality signals | Not in base case. Needs explicit consent |
 
@@ -117,7 +117,7 @@ Reading it:
 
 **Cards are part of the mission, not merchandise** (decided 2026-10-14; Alex, 2026-12-27: *"Cards are related to the mission, make that consistent everywhere"*). Each card brings a person into a world, and into the research when they choose to take part. Whether a card is ordered at a set price or comes with a gift of a few dollars or more is being checked with the accountant; its role is the same either way.
 
-**Role (decided 2026-10-14): shortcut and souvenir, never the only door.** The cosmos is vast; a card is the fastest way to any world, and a keepsake you can hold and give. Every world stays reachable by flying or, once earned, by warp, so money never buys access.
+**Role (decided 2026-10-14): shortcut and souvenir, never the only door.** The cosmos is vast; a card is the fastest way to any world, and a keepsake you can hold and give. Every world stays reachable by flying, so money never buys access. (Until 2026-12-31 this read "by flying or, once earned, by warp"; warp was removed.)
 
 **Who wants a card:** players who want their favorite world; explorers who want a jump to far-away worlds; **creators who want cards of their own worlds to hand out**, and every card handed out is a new player arriving inside a world.
 

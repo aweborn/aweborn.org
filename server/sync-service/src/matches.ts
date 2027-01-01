@@ -78,7 +78,7 @@ export interface MatchHostDeps {
   setGroup(playerId: string, group: string | null): void;
   name(playerId: string): string;
   researchId(playerId: string): string | undefined;
-  /** Is this player behind the 18+ door, and so a research candidate (Q10b)? Asked once, as the match starts. Absent = nobody is. */
+  /** Is this player taking part in research (research-consent.ts)? Asked once, as the match starts. Absent = nobody is. */
   researchCandidate?(playerId: string): boolean;
   /** Grant awe for a finished match (`ref` = the match id, so a retry can't pay twice). Returns what was granted after the daily cap. */
   awe(playerId: string, amount: number, ref: string): number;

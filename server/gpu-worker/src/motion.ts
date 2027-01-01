@@ -42,7 +42,12 @@ const RULES: Rule[] = [
     match: words(`creature animal beast monster pet fox wolf dog puppy cat kitten lion tiger bear deer stag horse pony unicorn cow bull pig boar sheep goat rabbit hare
       mouse rat squirrel raccoon badger otter beaver monkey ape gorilla elephant giraffe camel lizard dragon wyvern dinosaur raptor crocodile frog toad turtle bird owl eagle
       hawk raven crow chicken duck penguin griffin phoenix bat spider crab scorpion insect beetle ant
-      person human man woman figure character hero heroine wizard witch mage sorcerer sorceress knight warrior soldier guard archer rogue thief monk priest king queen
+      person people human man men woman women boy girl child kid baby lady gentleman figure character hero heroine adventurer explorer traveler traveller
+      fisherman fisher blacksmith smith sailor captain hunter huntress shepherd baker cook chef miner lumberjack woodcutter carpenter mason tailor innkeeper bartender
+      peasant noble lord jester bard minstrel druid ranger paladin cleric barbarian necromancer shaman chieftain chief elder sage scholar alchemist healer nurse doctor
+      scientist engineer astronaut pilot cowboy gladiator bandit assassin mercenary squire maid butler dancer musician beggar hermit pilgrim nun
+      mermaid centaur minotaur satyr werewolf imp gremlin kobold dryad nymph
+      wizard witch mage sorcerer sorceress knight warrior soldier guard archer rogue thief monk priest king queen
       prince princess villager farmer merchant pirate ninja samurai viking elf dwarf gnome goblin orc troll ogre giant zombie skeleton vampire demon angel fairy
       robot android golem mech cyborg alien`),
   },

@@ -55,6 +55,12 @@ export interface WorkerOptions {
   capLingerMs?: number;
   /** The judge every 18+ picture must pass before it is handed over (adult.ts). Unset: 18+ jobs are refused. */
   adultCheck?: Check;
+  /**
+   * Starts and stops the judge, so it holds card memory only around 18+ jobs (Alex, 2026-12-31: ordinary
+   * pictures don't need it). `up` resolves once the judge answers. Unset: the judge is left as it is.
+   * An 18+ picture still fails closed: a judge that isn't up is a check that did not answer.
+   */
+  judgeSwitch?: { up(): Promise<void>; down(): Promise<void> };
   /** What makes a 3D model on this box (model3d.ts). Unset: recipes of kind "model3d" are refused. */
   model3d?: Model3dTools;
   jobTimeoutMs?: number;
@@ -148,8 +154,41 @@ export function createWorker(o: WorkerOptions) {
     log(`[worker] ${j.id}: ${j.status} recipe=${j.recipe} seconds=${j.seconds}${j.bytes ? ` bytes=${j.bytes}` : ""}${d ? ` idle=${d.idle.tier}:${d.idle.clips.join("+")} rig=${d.rig.split(":")[0]} stages=${JSON.stringify(d.stages)} vramMb=${JSON.stringify(d.peakVramMb)}` : ""}${j.error ? ` error=${j.error}` : ""}`);
   }
 
+  /** null: not known yet (the box just woke), so the first ordinary job stops it to be sure. */
+  let judgeUp: boolean | null = null;
+
   async function run(j: Held): Promise<void> {
     const recipe = o.recipes.get(j.recipe)!;
+    if (o.judgeSwitch) {
+      if (j.adult) {
+        // Up before the picture is started, not beside it: the picture model then takes what is left of the
+        // card. Started beside Chroma it ran out of memory six times (real box, 2026-12-31).
+        judgeUp = true;
+        const coming = o.judgeSwitch.up().then(() => true, (err) => { log(`[worker] ${j.id}: the judge did not come up: ${err instanceof Error ? err.message : "error"}`); return false; });
+        // Beside a small picture model it loads in seconds. If it has not, a big one (Chroma) is holding
+        // the card: clear it, and the judge's next start finds room.
+        let slow: ReturnType<typeof setTimeout> | undefined;
+        const quick = await Promise.race([coming, new Promise<null>((r) => { slow = setTimeout(() => r(null), 25_000); })]);
+        clearTimeout(slow);
+        if (quick === null && loaded !== null) {
+          log(`[worker] ${j.id}: clearing the card so the judge can load`);
+          await o.comfy.free().catch(() => {});
+          loaded = null;
+        }
+        const up = quick ?? await coming;
+        if (!up) {
+          // Fails closed, and before any card time is spent on a picture that could not be checked.
+          j.doneAt = now(); j.seconds = 0; j.inputs = {};
+          j.error = "refused by the output check: the check did not answer";
+          j.status = "failed";
+          log(`[worker] ${j.id}: failed recipe=${j.recipe} error=${j.error}`);
+          return;
+        }
+      } else if (judgeUp !== false) {
+        await o.judgeSwitch.down().catch((err) => log(`[worker] ${j.id}: could not stop the judge: ${err instanceof Error ? err.message : "error"}`));
+        judgeUp = false;
+      }
+    }
     if (recipe.kind === "model3d") return runModel3d(j, recipe);
     const weights = recipe.models.join("|");
     if (loaded !== null && loaded !== weights) {

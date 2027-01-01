@@ -68,7 +68,7 @@ User → CloudFront (CDN) → S3 (static Vite/React app)
 | `src/hooks/useCRDT.ts` | Hook — connects to sync-service using the custom binary room protocol (msgs `0x01`–`0x0b`; `0x05` create-world is retired, worlds are planted via `POST /api/player/world`); returns `{ connected, send, updateSectors, joinWorld, leaveWorld }` |
 | `src/hooks/usePresence.ts` | Player presence: BroadcastChannel (same browser) + WebSocket relay (cross-browser); `playerId` in sessionStorage |
 | `src/stores/universeStore.ts` / `worldStore.ts` | Stores backed by the Universe CRDT / active World CRDT |
-| `src/systems/` | InputManager, FlightController, CameraController, GravitySystem, WarpSystem, Touch/Gamepad adapters, StarModSlots |
+| `src/systems/` | InputManager, FlightController, CameraController, GravitySystem, TargetLock (lock-on; it was WarpSystem until warp was removed, 2026-12-31), Touch/Gamepad adapters, StarModSlots |
 | `src/components/UniverseWorlds.tsx` | LOD world rendering + Aweborn Portal |
 | `src/components/RadarMinimap.tsx` / `PortalBeacon.tsx` | 3D radar, home indicator |
 | `src/components/SyncBridge.tsx` | Sync connection wiring (rooms, presence, chat) + "Reconnecting…" chip. Replaced the backtick dev panel (`CRDTDevOverlay`) on 2026-10-21 |

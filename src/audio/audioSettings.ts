@@ -11,7 +11,7 @@ export interface AudioSettings {
   muted: boolean
   /** 0…1, perceptual (the engine squares it): the always-on music, worlds' music and ambient sound. */
   music: number
-  /** 0…1: everything else (creation, warp, bells, players' sound orbs, voices). */
+  /** 0…1: everything else (creation, bells, players' sound orbs, voices). */
   sounds: number
 }
 

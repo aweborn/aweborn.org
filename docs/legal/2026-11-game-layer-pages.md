@@ -291,7 +291,7 @@
 | P7 | Privacy | AI providers | New: rating in 18+ worlds by the same safety model; 18+ lore by DeepSeek on DeepInfra or Parasail with no retention; OpenRouter screens everything for CSAM and may keep what it flags |
 | P8 | Privacy | How long we keep it; what is deleted | adds "any age check you passed" to both |
 | T6 | Terms | Minds | "nothing sexual or hateful" → nothing hateful, nothing sexual in a world for everyone; an 18+ character may be romantic or sexual, is 18+ for good, says it is an AI, steps out of character for real distress |
-| P9 | Privacy | AI providers | 18+ characters (description and replies) by DeepSeek on DeepInfra or Parasail; what is said near them is sent there; not voiced; memories kept as long as the character exists |
+| P9 | Privacy | AI providers | 18+ characters (description and replies) by DeepSeek on DeepInfra or Parasail; what is said near them is sent there; voiced through OpenRouter by ElevenLabs since 2026-12-30; memories kept as long as the character exists |
 
 ### Where the pages and the product disagree
 
@@ -303,7 +303,7 @@
 ### More questions for the lawyer
 
 35. Is an operator's own confirmation an acceptable "age check" in any listed place, or only a stopgap for Aweborn's own testers?
-36. Obscenity: decision 7's hard lines don't name extreme categories (for example sexual violence, incest, bestiality in text). Should any be refused outright, given hosts' terms and US obscenity law?
+36. Obscenity: decision 7's hard lines don't name extreme categories (for example sexual violence, incest, bestiality in text). Should any be refused outright, given hosts' terms and US obscenity law? *(2026-12-30, Alex decided without waiting: sexual content with incest, bestiality, necrophilia or no consent, and gratuitous gore, are refused in every world; Phase 07, decision 7. Still open for the lawyer: whether the law asks for more.)*
 37. Does text alone make an 18+ world "material harmful to minors" under the state laws, and does rated text count toward a site's share?
 
 ## Addendum 8: our own models (2026-12-23; a plan, no page changed)
@@ -385,3 +385,18 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 ### More questions for the lawyer
 
 47. Is Aweborn a "covered platform" under the TAKE IT DOWN Act, and is T2, placed in the Terms, a "clear and conspicuous notice"?
+
+## Addendum 12: taking part in research is its own choice (2026-12-31)
+
+**What changed in the product:** a saved player's panel has a second switch, "Take part in research", off by default. Turning it on shows a consent text ([`shared/research-consent.ts`](../../shared/research-consent.ts), version 2026-12-31), needs a tick on "I am 18 or older", and stores the yes, its date and the text's version. The 18+ switch no longer makes anyone part of research. Players who were part of it through the 18+ switch are asked once and are out until they say yes; their earlier play is not used as theirs. Decided by Alex on 2026-12-31 ([Phase 10 → Decisions](../../phases/10-game-layer.md#decisions)). Not reviewed by a lawyer or an ethics board.
+
+### Every sentence added or changed
+
+- **Privacy** (`public/privacy.html`): the 18+ switch item (its last sentence); a new item "Taking part in research is your choice, and it is for adults" (`#taking-part`); "How creations come together" and "How people play together" (who is studied); "Your choices" (two items where there was one); "Children" (one sentence); "Changes" (one entry).
+- **Terms** (`public/terms.html`): the Research paragraph, from "Matches are part of it" to its end.
+
+### More questions for the lawyer
+
+48. Is the consent text enough as an agreement to research, and does anything in it promise more than Aweborn does? In particular "what you did while it was on then leaves our research": the records themselves stay (replays, chat, the AI history), and only their use in research stops.
+49. Players who turned on 18+ content between 2026-11-24 and 2026-12-31 were told their play was studied. Nothing was published and their play is no longer used as theirs. Is anything owed to them beyond the one-time question in the game?
+50. What players taking part do in 18+ worlds is sensitive data, and Alex decided on 2026-12-31 that it stays in research. What must the consent say and what protection is needed for that, in the US and for players in the EU (special-category data)?

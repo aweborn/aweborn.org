@@ -245,6 +245,13 @@ spec:
                   name: aweborn-secrets
                   key: OPENROUTER_API_KEY
                   optional: true
+            # Voices created from words on the NPC tab (designed-voice.ts). Missing = ready-made voices only
+            - name: ELEVENLABS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aweborn-secrets
+                  key: ELEVENLABS_API_KEY
+                  optional: true
             - name: PORT
               value: "1241"
             - name: GPU_WORKER_URL

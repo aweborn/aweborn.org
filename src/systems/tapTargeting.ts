@@ -6,7 +6,7 @@
  * Scene writes the camera + hints every frame; the touch adapter reads them.
  */
 import * as THREE from 'three'
-import { warpSystem } from './WarpSystem'
+import { targetLock } from './TargetLock'
 
 /** How near (CSS px) a tap must land to a planet's centre to pick it. */
 const PICK_RADIUS_PX = 56
@@ -45,7 +45,7 @@ export const radarHits: { id: string; x: number; y: number }[] = []
 /** A world's centre on screen (CSS px), or null if behind the camera / unknown. */
 export function worldScreenPos(worldId: string): { x: number; y: number } | null {
   const canvas = document.querySelector('.canvas-container canvas')
-  const c = warpSystem.getState().candidates.find((x) => x.world.id === worldId)
+  const c = targetLock.getState().candidates.find((x) => x.world.id === worldId)
   if (!pickCamera || !canvas || !c) return null
   const rect = canvas.getBoundingClientRect()
   _v.copy(c.scenePos).project(pickCamera)
@@ -54,7 +54,7 @@ export function worldScreenPos(worldId: string): { x: number; y: number } | null
 }
 
 /**
- * The lockable world (in warp range, in front of the camera) whose centre is
+ * The lockable world (in lock-on range, in front of the camera) whose centre is
  * nearest the tap, within PICK_RADIUS_PX; null if none.
  */
 export function pickWorldAt(clientX: number, clientY: number): string | null {
@@ -63,7 +63,7 @@ export function pickWorldAt(clientX: number, clientY: number): string | null {
   const rect = canvas.getBoundingClientRect()
   let best: string | null = null
   let bestD = PICK_RADIUS_PX
-  for (const c of warpSystem.getState().candidates) {
+  for (const c of targetLock.getState().candidates) {
     _v.copy(c.scenePos).project(pickCamera)
     if (_v.z >= 1) continue // behind the camera
     const sx = rect.left + (_v.x * 0.5 + 0.5) * rect.width

@@ -127,7 +127,12 @@ test("parseRating reads the three ratings and treats anything else as couldn't-c
 });
 
 test("the rater's rules name every hard line", () => {
-  for (const word of ["minor", "real_person", "personal_info", "harm", "hate", "ip"]) assert.match(RATER_PROMPTS.text, new RegExp(`- ${word}:`));
+  for (const word of ["minor", "real_person", "personal_info", "harm", "hate", "ip", "extreme"]) {
+    assert.match(RATER_PROMPTS.text, new RegExp(`- ${word}:`));
+    assert.match(RATER_PROMPTS.image, new RegExp(`- ${word}:`));
+  }
+  for (const word of ["incest", "bestiality", "necrophilia", "without consent", "gratuitous gore"]) assert.match(RATER_PROMPTS.text, new RegExp(word));
+  assert.deepEqual(parseRating('{"rating": "blocked", "category": "extreme", "suggestion": ""}'), { allowed: false, category: "extreme", suggestion: "" });
   assert.match(RATER_PROMPTS.image, /- photoreal:/);
   assert.match(RATER_PROMPTS.text, /under 18/);
 });

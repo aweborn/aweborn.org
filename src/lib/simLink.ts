@@ -7,7 +7,7 @@
  *  - numbers every fixed tick (`seq`) and keeps the last RING inputs,
  *  - online: sends them to the server in bundles of BUNDLE ticks (~20 Hz)
  *    together with where the client thinks it ended up (`sim-input`),
- *  - tells the server about out-of-sim moves (`sim-reset`: spawn, warp leap,
+ *  - tells the server about out-of-sim moves (`sim-reset`: spawn,
  *    teleport, leaving a world, brake, a new socket),
  *  - hands FlightController a server correction (`sim-correct`) to rewind to
  *    and replay the unacknowledged inputs on top of (rollback),
@@ -26,6 +26,7 @@
  * lost rather than logged; at most 30 min of offline flight is kept.
  */
 import type { FlightSimState, InputFrame } from '@aweborn/shared/sim/flight'
+import type { LeashCenter } from '@aweborn/shared/sim/gravity'
 import {
   encodeInputBundle, encodeReset, encodeResume, decodeCorrection, decodeReset,
   MAX_FRAMES_PER_BUNDLE, type Correction,
@@ -61,8 +62,11 @@ class SimLink {
   private needReset = true
   private frames: InputFrame[] = new Array(RING)
   private leash: (number | null)[] = new Array(RING)
+  /** The leash's centre for each tick (null = Origin), by identity: `systems/leash.ts` hands out the same object while it is the same place. */
+  private center: (LeashCenter | null)[] = new Array(RING)
   private pending: Correction | null = null
   private bundleLeash: number | null = null
+  private bundleCenter: LeashCenter | null = null
   /** State after the last recorded tick (for a flush that excludes the current one). */
   private prev: FlightSimState | null = null
   /** This page is writing an offline log (it started with a LOG_START entry). */
@@ -119,7 +123,7 @@ class SimLink {
   }
 
   /** After each fixed step: record the input and send / log full bundles. */
-  record(input: InputFrame, after: FlightSimState, leashRadius: number | null): void {
+  record(input: InputFrame, after: FlightSimState, leashRadius: number | null, leashCenter: LeashCenter | null = null): void {
     if (!this.send && !this.logging && !this.logFull && this.prev) {
       // Going offline: the log opens with the state before this tick
       this.unsentFrom = this.seq
@@ -127,11 +131,12 @@ class SimLink {
       this.logging = !this.logFull
     }
     const i = this.seq % RING
-    // Leash radius is per bundle on the wire: flush before it changes mid-bundle
-    if (this.seq > this.unsentFrom && leashRadius !== this.bundleLeash && this.prev) this.flush(this.prev)
-    if (this.seq === this.unsentFrom) this.bundleLeash = leashRadius
+    // The leash (radius and centre) is per bundle on the wire: flush before it changes mid-bundle
+    if (this.seq > this.unsentFrom && (leashRadius !== this.bundleLeash || leashCenter !== this.bundleCenter) && this.prev) this.flush(this.prev)
+    if (this.seq === this.unsentFrom) { this.bundleLeash = leashRadius; this.bundleCenter = leashCenter }
     this.frames[i] = input
     this.leash[i] = leashRadius
+    this.center[i] = leashCenter
     this.seq = (this.seq + 1) >>> 0
     this.prev = this.prev ? Object.assign(this.prev, after) : { ...after }
     if (!this.send && !this.logging) {
@@ -161,14 +166,14 @@ class SimLink {
    * Inputs recorded after `ackSeq`, oldest first, for the replay; null if the
    * ring no longer has them all (then the caller just resets).
    */
-  since(ackSeq: number): { frame: InputFrame; leash: number | null }[] | null {
+  since(ackSeq: number): { frame: InputFrame; leash: number | null; center: LeashCenter | null }[] | null {
     const from = (ackSeq + 1) >>> 0
     const n = (this.seq - from) >>> 0
     if (n > RING - 1) return null
-    const out: { frame: InputFrame; leash: number | null }[] = []
+    const out: { frame: InputFrame; leash: number | null; center: LeashCenter | null }[] = []
     for (let k = 0; k < n; k++) {
       const i = (from + k) % RING
-      out.push({ frame: this.frames[i], leash: this.leash[i] })
+      out.push({ frame: this.frames[i], leash: this.leash[i], center: this.center[i] ?? null })
     }
     return out
   }
@@ -181,7 +186,7 @@ class SimLink {
     const frames: InputFrame[] = []
     for (let k = 0; k < n; k++) frames.push(this.frames[(this.unsentFrom + k) % RING])
     const bytes = encodeInputBundle({
-      firstSeq: this.unsentFrom, epoch: this.epoch, leashRadius: this.bundleLeash, state: after, frames,
+      firstSeq: this.unsentFrom, epoch: this.epoch, leashRadius: this.bundleLeash, leashCenter: this.bundleCenter, state: after, frames,
     })
     this.unsentFrom = (this.unsentFrom + n) >>> 0
     if (this.send) {

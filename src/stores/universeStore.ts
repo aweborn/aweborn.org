@@ -182,7 +182,7 @@ function throughTheDoor(w: WorldEntry): WorldEntry {
  *
  * Origin (the portal) is skipped: it's a real CRDT entry so links resolve,
  * but the portal is rendered and simulated by dedicated code (AwebornPortal,
- * GravitySystem, WarpSystem, RadarMinimap). Including it would double it.
+ * GravitySystem, TargetLock, RadarMinimap). Including it would double it.
  */
 function refreshWorlds(doc: Y.Doc): Map<string, WorldEntry> {
   const worlds = new Map<string, WorldEntry>();

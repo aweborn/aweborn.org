@@ -154,7 +154,7 @@ Pieces 1 to 3 change nothing about what is collected and need no new access, so 
 
 1. **The definitions.** Are the measures in piece 2 what Alex means by creative, cooperative and exploratory? Is there a fourth (connection, trust, coming back)?
 2. **Reach.** Aggregates only for Engineering (piece 4, recommended), or read access to a de-identified copy of the database? *Built 2026-12-23 as a private insights database with both: the reports, and the sessions with no player in them.*
-3. **Whose traces.** Research uses only players behind the 18+ switch. Product feedback under "improve the game" could use everyone's, in aggregate. Everyone, or the research filter here too? *Built as everyone, in totals only, and kept apart from the research records; Privacy says so. Question 26 for the lawyer.*
+3. **Whose traces.** Research uses only players who are taking part in research (their own switch since 2026-12-31; the 18+ switch when this was written). Product feedback under "improve the game" could use everyone's, in aggregate. Everyone, or the research filter here too? *Built as everyone, in totals only, and kept apart from the research records; Privacy says so. Question 26 for the lawyer.*
 4. **How far the loop goes alone.** Proposals for Alex (today's role), or may Engineering ship a change on its own when the measure it names supports it, within the protected paths?
 5. **When the goals pull apart.** A change that raises exploring and lowers cooperating: which wins, or does it stop and ask?
 6. **Order.** The first-minute items in PLAYTEST.md come before new features. Pieces 1 to 3 beside them, or after? *Done beside them: this is how the first-minute fixes get judged.*

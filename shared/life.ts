@@ -302,10 +302,26 @@ export interface MindReply {
 
 export const REPLY_MAX = 280;
 
+/**
+ * A line that fits in `max` characters without stopping mid-word: whole if it fits, else cut after its
+ * last full sentence, else at the last word with "…". (A reply used to be chopped at the limit.)
+ */
+export function fitLine(s: string, max: number): string {
+  const chars = Array.from(s);
+  if (chars.length <= max) return s;
+  const head = chars.slice(0, max).join("");
+  const ends = [...head.matchAll(/[.!?…]["'”’)]?(?=\s)/gu)];
+  const end = ends[ends.length - 1];
+  if (end && end.index + end[0].length >= max / 3) return head.slice(0, end.index + end[0].length);
+  const room = Array.from(head).slice(0, max - 1).join("");
+  const sp = room.lastIndexOf(" ");
+  return (sp >= max / 3 ? room.slice(0, sp) : room).replace(/[\s,;:]+$/u, "") + "…";
+}
+
 export function cleanReply(raw: unknown): MindReply | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const say = str(r.say, REPLY_MAX);
+  const say = fitLine(str(r.say, REPLY_MAX * 4), REPLY_MAX);
   if (!say) return null;
   const anim = r.anim === "talk" || r.anim === "emote" ? r.anim : null;
   return { say, anim, face: r.face !== false, remember: str(r.remember, 140) };

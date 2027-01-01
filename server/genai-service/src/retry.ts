@@ -14,7 +14,11 @@ export const MAX_ATTEMPTS = 4;
 const BACKOFF_MS = [15_000, 60_000, 180_000];
 
 /** Errors that would fail the same way again. */
-const PERMANENT = /bad animate params|unsupported kind|too large|needs the meshy key|no skeleton|pose estimation|humanoid|not_riggable|moderat|violat|inappropriate|content policy|guardrail|zdr/i;
+const PERMANENT = /bad animate params|unsupported kind|too large|needs the meshy key|no skeleton|pose estimation|humanoid|not_riggable|moderat|violat|inappropriate|content policy|guardrail|zdr|refused by the output check(?!: the check did not answer)|18\+ pictures are off/i;
+// "refused by the output check": our box's check on a finished 18+ picture. Never retried: each try is a
+// new picture and a new draw at the judge, so retries would weaken the check (seen live 2026-12-29).
+// The one exception is a judge that did not answer at all (still loading after a 3D job gave the card back):
+// nothing was judged, so that is tried again.
 
 /** First HTTP status in a provider error ("meshy create failed: 429 ...", "elevenlabs 401 ..."). */
 function statusOf(msg: string): number | null {

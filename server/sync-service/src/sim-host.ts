@@ -10,7 +10,7 @@
  *    same numbers, so nothing is sent back at all),
  *  - sends a correction (`sim-correct`) when it doesn't, or when the client
  *    sends more ticks than real time allows (speed hacks),
- *  - accepts an out-of-sim move (`sim-reset`: warp, card/link teleport,
+ *  - accepts an out-of-sim move (`sim-reset`: card/link teleport,
  *    leaving a world, spawn) only if it lands near a world / the Portal, or
  *    within what a perfect honest flier could have covered since the last
  *    confirmed state (80 u/s + slack). Anything else is corrected back.
@@ -30,8 +30,7 @@
  * kept through a `SimStore` (SQLite: sim-store.ts), so a deploy no longer
  * forgets it.
  *
- * Not yet (logged in phases/09): warp unlock / World-Index checks for warp
- * targets; sightings derived from the replayed path; presence still uses
+ * Not yet (logged in phases/09): sightings derived from the replayed path; presence still uses
  * client-reported positions; the replay runs on the main thread (bounded by
  * the 30 min cap and per-message size, not in a worker).
  */
@@ -47,7 +46,7 @@ const BANK_TICKS = 180;
 const BODY_RADIUS = 300;
 const BODY_REFRESH_MS = 1000;
 const WORLDS_REFRESH_MS = 5000;
-/** A reset may land this close to any world or the Portal (arrivals, warps, world exits). */
+/** A reset may land this close to any world or the Portal (arrivals, world exits). */
 const RESET_NEAR_WORLD = 40;
 /** The honest-flier bound: NEUTRAL's speed cap, plus slack. */
 const HONEST_SPEED = 80;
@@ -177,7 +176,7 @@ export class SimHost {
     }
     const allowed = Math.floor(((now - c.t0) * FLIGHT_HZ) / 1000) + SLACK_TICKS;
 
-    const world: SimWorld = { bodies: this.bodiesFor(c, now), leashRadius: b.leashRadius };
+    const world: SimWorld = { bodies: this.bodiesFor(c, now), leashRadius: b.leashRadius, leashCenter: b.leashCenter ?? null };
     let over = false;
     let flown = false;
     for (const f of frames) {

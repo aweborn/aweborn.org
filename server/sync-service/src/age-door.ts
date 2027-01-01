@@ -12,14 +12,12 @@
  * update). When it is built, `set` is where it refuses: turning the switch on from
  * such a place without a passed check.
  *
- * Two things hang on the door:
- *   1. 18+ content. Nothing is rated 18+ yet (genai `library.rating` hides everything
+ * One thing hangs on the door: 18+ content. Nothing is rated 18+ yet (genai `library.rating` hides everything
  *      that isn't `everyone`), so today the door shows nothing new. The containment
  *      model in Phase 07 will read `open`.
- *   2. Research (Q10b, Alex 2026-11-23): a player behind the door is automatically a
- *      research candidate. Disclosed, no consent form, no separate research opt-in.
- *      The match recorder stamps each human slot with it (`research_ok`), and research
- *      copies use only those players' own traces (match-store.ts → `researchCopy`).
+ *
+ * Research no longer hangs on it (Alex, 2026-12-31, replacing Q10b of 2026-11-23):
+ * taking part in research is a player's own yes, in research-consent.ts.
  *
  * Stored, per account: whether the switch is on and when it last changed. The door
  * belongs to the account (the person), not to a character. Guests can't open it:
@@ -39,11 +37,18 @@ export class AgeDoor {
     `);
   }
 
-  /** *Show 18+* is on for this account. Also what makes a research candidate (Q10b). */
+  /** *Show 18+* is on for this account. */
   open(accountId: string | null | undefined): boolean {
     if (!accountId) return false;
     const r = this.db.prepare("SELECT show FROM age_door WHERE account_id = ?").get(accountId) as { show: number } | undefined;
     return Boolean(r?.show);
+  }
+
+  /** When the switch was last turned on, if it is on now. */
+  openSince(accountId: string | null | undefined): number | null {
+    if (!accountId) return null;
+    const r = this.db.prepare("SELECT show, changed_at FROM age_door WHERE account_id = ?").get(accountId) as { show: number; changed_at: number } | undefined;
+    return r?.show ? r.changed_at : null;
   }
 
   /** Turn *Show 18+* on or off; returns how it now stands. Off for an account that never had it on stores nothing. */

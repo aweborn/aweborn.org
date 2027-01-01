@@ -10,7 +10,7 @@ import { DonationPortal } from './DonationPortal'
 import { UniverseWorlds } from './UniverseWorlds'
 import { PlayerStars } from './PlayerStars'
 import { PlayerOrb, triggerSlingshotPulse } from './PlayerOrb'
-import { WarpEffect } from './WarpEffect'
+import { ArrivalEffect } from './ArrivalEffect'
 import { GravityFieldLines } from './GravityFieldLines'
 import { SlingshotArc } from './SlingshotArc'
 import { PortalBeacon } from './PortalBeacon'
@@ -48,7 +48,7 @@ import { inputManager } from '../systems/InputManager'
 import { flightController } from '../systems/FlightController'
 import { cameraController } from '../systems/CameraController'
 import { gravitySystem } from '../systems/GravitySystem'
-import { warpSystem } from '../systems/WarpSystem'
+import { targetLock } from '../systems/TargetLock'
 import { newcomerCanGo, onScreen, pointerAngle } from '@aweborn/shared/targetPointer'
 import { MusicDriver } from './MusicDriver'
 import { sceneHints, setPickCamera } from '../systems/tapTargeting'
@@ -65,14 +65,18 @@ import { matchesBinding } from '../stores/keybindingStore'
 import {
   useHeldItemStore,
   placeEquippedItem,
+  snapCarriedBlock,
+  snapSpot,
+  useSnapStore,
   CARRY_TOGGLE_EVENT,
   PLACE_HELD_EVENT,
   HELD_ADJUST_EVENT,
   HELD_RECOLOR_EVENT,
   type HeldAdjustKind,
 } from '../stores/heldItemStore'
+import { snapQuarterTurn, snapTurnStep } from '@aweborn/shared/library'
 import { progress, useProgressStore } from '../stores/progressStore'
-import { leashRadius, noteLeashed } from '../systems/leash'
+import { leashNow, noteLeashed } from '../systems/leash'
 // Slingshot impulse multiplier (scales the velocity burst on slingshot exit,
 // applied once per pass) now lives in the shared sim; imported for the log line.
 import { SLINGSHOT_IMPULSE_MULTIPLIER } from '@aweborn/shared/sim/flight'
@@ -96,7 +100,7 @@ interface SceneProps {
 }
 
 /**
- * Flight System — runs the input → flight → gravity → warp → camera pipeline
+ * Flight System — runs the input → lock-on → flight → gravity → camera pipeline
  * each frame inside the R3F render loop.
  *
  * This is a headless component (no JSX output) that drives the player's
@@ -142,7 +146,7 @@ function FlightSystem() {
     if (isInWorld) {
       inputManager.setContext('world')
       flightController.setEnabled(false)
-      warpSystem.cancel() // Cancel any active warp on world entry
+      targetLock.cancel() // Drop the lock on world entry
     } else {
       inputManager.setContext('universe')
       flightController.setEnabled(true)
@@ -151,40 +155,31 @@ function FlightSystem() {
     }
   }, [isInWorld])
 
-  // Warp gate (M3c): charging opens at chapter 7. No progress (guest, outage) → open.
+  // Until a player has visited a world, the lock skips Origin (shared/targetPointer.ts)
   useEffect(() => {
     const sync = () => {
       const view = useProgressStore.getState().view
-      warpSystem.setAllowed(view?.warpUnlocked ?? true)
-      // Until a player has visited a world, the lock skips Origin (shared/targetPointer.ts)
-      warpSystem.setNewcomer(view != null && view.stats.visits === 0)
+      // Until a player has been inside a world other than Origin, the lock skips Origin (shared/targetPointer.ts).
+      // Origin itself counts as a visit since 2026-12-31, so the count alone no longer says it
+      targetLock.setNewcomer(view != null && (view.newcomer ?? view.stats.visits === 0))
     }
     sync()
-    warpSystem.onDenied = () =>
-      useChatStore.getState().showNotice(
-        document.documentElement.classList.contains('touch-ui')
-          ? 'Warp opens at chapter 7. See Your journey in ••• More.'
-          : 'Warp opens at chapter 7. See Your journey (the Level chip, top left).',
-      )
     // …and only for a world they can enter (not 18+ behind a closed door) and reach (inside the cradle)
-    warpSystem.newcomerCanGo = (w) =>
-      newcomerCanGo(
+    targetLock.newcomerCanGo = (w) => {
+      // From the centre of the leash that holds them: Origin, or the world their card opened (shared/leash.ts)
+      const leash = leashNow(flightController.position)
+      const from = leash.center ?? ORIGIN_POSITION
+      return newcomerCanGo(
         {
           adult: isAdultWorld(w),
-          distanceFromOrigin: Math.hypot(
-            w.resolvedPosition.x - ORIGIN_POSITION.x,
-            w.resolvedPosition.y - ORIGIN_POSITION.y,
-            w.resolvedPosition.z - ORIGIN_POSITION.z,
-          ),
+          distanceFromLeash: Math.hypot(w.resolvedPosition.x - from.x, w.resolvedPosition.y - from.y, w.resolvedPosition.z - from.z),
         },
         doorOpen(),
-        leashRadius(),
+        leash.radius,
       )
-    const unsub = useProgressStore.subscribe(sync)
-    return () => {
-      unsub()
-      warpSystem.onDenied = null
     }
+    const unsub = useProgressStore.subscribe(sync)
+    return unsub
   }, [])
 
   /**
@@ -216,8 +211,8 @@ function FlightSystem() {
     }
     setPickCamera(state.camera) // touch: tap a planet to lock on
 
-    // Latch J / Esc for the fixed-step warp logic below (a frame may have 0..4 steps)
-    warpSystem.captureInput()
+    // Latch J / Esc for the fixed-step lock logic below (a frame may have 0..4 steps)
+    targetLock.captureInput()
 
     // ── Fixed-timestep physics accumulator ──
     // Accumulate frame time, then step the shared deterministic sim
@@ -228,7 +223,8 @@ function FlightSystem() {
     prevPos.current.copy(flightController.position)
     const speedSqBefore = flightController.velocity.lengthSq()
     let substeps = 0
-    const simWorld = gravitySystem.simWorld(worlds, leashRadius())
+    const leash = leashNow(flightController.position)
+    const simWorld = gravitySystem.simWorld(worlds, leash.radius, leash.center)
     const input = flightController.sampleInput() // actions don't change within a frame
     let gravResult = gravitySystem.calculate(
       flightController.position,
@@ -239,18 +235,15 @@ function FlightSystem() {
     let leashed = false
 
     while (physicsAccumulator.current >= PHYSICS_DT && substeps < MAX_SUBSTEPS) {
-      // Warp system (uses its own dt-based logic)
-      warpSystem.update(PHYSICS_DT, flightController.position, worlds)
+      // Lock-on: which worlds are in range, and the keys that pick one
+      targetLock.update(flightController.position, worlds)
 
-      // Flight physics (skip if warping — warp system handles position)
-      const warpState = warpSystem.getState()
-      if (warpState.phase !== 'leaping') {
-        const info = flightController.step(input, simWorld)
-        if (info) {
-          gravResult = gravitySystem.resultFrom(info.gravity, simWorld, worlds)
-          slingshotImpulse ||= info.slingshotImpulse
-          leashed ||= info.leashed
-        }
+      // Flight physics
+      const info = flightController.step(input, simWorld)
+      if (info) {
+        gravResult = gravitySystem.resultFrom(info.gravity, simWorld, worlds)
+        slingshotImpulse ||= info.slingshotImpulse
+        leashed ||= info.leashed
       }
 
       physicsAccumulator.current -= PHYSICS_DT
@@ -258,12 +251,11 @@ function FlightSystem() {
     }
 
     // ── Beginner cradle (M3c): the pull ran in the sim; tell them why ──
-    if (leashed) noteLeashed()
+    if (leashed) noteLeashed(leash.center !== null)
 
-    // ── Camera (per-frame for smooth visuals; snap on first frame + after teleports / remote warps) ──
+    // ── Camera (per-frame for smooth visuals; snap on first frame + after teleports) ──
     const teleportSnap = teleportSystem.consumeSnapRequest()
-    const warpSnap = warpSystem.consumeSnapRequest()
-    if (!hasSnapped.current || teleportSnap || warpSnap) {
+    if (!hasSnapped.current || teleportSnap) {
       cameraController.snapToTarget(camera, flightController.position, flightController.quaternion)
       hasSnapped.current = true
     } else {
@@ -277,29 +269,29 @@ function FlightSystem() {
     }
 
     // ── Project locked target to screen space (for crosshair tracking) ──
-    const warpState = warpSystem.getState()
-    const warpLockPos = warpState.lockedTargetPosition
-    if (warpLockPos && (warpState.phase === 'locked' || warpState.phase === 'charging')) {
-      const projected = warpLockPos.clone().project(camera)
+    const lockState = targetLock.getState()
+    const lockPos = lockState.lockedTargetPosition
+    if (lockPos && lockState.phase === 'locked') {
+      const projected = lockPos.clone().project(camera)
       // projected.x/y are in NDC (-1 to 1), convert to CSS percentages
       const screenX = (projected.x * 0.5 + 0.5) * 100
       const screenY = (-projected.y * 0.5 + 0.5) * 100
       // Only show if target is in front of the camera (z < 1)
       if (projected.z < 1) {
-        warpSystem.setTargetScreenPos({ x: screenX, y: screenY })
+        targetLock.setTargetScreenPos({ x: screenX, y: screenY })
       } else {
-        warpSystem.setTargetScreenPos(null)
+        targetLock.setTargetScreenPos(null)
       }
       // Out of view (off the screen or behind): an arrow at the edge says which way to turn
       if (onScreen(screenX, screenY, projected.z < 1)) {
-        warpSystem.setTargetPointerAngle(null)
+        targetLock.setTargetPointerAngle(null)
       } else {
-        const inCamera = projected.copy(warpLockPos).applyMatrix4(camera.matrixWorldInverse)
-        warpSystem.setTargetPointerAngle(pointerAngle(inCamera.x, inCamera.y))
+        const inCamera = projected.copy(lockPos).applyMatrix4(camera.matrixWorldInverse)
+        targetLock.setTargetPointerAngle(pointerAngle(inCamera.x, inCamera.y))
       }
     } else {
-      warpSystem.setTargetScreenPos(null)
-      warpSystem.setTargetPointerAngle(null)
+      targetLock.setTargetScreenPos(null)
+      targetLock.setTargetPointerAngle(null)
     }
 
     // ── Update stores ──
@@ -330,7 +322,7 @@ function FlightSystem() {
       progress.use('drive')
     }
 
-    // ── Progress (M3): piloting skills + distance flown (warp leaps excluded) ──
+    // ── Progress (M3): piloting skills + distance flown (teleports excluded) ──
     {
       const a = inputManager.getActions()
       const hold = skillHold.current
@@ -349,8 +341,7 @@ function FlightSystem() {
       if ((a.brake && !hold.brake && speedSqBefore > 4) || letGo) progress.use('brake')
       hold.brake = a.brake
       hold.thrusting = thrusting
-      const phase = warpSystem.getState().phase
-      progress.flightFrame(dt, flightController.position, phase === 'leaping' || phase === 'arriving' || teleportSnap || warpSnap, prevPos.current)
+      progress.flightFrame(dt, flightController.position, teleportSnap, prevPos.current)
     }
 
     // ── Slingshot event (VFX + mana hook; the velocity impulse is in the sim, once per pass) ──
@@ -455,8 +446,8 @@ function UniverseView({ playerColor }: { playerColor: string }) {
       {/* Local player orb (the camera follows this) */}
       <PlayerOrb color={playerColor} />
 
-      {/* Warp visual effects (charge streaks, leap flash, arrival) */}
-      <WarpEffect />
+      {/* The flash and burst when a card or link lands you somewhere */}
+      <ArrivalEffect />
 
       {/* The Aweborn Portal: Origin's door (the giving sheet moved inside, to the Wellkeeper) */}
       <DonationPortal onActivate={enterOriginByTap} />
@@ -481,10 +472,19 @@ function UniverseView({ playerColor }: { playerColor: string }) {
 /** Where a carried object sits: in front of the player, at the height it was picked up from. */
 function carryPosition(
   s: { x: number; y: number; z: number; fx: number; fz: number },
-  h: { dist: number; lift: number },
-  o: { scaleY: number },
+  h: { id: string; dist: number; lift: number; block?: boolean },
+  o: { scaleY: number; scaleX?: number; scaleZ?: number },
 ): { x: number; y: number; z: number } {
-  return { x: s.x + s.fx * h.dist, y: Math.max(s.y + h.lift, Math.abs(o.scaleY || 1) / 2), z: s.z + s.fz * h.dist }
+  const p = { x: s.x + s.fx * h.dist, y: Math.max(s.y + h.lift, Math.abs(o.scaleY || 1) / 2), z: s.z + s.fz * h.dist }
+  // Snap on (the builder's switch): it stays on the grid in your hands, so you see where it will rest
+  if (!useSnapStore.getState().snap) return p
+  return h.block ? snapCarriedBlock(p, h.id) : snapSpot(p, o.scaleX ?? 1, o.scaleZ ?? 1)
+}
+
+/** The turn a carried thing is set down with: on the grid's steps with Snap on, as held with it off. */
+function restTurn(h: { rotY: number; block?: boolean }): number {
+  if (!useSnapStore.getState().snap) return h.rotY
+  return h.block ? snapQuarterTurn(h.rotY) : snapTurnStep(h.rotY)
 }
 
 function scaleOf(h: { k: number; base: { x: number; y: number; z: number } }) {
@@ -521,7 +521,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
   const shapes = useModelShapes((s) => s.shapes)
   // Grab (G): carry the object in front of you; Z / X turn it; G again sets it down
   const [heldId, setHeldId] = useState<string | null>(null)
-  const held = useRef<{ id: string; rotY: number; dist: number; lift: number; lastWrite: number; k: number; base: { x: number; y: number; z: number }; wrote?: { x: number; z: number }; offSince?: number } | null>(null)
+  const held = useRef<{ id: string; block?: boolean; rotY: number; dist: number; lift: number; lastWrite: number; k: number; base: { x: number; y: number; z: number }; wrote?: { x: number; z: number }; offSince?: number } | null>(null)
   const turnKeys = useRef({ z: false, x: false, r: false, f: false })
   // Dig/fill edits (M5d) change the chunks' colliders
   const editsRev = useTerrainEditsRev((s) => s.rev)
@@ -587,9 +587,9 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         // roam lands it right here, so it walks on from your hands instead of jumping away.
         const o = useWorldStore.getState().objects.get(held.current.id)
         if (doc && o) {
-          const p = carryPosition(s, held.current, { scaleY: scaleOf(held.current).y })
+          const p = carryPosition(s, held.current, { scaleX: scaleOf(held.current).x, scaleY: scaleOf(held.current).y, scaleZ: scaleOf(held.current).z })
           const r = roams(o) ? roamOffset({ ...o, carry: undefined }) : { dx: 0, dz: 0 }
-          moveObject(doc, o.id, { x: p.x - r.dx, y: p.y, z: p.z - r.dz }, held.current.rotY, scaleOf(held.current), null)
+          moveObject(doc, o.id, { x: p.x - r.dx, y: p.y, z: p.z - r.dz }, restTurn(held.current), scaleOf(held.current), null)
           progress.use('arrange')
         }
         endCarry()
@@ -606,7 +606,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       }
       const at = livePosition(target, true)
       const half = 0.5 * Math.max(Math.abs(target.scaleX || 1), Math.abs(target.scaleZ || 1))
-      held.current = { id: target.id, rotY: target.rotY ?? 0, dist: half + 1.2, lift: at.y - s.y, lastWrite: 0, k: Math.min(1, 30 / Math.max(Math.abs(target.scaleX || 1), Math.abs(target.scaleY || 1), Math.abs(target.scaleZ || 1))), base: { x: target.scaleX || 1, y: target.scaleY || 1, z: target.scaleZ || 1 } }
+      held.current = { id: target.id, block: target.type === 'block', rotY: target.rotY ?? 0, dist: half + 1.2, lift: at.y - s.y, lastWrite: 0, k: Math.min(1, 30 / Math.max(Math.abs(target.scaleX || 1), Math.abs(target.scaleY || 1), Math.abs(target.scaleZ || 1))), base: { x: target.scaleX || 1, y: target.scaleY || 1, z: target.scaleZ || 1 } }
       setHeldId(target.id)
       useHeldItemStore.getState().setCarryingId(target.id)
     }
@@ -627,7 +627,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         }
         if (kind === 'duplicate') {
           const sc = scaleOf(h)
-          const p = carryPosition(interiorController.state, h, { scaleY: sc.y })
+          const p = carryPosition(interiorController.state, h, { scaleX: sc.x, scaleY: sc.y, scaleZ: sc.z })
           duplicateObject(doc, h.id, p, h.rotY, sc, playerId ?? '')
           return
         }
@@ -640,7 +640,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
           h.dist = 0.5 * Math.max(h.base.x, h.base.z) * h.k + 1.2
         }
         const sc = scaleOf(h)
-        moveObject(doc, h.id, carryPosition(interiorController.state, h, { scaleY: sc.y }), h.rotY, sc)
+        moveObject(doc, h.id, carryPosition(interiorController.state, h, { scaleX: sc.x, scaleY: sc.y, scaleZ: sc.z }), h.rotY, sc)
         return
       }
       const store = useHeldItemStore.getState()
@@ -675,6 +675,10 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
       if (matchesBinding(e, 'placeHeld') && !e.repeat) {
         e.preventDefault()
         doPlaceHeld()
+        return
+      }
+      if (matchesBinding(e, 'snapToggle') && !e.repeat) {
+        useSnapStore.getState().toggle()
         return
       }
       if (!matchesBinding(e, 'carry') || e.repeat) return
@@ -846,7 +850,7 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         h.k = Math.min(30 / big, Math.max(0.3 / big, h.k * Math.exp(((turnKeys.current.r ? 1 : 0) - (turnKeys.current.f ? 1 : 0)) * 1.0 * delta)))
         h.dist = 0.5 * Math.max(h.base.x, h.base.z) * h.k + 1.2
         const sc = scaleOf(h)
-        const pose = carryPosition({ x, y, z, fx: s.fx, fz: s.fz }, h, { scaleY: sc.y })
+        const pose = carryPosition({ x, y, z, fx: s.fx, fz: s.fz }, h, { scaleX: sc.x, scaleY: sc.y, scaleZ: sc.z })
         const now = performance.now()
         // The server refused our moves (it isn't ours after all): it keeps snapping back to where it
         // was. Let go instead of tugging it back and forth.
@@ -891,14 +895,12 @@ function InteriorSystem({ playerColor }: { playerColor: string }) {
         }
       }
     }
-    // Origin's own places (Phase 11): the Wellkeeper, the card portal, the door out. A sealed
-    // card portal (no card tapped yet) has nothing to enter, so the button stays KICK there.
+    // Origin's own places (Phase 11): the Wellkeeper, the card portal, the door out. A card
+    // portal with no card tapped yet has nothing to enter, so the button stays KICK there.
+    // (It is no longer sealed for a first-timer: a card opens its world on the first tap, 2026-12-31.)
     const fixture = activeWorldId === ORIGIN_WORLD_ID ? originFixtureAt(x, z) : null
     const lastCard = fixture?.id === 'cardPortal' ? useLastCard.getState().card : null
-    // …and so has one that is sealed: a first-timer reaches their card's world by leaving and flying (Q1b)
-    const view = useProgressStore.getState().view
-    const portalSealed = !!view && !view.requiredDone
-    const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || (lastCard !== null && !portalSealed))
+    const useFixture = fixture !== null && (fixture.id !== 'cardPortal' || lastCard !== null)
     // Firstlight's teachers (slice 4): none stands within reach of a fixture, so one or the other
     const teacher = activeWorldId === ORIGIN_WORLD_ID && !useFixture ? teacherAt(x, z) : null
     sceneHints.canEnter = nearestChildWorldId !== null || nearReturnPortal || useFixture || teacher !== null

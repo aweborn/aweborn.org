@@ -182,6 +182,10 @@ html, body, #root {
 @media (prefers-reduced-motion: reduce) { .loading-bar { animation: none; width: 100%; opacity: 0.6; } }
 
 /* Who Aweborn is: matches `.boot-about` in index.html */
+/* The pages about Aweborn: as `.boot-links` in index.html */
+.loading-links { position: absolute; top: max(8px, env(safe-area-inset-top)); left: 12px; right: 12px; margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0 0.25rem; font-size: 0.875rem; z-index: 1; }
+.loading-links a { padding: 0.75rem 0.6rem; color: rgba(238, 240, 246, 0.72); text-underline-offset: 3px; }
+.loading-links a:hover, .loading-links a:focus-visible { color: #f0d78c; }
 .loading-about {
   position: absolute;
   left: 24px;
@@ -470,17 +474,6 @@ html, body, #root {
   box-shadow: 0 0 6px rgba(255, 255, 255, 0.1);
 }
 
-.hud-crosshair-dot--charging {
-  background: rgba(140, 180, 255, 0.6);
-  box-shadow: 0 0 10px rgba(140, 180, 255, 0.4);
-  animation: crosshair-pulse 0.5s ease-in-out infinite;
-}
-
-@keyframes crosshair-pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.5); }
-}
-
 /* ── Lock-on Target Info ── */
 
 .hud-top-center {
@@ -518,24 +511,6 @@ html, body, #root {
   font-size: 11px;
   color: rgba(140, 180, 255, 0.5);
   letter-spacing: 0.05em;
-}
-
-/* ── Warp Charge Ring ── */
-
-.hud-warp-charge-ring {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.hud-charge-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
 }
 
 /* ── Lock-on Diamond ── */
@@ -960,7 +935,7 @@ html.touch-ui .hud-top-center {
   grid-template-areas:
     'mode  mode'
     '.     enter'
-    'warp  thrust';
+    '.     thrust';
   align-items: end;
   justify-items: center;
   gap: 12px;
@@ -1003,29 +978,23 @@ html.touch-ui .hud-top-center {
   border-color: rgba(232, 185, 74, 0.6);
   box-shadow: 0 0 18px rgba(232, 185, 74, 0.3);
 }
-/* Contextual buttons (2026-10-22): WARP only while locked on, ENTER only near a
-   world. They keep their grid cell, so nothing else shifts when they appear. */
+/* Contextual button (2026-10-22): ENTER only near a world. It keeps its grid
+   cell, so nothing else shifts when it appears. */
 .touch-btn.touch-btn--off {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
   transform: scale(0.8);
 }
-.touch-btn--warp, .touch-btn--enter {
+.touch-btn--enter {
   transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s, background 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
 }
-.touch-btn--warp { grid-area: warp; color: rgba(190, 160, 255, 0.95); }
 .touch-btn--brake { grid-area: brake; }
 /* JUMP, GRAB, and PLACE are world-only; THRUST is space-only */
 .touch-overlay:not(.touch-overlay--in-world) .touch-btn--brake,
 .touch-overlay:not(.touch-overlay--in-world) .touch-btn--grab,
 .touch-overlay:not(.touch-overlay--in-world) .touch-btn--place,
 .touch-overlay--in-world .touch-btn--thrust { display: none; }
-
-.touch-btn--warp.touch-btn--pressed {
-  box-shadow: 0 0 22px rgba(170, 130, 255, 0.6);
-  border-color: rgba(190, 160, 255, 0.8);
-}
 
 /* DRIVE / NEUTRAL — top of the right-thumb cluster in space */
 .touch-mode-toggle {
@@ -1062,7 +1031,6 @@ html.touch-ui .hud-top-center {
 
 /* Inside a world: left stick walks (rim = sprint), right stick looks, and
    JUMP + KICK form an arc above the right stick (#touch-stick-right). */
-.touch-overlay--in-world .touch-btn--warp,
 .touch-overlay--in-world .touch-mode-toggle {
   display: none;
 }
@@ -1915,7 +1883,7 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
 .teleport-toast {
   --teleport-color: var(--color-accent-primary);
   position: fixed;
-  /* Sits below the top-center warp lock-on indicator. */
+  /* Sits below the top-center lock-on indicator. */
   top: calc(6.5rem + env(safe-area-inset-top, 0px));
   left: 50%;
   z-index: 60;
@@ -2886,7 +2854,7 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
 .plant-tier__label { font-family: var(--font-body); font-weight: 600; font-size: 0.95rem; color: var(--color-text-primary); }
 .plant-tier__note { font-family: var(--font-body); font-size: 0.875rem; line-height: 1.45; color: var(--color-text-secondary); }
 
-/* The 18+ door (AdultDoor.tsx): a switch and the research note beside it. */
+/* The 18+ door (AdultDoor.tsx) and taking part in research (ResearchChoice.tsx): a switch each, and a note beside it. */
 .pa-door {
   display: flex;
   flex-direction: column;
@@ -2955,6 +2923,43 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   color: var(--color-text-primary);
 }
 .pa-door-note a { color: var(--color-accent-secondary); }
+/* What a player agrees to before research is turned on (ResearchChoice.tsx) */
+.pa-research-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--glass-border);
+}
+.pa-research-points { display: flex; flex-direction: column; gap: 0.6rem; margin: 0; }
+.pa-research-points dt {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+.pa-research-points dd {
+  margin: 0.1rem 0 0;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.pa-research-adult {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 2.75rem; /* 44px target */
+  font-family: var(--font-body);
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+.pa-research-adult-box { flex: none; width: 1.4rem; height: 1.4rem; margin: 0; accent-color: var(--color-accent-secondary, #e8b94a); }
+.pa-research-actions { display: flex; flex-direction: column; gap: 0.5rem; }
+.pa-research-actions .pa-btn { min-height: 2.75rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .pa-email-status,
@@ -3080,6 +3085,22 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
 }
+/* "Go to Origin": the way back that is always there (Phase 11, 2026-12-31). A full 44 px for a thumb */
+.wi-origin {
+  min-height: 44px;
+  padding: 0 1rem;
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: #ffe9c4;
+  background: rgba(240, 190, 90, 0.12);
+  border: 1px solid rgba(240, 190, 90, 0.4);
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.wi-origin:hover { background: rgba(240, 190, 90, 0.2); }
+.wi-origin:focus-visible { outline: 2px solid #ffd27a; outline-offset: 2px; }
 .wi-sub strong {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -3409,7 +3430,7 @@ html.touch-ui .hud-top-right { top: calc(var(--space-lg) + 52px); }
   display: flex;
   gap: 0.6rem;
 }
-.wi-actions .pa-btn { width: auto; flex: 1 1 0; }
+.wi-actions .pa-btn { width: auto; flex: 1 1 0; min-height: 44px; }
 .wi-actions .pa-btn--primary { flex-grow: 1.6; }
 .wi-actions .pa-btn:disabled { cursor: not-allowed; }
 .wi-hint {
@@ -4199,6 +4220,41 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   -webkit-backdrop-filter: blur(10px);
   animation: steer-in 0.3s ease-out both;
 }
+/* Research has its own switch: asked once (ResearchAsk.tsx) */
+.research-ask {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 26vh);
+  transform: translateX(-50%);
+  z-index: 62;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  width: min(22rem, calc(100vw - 2rem));
+  padding: 0.85rem 0.9rem;
+  font-family: var(--font-body);
+  color: var(--color-text-primary);
+  background: rgba(12, 11, 30, 0.86);
+  border: 1px solid rgba(232, 185, 74, 0.35);
+  border-radius: var(--radius-md, 0.75rem);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+.research-ask-text { margin: 0; font-size: 0.875rem; line-height: 1.45; }
+.research-ask-actions { display: flex; align-items: center; gap: 0.5rem; }
+.research-ask-no {
+  min-height: 2.75rem;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 1px solid var(--glass-border);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.research-ask-no:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .steer-banner-dot {
   flex: none;
   width: 0.5rem;
@@ -4250,7 +4306,8 @@ body.photo-mode .canvas-container > div > :not(:has(> canvas)) {
   transform: translate(-50%, 0);
 }
 /* The tutorial's card sits at the top: go below it */
-body:has(#tutorial-card) .wave-banner { top: calc(env(safe-area-inset-top, 0px) + 44vh); }
+body:has(#tutorial-card) .wave-banner,
+body:has(#guide-card) .wave-banner { top: calc(env(safe-area-inset-top, 0px) + 44vh); }
 
 .wave-banner__line {
   font-family: var(--font-display);
@@ -5420,6 +5477,14 @@ html.touch-ui .held-tool-btn {
   min-height: 44px;
 }
 .held-tool-btn:hover { background: rgba(255, 255, 255, 0.18); }
+/* A phone's bar holds up to nine 44 px controls while carrying: they wrap to a second row, none is cut off */
+/* max-content: the bar is centered from left: 50%, which would otherwise let it be only half the screen wide before wrapping */
+html.touch-ui .held-item-bar { border-radius: 26px; width: max-content; }
+html.touch-ui .held-item-tools { flex-wrap: wrap; justify-content: center; }
+/* The Snap switch: lit while things rest on the grid, dim and struck through while they stay where let go */
+.held-snap-btn { display: inline-grid; place-items: center; color: var(--color-text-secondary); position: relative; }
+.held-snap-btn.is-on { color: #dfffe8; border-color: rgba(110, 235, 165, 0.65); background: rgba(34, 98, 64, 0.75); }
+.held-snap-btn:not(.is-on)::after { content: ''; position: absolute; width: 22px; height: 2px; border-radius: 1px; background: currentColor; transform: rotate(-45deg); }
 .held-tool-btn:active { transform: scale(0.92); }
 .held-place-btn {
   min-height: 32px;
@@ -5989,7 +6054,8 @@ html.touch-ui .tutorial-card--space { top: calc(164px + env(safe-area-inset-top,
   /* …and the card is kept short: its line and its second button share a row */
   html.touch-ui .tutorial-card--space .tutorial-card__line { grid-column: 1; }
   html.touch-ui .tutorial-card--space .tutorial-card__skip { grid-column: 2; margin: 2px -6px -4px 0; }
-  html.touch-ui body:has(#tutorial-card) .hud-target-switch { display: none; }
+  html.touch-ui body:has(#tutorial-card) .hud-target-switch,
+  html.touch-ui body:has(#guide-card) .hud-target-switch { display: none; }
 }
 /* A block in hand: its chip sits where the card does on a phone, so the card goes below it */
 html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(140px + env(safe-area-inset-top, 0px)); }
@@ -6040,6 +6106,40 @@ html.touch-ui body:has(#held-item-bar) .tutorial-card { top: calc(140px + env(sa
 .tutorial-card__skip:hover { color: var(--color-text-primary); }
 .tutorial-card__skip:disabled { opacity: 0.6; cursor: default; }
 
+/* ── A guided first use of a making tool (Phase 11; shared/guides.ts) ── */
+/* The card is the tutorial's own, in its place. Its line always has the card's full width, button or not */
+.guide-card .guide-card__line { grid-column: 1 / -1; }
+/* A world with a game has its game chip top centre, where the card would be (match/MatchBar.css): the card goes under it */
+body:has(.match-bar) .guide-card { top: 124px; }
+html.touch-ui body:has(.match-bar) .guide-card { top: calc(124px + env(safe-area-inset-top, 0px)); }
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui body:has(.match-bar) .guide-card { top: calc(64px + env(safe-area-inset-top, 0px)); }
+}
+/* A phone on its side: Create's "being made" rows are top centre too */
+@media (orientation: landscape) and (max-height: 540px) {
+  html.touch-ui body:has(.create-makings) .guide-card { top: calc(64px + env(safe-area-inset-top, 0px)); }
+}
+/* A level or chapter toast shows where the card is, and on a phone it can come late (it waits for an open
+   sheet to close, Journey.tsx → ProgressToast): the card gives way for as long as the toast is drawn */
+body:has(#progress-toast > *) .guide-card { visibility: hidden; }
+/* While the tool's sheet is open the step is said inside it: one strip at the sheet's top */
+.guide-line {
+  flex: none;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: rgba(11, 13, 26, 0.88);
+  border: 1px solid rgba(232, 185, 74, 0.34);
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--color-text-secondary);
+  text-align: left;
+}
+.guide-line__count { font-family: var(--font-mono); font-size: 12px; color: #e8b94a; white-space: nowrap; margin-right: 8px; }
+.guide-line__title { color: var(--color-text-primary); font-weight: 600; margin-right: 6px; }
+/* The Plant sheet is centred and has its close button in the corner: the strip sits under it */
+.plant-sheet .guide-line { margin: 0 36px 12px 0; }
+
 /* One control on screen at a time (Q11): inside Firstlight the touch layer shows only what the
    steps so far have taught. `systems/firstlight.ts` writes the list; empty means no tutorial. */
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="jump"]) #touch-btn-brake,
@@ -6047,7 +6147,7 @@ html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="make"]) .touch-dock,
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="make"]) #touch-btn-place,
 html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]) #touch-btn-grab,
-html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]) #touch-btn-enter {
+html[data-tutorial-controls]:not([data-tutorial-controls=""]):not([data-tutorial-controls~="rest"]):not([data-tutorial-controls~="use"]) #touch-btn-enter {
   display: none !important;
 }
 

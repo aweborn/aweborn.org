@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { CHAPTERS, CHAPTER_UNLOCKS, WARP_CHAPTER, toolLock } from '@aweborn/shared/progress'
+import { CHAPTERS, CHAPTER_UNLOCKS, VOYAGER_CHAPTER, toolLock } from '@aweborn/shared/progress'
 import { playedBefore, useProgressStore } from '../stores/progressStore'
 import { teacherOf } from '@aweborn/shared/teachers'
 import { goToTeacher } from '../systems/firstlight'
+import { teleportSystem } from '../systems/TeleportSystem'
+import { useUniverseStore } from '../stores/universeStore'
+import { ORIGIN_WORLD_ID } from '@aweborn/shared/crdt-schema'
 import { getPlayerSnapshot, subscribePlayer } from '../lib/player'
 import { inputManager } from '../systems/InputManager'
 import { useSheet, useSheetStore } from '../stores/sheetStore'
@@ -116,6 +119,9 @@ export function Journey() {
   const lock = view && lockedTool ? toolLock(lockedTool, view.chapter, view.stats.learned, view.stats.taught) : null
   // …and, once only a teacher stands between the player and the tool, offer the way there (Q12)
   const teacher = lock && view?.requiredDone && lockedTool ? teacherOf(lockedTool) : null
+  // Since a card opens its own world for a first-timer too (2026-12-31), the first steps may be met far from
+  // Firstlight: say where they are taught and offer the way to Origin, which is always there
+  const inOrigin = useUniverseStore((s) => s.activeWorldId === ORIGIN_WORLD_ID)
   const [skipping, setSkipping] = useState<'no' | 'busy' | 'failed'>('no')
   const skip = useCallback(async () => {
     setSkipping('busy')
@@ -155,6 +161,14 @@ export function Journey() {
               <div className="jr-skip">
                 <button type="button" id="journey-to-teacher" className="jr-skip-btn" onClick={() => { setOpen(false); goToTeacher(teacher) }}>
                   Take me to {teacher.name.replace(/^The/, 'the')}
+                </button>
+              </div>
+            )}
+            {!view.requiredDone && !inOrigin && (
+              <div className="jr-skip">
+                <p className="jr-skip-text">Firstlight, the village inside Origin, teaches the first steps. You can go there from anywhere.</p>
+                <button type="button" id="journey-to-origin" className="jr-skip-btn" onClick={() => { setOpen(false); void teleportSystem.goToOrigin() }}>
+                  Take me to Origin
                 </button>
               </div>
             )}
@@ -202,7 +216,7 @@ export function Journey() {
                         {state === 'done' && <span className="visually-hidden"> (done)</span>}
                       </span>
                       {unlock && <span className="jr-ch-unlock">{state === 'locked' ? 'Unlocks: ' : ''}{unlock}</span>}
-                      {state === 'current' && ch.n < WARP_CHAPTER && view.steps.length > 0 && (
+                      {state === 'current' && ch.n < VOYAGER_CHAPTER && view.steps.length > 0 && (
                         <ul className="jr-steps">
                           {view.steps.map((s) => {
                             const done = s.have >= s.need
@@ -217,7 +231,7 @@ export function Journey() {
                           })}
                         </ul>
                       )}
-                      {state === 'current' && ch.n === WARP_CHAPTER && (
+                      {state === 'current' && ch.n === VOYAGER_CHAPTER && (
                         <span className="jr-ch-unlock">Every level from here adds 50 mana a day.</span>
                       )}
                     </div>

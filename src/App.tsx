@@ -59,6 +59,7 @@ const DonationModal = late('DonationModal')
 const MoreSheet = late('MoreSheet')
 const WellkeeperSheet = late('WellkeeperSheet')
 const TeacherSheet = late('TeacherSheet')
+const GuideCard = late('GuideCard')
 const LifePanel = late('LifePanel')
 const MadeFromPanel = late('MadeFromPanel')
 const WorldIndex = late('WorldIndex')
@@ -66,6 +67,7 @@ const CardReveal = late('CardReveal')
 const PhotoMode = late('PhotoMode')
 const WaveBanner = late('WaveBanner')
 const SteerBanner = late('SteerBanner')
+const ResearchAsk = late('ResearchAsk')
 const StarCaption = late('StarCaption')
 const Journey = late('Journey')
 const ProgressToast = late('ProgressToast')
@@ -128,7 +130,7 @@ export default function App() {
     if (webglSupported) startWaveWatcher()
   }, [webglSupported])
 
-  // Procedural sound (ambience follows the pool; wave, creation, discovery, warp).
+  // Procedural sound (ambience follows the pool; wave, creation, discovery).
   useEffect(() => {
     if (webglSupported) startAudio()
   }, [webglSupported])
@@ -195,6 +197,8 @@ export default function App() {
 
       {/* The required tutorial's step (Phase 11) */}
       {isLoaded && webglSupported && <TutorialCard />}
+      {/* A guided first use of a making tool, following on from its teacher (Phase 11) */}
+      {isLoaded && webglSupported && <GuideCard />}
 
       {/* World Index (M) + first-visit card reveal */}
       {isLoaded && webglSupported && <WorldIndex />}
@@ -232,6 +236,9 @@ export default function App() {
 
       {/* One screen steers (M9): another screen of this player took over */}
       {isLoaded && webglSupported && <SteerBanner />}
+
+      {/* Research has its own switch (2026-12-31): asked once of players who were in it through the 18+ switch */}
+      {isLoaded && webglSupported && <ResearchAsk />}
 
       {/* Tap a shooting star: what that mana paid for */}
       {isLoaded && webglSupported && <StarCaption />}

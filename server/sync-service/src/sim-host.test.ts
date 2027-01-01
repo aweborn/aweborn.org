@@ -97,12 +97,12 @@ test("teleport resets: far from any world and beyond the honest-flier bound → 
   assert.equal(host.stats().rejectedResets, 1);
 });
 
-test("resets that land near a world (warp, card tap, world exit) or within reach are accepted", () => {
+test("resets that land near a world (card tap, world exit) or within reach are accepted", () => {
   const { host, key, advance } = setup();
   const c = client(initialFlightState());
   host.reset(key, "p1", c.reset());
   advance(1000);
-  c.s.px = 905; c.s.py = 0; c.s.pz = 10; // beside w2, 900 u away: a warp
+  c.s.px = 905; c.s.py = 0; c.s.pz = 10; // beside w2, 900 u away: a card tap
   assert.equal(host.reset(key, "p1", c.reset()), null);
   advance(2000);
   c.s.px = 905 + 150; // 150 u in 2 s: an honest flier could (80 u/s)
