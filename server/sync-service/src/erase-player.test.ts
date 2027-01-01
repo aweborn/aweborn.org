@@ -106,6 +106,9 @@ const DECIDED: Record<string, "delete" | "detach" | "anonymise" | "keep" | "no p
   documents: "anonymise", // the Yjs documents: scrubUniverseDoc / scrubWorldDoc
   adult_world_names: "no player data", adult_content: "no player data", adult_file: "no player data", card_sets: "no player data", approved_text: "no player data", alert_log: "no player data",
   erase_audit: "no player data", erase_pending: "delete", // the genai queue: gone when the genai-service answers
+  // Facts records (report-facts.ts): kept as written, for the law's year of preservation (reporting runbook, Part A, step 6).
+  // The person who files empties one by closing it; deleting the player does not reach it.
+  report_facts: "keep", report_facts_read: "no player data",
 };
 
 function setup(matchId: string, slots: MatchSetup["slots"], formed: MatchSetup["formed"]): MatchSetup {

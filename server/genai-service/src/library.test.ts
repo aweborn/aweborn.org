@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { initLibrary, listLibrary, removeAsset, rateAsset, ratingOf, listUnrated } from "./library.js";
+import { initLibrary, listLibrary, removeAsset, rateAsset, ratingOf, listUnrated, blockedFileFacts } from "./library.js";
 
 function seed(): DatabaseSync {
   const db = new DatabaseSync(":memory:");
@@ -46,4 +46,19 @@ test("ratings: unrated and blocked never reach the shelves; a rating only goes u
   assert.deepEqual(listLibrary(db, "", 10).map((a) => a.sha), ["a"]);
   assert.equal(rateAsset(db, "n", "everyone", { admin: true }), "everyone", "an admin can lower it");
   assert.equal(rateAsset(db, "missing", "everyone"), null);
+});
+
+test("blockedFileFacts: only for a blocked file, and never the words it was made from", () => {
+  const db = seed();
+  assert.equal(blockedFileFacts(db, "e"), null); // rated everyone: there is nothing to report
+  db.exec("UPDATE library SET job_id = 'job-1' WHERE sha = 'e'");
+  rateAsset(db, "e", "blocked");
+  const facts = blockedFileFacts(db, "e")!;
+  assert.equal(facts.sha256, "e");
+  assert.equal(facts.file, "e.webp");
+  assert.equal(facts.jobId, "job-1");
+  assert.equal(facts.movedOffPublic, false);
+  assert.ok(typeof facts.blockedAt === "number");
+  assert.ok(!JSON.stringify(facts).includes("a sea at dusk"));
+  assert.ok(!("prompt" in facts));
 });
