@@ -84,7 +84,10 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok && !isStandaloneHtml) {
+          // Only a page of the game is kept as the shell: not a text page, and not a plain file
+          // opened in the address bar (robots.txt, sitemap.xml), which is no page at all
+          const isHtml = (res.headers.get('content-type') || '').includes('text/html')
+          if (res.ok && isHtml && !isStandaloneHtml) {
             const copy = res.clone()
             caches.open(SHELL_CACHE).then((c) => c.put('/index.html', copy)).catch(() => {})
           }

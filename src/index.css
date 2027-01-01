@@ -249,6 +249,60 @@ html, body, #root {
   transition: opacity var(--duration-normal);
 }
 
+/* The wordmark links to the About page (2026-12-30). Its touch target is 44px high; the drawn word does not move. */
+.hud-brand-row { display: flex; align-items: baseline; gap: 10px; pointer-events: auto; }
+a.hud-brand { position: relative; text-decoration: none; }
+a.hud-brand::after { content: ''; position: absolute; inset: -6px -8px; }
+a.hud-brand:hover, a.hud-brand:focus-visible { opacity: 1; }
+.hud-about-word {
+  font-size: var(--text-xs);
+  color: var(--color-text-secondary);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+.hud-about-word:hover, .hud-about-word:focus-visible { color: var(--color-accent-secondary); }
+/* On a phone the top row has no room for the word: the wordmark itself and ••• More → About Aweborn lead there */
+html.touch-ui .hud-about-word { display: none; }
+
+/* ── Who Aweborn is, on a visitor's first screen (AboutStrip.tsx) ───── */
+/* Shown during the tutorial's first step only, when the touch layer holds one stick (bottom left)
+   and nothing else. Upright phone: beside the stick, where the dock comes later. At a desk: under
+   the chips, top left. Never over the tutorial's card. */
+.about-strip {
+  position: fixed;
+  top: 188px;
+  left: var(--space-lg);
+  width: 300px;
+  padding: 8px 12px;
+  border-radius: 14px;
+  background: rgba(11, 13, 26, 0.82);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  z-index: 25;
+  pointer-events: auto;
+  animation: about-strip-in 400ms ease 600ms both;
+}
+.about-strip__line { margin: 0; font-size: 14px; line-height: 1.35; color: var(--color-text-secondary); }
+/* The link ends the line. It is drawn as text; its touch target is 44px high. */
+.about-strip__link {
+  position: relative; white-space: nowrap;
+  font-weight: 600; color: var(--color-accent-secondary); text-underline-offset: 3px;
+}
+.about-strip__link::after { content: ''; position: absolute; inset: -15px -6px; }
+html.touch-ui .about-strip {
+  top: auto;
+  left: 156px;
+  right: calc(12px + env(safe-area-inset-right, 0px));
+  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+  width: auto;
+  max-width: 420px;
+}
+@keyframes about-strip-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .about-strip { animation: none; } }
+
 /* --- HUD Flight Telemetry --- */
 
 .hud-bottom-left {

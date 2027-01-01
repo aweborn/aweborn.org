@@ -112,6 +112,15 @@ export function FallbackScene({ onReady, onDonate }: FallbackSceneProps) {
       </button>
 
       <p id="fallback-about" className="pa-about">{ABOUT_LINE}</p>
+      <p className="pa-legal">
+        <a href="/about.html" id="fallback-about-link">About</a>
+        {' · '}
+        <a href="/programs.html" id="fallback-programs-link">What we do</a>
+        {' · '}
+        <a href="/giving.html" id="fallback-giving-link">Giving</a>
+        {' · '}
+        <a href="/contact.html" id="fallback-contact-link">Contact</a>
+      </p>
 
       {showHelp && (
         <div className="fallback-help-panel">
