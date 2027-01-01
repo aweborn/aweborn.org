@@ -400,3 +400,28 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 48. Is the consent text enough as an agreement to research, and does anything in it promise more than Aweborn does? In particular "what you did while it was on then leaves our research": the records themselves stay (replays, chat, the AI history), and only their use in research stops.
 49. Players who turned on 18+ content between 2026-11-24 and 2026-12-31 were told their play was studied. Nothing was published and their play is no longer used as theirs. Is anything owed to them beyond the one-time question in the game?
 50. What players taking part do in 18+ worlds is sensitive data, and Alex decided on 2026-12-31 that it stays in research. What must the consent say and what protection is needed for that, in the US and for players in the EU (special-category data)?
+
+## Addendum 13: where findings come from, and no sale of data sets (2027-01-01)
+
+**What changed in the product:** nothing. No finding has been shared or sold. The counsel agent's review of the 2026-12-22 change found that the Privacy page did not say which records findings come from, or whether a data set could be sold. Alex, 2026-12-28, chose "Yes, add both sentences" (task AWE-99). The first sentence then ended "which uses only players who have turned on 18+ content". Before it was published, research became its own choice (Addendum 12, Alex, 2026-12-31), so the sentence now names the players who chose to take part. The limit Alex approved is the same: findings for a fee come only from the research. Alex, 2027-01-01, told that the first sentence now ends this way: "Merge 59, 62, and 50". Not reviewed by an attorney.
+
+### Every sentence added or changed
+
+| # | Page | Section | Before → after |
+|---|------|---------|----------------|
+| F1 | Privacy | Date | "Last updated: December 31, 2026" → "January 1, 2027" |
+| F2 | Privacy | How we use it → the paragraph on findings | Added at the end: "Findings we share or offer for a fee come only from the research described under “Research” below, which studies only players who have chosen to take part (see “Taking part in research”). We don’t sell data sets, even ones that identify no one." |
+| F3 | Privacy | Changes | New entry: "Findings we share or offer for a fee come only from our research, which studies only players who chose to take part. We don’t sell data sets." |
+
+### Where the pages and the product disagree
+
+- **The page now promises less than Aweborn could otherwise do.** Guidance built on the records of how sessions went (which cover every player) may not be offered for a fee, and no data set may be sold. Both may still be published or shared free under "Publishing", and session records are still used to improve the game.
+- **Nothing in the code enforces F2.** No code shares or sells findings at all. Whatever first does must draw only on research records of players who were taking part in research, and only on what they did while taking part.
+- **The consent text does not mention a fee.** A player who turns on "Take part in research" is told findings are published as patterns across many players and that their data is never sold (`shared/research-consent.ts`, version 2026-12-31). The Privacy page says findings may be offered to organizations for a fee; the consent text does not.
+- **The ethics-board promise reaches these findings.** The page and the consent text say nothing from the study will be published until a research ethics board has reviewed it. Since F2 ties shared and paid findings to that study, the safe reading is that none may be shared or offered for a fee before that review either.
+- **Players have not been told in the game** that findings may be offered for a fee (the 2026-12-22 change). Alex, 2026-12-28: one line in the notice that ships with the ad click code.
+
+### More questions for the lawyer
+
+51. With F2 in place, does offering findings for a fee stay outside each state privacy law's definition of a "sale", and does a combined data set shared free meet those laws' tests for de-identified data?
+52. Must the research consent text say that findings may be offered to organizations for a fee, and does "nothing from it will be published until [an ethics board] has [reviewed it]" also bar sharing findings privately or for a fee before that review?
