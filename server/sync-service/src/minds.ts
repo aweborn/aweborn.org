@@ -68,6 +68,13 @@ export const createdVoices = (): boolean => process.env.CREATED_VOICES === "1";
 /** What a created voice is asked for with: the picks' key and the sentence our code wrote from them. */
 const madeAsk = (spec: VoiceSpec | undefined): { key: string; sentence: string } | undefined =>
   createdVoices() && spec ? { key: voiceSpecKey(spec), sentence: voiceSentence(spec) } : undefined;
+/**
+ * A character rated 18+ keeps a ready-made voice (2027-01-01: Counsel's recommendation on AWE-176,
+ * taken by the coordinator for the first day; Alex can change it): with a made voice its lines would
+ * go out under Aweborn's own ElevenLabs account, the one that makes every sound and all music.
+ * ADULT_MADE_VOICES=1 lifts it; Privacy's made-voices passage says it, so change both together.
+ */
+const adultMadeVoices = (): boolean => process.env.ADULT_MADE_VOICES === "1";
 /** Added to the persona compiler's instructions while the switch is on. */
 const VOICE_FORM_ASK = `
 
@@ -568,10 +575,12 @@ export async function createMind(
 
     // The greeting is spoken once and kept (most meetings cost nothing after this)
     let greetingVoice: string | undefined;
-    const specKey = (p: Persona) => (madeAsk(p.voiceSpec)?.key ?? "");
-    const sameVoice = existing && existing.voice === persona.voice && existing.size === persona.size && specKey(existing) === specKey(persona);
     // One mind, one tier (2026-11-10): adult once the ask, the persona or an earlier version was rated adult
     const tierAdult = adultAsk || outSafe.rating === "adult";
+    // An 18+ character keeps a ready-made voice (adultMadeVoices above), also one that had a made voice before it was rated
+    if (tierAdult && !adultMadeVoices()) delete persona.voiceSpec;
+    const specKey = (p: Persona) => (madeAsk(p.voiceSpec)?.key ?? "");
+    const sameVoice = existing && existing.voice === persona.voice && existing.size === persona.size && specKey(existing) === specKey(persona);
     if (sameVoice && prevMind?.greetingVoice && prevMind.greeting === persona.greeting) greetingVoice = prevMind.greetingVoice;
     // An adult mind is voiced only when ADULT_VOICE=1 (adultVoice above)
     else if (persona.spoken && persona.greeting && (!tierAdult || adultVoice())) {
@@ -1093,7 +1102,7 @@ export class MindHost {
       let voice: string | undefined;
       // Adult minds are voiced only when ADULT_VOICE=1 (adultVoice above)
       if (persona.spoken && (!adult || adultVoice())) {
-        const v = await tts(`${ref}:voice`, speaker, DELIVERY[persona.size] + say, persona.voice, madeAsk(persona.voiceSpec));
+        const v = await tts(`${ref}:voice`, speaker, DELIVERY[persona.size] + say, persona.voice, adult && !adultMadeVoices() ? undefined : madeAsk(persona.voiceSpec));
         if (v) {
           costUsd += v.costUsd;
           voice = v.asset;

@@ -337,6 +337,7 @@ test("in an 18+ world an adult character is rated, written by the adult model, n
     return { verdict: { allowed: true, rating: racy ? "adult" : "everyone" }, costUsd: 0 };
   });
   const sent: { model?: string; adult?: boolean; system: string }[] = [];
+  const madeSeen: string[] = [];
   const tts: string[] = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = (async (url: string | URL, init?: RequestInit) => {
@@ -348,6 +349,7 @@ test("in an 18+ world an adult character is rated, written by the adult model, n
     }
     if (u.endsWith("/tts")) {
       tts.push(String(body.text ?? ""));
+      if (body.made) madeSeen.push(String(body.text ?? ""));
       return new Response(JSON.stringify({ asset: "c".repeat(64) + ".mp3", costUsd: 0.003 }), { status: 200 });
     }
     return new Response("{}", { status: 404 });
@@ -417,7 +419,19 @@ test("in an 18+ world an adult character is rated, written by the adult model, n
     assert.equal(lines.length, 1);
     assert.equal(lines[0].voice, "c".repeat(64) + ".mp3");
     assert.equal(tts.length, 1);
+
+    // With created voices on, an 18+ character still keeps its ready-made voice: nothing is asked of a made one
+    process.env.CREATED_VOICES = "1";
+    tts.length = 0;
+    const spec = { kind: "human", age: "adult", gender: "woman", pitch: "low", pace: "slow", texture: ["breathy"], accent: "neutral", manner: ["warm"] };
+    llmReply = JSON.stringify({ ...persona, greeting: "Come closer still.", voiceSpec: spec });
+    await createMind(rooms, "alice", null, { worldId: W, objectId: "obj-siren", prompt: "she sings lower now", voice: "created" }, (s, b) => { status = s; out = b as Record<string, unknown>; }, { gate });
+    assert.equal(status, 200, JSON.stringify(out));
+    assert.ok(tts.length > 0);
+    assert.deepEqual(madeSeen, []);
+    assert.equal((out.mind as { voiceWords?: string }).voiceWords, undefined);
   } finally {
+    delete process.env.CREATED_VOICES;
     delete process.env.ADULT_VOICE;
     globalThis.fetch = realFetch;
     setClassifierForTests(async () => ({ verdict: { allowed: true }, costUsd: 0.00007 }));
