@@ -1,6 +1,6 @@
 # Created voices for players, and "no retention"
 
-**Status: decided 2027-01-01, built, and OFF.** Alex, asked whether players should get created voices with the three limits below (the form, shared voices, characters' lines only and deleted from our history afterwards):
+**Status: ON for players since 2027-01-02** (`CREATED_VOICES=1` in `infra/k3s/sync-service-deployment.yaml`; Alex, 2027-01-01 10:51 PM Eastern: *"I already approve the privacy updates and turning the voices on"*). Privacy carries Counsel's wording (docs/legal, Addendum 15). Characters rated 18+ keep ready-made voices for now (`ADULT_MADE_VOICES`, not set; Counsel's recommendation, taken by the coordinator). ElevenLabs' "Data use" training setting was found ON and turned off first. What follows is the record. **Decided 2027-01-01, built.** Alex, asked whether players should get created voices with the three limits below (the form, shared voices, characters' lines only and deleted from our history afterwards):
 
 > *"Yes, players should get created voices. with the suggested limits"*
 

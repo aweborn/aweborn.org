@@ -442,3 +442,36 @@ In the game, the card checkout panel now says "Your order keeps the universe run
 
 53. A month's total for a label can be a single payment (one legal bill, one contractor). It shows an amount and the month, never a name. Is that enough where the payee is a person, or should labels with few payees be combined further or shown per quarter?
 54. Pay is shown as one combined line per Form 990 column per month. With one paid person, that line is that person's pay. Officer pay appears on a filed Form 990 anyway; is anything owed to a paid person who is not an officer before their pay can be read this way?
+
+## Addendum 15: a voice made for a character (2027-01-02)
+
+**What changed in the product:** Alex, 2027-01-01: *"Yes, players should get created voices. with the suggested limits"* ([the proposal and what was built](../research/2026-12-created-voices/README.md)), and the same evening: *"I already approve the privacy updates and turning the voices on"*. `CREATED_VOICES` is set on the sync service in the same push as this wording. The wording is the counsel agent's (task AWE-176), written against the code at commit `6fbc47e`; it was put onto the page by Claude from Counsel's patch, with the 18+ variant Counsel wrote for the case that characters rated 18+ are left out (they are, for now: the coordinator took Counsel's recommendation; Alex can change it). Not reviewed by an attorney.
+
+### Every sentence added or changed
+
+| # | Page | Section | Before → after |
+|---|------|---------|----------------|
+| V1 | Privacy | Who else handles it → AI providers | "Voice lines (yours, and what characters with a mind say) go through OpenRouter to ElevenLabs, and a character’s replies…" → "…go through OpenRouter to ElevenLabs, except what a character says in a voice made for it (next), and a character’s replies…" |
+| V2 | Privacy | same | Added after V1: the passage from "A character can have a voice made for it." to "…in a ready-made voice through OpenRouter instead. A character rated 18+ keeps a ready-made voice." |
+| V3 | Privacy | same | Not made. Counsel's V3 changed "When a character rated 18+ speaks aloud, its words go through OpenRouter to ElevenLabs to be voiced, as any character’s do." for the case that 18+ characters get made voices. They do not, so the sentence stays. If `ADULT_MADE_VOICES` is ever set, it becomes "…its words go to ElevenLabs to be voiced as any character’s do: through OpenRouter, or directly when its voice was made for it." and the last sentence of V2 goes. |
+| V4 | Privacy | Changes | New entry: "A character can have a voice made for it from a short list of choices. Its voice and what it says are then handled by ElevenLabs directly (see “AI providers”)." |
+| — | Terms | | Nothing. "What they make can be surprising…" and the rules for characters already cover a made voice. |
+| — | RESEARCH.md | | Nothing. It does not list what is kept for a character, and the picks hold none of a player's words. The picks are part of "the character written from it", which Privacy ("Creations with a mind") already says is kept with every version. |
+
+### What the proposal's draft said, and why it changed
+
+- **"our own model turns your description into a short list of choices"**: the model is not Aweborn's own. It is the model that writes the character, reached through OpenRouter, which the page already names. The page now says "the AI model that writes the character".
+- **"keeps the voice … so the character can go on speaking with it"**: the library keeps a limited number of voices (`VOICE_LIBRARY_MAX`) and deletes the one unused longest. The page now says so, and does not promise the voice stays.
+- **"we delete each line … once it is spoken"**: kept as "after it is spoken", with what ElevenLabs itself says remains (its zero retention page, read 2027-01-01: "debugging and moderation logs may still retain data related to the generation"; "Following data deletion, database items are retained in backups for up to 30 days"). The page attributes both statements to ElevenLabs and links the page they come from.
+- **Not in the draft:** that a character's reply can repeat what the player said to it, or the player's character name, so a player's words can reach ElevenLabs inside a line; that a sentence already on the page said every voice line goes through OpenRouter (V1); and that a failed made voice falls back to the ready-made one.
+
+### Where the pages and the product disagree
+
+- **The delete after a line.** Counsel's reading found it attempted, not guaranteed: a failed delete was retried only when the same voice next spoke. Since then (2027-01-01, `server/genai-service/src/designed-voice.ts` and `voice-library.ts`): a line reaches ElevenLabs' history a few seconds after its sound, so passes run right after the line and again 15 and 90 seconds later; every kept voice's history is swept every ten minutes; and a voice's history is gone over before the voice is deleted. Run live on the operator's page with the real account: a voice's last line was deleted. Still true: each pass reads at most 100 entries, the later passes and the sweep live in the service's memory and stop if it restarts (the next sweep starts ten minutes after it is back), and the library itself had not spoken a player's character before the switch.
+- **"Your own description is not sent" holds only while the form has no free text.** `shared/voice-spec.ts` says the same. Any new field that carries a player's words makes V2 false.
+- **"settings that don’t allow providers to train on it where they’re offered"** (already on the page) covers ElevenLabs too. On 2027-01-01 the account's "Data use" setting ("Improve the models for everyone") was found ON. It was turned off before this push; until then that sentence was not true of sounds and music.
+
+### More questions for the lawyer
+
+55. A character's spoken line can repeat what a player said to it, and it is sent to a voice provider under that provider's standard terms, which keep logs after a delete and take a licence to improve their service unless the account opts out. Is the disclosure in V2 enough, or does this need a setting for the player, in the US and for players in the EU?
+56. The made voices are shared and keyed to picks, not to a player, so nothing is removed at the provider when a player is deleted. Lines already spoken may sit in the provider's logs and backups for a time. Does "Deleting your player" need a sentence saying so?

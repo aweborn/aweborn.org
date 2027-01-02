@@ -72,6 +72,10 @@ spec:
             # 18+ minds are spoken aloud (Alex, 2026-12-30; docs/research/2026-12-adult-voice). Remove to silence them.
             - name: ADULT_VOICE
               value: "1"
+            # A character can have a voice made for it (Alex, 2027-01-01; docs/research/2026-12-created-voices).
+            # Remove to go back to ready-made voices only, and take the made-voices passage out of Privacy in the same push.
+            - name: CREATED_VOICES
+              value: "1"
             - name: BETTER_AUTH_URL
               value: https://sync.aweborn.org
             - name: BETTER_AUTH_SECRET
