@@ -3,7 +3,9 @@
 Google declined Aweborn's Ad Grants request on 2026-12-30. Its one reason: the website does not
 meet the [Ad Grants website policy](https://support.google.com/grants/answer/1657899). It named
 no part of the policy. The request can go in again once the site is changed. This note records
-what was wrong, what is live, what still waits, and the PageSpeed readings. The other Ad Grants
+what was wrong, what was changed, and the PageSpeed readings.
+
+**Status (2027-01-02): all of it is live.** Nothing here waits for anyone. The other Ad Grants
 note is about counting: [the click code](../2026-12-ad-grants-click-code/README.md).
 
 ## What was wrong (live site, 2026-12-30)
@@ -27,18 +29,30 @@ Which of these Google's reviewer saw is not known.
   that commit's; the engineering agent's draft About page (the first version of pull request
   #52) was dropped for it.
 
-## What pull request #52 adds, waiting for Alex
+- **2027-01-01, pull request #64:** the giving page's link to the BBB standards leads to the page
+  again (give.org had moved it). Every other outside link on the text pages answered.
+- **2027-01-01, pull request #52** (merged by Alex, 21:16 UTC, `2f95ccf`), with the
+  `aweborn-website` stack applied: the five things in the next section.
+- **2027-01-01, the welcome** (`854676b`, a session of Alex's): the home page shows the menu,
+  Play, Give, What's new and the mission line, and the 3D world starts at the first touch.
+  See [the load speed note](../2027-01-load-speed/README.md).
+
+## What pull request #52 added
+
+Seen on the live site on 2027-01-02: `/nope`, `/nope.png` and `/assets/nope.js` answer 404 with
+the "not found" page; `/about`, `/programs` and `/contact/` are sent on (301); `/w/<id>`, `/j`,
+`/link` and `/proto` answer 200 with the game; Terms carries the menu; after Play, a new visitor
+at 390 × 844 sees "A 501(c)(3) non-profit. About Aweborn" beside the stick and at 1440 × 900
+the whole line under the chips (headless Chrome).
 
 1. **A real "not found".** `public/404.html`, served with status 404 for an address that has
-   no file. Today a missing address still answers 200 with the game. The game's own addresses
+   no file. Before, a missing address answered 200 with the game. The game's own addresses
    (`/w/<id>`, `/j`, `/link`, `/proto`) have no file either, so a CloudFront function names
    them and sends them to the game (`infra/cloudformation.yml` → `SiteRoutesFunction`; its
    test: `infra/test/site-routes.test.mjs`). The six text pages without `.html` (`/about`, …)
    are sent on to the page. **A new address for the game has to be added to that function**,
-   or it answers 404. **Alex applies the `aweborn-website` stack**: it adds the function (free
-   for the first 2,000,000 calls a month, then $0.10 a million) and changes the distribution's
-   error answers; the workflow does not apply a new resource. Either order is safe: before the
-   stack is applied the site behaves as it does now.
+   or it answers 404. The function is free for the first 2,000,000 calls a month, then $0.10
+   a million.
 2. **The same menu on Terms, Privacy and the "not found" page.** They had a one-link header.
 3. **The menu stays on one row on a phone.** At 390 and 360 px wide "Contact" fell to a row of
    its own beside the name; the menu now takes its own row under it.
@@ -81,11 +95,14 @@ Read through pagespeed.web.dev (the API refuses for quota).
 | `/programs.html` | 2027-01-01 13:18 | 100 | 100 | 100 | 100 |
 | `/contact.html` | 2027-01-01 13:18 | 100 | 100 | 100 | 100 |
 | `/giving.html` | 2026-12-30 21:40 | 99 | 100 | 100 | 92 |
+| `/` (with the welcome: the world starts at the first touch) | 2027-01-02 13:14 | 100 | 100 | 96 | 100 |
 
 Home page, 2027-01-01: first paint 0.8 s, largest paint 0.8 s, layout shift 0.001, speed index
 5.7 s, **total blocking time 26,630 ms**.
 
-**Why the home page scores 65, and what it would take.** The page appears fast (the boot
+**Why the home page scored 65, and what it would take** (written 2027-01-01; the first of the
+three ways was built that day as the welcome, and the home page now reads 100, with 30 ms of
+blocking time). The page appears fast (the boot
 splash, 0.8 s). The whole loss is blocking time: the test's slow phone spends about half a
 minute starting the 3D world, and the tool counts that against the page. Nothing was started
 on this. Three ways, smallest first:
@@ -110,6 +127,5 @@ on this. Three ways, smallest first:
 - `node --test infra/test/*.test.mjs`: the routing function, taken out of the template.
 - Typecheck, lint, build; `check-firstlight.mjs` at phone size as a regression check.
 - **Not checked:** a real phone or a desktop browser other than headless Chrome; Safari;
-  1728 × 998; the CloudFront change on AWS (no access; `cfn-lint` is not on the server; the
-  pull request's own preview comment shows what it would change); the 404 answer on the live
-  site; what Google's reviewer opened.
+  1728 × 998; what Google's reviewer opened. The CloudFront change was not tried before it was
+  applied (no access to AWS); its answers on the live site were read afterwards (above).
